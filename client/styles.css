@@ -132,6 +132,7 @@ body[data-service="batch"] #floating-download-btn { display: none !important; }
 .batch-stage-img.is-meme, .batch-stage-skeleton.is-meme { aspect-ratio: 4 / 5; }
 .batch-ss-stage { position: relative; width: 100%; max-width: 380px; aspect-ratio: 9 / 16; border-radius: var(--radius-md); overflow: hidden; background: #171a21; isolation: isolate; touch-action: none; }
 .batch-ss-stage > img { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; }
+.batch-ss-stage > img.batch-ss-app-overlay { z-index: 1; pointer-events: none; }
 .batch-style-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
 .batch-color-pick { display: flex; align-items: center; gap: 8px; }
 .color-swatches { display: flex; align-items: center; gap: 6px; }

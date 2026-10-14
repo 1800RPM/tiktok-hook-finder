@@ -14,7 +14,7 @@ import { recommendSsSounds, resolveSoundAudio } from "./projects/dbt/ss_sounds";
 import { generateMemeSlideshow } from "./projects/dbt/meme_slideshow";
 import { generateBfrbMemeSlideshow } from "./projects/bfrb/bfrb_meme_slideshow";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
-import { generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
+import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
 import { createTikTokDraft, getDraftStatus, listPublishAccounts, listScheduledTimes, publishingStatus, uploadSlideImage } from "./publish";
@@ -3159,6 +3159,7 @@ Output ONLY the JSON object.No markdown, no explanation.`
                         model,
                         previousTexts: Array.isArray(body?.previousTexts) ? body.previousTexts : undefined,
                         gynTips: Array.isArray(body?.gynTips) ? body.gynTips.filter((t: unknown) => typeof t === 'string' && t.length <= 400) : undefined,
+                        cta: endoCtaMode(body?.cta),
                         effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));

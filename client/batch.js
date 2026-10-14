@@ -14,15 +14,20 @@
     // use for single posts. Sonnet 5.5 costs about 40% of Opus 5 per post.
     const BATCH_MODEL = 'claude-sonnet-5-5';
     const FORMATS = [
+        { id: 'ss:proven', label: 'Slideshow · Proven topics', kind: 'ss', format: 'proven' },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
         { id: 'ss:simple', label: 'Slideshow · Simple listicle', kind: 'ss', format: 'simple' },
         { id: 'ss:dbt', label: 'Slideshow · DBT listicle', kind: 'ss', format: 'dbt' },
         { id: 'ss:meme', label: 'Slideshow · Everyday', kind: 'ss', format: 'meme' },
-        { id: 'ss:endo_hacks', label: 'Endo Slideshow · Endo-Hacks (DE)', kind: 'ss', format: 'endo_hacks', profile: 'endo' },
+        { id: 'ss:endo_hacks', label: 'Endo Slideshow · Endo-Hacks (DE)', kind: 'ss', format: 'endo_hacks', profile: 'endo', cta: true },
         { id: 'meme', label: 'Meme Slides · bpd cat', kind: 'meme' },
     ];
-    const STATUS_LABEL = { queued: 'Queued', generating: 'Writing', ready: 'To review', failed: 'Failed', approved: 'Approved', rejected: 'Rejected', sending: 'Sending', sent: 'Sent as draft' };
+    const STATUS_LABEL = { queued: 'Queued', generating: 'Writing', ready: 'To review', failed: 'Failed', approved: 'Approved', rejected: 'Rejected', sending: 'Sending', sent: 'Sent as draft', downloaded: 'Downloaded' };
+    // A pseudo account: its posts never go to post-bridge. Approved ones download as a .zip
+    // (slides plus title and caption) to upload to TokPortal by hand.
+    const TOKPORTAL = 'tokportal';
+    const isDownloadOnly = (p) => p.channelId === TOKPORTAL;
 
     const $ = (id) => document.getElementById(`batch-${id}`);
     let posts = load();
@@ -51,9 +56,26 @@
     }
     const notify = (text, type = 'info') => (typeof showNotification === 'function' ? showNotification(text, type) : console.log(text));
     const post = (id) => posts.find((p) => p.id === id);
-    const reviewable = () => posts.filter((p) => ['ready', 'approved', 'rejected', 'sent', 'failed'].includes(p.status));
-    const channelName = (id) => channels.find((c) => c.id === id)?.name || 'Unknown account';
+    const reviewable = () => posts.filter((p) => ['ready', 'approved', 'rejected', 'sent', 'downloaded', 'failed'].includes(p.status));
+    const channelName = (id) => (id === TOKPORTAL ? 'TokPortal' : channels.find((c) => c.id === id)?.name || 'Unknown account');
     const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
+    // Formats that take the App CTA choice: memes, and slideshows that opt in with cta: true.
+    const hasCtaChoice = (f) => f?.kind === 'meme' || Boolean(f?.cta);
+    // The Endumi phone laid over the sky photo of an Endo slideshow's closing "Bonus" slide in
+    // "App slide at the end" mode. The slide keeps its own photo and text like every other slide;
+    // the text sits higher so it clears the phone.
+    const ENDO_SS_APP_OVERLAY = 'assets/endo-slides/ss_app_overlay.png';
+    const APP_SLIDE_TEXT_HOME = { x: 50, y: 22 };
+    let overlayImage = null;
+    function loadOverlay(src) {
+        overlayImage ??= new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => { overlayImage = null; reject(new Error('The app slide phone image did not load.')); };
+            img.src = src;
+        });
+        return overlayImage;
+    }
 
     async function api(route, options = {}) {
         const response = await fetch(`${API_BASE}${route}`, { ...options, headers: { ...(options.headers || {}), ...getApiAuthHeaders() } });
@@ -168,6 +190,7 @@
                 theme: '', language: endo ? 'de' : language, format: formatDef.format, model,
                 previousTexts: [...loadSsSimpleHistory(profile), ...batchTexts],
                 ...(endo ? { gynTips: ssGynTips() } : {}),
+                ...(formatDef.cta ? { cta: p.cta || 'native' } : {}),
             }),
         });
         const slides = Array.isArray(data.slides) ? data.slides : [];
@@ -198,6 +221,11 @@
                     : { set: stepSet, name: steps[i % steps.length] },
             })),
         });
+        // "App slide at the end": the last slide is the "Bonus" app slide with the phone over its photo.
+        if (formatDef.cta && p.cta === 'slide') {
+            const last = p.slides[p.slides.length - 1];
+            if (last?.ss.role === 'cta') Object.assign(last, { overlay: ENDO_SS_APP_OVERLAY, position: { ...APP_SLIDE_TEXT_HOME } });
+        }
     }
 
     async function generateMeme(p, language, batchTopics) {
@@ -242,8 +270,8 @@
         const ctas = ctaModes(count);
         const fresh = Array.from({ length: count }, (_, i) => ({
             id: crypto.randomUUID(), kind: formatDef.kind, formatId: formatDef.id,
-            ...(formatDef.kind === 'meme' ? { cta: ctas[i] } : {}),
-            formatLabel: formatDef.kind === 'meme' ? `${formatDef.label} · ${CTA_LABEL[ctas[i]]}` : formatDef.label,
+            ...(hasCtaChoice(formatDef) ? { cta: ctas[i] } : {}),
+            formatLabel: hasCtaChoice(formatDef) ? `${formatDef.label} · ${CTA_LABEL[ctas[i]]}` : formatDef.label,
             channelId, language, status: 'queued', createdAt: Date.now(), slides: [],
         }));
         posts = [...posts, ...fresh]; save(); renderAll();
@@ -303,6 +331,7 @@
         try {
             const canvas = document.createElement('canvas');
             await withTextStyle(styleOf(p), () => renderSsSlideToCanvas(slide, canvas));
+            if (slide.overlay) canvas.getContext('2d').drawImage(await loadOverlay(slide.overlay), 0, 0, canvas.width, canvas.height);
             return type === 'image/png'
                 ? await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png'))
                 : canvas.toDataURL('image/jpeg', 0.82);
@@ -352,7 +381,8 @@
     }
     function decide(status) {
         const p = post(currentId);
-        if (!p || !['ready', 'approved', 'rejected'].includes(p.status)) return;
+        // A downloaded post can be approved again to download it once more.
+        if (!p || !['ready', 'approved', 'rejected', 'downloaded'].includes(p.status)) return;
         p.status = p.status === status ? 'ready' : status;
         save();
         // Move on to the next post still waiting for a decision.
@@ -576,7 +606,7 @@
         if (sendRun) return;
         // Posts for a paused account are not held back any more: they are scheduled from the end
         // of the pause, so nothing reaches TikTok while the restriction may still be on.
-        const queue = posts.filter((p) => p.status === 'approved');
+        const queue = posts.filter((p) => p.status === 'approved' && !isDownloadOnly(p));
         if (!queue.length) return notify('Approve at least one post first.', 'error');
         sendRun = { done: 0, total: queue.length };
         syncControls();
@@ -616,15 +646,13 @@
                 const later = time - Date.now() > 2 * 60 * 1000;
                 const urls = [];
                 for (let i = 0; i < p.slides.length; i++) {
-                    const blob = p.kind === 'ss'
-                        ? await renderSsSlide(p, p.slides[i], 'image/png')
-                        : await withEditor(async (editor) => { loadIntoEditor(editor, p); return editor.png(i); });
+                    const blob = await slidePng(p, i);
                     const { url } = await api(`/publish/upload?path=${encodeURIComponent(`${folder}/slide-${i + 1}.png`)}`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: blob });
                     urls.push(url);
                 }
                 // The title travels in its own TikTok field, so the caption is description + tags,
                 // plus the chosen sound as a last line to add by hand and delete before posting.
-                const text = [p.description, (p.hashtags || []).join(' '), soundLine(p.sound)].filter(Boolean).join('\n\n');
+                const text = captionText(p, true);
                 const { post: draft } = await api('/publish/draft', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     // With a sound chosen, TikTok must not add its own; without one it may.
@@ -639,6 +667,48 @@
             return false;
         }
     }
+    const slidePng = (p, i) => (p.kind === 'ss'
+        ? renderSsSlide(p, p.slides[i], 'image/png')
+        : withEditor(async (editor) => { loadIntoEditor(editor, p); return editor.png(i); }));
+    const captionText = (p, withSound) => [p.description, (p.hashtags || []).join(' '), withSound ? soundLine(p.sound) : ''].filter(Boolean).join('\n\n');
+
+    // TokPortal posts: one .zip with a folder per approved post (slide PNGs, title, caption,
+    // sound). The posts are marked downloaded; approving one again downloads it again.
+    let downloadRun = null;
+    async function downloadApproved() {
+        if (downloadRun) return;
+        const queue = posts.filter((p) => p.status === 'approved' && isDownloadOnly(p));
+        if (!queue.length) return notify('Approve at least one TokPortal post first.', 'error');
+        if (typeof JSZip !== 'function') return notify('The zip library did not load. Reload the page.', 'error');
+        downloadRun = { done: 0, total: queue.length };
+        syncControls();
+        try {
+            const zip = new JSZip();
+            const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+            const done = [];
+            for (const [n, p] of queue.entries()) {
+                try {
+                    const first = p.kind === 'ss' ? p.slides[0]?.text.split('\n')[0] : p.slides[0]?.headline;
+                    const slug = String(first || p.title || 'post').toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+                    const folder = zip.folder(`${String(n + 1).padStart(2, '0')}-${slug || 'post'}`);
+                    for (let i = 0; i < p.slides.length; i++) folder.file(`slide-${i + 1}.png`, await slidePng(p, i));
+                    folder.file('title.txt', p.title || '');
+                    folder.file('caption.txt', captionText(p, false));
+                    if (p.sound) folder.file('sound.txt', soundLine(p.sound).replace(/^🎵 Sound: /, ''));
+                    done.push(p);
+                } catch (error) { p.error = `Not downloaded: ${error.message}`; }
+                downloadRun.done = n + 1; syncControls();
+            }
+            if (!done.length) return notify('No post could be rendered for download.', 'error');
+            const link = el('a', { href: URL.createObjectURL(await zip.generateAsync({ type: 'blob' })), download: `tokportal-${stamp}.zip` });
+            document.body.append(link); link.click(); link.remove();
+            setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+            for (const p of done) { p.status = 'downloaded'; p.downloadedAt = Date.now(); delete p.error; }
+            notify(`${done.length} of ${queue.length} posts downloaded for TokPortal.`, done.length === queue.length ? 'success' : 'error');
+        } catch (error) { notify(`Download failed: ${error.message}`, 'error'); }
+        finally { downloadRun = null; save(); renderAll(); }
+    }
+
     // post-bridge hands the draft to TikTok in the background (about 40 s). A post TikTok refuses
     // goes back to "approved" with the reason, so it can simply be sent again.
     async function verifyDelivery(list) {
@@ -673,7 +743,7 @@
 
     function clearFinished() {
         const before = posts.length;
-        posts = posts.filter((p) => !['sent', 'rejected', 'failed'].includes(p.status));
+        posts = posts.filter((p) => !['sent', 'downloaded', 'rejected', 'failed'].includes(p.status));
         for (const id of [...previews.keys()]) if (!post(id)) previews.delete(id);
         if (!post(currentId)) currentId = null;
         save(); renderAll();
@@ -687,18 +757,25 @@
         return node;
     }
     function syncControls() {
-        $('generate').disabled = running || !channels.length;
+        // TokPortal needs no post-bridge account, so generating always works.
+        $('generate').disabled = running;
         $('generate').textContent = running ? 'Generating…' : 'Generate batch';
-        const approved = posts.filter((p) => p.status === 'approved').length;
+        const approved = posts.filter((p) => p.status === 'approved' && !isDownloadOnly(p)).length;
         $('send').disabled = Boolean(sendRun) || !approved || running;
         $('send').textContent = sendRun
             ? `Sending ${Math.min(sendRun.done + 1, sendRun.total)} of ${sendRun.total}…`
             : approved ? `Send ${approved} as drafts` : 'Send as drafts';
+        const toDownload = posts.filter((p) => p.status === 'approved' && isDownloadOnly(p)).length;
+        $('download').hidden = !posts.some(isDownloadOnly) && $('account').value !== TOKPORTAL;
+        $('download').disabled = Boolean(downloadRun) || !toDownload || running;
+        $('download').textContent = downloadRun
+            ? `Rendering ${Math.min(downloadRun.done + 1, downloadRun.total)} of ${downloadRun.total}…`
+            : toDownload ? `Download ${toDownload} for TokPortal (.zip)` : 'Download for TokPortal (.zip)';
     }
     function renderQueue() {
         const counts = posts.reduce((acc, p) => ({ ...acc, [p.status]: (acc[p.status] || 0) + 1 }), {});
         $('summary').textContent = posts.length
-            ? [['ready', 'to review'], ['approved', 'approved'], ['sent', 'sent'], ['rejected', 'rejected'], ['failed', 'failed'], ['generating', 'writing'], ['queued', 'queued']]
+            ? [['ready', 'to review'], ['approved', 'approved'], ['sent', 'sent'], ['downloaded', 'downloaded'], ['rejected', 'rejected'], ['failed', 'failed'], ['generating', 'writing'], ['queued', 'queued']]
                 .filter(([k]) => counts[k]).map(([k, label]) => `${counts[k]} ${label}`).join(' / ')
             : '';
         const list = $('queue'); list.replaceChildren();
@@ -753,6 +830,8 @@
         const overlay = el('div', { className: 'ss-overlay-text selected', title: 'Drag to move. Double-click to reset.' });
         overlay.innerHTML = ssOverlayParasHtml(slide.text);
         placeOverlay(overlay, slide);
+        // The phone layer sits between the photo and the draggable text.
+        if (slide.overlay) frame.append(el('img', { src: slide.overlay, alt: 'Endumi on a phone', className: 'batch-ss-app-overlay' }));
         frame.append(overlay);
         stage.replaceChildren(frame);
         styleOverlay(frame, overlay, styleOf(p));
@@ -1059,10 +1138,10 @@
         const select = $('account');
         const previous = select.value || localStorage.getItem('batch_channel') || '';
         const tiktok = channels.filter((c) => c.service === 'tiktok').sort((a, b) => a.name.localeCompare(b.name));
-        select.replaceChildren(...(tiktok.length
-            ? tiktok.map((c) => new Option(`${c.name}${c.needsReconnect ? ' (reconnect in post-bridge)' : ''}`, c.id))
-            : [new Option('No TikTok accounts found', '')]));
-        if (tiktok.some((c) => c.id === previous)) select.value = previous;
+        select.replaceChildren(
+            ...tiktok.map((c) => new Option(`${c.name}${c.needsReconnect ? ' (reconnect in post-bridge)' : ''}`, c.id)),
+            new Option('TokPortal (download only, no post-bridge)', TOKPORTAL));
+        if (previous === TOKPORTAL || tiktok.some((c) => c.id === previous)) select.value = previous;
     }
     function renderAll() { renderQueue(); renderReview(); syncControls(); }
 
@@ -1072,15 +1151,17 @@
         $('format').replaceChildren(...FORMATS.map((f) => new Option(f.label, f.id)));
         try { const savedFormat = localStorage.getItem('batch_format'); if (FORMATS.some((f) => f.id === savedFormat)) $('format').value = savedFormat; } catch { /* storage blocked */ }
         $('format').addEventListener('change', () => { try { localStorage.setItem('batch_format', $('format').value); } catch { /* storage blocked */ } });
-        // App CTA only matters for meme posts: slideshows mention the app in their own copy.
-        const syncCtaField = () => { $('cta-field').hidden = FORMATS.find((f) => f.id === $('format').value)?.kind !== 'meme'; };
+        // App CTA matters for meme posts and the Endo slideshow; the other slideshows mention the
+        // app in their own copy.
+        const syncCtaField = () => { $('cta-field').hidden = !hasCtaChoice(FORMATS.find((f) => f.id === $('format').value)); };
         try { const savedCta = localStorage.getItem('batch_cta'); if (['mixed', 'slide', 'native', 'none'].includes(savedCta)) $('cta').value = savedCta; } catch { /* storage blocked */ }
         $('cta').addEventListener('change', () => { try { localStorage.setItem('batch_cta', $('cta').value); } catch { /* storage blocked */ } });
         $('format').addEventListener('change', syncCtaField);
         syncCtaField();
-        $('account').addEventListener('change', () => { try { localStorage.setItem('batch_channel', $('account').value); } catch { /* storage blocked */ } });
+        $('account').addEventListener('change', () => { try { localStorage.setItem('batch_channel', $('account').value); } catch { /* storage blocked */ } syncControls(); });
         $('generate').addEventListener('click', startBatch);
         $('send').addEventListener('click', sendApproved);
+        $('download').addEventListener('click', downloadApproved);
         $('clear').addEventListener('click', clearFinished);
         $('prev').addEventListener('click', () => step(-1));
         $('next').addEventListener('click', () => step(1));
