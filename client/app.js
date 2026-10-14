@@ -4132,7 +4132,7 @@ function renderSlidesPreview() {
                 <div class="slide-number">${index + 1}</div>
                 <div class="slide-preview ss-slide-preview" style="position: relative; width: 100%; height: 100%;">
                     ${ssImage}
-                    <div class="ss-overlay-text ${isSelected ? 'selected' : ''}" data-ss-overlay="${index}"
+                    <div class="ss-overlay-text ${isSelected ? 'selected' : ''}${slide.ss.role === 'hook' ? ' is-hook' : ''}" data-ss-overlay="${index}"
                          style="left: ${ssPos.x}%; top: ${ssPos.y}%; transform: translate(-50%, -50%) scale(${ssScale});">
                         ${ssOverlayParasHtml(slide.text)}
                         ${isSelected ? `
@@ -4830,6 +4830,27 @@ function ssOverlayParasHtml(text) {
 // The slideshow uses a 1080px logical design grid, then exports at 2x. Keep the
 // editable DOM preview on that same logical scale by deriving its metrics from the
 // actual preview card width instead of from the browser viewport.
+// The editable DOM overlay in the native look: same sizes and column as drawSsNativeText.
+// Returns false (and clears the look) for every other font, so the caller styles it as before.
+function applySsNativeOverlay(overlay, textStyle, ratio) {
+    const native = textStyle.fontFamily === SS_NATIVE_FONT;
+    overlay.classList.toggle('is-native', native);
+    if (!native) { overlay.style.width = ''; return false; }
+    const isHook = overlay.classList.contains('is-hook');
+    // Container units follow the preview frame's width even when it resizes after this ran;
+    // a pixel size taken from the width at render time came out a third too small.
+    overlay.style.fontSize = overlay.parentElement && getComputedStyle(overlay.parentElement).containerType === 'inline-size'
+        ? `${(SS_NATIVE.tip.size / 1080) * 100}cqw` : `${SS_NATIVE.tip.size * ratio}px`;
+    overlay.style.width = `${(isHook ? SS_NATIVE.hook.width : SS_NATIVE.tip.width) * 100}%`;
+    overlay.style.setProperty('--ss-text-color', textStyle.textColor);
+    overlay.style.setProperty('--ss-font-family', `"${SS_NATIVE_FONT}", "TikTok Sans", Arial, sans-serif`);
+    overlay.style.setProperty('--ss-outline-width', '0px');
+    overlay.style.setProperty('--ss-outline-color', 'transparent');
+    overlay.style.setProperty('--ss-shadow-blur', '0px');
+    overlay.style.setProperty('--ss-shadow-offset', '0px');
+    return true;
+}
+
 function syncSsPreviewMetrics() {
     // The SS slideshow shares the Selected Slide text controls (color, outline, font).
     // Default is white text with the hard black TikTok outline; turning the outline off
@@ -4843,6 +4864,7 @@ function syncSsPreviewMetrics() {
         if (!width) return;
 
         const ratio = width / 1080;
+        if (applySsNativeOverlay(overlay, textStyle, ratio)) return;
         overlay.style.fontSize = `${49 * ratio}px`;
         overlay.style.setProperty('--ss-text-color', textStyle.textColor);
         overlay.style.setProperty('--ss-font-family', textStyle.fontStack);
@@ -4850,6 +4872,61 @@ function syncSsPreviewMetrics() {
         overlay.style.setProperty('--ss-outline-color', textStyle.outlineEnabled ? 'rgba(0, 0, 0, 0.96)' : 'transparent');
         overlay.style.setProperty('--ss-shadow-blur', textStyle.outlineEnabled ? `${49 * 0.08 * ratio}px` : '0px');
         overlay.style.setProperty('--ss-shadow-offset', textStyle.outlineEnabled ? `${49 * 0.05 * ratio}px` : '0px');
+    });
+}
+
+// The "TikTok Native" look copies text typed in TikTok's own editor, as on the Vent Now
+// network's slides (measured on @healinghereera at 1080x1920): TikTok Sans 28pt SemiBold, no
+// outline or shadow, tips at 47px in a narrow column (about half the width), one empty line
+// between paragraphs; the hook headline at 65px (57% wide) with its bracket small and narrow
+// underneath.
+const SS_NATIVE_FONT = 'TikTok Native';
+// Hook photos for the Proven-topics format, picked by topic like the Vent Now originals: a
+// couple for love and dating topics, a woman on her own for the self topics (the server sends
+// photo: 'couple' | 'solo'). Both folders are filled by hand from Pinterest.
+const SS_HOOK_FOLDERS = {
+    couple: 'New Slideshow Format/Assets/Couple images',
+    solo: 'New Slideshow Format/Assets/Hook images',
+};
+const SS_NATIVE = {
+    tip: { size: 47, width: 0.51 },
+    hook: { size: 65, width: 0.57 },
+    bracket: { size: 30, width: 0.32 },
+    lineHeight: 1.21,
+};
+function drawSsNativeText(ctx, slide, textStyle, width, height, exportScale) {
+    const isHook = slide.ss?.role === 'hook';
+    const scale = (slide.ssTextScale || 1) * exportScale;
+    const blocks = ssTextParas(slide.text).map((para, index) => {
+        const spec = !isHook ? SS_NATIVE.tip : index === 0 ? SS_NATIVE.hook : SS_NATIVE.bracket;
+        const size = spec.size * scale;
+        const font = `600 ${size}px "${SS_NATIVE_FONT}", "TikTok Sans", Arial, sans-serif`;
+        ctx.font = font;
+        const lines = [];
+        para.split('\n').forEach((rawLine) => {
+            let current = '';
+            rawLine.split(/\s+/).filter(Boolean).forEach((word) => {
+                const test = current ? `${current} ${word}` : word;
+                if (ctx.measureText(test).width > width * spec.width && current) { lines.push(current); current = word; }
+                else current = test;
+            });
+            if (current) lines.push(current);
+        });
+        return { lines, font, lineHeight: size * SS_NATIVE.lineHeight };
+    });
+    // One empty line between paragraphs, the way the TikTok editor spaces a blank line.
+    const gaps = blocks.slice(1).map((block) => block.lineHeight);
+    const total = blocks.reduce((sum, block) => sum + block.lines.length * block.lineHeight, 0) + gaps.reduce((a, b) => a + b, 0);
+    const centerX = ((slide.position?.x ?? 50) / 100) * width;
+    let y = ((slide.position?.y ?? 50) / 100) * height - total / 2;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // A slide may carry its own colour (black on a light sky, white on a dark one).
+    ctx.fillStyle = slide.textColor || textStyle.textColor;
+    blocks.forEach((block, index) => {
+        if (index > 0) y += gaps[index - 1];
+        ctx.font = block.font;
+        block.lines.forEach((line) => { ctx.fillText(line, centerX, y + block.lineHeight / 2); y += block.lineHeight; });
     });
 }
 
@@ -4885,6 +4962,11 @@ async function renderSsSlideToCanvas(slide, canvas) {
     // Native-text mode: the text gets typed in TikTok's own editor, so the export is the
     // bare photo. The on-screen preview keeps its text as the layout reference.
     if (elements.ssNativeTextToggle?.checked) return;
+
+    if (textStyle.fontFamily === SS_NATIVE_FONT) {
+        drawSsNativeText(ctx, slide, textStyle, width, height, exportScale);
+        return;
+    }
 
     const scale = slide.ssTextScale || 1;
     // Base size matches the Storytelling GF v2 default (26px input x 1.26 x 1.5 scale = ~49px).
@@ -4995,7 +5077,7 @@ async function loadSsLibrarySets() {
         // Slide 1 only ever uses a hook folder ("Hook images" and its subfolders such as
         // "crying"), so the picker lists those by their own folder name instead of every
         // folder in the library. Falls back to everything if no hook folder exists.
-        const hookSets = sets.filter(s => /hook/i.test(s.id));
+        const hookSets = sets.filter(s => /hook|couple/i.test(s.id));
         const hookChoices = hookSets.length ? hookSets : sets;
         if (elements.ssHookLibrarySelect) {
             const folderName = (id) => {
@@ -5264,6 +5346,23 @@ async function generateSsSlideshow(format = 'current') {
         if (remembersHistory) saveSsSimpleHistory(slides);
         saveSsGeneration(data);
         renderSsSlides(slides);
+        // A topic may say which hook photo fits (Proven: couple or solo, Endo: couple for
+        // relationship topics). The folder switches for this post only; a post without that hint
+        // goes back to the folder saved as this tab's default.
+        let savedHookSet = '';
+        try { savedHookSet = localStorage.getItem(ssProfileKey('ss_hook_set')) || ''; } catch { /* storage blocked */ }
+        const topicHookSet = SS_HOOK_FOLDERS[data.photo] || savedHookSet;
+        if (topicHookSet && elements.ssHookLibrarySelect && elements.ssHookLibrarySelect.value !== topicHookSet
+            && [...elements.ssHookLibrarySelect.options].some((o) => o.value === topicHookSet)) {
+            elements.ssHookLibrarySelect.value = topicHookSet;
+            await loadSsHookImages();
+        }
+        // Endo slideshows use the TikTok Native look (no outline), like @isabelle_endo's posts.
+        if (endoHacks && elements.previewTextFontFamilySelect) {
+            elements.previewTextFontFamilySelect.value = SS_NATIVE_FONT;
+            if (elements.previewTextOutlineToggle) elements.previewTextOutlineToggle.checked = false;
+            syncSsPreviewMetrics();
+        }
         // Jump straight to the rendered preview so the result is visible without scrolling.
         elements.slidesContainer?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         if (legacy && elements.ssTopicSeedStatus && data.topic_seed) {

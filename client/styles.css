@@ -216,6 +216,15 @@ body[data-service="meme"] #floating-download-btn { display: none !important; }
 #meme-status { min-height: 24px; margin: 16px 0; color: var(--text-secondary); }
 .meme-card { padding: 24px; margin-bottom: 20px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card); }
 .meme-card h3 { margin-bottom: 18px; }
+/* The slideshow "TikTok Native" look: the weight and optical size of text typed in TikTok's
+   own editor, measured on the Vent Now network's slides. */
+@font-face {
+    font-family: 'TikTok Native';
+    src: url('./assets/font/TikTok_Sans/static/TikTokSans_28pt-SemiBold.ttf') format('truetype');
+    font-weight: 600;
+    font-display: block;
+}
+
 @font-face {
     font-family: 'Meme TikTok';
     src: url('./assets/font/TikTok_Sans/static/TikTokSans-SemiBold.ttf') format('truetype');
@@ -2213,6 +2222,11 @@ input[type="color"]::-webkit-color-swatch {
 .ss-photo-icon { font-size: 2rem; opacity: .55; }
 .ss-photo-query { max-width: 76%; text-align: center; font-size: .7rem; }
 .ss-overlay-text { position: absolute; z-index: 2; width: 84%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9em; color: var(--ss-text-color, #fff); text-align: center; font-family: var(--ss-font-family, 'TikTok Sans', sans-serif); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.08; text-shadow: 0 var(--ss-shadow-offset, 1px) var(--ss-shadow-blur, 2px) rgba(0,0,0,.3); cursor: move; user-select: none; transform-origin: center center; }
+.batch-ss-stage, .ss-slide-preview { container-type: inline-size; }
+.ss-overlay-text.is-native { font-weight: 600; letter-spacing: 0; line-height: 1.21; gap: 1.21em; text-shadow: none; }
+.ss-overlay-text.is-native.is-hook { gap: 0.77em; }
+.ss-overlay-text.is-native.is-hook .ss-overlay-para:first-child { font-size: 1.383em; }
+.ss-overlay-text.is-native.is-hook .ss-overlay-para:not(:first-child) { font-size: 0.638em; max-width: 56%; }
 .ss-overlay-text.selected { outline: 2px solid var(--accent-cyan); outline-offset: 4px; border-radius: 6px; }
 .ss-overlay-para { position: relative; max-width: 100%; white-space: pre-wrap; -webkit-text-stroke: var(--ss-outline-width, 2px) var(--ss-outline-color, rgba(0, 0, 0, 0.96)); paint-order: stroke fill; cursor: grab; }
 .ss-role-badge { position: absolute; z-index: 3; top: 8px; left: 8px; padding: 3px 6px; border-radius: 4px; background: rgba(0,0,0,.55); color: rgba(255,255,255,.8); font-size: .55rem; font-weight: 800; letter-spacing: .04em; }

@@ -14,14 +14,15 @@
     // use for single posts. Sonnet 5.5 costs about 40% of Opus 5 per post.
     const BATCH_MODEL = 'claude-sonnet-5-5';
     const FORMATS = [
-        { id: 'ss:proven', label: 'Slideshow · Proven topics', kind: 'ss', format: 'proven' },
+        { id: 'ss:proven', label: 'Slideshow · Proven topics (Vent Now look)', kind: 'ss', format: 'proven', vent: true },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
         { id: 'ss:simple', label: 'Slideshow · Simple listicle', kind: 'ss', format: 'simple' },
         { id: 'ss:dbt', label: 'Slideshow · DBT listicle', kind: 'ss', format: 'dbt' },
         { id: 'ss:meme', label: 'Slideshow · Everyday', kind: 'ss', format: 'meme' },
         { id: 'ss:endo_hacks', label: 'Endo Slideshow · Endo-Hacks (DE)', kind: 'ss', format: 'endo_hacks', profile: 'endo', cta: true },
-        { id: 'meme', label: 'Meme Slides · bpd cat', kind: 'meme' },
+        { id: 'meme', label: 'Meme Slides · bpd cat', kind: 'meme', tab: 'dbtMemeSlides' },
+        { id: 'meme:bfrb', label: 'Meme Slides · BFRB Ally', kind: 'meme', tab: 'bfrbMemeSlides' },
     ];
     const STATUS_LABEL = { queued: 'Queued', generating: 'Writing', ready: 'To review', failed: 'Failed', approved: 'Approved', rejected: 'Rejected', sending: 'Sending', sent: 'Sent as draft', downloaded: 'Downloaded' };
     // A pseudo account: its posts never go to post-bridge. Approved ones download as a .zip
@@ -38,7 +39,6 @@
     const previews = new Map();      // post id -> array of image URLs, rebuilt on demand
     const imageCache = new Map();    // "set|name" -> data URL
     const listCache = new Map();     // set -> filenames
-    let memeEditor = null;
     let editorLock = Promise.resolve();
 
     function load() {
@@ -93,11 +93,21 @@
         return listCache.get(set);
     }
 
-    // The headless editor is shared, so every load/arrange/render on it runs one at a time.
-    function withEditor(task) {
+    // Meme posts belong to one meme tab (DBT-Mind or BFRB Ally): it supplies the generator,
+    // the settings and the canvas look (gauges and closing app slide). Older posts have none and
+    // are DBT-Mind's.
+    const memeTabKey = (p) => p?.memeTab || 'dbtMemeSlides';
+    function memeCanvasCfg(key) {
+        const canvas = window[key]?.canvas || {};
+        return Object.fromEntries(['low', 'high', 'gaugeLabel', 'cta'].filter((k) => canvas[k]).map((k) => [k, canvas[k]]));
+    }
+    // One headless editor per meme tab, and every load/arrange/render on them runs one at a time.
+    const memeEditors = new Map();
+    function withEditor(p, task) {
         const run = editorLock.then(async () => {
-            memeEditor ??= new MemeCanvasEditor(() => {}, { prefix: 'batch-meme-art', artwork: 'batch-meme-artwork', panel: '#batch-no-panel', headless: true });
-            return task(memeEditor);
+            const key = memeTabKey(p);
+            if (!memeEditors.has(key)) memeEditors.set(key, new MemeCanvasEditor(() => {}, { ...memeCanvasCfg(key), prefix: `batch-meme-art-${key}`, artwork: `batch-meme-artwork-${key}`, panel: '#batch-no-panel', headless: true }));
+            return task(memeEditors.get(key));
         });
         editorLock = run.catch(() => {});
         return run;
@@ -113,9 +123,14 @@
     // The live canvas: the same MemeCanvasEditor as the Meme Slides tab, on a real canvas, so
     // images and text drag, rotate and resize the same way. Its other controls are detached
     // stand-ins (headless), and the toolbar below the canvas clicks those.
-    let liveEditor = null, liveCanvas = null, liveKey = '', livePost = null, liveTimer = null;
-    function ensureLiveEditor() {
-        if (liveEditor) return liveEditor;
+    let liveEditor = null, liveCanvas = null, liveKey = '', livePost = null, liveTimer = null, liveTab = '';
+    // A post from the other meme tab needs that tab's gauges and app slide, so the live editor is
+    // rebuilt when the tab changes.
+    function ensureLiveEditor(p) {
+        const tab = memeTabKey(p);
+        if (liveEditor && liveTab === tab) return liveEditor;
+        if (liveCanvas) liveCanvas.remove();
+        liveEditor = null; liveKey = ''; liveTab = tab;
         liveCanvas = el('canvas', { id: 'batch-meme-live-canvas', className: 'batch-meme-canvas', width: 1080, height: 1350, tabIndex: 0 });
         liveCanvas.setAttribute('aria-label', 'Meme slide. Drag images or text to move them, the dot rotates, the square resizes, arrow keys nudge, Delete removes an image.');
         // Construction looks the canvas up by id, so it has to be in the document for that moment.
@@ -128,12 +143,12 @@
             const p = livePost, index = liveEditor.index;
             liveTimer = setTimeout(() => ensurePreviews(p, index), 300);
             if (p.id === currentId) renderLivePlaced();
-        }, { prefix: 'batch-meme-live', artwork: 'batch-meme-live-artwork', panel: '#batch-no-panel', headless: true });
+        }, { ...memeCanvasCfg(tab), prefix: 'batch-meme-live', artwork: 'batch-meme-live-artwork', panel: '#batch-no-panel', headless: true });
         liveCanvas.hidden = false;
         return liveEditor;
     }
     function showLiveStage(p, stage) {
-        const editor = ensureLiveEditor();
+        const editor = ensureLiveEditor(p);
         const key = `${p.id}|${currentSlide}|${p.scenesRev || 0}`;
         if (key !== liveKey || livePost !== p) {
             liveKey = key; livePost = p;
@@ -177,7 +192,108 @@
         return ssLibraryLoad;
     }
 
+    // ---- Vent Now photos ------------------------------------------------------------------------
+    // Proven-topic posts look like the Vent Now originals: a couple under the hook for love and
+    // dating topics, a woman on her own for the self topics (SS_HOOK_FOLDERS, filled by hand from
+    // Pinterest), then the same background photo on two or three slides in a row, text in the
+    // TikTok Native look. Backgrounds come from the post's pink or green theme like the other
+    // formats.
+    const VENT = { couples: SS_HOOK_FOLDERS.couple, solo: SS_HOOK_FOLDERS.solo };
+    const VENT_LOW = 20;
+    // Per account: when each photo was last used, so an account sees every photo once before
+    // any comes back. Another account may use the same photo.
+    const USE_KEY = 'batch_image_use';
+    function useLog() { try { return JSON.parse(localStorage.getItem(USE_KEY) || '{}'); } catch { return {}; } }
+    function pickFresh(channelId, set, names, count) {
+        const used = useLog()[channelId] || {};
+        const picked = shuffle(names).sort((a, b) => (used[`${set}|${a}`] || 0) - (used[`${set}|${b}`] || 0)).slice(0, count);
+        const log = useLog();
+        log[channelId] = { ...(log[channelId] || {}), ...Object.fromEntries(picked.map((n) => [`${set}|${n}`, Date.now()])) };
+        try { localStorage.setItem(USE_KEY, JSON.stringify(log)); } catch { /* storage blocked */ }
+        return picked;
+    }
+    const unusedCount = (channelId, set, names) => { const used = useLog()[channelId] || {}; return names.filter((n) => !used[`${set}|${n}`]).length; };
+    // Black on a light sky, white on a dark one, measured where the text sits: what the Vent Now
+    // creators pick by hand for every slide.
+    async function autoTextColor(set, name, top, bottom) {
+        const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; imageData(set, name).then((src) => { i.src = src; }, reject); });
+        const canvas = document.createElement('canvas'); canvas.width = 54; canvas.height = 96;
+        const ctx = canvas.getContext('2d');
+        const scale = Math.max(54 / img.width, 96 / img.height);
+        ctx.drawImage(img, (54 - img.width * scale) / 2, (96 - img.height * scale) / 2, img.width * scale, img.height * scale);
+        const px = ctx.getImageData(11, Math.round(top * 96), 32, Math.max(1, Math.round((bottom - top) * 96))).data;
+        let sum = 0;
+        for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+        return sum / (px.length / 4) > 145 ? '#141414' : '#ffffff';
+    }
+    // Where the text sits, top and bottom as fractions of the height (the same bands the
+    // library script checks for calm sky).
+    const textBand = (role, set) => (role !== 'hook' ? [0.18, 0.64] : set === VENT.solo ? [0.1, 0.36] : [0.15, 0.45]);
+    const ventFolderName = (set) => set.split('/').pop();
+    // A new photo on a slide that picks its own colour gets that colour measured again.
+    async function refreshSlideColor(slide) {
+        if (!slide.textColor || !slide.imageRef) return;
+        slide.textColor = await autoTextColor(slide.imageRef.set, slide.imageRef.name, ...textBand(slide.ss?.role, slide.imageRef.set)).catch(() => slide.textColor);
+    }
+    async function generateVent(p, formatDef, batchTexts) {
+        const data = await api('/generate-ss-slideshow', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ theme: '', language: 'en', format: formatDef.format, model: BATCH_MODEL, topic: 'random', previousTexts: [...loadSsSimpleHistory('dbt'), ...batchTexts] }),
+        });
+        const slides = Array.isArray(data.slides) ? data.slides : [];
+        if (!slides.length) throw new Error('The generator returned no slides.');
+        saveSsSimpleHistory(slides, 'dbt');
+        batchTexts.push(...slides.map((s) => String(s.text || '')));
+        const hookSet = data.photo === 'solo' ? VENT.solo : VENT.couples;
+        const hooks = await folderImages(hookSet).catch(() => []);
+        if (!hooks.length) throw new Error(`The folder "${hookSet}" is empty. Add photos from Pinterest.`);
+        await ensureSsLibrary();
+        const skySet = state.ssStepPhotoSets[Math.floor(Math.random() * state.ssStepPhotoSets.length)].id;
+        const horizons = await folderImages(skySet);
+        if (!horizons.length) throw new Error('No background photos found for the tip slides.');
+        const [hook] = pickFresh(p.channelId, hookSet, hooks, 1);
+        // The tips share photos in runs of two or three, as the originals do.
+        const tips = slides.length - 1, runs = [];
+        while (runs.reduce((a, b) => a + b, 0) < tips) runs.push(Math.random() < 0.5 ? 2 : 3);
+        const skies = pickFresh(p.channelId, skySet, horizons, runs.length);
+        const tipPhotos = runs.flatMap((run, i) => Array(run).fill(skies[i % skies.length])).slice(0, tips);
+        const built = await Promise.all(slides.map(async (s, i) => {
+            const hookSlide = s.role === 'hook';
+            const imageRef = hookSlide ? { set: hookSet, name: hook } : { set: skySet, name: tipPhotos[i - 1] };
+            // A girl on her own fills more of the frame, so her hook sits higher than a couple's.
+            const solo = hookSlide && hookSet === VENT.solo;
+            const position = hookSlide ? { x: 50, y: solo ? 23 : 30 } : { x: 50, y: 36 };
+            const textColor = await autoTextColor(imageRef.set, imageRef.name, ...textBand(s.role, imageRef.set)).catch(() => '#141414');
+            return { text: String(s.text || ''), position, ssTextScale: 1, textColor, ss: { n: s.n || i + 1, role: s.role, skill: s.skill || '' }, imageRef };
+        }));
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            caption: data.caption || '', pinned: data.pinned_comment || '', stepSet: skySet, hookSet,
+            textStyle: { fontFamily: 'TikTok Native', textColor: '#141414', outlineEnabled: false },
+            slides: built,
+        });
+    }
+    // Shown under the setup row while a Vent Now format is picked: how many photos this account
+    // has not used yet, and a nudge to refill a folder that is running out.
+    async function renderVentStock() {
+        const line = $('stock');
+        const formatDef = FORMATS.find((f) => f.id === $('format').value);
+        if (!line || !formatDef?.vent) { if (line) line.hidden = true; return; }
+        const channelId = $('account').value;
+        const counts = await Promise.all([VENT.couples, VENT.solo].map(async (set) => {
+            listCache.delete(set);
+            const names = await folderImages(set).catch(() => []);
+            return { set, total: names.length, fresh: unusedCount(channelId, set, names) };
+        }));
+        const low = counts.filter((c) => c.fresh < VENT_LOW);
+        line.hidden = false;
+        line.textContent = `Hook photos unused on this account: ${counts.map((c) => `${ventFolderName(c.set)} ${c.fresh}/${c.total}`).join(' · ')}`
+            + (low.length ? `. Running low: add photos to ${low.map((c) => `"${ventFolderName(c.set)}"`).join(', ')}.` : '');
+        line.classList.toggle('batch-warning', low.length > 0);
+    }
+
     async function generateSs(p, formatDef, language, batchTexts) {
+        if (formatDef.vent) return generateVent(p, formatDef, batchTexts);
         await ensureSsLibrary();
         const model = BATCH_MODEL;
         // Endo posts belong to the Endo Slideshows tab: German, its own slide history, its own
@@ -201,23 +317,34 @@
         const stepSet = state.ssStepPhotoSets[Math.floor(Math.random() * state.ssStepPhotoSets.length)].id;
         const steps = shuffle(await folderImages(stepSet));
         if (!steps.length) throw new Error('The step photo folder is empty.');
+        // The hook folder saved for this profile, not whatever the Slideshows tab shows right now:
+        // that one may be switched to Couple images for a single post.
         let hookSet = state.ssHookSet, hooks = state.ssHookImages;
-        if (profile !== (state.ssProfile || 'dbt')) {
-            let saved = '';
-            try { saved = localStorage.getItem(ssProfileKey('ss_hook_set', profile)) || ''; } catch { /* storage blocked */ }
-            if (saved && saved !== hookSet) { hookSet = saved; hooks = await folderImages(saved); }
+        let saved = '';
+        try { saved = localStorage.getItem(ssProfileKey('ss_hook_set', profile)) || ''; } catch { /* storage blocked */ }
+        if (saved && saved !== hookSet) { hookSet = saved; hooks = await folderImages(saved).catch(() => []); }
+        // A relationship or dating topic asks for a couple under the hook.
+        if (data.photo === 'couple') {
+            const couples = await folderImages(SS_HOOK_FOLDERS.couple).catch(() => []);
+            if (couples.length) { hookSet = SS_HOOK_FOLDERS.couple; hooks = couples; }
         }
         if (!hooks.length) throw new Error('The hook photo folder is empty. Pick one in the Slideshows tab.');
+        const [hookName] = pickFresh(p.channelId, hookSet, hooks, 1);
         Object.assign(p, {
             title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
             caption: data.caption || '', pinned: data.pinned_comment || '', stepSet, hookSet,
-            // Starts from the Slideshows tab's style, then lives with the post.
-            textStyle: currentTabStyle(),
+            // Starts from the Slideshows tab's style, then lives with the post. Endo posts use the
+            // TikTok Native look like @isabelle_endo's: no outline, the tab's colour or soft yellow.
+            textStyle: endo
+                ? { ...currentTabStyle(), fontFamily: SS_NATIVE_FONT, outlineEnabled: false, ...(state.textStyleCustomized ? {} : { textColor: '#fdfea9' }) }
+                : currentTabStyle(),
             slides: slides.map((s, i) => ({
                 text: String(s.text || ''), position: { ...SS_TEXT_HOME }, ssTextScale: 1,
                 ss: { n: s.n || i + 1, role: s.role, skill: s.skill || '' },
+                // The hook photo comes from the account's use log, so two posts of one batch do
+                // not open on the same photo (a random draw did, with the same couple twice).
                 imageRef: s.role === 'hook'
-                    ? { set: hookSet, name: hooks[Math.floor(Math.random() * hooks.length)] }
+                    ? { set: hookSet, name: hookName }
                     : { set: stepSet, name: steps[i % steps.length] },
             })),
         });
@@ -229,8 +356,8 @@
     }
 
     async function generateMeme(p, language, batchTopics) {
-        const tab = window.dbtMemeSlides;
-        if (!tab) throw new Error('The Meme Slides tab did not load.');
+        const tab = window[memeTabKey(p)];
+        if (!tab) throw new Error('The meme tab for this format did not load.');
         // Each post carries its own CTA mode (drawn when the batch started), never the Meme Slides tab's.
         const settings = { ...tab.settings(), language, model: BATCH_MODEL, cta: p.cta || 'slide' };
         const data = await api(tab.endpoint, {
@@ -242,7 +369,7 @@
         batchTopics.push(data.slides[0].headline);
         tab.rememberTopic(data.slides[0].headline);
         Object.assign(p, { title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [], slides: data.slides });
-        await withEditor(async (editor) => {
+        await withEditor(p, async (editor) => {
             editor.setSlides(p.slides, true);
             const ok = await editor.autoArrange();
             setScenes(p, editor.serialize().scenes);
@@ -271,6 +398,7 @@
         const fresh = Array.from({ length: count }, (_, i) => ({
             id: crypto.randomUUID(), kind: formatDef.kind, formatId: formatDef.id,
             ...(hasCtaChoice(formatDef) ? { cta: ctas[i] } : {}),
+            ...(formatDef.tab ? { memeTab: formatDef.tab } : {}),
             formatLabel: hasCtaChoice(formatDef) ? `${formatDef.label} · ${CTA_LABEL[ctas[i]]}` : formatDef.label,
             channelId, language, status: 'queued', createdAt: Date.now(), slides: [],
         }));
@@ -295,6 +423,7 @@
         running = false; syncControls();
         const done = fresh.filter((p) => p.status === 'ready').length;
         notify(`${done} of ${count} posts ready to review.`, done ? 'success' : 'error');
+        renderVentStock().catch(() => {});
         if (!currentId || !post(currentId)) openPost(fresh.find((p) => p.status === 'ready')?.id);
     }
 
@@ -309,6 +438,7 @@
         return { fontFamily: s.fontFamily, textColor: s.textColor, outlineEnabled: s.outlineEnabled };
     }
     const styleOf = (p) => ({ ...SS_DEFAULT_STYLE, ...(p.textStyle || {}) });
+    const slideStyle = (p, slide) => ({ ...styleOf(p), ...(slide?.textColor ? { textColor: slide.textColor } : {}) });
     async function withTextStyle(style, task) {
         const font = elements.previewTextFontFamilySelect, color = elements.previewTextColorInput, outline = elements.previewTextOutlineToggle;
         const saved = { font: font?.value, color: color?.value, outline: outline?.checked };
@@ -340,6 +470,7 @@
     // Same metrics as syncSsPreviewMetrics, but from the post's style instead of the tab's.
     function styleOverlay(frame, overlay, style) {
         const ratio = (frame.getBoundingClientRect().width || 380) / 1080;
+        if (applySsNativeOverlay(overlay, style, ratio)) return;
         const fontStack = `"${style.fontFamily}", ${style.fontFamily === 'TikTok Sans' ? 'Arial, sans-serif' : '"TikTok Sans", Arial, sans-serif'}`;
         overlay.style.fontSize = `${49 * ratio}px`;
         overlay.style.setProperty('--ss-text-color', style.textColor);
@@ -351,7 +482,7 @@
     }
     async function renderPreview(p, index) {
         if (p.kind === 'ss') return renderSsSlide(p, p.slides[index]);
-        const blob = await withEditor(async (editor) => { loadIntoEditor(editor, p); return editor.png(index); });
+        const blob = await withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(index); });
         return URL.createObjectURL(blob);
     }
     async function ensurePreviews(p, only = null) {
@@ -407,6 +538,7 @@
                 const options = (await folderImages(set)).filter((name) => name !== slide.imageRef?.name);
                 if (!options.length) throw new Error('No other photo in this folder.');
                 slide.imageRef = { set, name: options[Math.floor(Math.random() * options.length)] };
+                await refreshSlideColor(slide);
             }
             save(); await ensurePreviews(p, currentSlide);
         } catch (error) { notify(error.message, 'error'); }
@@ -425,7 +557,7 @@
     async function arrangeMeme(p, only, button) {
         if (button) { button.disabled = true; button.textContent = 'Choosing images…'; }
         try {
-            await withEditor(async (editor) => {
+            await withEditor(p, async (editor) => {
                 loadIntoEditor(editor, p);
                 const ok = await editor.autoArrange(only);
                 if (!ok) throw new Error(editor.$('status').textContent || 'Image selection failed.');
@@ -443,7 +575,7 @@
     }
     async function placeMemeImage(p, index, asset, slot) {
         try {
-            await withEditor(async (editor) => {
+            await withEditor(p, async (editor) => {
                 loadIntoEditor(editor, p);
                 await editor.loadImage(asset.src);
                 const object = { ...editor.placement(asset, slot, index), ai: false };
@@ -669,7 +801,7 @@
     }
     const slidePng = (p, i) => (p.kind === 'ss'
         ? renderSsSlide(p, p.slides[i], 'image/png')
-        : withEditor(async (editor) => { loadIntoEditor(editor, p); return editor.png(i); }));
+        : withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(i); }));
     const captionText = (p, withSound) => [p.description, (p.hashtags || []).join(' '), withSound ? soundLine(p.sound) : ''].filter(Boolean).join('\n\n');
 
     // TokPortal posts: one .zip with a folder per approved post (slide PNGs, title, caption,
@@ -827,14 +959,14 @@
         stageKey = key;
         // Not .ss-slide-preview: the tab's own metrics sync would restyle this layer with its style.
         const frame = el('div', { className: 'batch-ss-stage' });
-        const overlay = el('div', { className: 'ss-overlay-text selected', title: 'Drag to move. Double-click to reset.' });
+        const overlay = el('div', { className: `ss-overlay-text selected${slide.ss?.role === 'hook' ? ' is-hook' : ''}`, title: 'Drag to move. Double-click to reset.' });
         overlay.innerHTML = ssOverlayParasHtml(slide.text);
         placeOverlay(overlay, slide);
         // The phone layer sits between the photo and the draggable text.
         if (slide.overlay) frame.append(el('img', { src: slide.overlay, alt: 'Endumi on a phone', className: 'batch-ss-app-overlay' }));
         frame.append(overlay);
         stage.replaceChildren(frame);
-        styleOverlay(frame, overlay, styleOf(p));
+        styleOverlay(frame, overlay, slideStyle(p, slide));
         if (slide.imageRef) {
             imageData(slide.imageRef.set, slide.imageRef.name).then((src) => {
                 if (stageKey !== key) return;
@@ -969,7 +1101,7 @@
     // Slide 1 can take any photo from any hook folder, like the Slideshows tab's picker.
     let hookSets = null;
     async function hookFolders() {
-        hookSets ??= ((await api('/image-library')).sets || []).filter((s) => /hook/i.test(s.id));
+        hookSets ??= ((await api('/image-library')).sets || []).filter((s) => /hook|couple/i.test(s.id));
         return hookSets;
     }
     function hookPicker(p, slide, locked) {
@@ -988,7 +1120,9 @@
                 button.disabled = locked;
                 button.append(el('img', { className: 'ss-library-thumb', loading: 'lazy', src: ssLibraryFileUrl(set, name), alt: `Hook photo ${name}` }));
                 button.addEventListener('click', () => {
-                    slide.imageRef = { set, name }; p.hookSet = set; save();
+                    slide.imageRef = { set, name }; p.hookSet = set;
+                    refreshSlideColor(slide).then(() => { save(); renderStage(); ensurePreviews(p, currentSlide); });
+                    save();
                     grid.querySelectorAll('.is-selected').forEach((b) => b.classList.remove('is-selected'));
                     button.classList.add('is-selected');
                     renderStage(); ensurePreviews(p, currentSlide);
@@ -1104,10 +1238,12 @@
         const outline = el('input', { type: 'checkbox', checked: style.outlineEnabled });
         let timer = null;
         const apply = () => {
+            // Picking a colour by hand overrides the per-slide colours chosen from the photos.
+            if (p.textStyle?.textColor && p.textStyle.textColor !== color.value) p.slides.forEach((slide) => { delete slide.textColor; });
             p.textStyle = { fontFamily: font.value, textColor: color.value, outlineEnabled: outline.checked };
             save();
             const frame = $('stage').querySelector('.batch-ss-stage'), overlay = frame?.querySelector('.ss-overlay-text');
-            if (frame && overlay) styleOverlay(frame, overlay, p.textStyle);
+            if (frame && overlay) styleOverlay(frame, overlay, slideStyle(p, p.slides[currentSlide]));
             // Every slide changes, so the strip re-renders once the picking has settled.
             clearTimeout(timer);
             timer = setTimeout(() => { previews.set(p.id, []); ensurePreviews(p); }, 400);
@@ -1128,7 +1264,16 @@
             const steps = shuffle(await folderImages(set));
             if (!steps.length) throw new Error('That photo folder is empty.');
             p.stepSet = set;
-            p.slides.forEach((slide, i) => { if (slide.ss.role !== 'hook') slide.imageRef = { set, name: steps[i % steps.length] }; });
+            // Slides that shared a photo share the new one too (Proven posts repeat a photo on
+            // two or three slides), and slides that pick their own text colour get it measured.
+            const swap = new Map();
+            p.slides.forEach((slide, i) => {
+                if (slide.ss.role === 'hook') return;
+                const old = slide.imageRef?.name ?? `slide-${i}`;
+                if (!swap.has(old)) swap.set(old, steps[swap.size % steps.length]);
+                slide.imageRef = { set, name: swap.get(old) };
+            });
+            await Promise.all(p.slides.map((slide) => refreshSlideColor(slide)));
             save();
             previews.set(p.id, []);
             renderStage(); await ensurePreviews(p);
@@ -1157,6 +1302,8 @@
         try { const savedCta = localStorage.getItem('batch_cta'); if (['mixed', 'slide', 'native', 'none'].includes(savedCta)) $('cta').value = savedCta; } catch { /* storage blocked */ }
         $('cta').addEventListener('change', () => { try { localStorage.setItem('batch_cta', $('cta').value); } catch { /* storage blocked */ } });
         $('format').addEventListener('change', syncCtaField);
+        $('format').addEventListener('change', () => { renderVentStock().catch(() => {}); });
+        $('account').addEventListener('change', () => { renderVentStock().catch(() => {}); });
         syncCtaField();
         $('account').addEventListener('change', () => { try { localStorage.setItem('batch_channel', $('account').value); } catch { /* storage blocked */ } syncControls(); });
         $('generate').addEventListener('click', startBatch);
@@ -1191,6 +1338,7 @@
             ].filter(Boolean).join(' ');
         } catch (error) { $('connection').textContent = `Accounts could not load: ${error.message}`; }
         renderChannels(); syncControls();
+        renderVentStock().catch(() => {});
         if (!currentId) openPost(reviewable().find((p) => p.status === 'ready')?.id || reviewable()[0]?.id);
         // A reload during the delivery check picks it back up.
         // Posts refused before the pause existed still carry TikTok's restriction message.
