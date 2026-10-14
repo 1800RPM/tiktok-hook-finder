@@ -204,18 +204,24 @@
     // any comes back. Another account may use the same photo.
     const USE_KEY = 'batch_image_use';
     function useLog() { try { return JSON.parse(localStorage.getItem(USE_KEY) || '{}'); } catch { return {}; } }
-    function pickFresh(channelId, set, names, count) {
+    // The least recently used photos of a folder for this account, without recording them.
+    function freshest(channelId, set, names, count) {
         const used = useLog()[channelId] || {};
-        const picked = shuffle(names).sort((a, b) => (used[`${set}|${a}`] || 0) - (used[`${set}|${b}`] || 0)).slice(0, count);
+        return shuffle(names).sort((a, b) => (used[`${set}|${a}`] || 0) - (used[`${set}|${b}`] || 0)).slice(0, count);
+    }
+    function markUsed(channelId, set, picked) {
         const log = useLog();
         log[channelId] = { ...(log[channelId] || {}), ...Object.fromEntries(picked.map((n) => [`${set}|${n}`, Date.now()])) };
         try { localStorage.setItem(USE_KEY, JSON.stringify(log)); } catch { /* storage blocked */ }
+    }
+    function pickFresh(channelId, set, names, count) {
+        const picked = freshest(channelId, set, names, count);
+        markUsed(channelId, set, picked);
         return picked;
     }
     const unusedCount = (channelId, set, names) => { const used = useLog()[channelId] || {}; return names.filter((n) => !used[`${set}|${n}`]).length; };
-    // Black on a light sky, white on a dark one, measured where the text sits: what the Vent Now
-    // creators pick by hand for every slide.
-    async function autoTextColor(set, name, top, bottom) {
+    // How bright the photo is where the text sits (0 dark to 255 light).
+    async function textAreaLuminance(set, name, top, bottom) {
         const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; imageData(set, name).then((src) => { i.src = src; }, reject); });
         const canvas = document.createElement('canvas'); canvas.width = 54; canvas.height = 96;
         const ctx = canvas.getContext('2d');
@@ -224,17 +230,28 @@
         const px = ctx.getImageData(11, Math.round(top * 96), 32, Math.max(1, Math.round((bottom - top) * 96))).data;
         let sum = 0;
         for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
-        return sum / (px.length / 4) > 145 ? '#141414' : '#ffffff';
+        return sum / (px.length / 4);
+    }
+    // One text colour per post, black or white, like the Vent Now creators set it once in the
+    // editor. Per-slide colours put white on a dark hook and black on the light skies of the same
+    // post. The pick is the colour that reads best on the post's hardest slide.
+    async function postTextColor(p) {
+        const levels = (await Promise.all(p.slides.filter((s) => s.imageRef).map((s) => textAreaLuminance(s.imageRef.set, s.imageRef.name, ...textBand(s.ss?.role, s.imageRef.set)).catch(() => null)))).filter((l) => l !== null);
+        if (!levels.length) return '#141414';
+        const worst = (textLevel) => Math.min(...levels.map((l) => Math.abs(textLevel - l)));
+        return worst(20) >= worst(255) ? '#141414' : '#ffffff';
+    }
+    // Posts that pick their own colour (autoColor) get it measured again when a photo changes;
+    // picking a colour by hand ends that.
+    async function refreshPostColor(p) {
+        if (!p.autoColor) return;
+        p.textStyle = { ...styleOf(p), textColor: await postTextColor(p) };
     }
     // Where the text sits, top and bottom as fractions of the height (the same bands the
     // library script checks for calm sky).
     const textBand = (role, set) => (role !== 'hook' ? [0.18, 0.64] : set === VENT.solo ? [0.1, 0.36] : [0.15, 0.45]);
     const ventFolderName = (set) => set.split('/').pop();
     // A new photo on a slide that picks its own colour gets that colour measured again.
-    async function refreshSlideColor(slide) {
-        if (!slide.textColor || !slide.imageRef) return;
-        slide.textColor = await autoTextColor(slide.imageRef.set, slide.imageRef.name, ...textBand(slide.ss?.role, slide.imageRef.set)).catch(() => slide.textColor);
-    }
     async function generateVent(p, formatDef, batchTexts) {
         const data = await api('/generate-ss-slideshow', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -251,11 +268,19 @@
         const skySet = state.ssStepPhotoSets[Math.floor(Math.random() * state.ssStepPhotoSets.length)].id;
         const horizons = await folderImages(skySet);
         if (!horizons.length) throw new Error('No background photos found for the tip slides.');
-        const [hook] = pickFresh(p.channelId, hookSet, hooks, 1);
         // The tips share photos in runs of two or three, as the originals do.
         const tips = slides.length - 1, runs = [];
         while (runs.reduce((a, b) => a + b, 0) < tips) runs.push(Math.random() < 0.5 ? 2 : 3);
         const skies = pickFresh(p.channelId, skySet, horizons, runs.length);
+        // The post has one text colour, so the hook photo should be as light or as dark as the
+        // tip photos: of the four least used hooks, the one closest to the skies' brightness.
+        const tipBand = textBand('skill', skySet);
+        const skyLevels = (await Promise.all(skies.map((n) => textAreaLuminance(skySet, n, ...tipBand).catch(() => null)))).filter((l) => l !== null);
+        const skyLevel = skyLevels.length ? skyLevels.reduce((a, l) => a + l, 0) / skyLevels.length : 160;
+        const candidates = freshest(p.channelId, hookSet, hooks, 4);
+        const hookLevels = await Promise.all(candidates.map((n) => textAreaLuminance(hookSet, n, ...textBand('hook', hookSet)).catch(() => skyLevel)));
+        const hook = candidates[hookLevels.reduce((best, l, i) => (Math.abs(l - skyLevel) < Math.abs(hookLevels[best] - skyLevel) ? i : best), 0)];
+        markUsed(p.channelId, hookSet, [hook]);
         const tipPhotos = runs.flatMap((run, i) => Array(run).fill(skies[i % skies.length])).slice(0, tips);
         const built = await Promise.all(slides.map(async (s, i) => {
             const hookSlide = s.role === 'hook';
@@ -263,15 +288,15 @@
             // A girl on her own fills more of the frame, so her hook sits higher than a couple's.
             const solo = hookSlide && hookSet === VENT.solo;
             const position = hookSlide ? { x: 50, y: solo ? 23 : 30 } : { x: 50, y: 36 };
-            const textColor = await autoTextColor(imageRef.set, imageRef.name, ...textBand(s.role, imageRef.set)).catch(() => '#141414');
-            return { text: String(s.text || ''), position, ssTextScale: 1, textColor, ss: { n: s.n || i + 1, role: s.role, skill: s.skill || '' }, imageRef };
+            return { text: String(s.text || ''), position, ssTextScale: 1, ss: { n: s.n || i + 1, role: s.role, skill: s.skill || '' }, imageRef };
         }));
         Object.assign(p, {
             title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
             caption: data.caption || '', pinned: data.pinned_comment || '', stepSet: skySet, hookSet,
             textStyle: { fontFamily: 'TikTok Native', textColor: '#141414', outlineEnabled: false },
-            slides: built,
+            slides: built, autoColor: true,
         });
+        await refreshPostColor(p);
     }
     // Shown under the setup row while a Vent Now format is picked: how many photos this account
     // has not used yet, and a nudge to refill a folder that is running out.
@@ -538,7 +563,7 @@
                 const options = (await folderImages(set)).filter((name) => name !== slide.imageRef?.name);
                 if (!options.length) throw new Error('No other photo in this folder.');
                 slide.imageRef = { set, name: options[Math.floor(Math.random() * options.length)] };
-                await refreshSlideColor(slide);
+                await refreshPostColor(p);
             }
             save(); await ensurePreviews(p, currentSlide);
         } catch (error) { notify(error.message, 'error'); }
@@ -1037,6 +1062,30 @@
             return b;
         }));
     }
+    // The editor column: a sticky decision bar (who, what, status, approve/reject) on top, then
+    // one accordion per job. It grew one field at a time into a single long column where the
+    // approve button sat below ten groups; the sections keep the slide's text in reach and fold
+    // the post-wide settings away. Which sections are open is remembered in this browser.
+    const ACC_KEY = 'batch_editor_open';
+    const ACC_DEFAULT = { text: true };
+    function accOpen() { try { return { ...ACC_DEFAULT, ...JSON.parse(localStorage.getItem(ACC_KEY) || '{}') }; } catch { return { ...ACC_DEFAULT }; } }
+    function section(key, title, meta, children) {
+        const details = el('details', { className: 'batch-acc', open: Boolean(accOpen()[key]) });
+        details.dataset.section = key;
+        const summary = el('summary', { className: 'batch-acc-head' }, [
+            el('span', { className: 'batch-acc-title', textContent: title }),
+            el('span', { className: 'batch-acc-meta', textContent: meta }),
+        ]);
+        details.addEventListener('toggle', () => {
+            try { localStorage.setItem(ACC_KEY, JSON.stringify({ ...accOpen(), [key]: details.open })); } catch { /* storage blocked */ }
+        });
+        details.append(summary, el('div', { className: 'batch-acc-body' }, children.filter(Boolean)));
+        return details;
+    }
+    const ROLE_LABEL = { hook: 'Hook', cta: 'App', point: 'Tip', skill: 'Tip' };
+    const COLOR_NAME = { '#141414': 'black', '#000000': 'black', '#ffffff': 'white', '#fdfea9': 'yellow', '#eff0b2': 'yellow' };
+    const folderLabel = (set) => String(set || '').split(/[\\/]/).pop() || 'photos';
+
     function renderReview() {
         renderStage();
         const p = post(currentId), panel = $('editor');
@@ -1046,15 +1095,33 @@
         if (!p || !p.slides?.length) return;
         const locked = ['sent', 'sending'].includes(p.status);
         const slide = p.slides[currentSlide];
-        panel.append(el('div', { className: 'batch-editor-head' }, [
-            el('strong', { textContent: `${channelName(p.channelId)} · ${p.formatLabel}` }),
-            el('span', { className: `batch-badge is-${p.status}`, textContent: STATUS_LABEL[p.status] }),
+        const role = p.kind === 'ss' ? slide.ss?.role : slide.role;
+
+        // Decision bar: stays at the top of the column while the sections below scroll.
+        const approve = el('button', { type: 'button', className: 'btn btn-primary', textContent: p.status === 'approved' ? 'Approved' : 'Approve' });
+        const reject = el('button', { type: 'button', className: 'btn btn-secondary', textContent: p.status === 'rejected' ? 'Rejected' : 'Reject' });
+        approve.append(el('kbd', { className: 'batch-kbd', textContent: 'A' }));
+        reject.append(el('kbd', { className: 'batch-kbd', textContent: 'X' }));
+        approve.disabled = reject.disabled = locked || p.status === 'failed';
+        approve.addEventListener('click', () => decide('approved'));
+        reject.addEventListener('click', () => decide('rejected'));
+        panel.append(el('div', { className: 'batch-editor-top' }, [
+            el('div', { className: 'batch-editor-head' }, [
+                el('div', { className: 'batch-editor-who' }, [
+                    el('span', { className: 'batch-editor-account', textContent: channelName(p.channelId) }),
+                    el('strong', { className: 'batch-editor-format', textContent: p.formatLabel }),
+                ]),
+                el('span', { className: `batch-badge is-${p.status}`, textContent: STATUS_LABEL[p.status] }),
+            ]),
+            el('div', { className: 'batch-decide' }, [approve, reject]),
         ]));
         if (p.warning) panel.append(el('p', { className: 'batch-warning', textContent: p.warning }));
         if (p.error && p.status !== 'failed') panel.append(el('p', { className: 'batch-warning', textContent: p.error }));
-        panel.append(el('h3', { className: 'batch-subhead', textContent: `Slide ${currentSlide + 1} of ${p.slides.length}` }));
+
+        // 1. The text of the slide on screen.
+        const textBody = [];
         if (p.kind === 'ss') {
-            panel.append(field('Slide text (blank line between headline and body)', slide.text, (v) => { slide.text = v; save(); refreshSsOverlay(); scheduleRerender(p, currentSlide); }, 6));
+            textBody.push(field('Slide text (blank line between headline and body)', slide.text, (v) => { slide.text = v; save(); refreshSsOverlay(); scheduleRerender(p, currentSlide); }, 6));
             const size = el('input', { type: 'range', min: '50', max: '170', step: '5', value: String(Math.round((slide.ssTextScale || 1) * 100)) });
             const sizeValue = el('span', { className: 'batch-range-value', textContent: `${size.value}%` });
             size.addEventListener('input', () => {
@@ -1062,40 +1129,51 @@
                 refreshSsOverlay(); save(); scheduleRerender(p, currentSlide);
             });
             size.disabled = locked;
-            panel.append(el('label', { className: 'batch-field batch-range' }, [el('span', { textContent: 'Text size' }), el('div', {}, [size, sizeValue])]),
+            textBody.push(el('label', { className: 'batch-field batch-range' }, [el('span', { textContent: 'Text size' }), el('div', {}, [size, sizeValue])]),
                 el('p', { className: 'batch-hint', textContent: 'Drag the text on the slide to move it. Double-click it to reset position and size.' }));
-            if (slide.ss.role === 'hook') panel.append(hookPicker(p, slide, locked));
         } else {
             const keys = [['headline', 'Headline'], ['body', slide.role === 'hook' ? 'Subtitle' : 'Explanation']];
             if (slide.role === 'point') keys.push(['leftLabel', 'Left caption'], ['rightLabel', 'Right caption']);
-            for (const [key, labelText] of keys) panel.append(field(labelText, slide[key], (v) => { slide[key] = v; save(); refreshLive(); scheduleRerender(p, currentSlide); }, key === 'body' ? 3 : 2));
+            for (const [key, labelText] of keys) textBody.push(field(labelText, slide[key], (v) => { slide[key] = v; save(); refreshLive(); scheduleRerender(p, currentSlide); }, key === 'body' ? 3 : 2));
         }
+        panel.append(section('text', 'Slide text', `Slide ${currentSlide + 1} of ${p.slides.length} · ${ROLE_LABEL[role] || role || ''}`, textBody));
+
+        // 2. Photos: this slide's photo, and the theme for the slides after the hook.
+        const photoBody = [];
+        let photoMeta = '';
         if (p.kind === 'ss') {
-            const imageButton = el('button', { type: 'button', id: 'batch-new-image', className: 'btn btn-secondary', textContent: 'New photo' });
+            if (role === 'hook') photoBody.push(hookPicker(p, slide, locked));
+            const imageButton = el('button', { type: 'button', id: 'batch-new-image', className: 'btn btn-secondary', textContent: role === 'hook' ? 'Random hook photo' : 'New photo for this slide' });
             imageButton.disabled = locked;
             imageButton.addEventListener('click', () => newImage());
-            panel.append(imageButton);
-        } else panel.append(memeImageTools(p, slide, locked));
-        panel.append(el('h3', { className: 'batch-subhead', textContent: 'Post details' }));
-        if (p.kind === 'ss' && state.ssStepPhotoSets?.length) {
-            const theme = el('select', { className: 'select-input' });
-            theme.append(...state.ssStepPhotoSets.map((s) => new Option(/pink$/i.test(s.id) ? 'Pink skies' : 'Green fields', s.id)));
-            theme.value = p.stepSet;
-            theme.disabled = locked;
-            theme.addEventListener('change', () => changeTheme(p, theme.value));
-            panel.append(el('label', { className: 'batch-field' }, [el('span', { textContent: 'Photo theme for slides 2 onwards' }), theme]));
+            photoBody.push(imageButton);
+            if (state.ssStepPhotoSets?.length) {
+                const theme = el('select', { className: 'select-input' });
+                theme.append(...state.ssStepPhotoSets.map((s) => new Option(/pink$/i.test(s.id) ? 'Pink skies' : 'Green fields', s.id)));
+                theme.value = p.stepSet;
+                theme.disabled = locked;
+                theme.addEventListener('change', () => changeTheme(p, theme.value));
+                photoBody.push(el('label', { className: 'batch-field' }, [el('span', { textContent: 'Photo theme for slides 2 onwards' }), theme]));
+            }
+            photoMeta = role === 'hook' ? folderLabel(slide.imageRef?.set) : (/pink$/i.test(p.stepSet || '') ? 'Pink skies' : /green$/i.test(p.stepSet || '') ? 'Green fields' : folderLabel(p.stepSet));
+        } else {
+            photoBody.push(memeImageTools(p, slide, locked));
+            const placed = (p.scenes?.[currentSlide]?.images || []).filter((o) => !o.gauge && !o.template).length;
+            photoMeta = role === 'cta' ? 'App slide' : `${placed} on this slide`;
         }
-        if (p.kind === 'ss') panel.append(textStylePicker(p, locked));
-        panel.append(soundPicker(p, locked));
-        panel.append(field('Title', p.title, (v) => { p.title = v; save(); }, 1));
-        panel.append(field('Description', p.description, (v) => { p.description = v; save(); }, 3));
-        panel.append(field('Hashtags', (p.hashtags || []).join(' '), (v) => { p.hashtags = v.split(/\s+/).filter(Boolean); save(); }, 1));
-        const approve = el('button', { type: 'button', className: 'btn btn-primary', textContent: p.status === 'approved' ? 'Approved (A)' : 'Approve (A)' });
-        const reject = el('button', { type: 'button', className: 'btn btn-secondary', textContent: p.status === 'rejected' ? 'Rejected (X)' : 'Reject (X)' });
-        approve.disabled = reject.disabled = locked || p.status === 'failed';
-        approve.addEventListener('click', () => decide('approved'));
-        reject.addEventListener('click', () => decide('rejected'));
-        panel.append(el('div', { className: 'batch-decide' }, [approve, reject]));
+        panel.append(section('photos', p.kind === 'ss' ? 'Photos' : 'Images', photoMeta, photoBody));
+
+        // 3-5. Post-wide settings.
+        if (p.kind === 'ss') {
+            const style = styleOf(p);
+            panel.append(section('style', 'Text style', `${style.fontFamily} · ${COLOR_NAME[String(style.textColor).toLowerCase()] || style.textColor}${style.outlineEnabled ? ' · outline' : ''}`, [textStylePicker(p, locked)]));
+        }
+        panel.append(section('sound', 'Sound', p.sound ? p.sound.title : 'None chosen', [soundPicker(p, locked)]));
+        panel.append(section('caption', 'Caption', p.title ? p.title : 'No title yet', [
+            field('Title', p.title, (v) => { p.title = v; save(); }, 1),
+            field('Description', p.description, (v) => { p.description = v; save(); }, 3),
+            field('Hashtags', (p.hashtags || []).join(' '), (v) => { p.hashtags = v.split(/\s+/).filter(Boolean); save(); }, 1),
+        ]));
         panel.querySelectorAll('textarea').forEach((t) => { t.disabled = locked; });
     }
     // Slide 1 can take any photo from any hook folder, like the Slideshows tab's picker.
@@ -1121,7 +1199,7 @@
                 button.append(el('img', { className: 'ss-library-thumb', loading: 'lazy', src: ssLibraryFileUrl(set, name), alt: `Hook photo ${name}` }));
                 button.addEventListener('click', () => {
                     slide.imageRef = { set, name }; p.hookSet = set;
-                    refreshSlideColor(slide).then(() => { save(); renderStage(); ensurePreviews(p, currentSlide); });
+                    refreshPostColor(p).then(() => { save(); previews.set(p.id, []); renderReview(); ensurePreviews(p); });
                     save();
                     grid.querySelectorAll('.is-selected').forEach((b) => b.classList.remove('is-selected'));
                     button.classList.add('is-selected');
@@ -1238,8 +1316,8 @@
         const outline = el('input', { type: 'checkbox', checked: style.outlineEnabled });
         let timer = null;
         const apply = () => {
-            // Picking a colour by hand overrides the per-slide colours chosen from the photos.
-            if (p.textStyle?.textColor && p.textStyle.textColor !== color.value) p.slides.forEach((slide) => { delete slide.textColor; });
+            // Picking a colour by hand ends the colour chosen from the photos.
+            if (p.textStyle?.textColor && p.textStyle.textColor !== color.value) { p.autoColor = false; p.slides.forEach((slide) => { delete slide.textColor; }); }
             p.textStyle = { fontFamily: font.value, textColor: color.value, outlineEnabled: outline.checked };
             save();
             const frame = $('stage').querySelector('.batch-ss-stage'), overlay = frame?.querySelector('.ss-overlay-text');
@@ -1273,7 +1351,7 @@
                 if (!swap.has(old)) swap.set(old, steps[swap.size % steps.length]);
                 slide.imageRef = { set, name: swap.get(old) };
             });
-            await Promise.all(p.slides.map((slide) => refreshSlideColor(slide)));
+            await refreshPostColor(p);
             save();
             previews.set(p.id, []);
             renderStage(); await ensurePreviews(p);
@@ -1354,6 +1432,9 @@
             for (const p of posts) if (p.status === 'sent' && (p.scheduledFor || p.sentAt) > Date.now() - DAY_MS) recordSlot(p.channelId, p.scheduledFor || p.sentAt);
         }
         syncControls();
+        const mixed = posts.filter((p) => p.slides?.some((s) => s.textColor));
+        for (const p of mixed) { p.slides.forEach((s) => { delete s.textColor; }); p.autoColor = true; }
+        if (mixed.length) Promise.all(mixed.map((p) => refreshPostColor(p).catch(() => {}))).then(() => { save(); mixed.forEach((p) => previews.set(p.id, [])); renderAll(); const cur = post(currentId); if (cur) ensurePreviews(cur); });
         const unchecked = posts.filter((p) => p.status === 'sent' && p.delivery === 'checking' && p.draftId);
         if (unchecked.length) verifyDelivery(unchecked);
         checkDueScheduled();

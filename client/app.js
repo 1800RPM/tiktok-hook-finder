@@ -4891,7 +4891,9 @@ const SS_HOOK_FOLDERS = {
 const SS_NATIVE = {
     tip: { size: 47, width: 0.51 },
     hook: { size: 65, width: 0.57 },
-    bracket: { size: 30, width: 0.32 },
+    // 34px, not the 30px measured on @healinghereera: @sarahealz's 4.9M post uses about 34, and at
+    // 30 the bracket read too small on a phone (about 11pt).
+    bracket: { size: 34, width: 0.36 },
     lineHeight: 1.21,
 };
 function drawSsNativeText(ctx, slide, textStyle, width, height, exportScale) {
