@@ -15,6 +15,7 @@ import { generateMemeSlideshow } from "./projects/dbt/meme_slideshow";
 import { generateBfrbMemeSlideshow } from "./projects/bfrb/bfrb_meme_slideshow";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
+import { generateProvenSlideshow, PROVEN_TOPICS } from "./projects/dbt/ss_proven";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
 import { createTikTokDraft, getDraftStatus, listPublishAccounts, listScheduledTimes, publishingStatus, uploadSlideImage } from "./publish";
@@ -3164,6 +3165,16 @@ Output ONLY the JSON object.No markdown, no explanation.`
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));
                 }
+                // Proven topics (the Vent Now playbook) has its own topic bank, prompt and checks.
+                if (body?.format === 'proven') {
+                    return sendJSON(await generateProvenSlideshow({
+                        model,
+                        topic: typeof body?.topic === 'string' ? body.topic : undefined,
+                        previousTexts: Array.isArray(body?.previousTexts) ? body.previousTexts : undefined,
+                        effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
                 const result = await generateSsSlideshow({
                     theme: typeof body?.theme === 'string' ? body.theme : undefined,
                     language: body?.language === 'de' ? 'de' : 'en',
@@ -3206,6 +3217,12 @@ Output ONLY the JSON object.No markdown, no explanation.`
         else if (cleanPath === "/ss/formats" && method === "GET") {
             return sendJSON({
                 formats: Object.entries(SS_FORMATS).map(([id, f]) => ({ id, label: f.label, premise: f.premise }))
+            });
+        }
+        // GET /ss/proven-topics - the proven topic bank, for the Slideshows tab's topic picker
+        else if (cleanPath === "/ss/proven-topics" && method === "GET") {
+            return sendJSON({
+                topics: PROVEN_TOPICS.map((t) => ({ id: t.id, hook: t.hook, kind: t.kind, tier: t.tier, source: t.source, series: Boolean(t.series) }))
             });
         }
         // POST /generate-ss-batch - generate N complete post bundles (images + texts + funnel)

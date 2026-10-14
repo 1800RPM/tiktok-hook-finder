@@ -430,6 +430,8 @@ const elements = {
     ssTerritorySelect: document.getElementById('ss-territory-select'),
     ssHookSelect: document.getElementById('ss-hook-select'),
     ssHookGroup: document.getElementById('ss-hook-group'),
+    ssProvenSelect: document.getElementById('ss-proven-select'),
+    ssProvenGroup: document.getElementById('ss-proven-group'),
     ssTerritoryGroup: document.getElementById('ss-territory-group'),
     ssModelSelect: document.getElementById('ss-model-select'),
     ssTopicSeedTools: document.getElementById('ss-topic-seed-tools'),
@@ -5234,7 +5236,7 @@ async function generateSsSlideshow(format = 'current') {
 
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<span>⏳ Writing the ${legacy ? 'legacy ' : simple ? 'simple ' : dbt ? 'dbt ' : hacks ? 'weird hacks ' : endoHacks ? 'Endo-Hacks ' : format === 'meme' ? 'everyday ' : ''}slideshow...</span>`;
+        btn.innerHTML = `<span>⏳ Writing the ${legacy ? 'legacy ' : simple ? 'simple ' : dbt ? 'dbt ' : hacks ? 'weird hacks ' : format === 'proven' ? 'proven topic ' : endoHacks ? 'Endo-Hacks ' : format === 'meme' ? 'everyday ' : ''}slideshow...</span>`;
     }
 
     try {
@@ -5246,6 +5248,7 @@ async function generateSsSlideshow(format = 'current') {
                 // Only the picker that applies to this format is sent; the rest stay on rotation.
                 ...(format === 'current' ? { archetype: elements.ssArchetypeSelect?.value || 'random' } : {}),
                 ...(format === 'simple' ? { territory: elements.ssTerritorySelect?.value || 'random', hook: elements.ssHookSelect?.value || 'random' } : {}),
+                ...(format === 'proven' ? { topic: elements.ssProvenSelect?.value || 'random' } : {}),
                 ...(endoHacks ? { gynTips: ssGynTips() } : {}),
                 ...(remembersHistory ? { previousTexts: loadSsSimpleHistory() } : {})
             })
@@ -5453,6 +5456,27 @@ async function loadSsSounds(refresh = false) {
     }
 }
 
+// The proven topic bank lives on the server; fetched once, the first time the format is picked.
+let ssProvenTopicsLoaded = false;
+async function loadSsProvenTopics() {
+    if (ssProvenTopicsLoaded || !elements.ssProvenSelect) return;
+    ssProvenTopicsLoaded = true;
+    try {
+        const response = await fetch(`${API_BASE}/ss/proven-topics`, { headers: { ...getApiAuthHeaders() } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const { topics } = await response.json();
+        for (const topic of Array.isArray(topics) ? topics : []) {
+            const option = document.createElement('option');
+            option.value = topic.id;
+            option.textContent = `${topic.tier} · ${topic.hook}${topic.kind === 'quiz' ? ' (quiz)' : ''} · ${topic.source}`;
+            elements.ssProvenSelect.appendChild(option);
+        }
+    } catch (error) {
+        ssProvenTopicsLoaded = false;
+        console.warn('Could not load proven topics:', error);
+    }
+}
+
 function syncSsFormatChoice() {
     const format = elements.ssFormatSelect?.value || 'current';
     const legacy = format === 'legacy';
@@ -5464,8 +5488,12 @@ function syncSsFormatChoice() {
     if (elements.ssArchetypeGroup) elements.ssArchetypeGroup.style.display = format === 'current' ? 'block' : 'none';
     if (elements.ssTerritoryGroup) elements.ssTerritoryGroup.style.display = simple ? 'block' : 'none';
     if (elements.ssHookGroup) elements.ssHookGroup.style.display = simple ? 'block' : 'none';
+    if (elements.ssProvenGroup) elements.ssProvenGroup.style.display = format === 'proven' ? 'block' : 'none';
+    if (format === 'proven') loadSsProvenTopics();
     if (elements.ssFormatHint) {
-        elements.ssFormatHint.textContent = format === 'endo_hacks'
+        elements.ssFormatHint.textContent = format === 'proven'
+            ? 'Proven topics: the Vent Now playbook. A topic from a bank of 50 that already went viral (relationships, everyday feelings), a bracket under the hook, 5 tips with the DBT-Mind tip at number 3. Use bright sky and ocean photos.'
+            : format === 'endo_hacks'
             ? 'Endo-Hacks: Selfie-Hook "Weird Endo-Hacks von meiner Gyn ..." auf Denglisch, dann 5 bis 7 nummerierte Hacks. Ein Hack in der Mitte ist die eigene Endumi-Gewohnheit, der Post endet auf dem letzten Hack. Keine Medikamente, keine Behandlung.'
             : hacks
             ? 'Weird hacks format: a face-cam hook, then 5–7 numbered therapist hacks (each with a plain-language "why it works"). One hack mid-list is the DBT-Mind habit; the post ends on the last hack. 6–8 slides.'
