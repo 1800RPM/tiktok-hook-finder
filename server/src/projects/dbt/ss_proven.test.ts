@@ -29,7 +29,7 @@ const tips = (appBody: string, caption = 'my bpd made me test him for a whole ye
     slide('1. when you are apart, send the stupid update', 'example: "saw a dog in rain boots and thought of you." what it means: little reminders tell her you think of her when she is not around.'),
     slide('2. if she asks the same thing twice, answer it', 'if she asks "are we okay?" just say "yes, we are okay." she is not looking for a riddle, she is looking for clarity.'),
     slide('3. write it out first', appBody),
-    slide('4. when you need space, say when you will be back', 'example: "going to sleep, talk tomorrow morning." what it means: a gap with an end date is easy, a gap without one is where the story starts.'),
+    slide('4. when you need space, say when you are back', 'example: "going to sleep, talk tomorrow morning." what it means: a gap with an end date is easy, a gap without one is where the story starts.'),
     slide('5. after the fight, come back first', 'example: "i still love you, i just need an hour." what it means: the fight feels smaller once she knows the relationship is not on the table.'),
 ] });
 
