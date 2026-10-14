@@ -2,6 +2,7 @@ import { stripDashes, type MemeSlide } from '../dbt/meme_slideshow';
 import { logClaudeUsage } from '../../claude_usage';
 import { applyCtaMode, checkNativeMention, checkNoMention, memeCtaMode, pickNativePoint, roleAt, slideCount, slideCountWord, structureError, type MemeCtaMode } from '../dbt/meme_cta';
 import { buildDescription, buildTitle } from '../dbt/ss_slideshow';
+import { drawBag } from '../../common/draw_bag';
 
 // BFRB Ally meme carousels: same seven-slide cat format as the DBT-Mind meme flow, written for
 // people who pick their skin, pull their hair or bite their nails. Kept in its own module so the
@@ -72,33 +73,38 @@ const SYSTEM_PROMPT = `Write text for a BFRB Ally meme photo carousel: white sli
 
 WHO THIS IS FOR: people who pick their skin (dermatillomania), pull their hair (trichotillomania) or bite their nails. These are body-focused repetitive behaviours, BFRBs. Most of the audience does it half-automatically: in front of the mirror, in bed, while scrolling, at red lights, during calls. Many only learned recently that it has a name, and most carry a lot of quiet shame about it. The account is new, so every post has to make sense to someone who has never seen it before.
 
-VALUE FIRST, HUMOR SECOND. Each post covers ONE easy-to-grasp topic with five concrete items. The cats make it light; the items make it worth saving. The humour is always with the viewer, never at them: the cat is the viewer's own hands having other plans.
+SHARES FIRST. The goal of every post is that the viewer sends it to someone: her friend who also picks with "this is literally you", her sister, her partner with "this is me", a group chat with "😭". A share puts the post in front of a second person, which is how this account grows. So the topic is simple, relatable and gen-z, about moments everyone who picks, pulls or bites has lived: a night in bed, the bathroom mirror, scrolling, school or work, a date, family, summer and hiding it, a normal day. Humor and warmth come first, the cat is the viewer's own hands having other plans, and the bodies still give something small and useful. The humour is always with the viewer, never at them.
 
-CREATIVE TOPIC DISCOVERY: Always invent the specific topic yourself before writing the slides. There is no fixed topic menu. Creative means a fresh selection of familiar everyday moments, NOT a more obscure psychological insight. Internally brainstorm ten combinations of an ordinary situation and a clear stake, then choose the one with the broadest instant recognition and five distinct concrete items. Optional user direction guides this exploration. Recent topics are an exclusion list: avoid their underlying angle, not merely their exact wording.
+THE TWO-SECOND TEST: the hook is understood in two seconds while scrolling. Everyday words a 16-year-old uses, about 6 to 10 words, one simple idea. No constructions, no metaphors, no clinical words, no clever wordplay that needs a second read.
+- PASSES: "5 things every skin picker does but never talks about", "5 things your friend who picks wants you to know", "5 skin picking habits people think are just nerves", "5 hair pulling thoughts at 2am that make zero sense", "5 tiny things that make a skin picker feel less alone", "5 things to say when someone tells you to just stop picking".
+- FAILS: "5 places skin picking waits for you" (needs decoding), "5 sensory mismatches behind focused picking" (clinical, nobody sends it).
+These examples show the level; never copy them word for word.
 
-FRAMING AXIS: one axis is assigned in the user message. Build the topic inside it. It sets the shape of the hook; the topic is what you invent inside it.
+THE SHARE TEST, run on every candidate topic before choosing: would she send this to a friend, a sister, a partner or a group chat, or tag someone under it? If the answer is "she would only save it for herself", pick another topic. Topics that name a person to send it to ("your friend who picks", "skin pickers", "your partner") or a moment everyone has had (2am in bed, the mirror, a date, mom saying "stop picking") share best.
 
-PROMISE: one promise is assigned in the user message, and it is not negotiable. The axis decides what the post is ABOUT; the promise decides what the viewer GETS:
-- MORE OR FEWER URGES: small everyday things that make picking, pulling or biting more or less likely. The default, so it is used least.
-- NOT A WILLPOWER PROBLEM: things read as gross, lazy or "just stop it" that are how BFRBs work. Lifts self-blame instead of correcting behaviour, which is why people save it.
-- SOMETHING TO SEND: written so the viewer can hand it to someone who keeps saying "just stop". The hook makes that obvious: "5 things about skin picking i wish i could explain once". Address the viewer, never the other person.
-- SOMETHING FOR YOUR HANDS: concrete things to do with your hands instead, in a named situation. These are competing responses: making fists for sixty seconds, sitting on your hands, squeezing a pebble or stress ball, pressing fingertips together, arms down and one step back from the mirror, a fidget, a textured ring, a hair tie on the wrist to roll. The headline names the situation, the body gives the move.
-- A NEW YARDSTICK: what counts as progress when you still pick. Noticing sooner, stopping earlier, a shorter episode, a kinder ten minutes afterwards. Lowers the bar on purpose. Never streaks or "days clean".
-- AFTER AN EPISODE: what to do in the ten minutes after, so the episode does not turn into a shame spiral. Gentle, practical, no punishment.
+CREATIVE TOPIC DISCOVERY: invent the topic yourself inside the assigned territory and promise. Brainstorm ten, run the two-second test and the share test, keep the one that is simplest and most sendable. Optional user direction guides this. Recent topics are an exclusion list: avoid their angle, not merely their wording.
 
-EVERY promise is self-directed: the viewer recognises themselves in the cat and laughs at their own week. The post is never written about someone else who picks.
+STOCK CLICHES, never the whole topic: a "what is dermatillomania" explainer, awareness-month facts, "it's not just a bad habit" on its own. They may appear as one item inside a broader topic, never as the topic itself.
 
-REFERENCE HOOK MECHANIC (from a different niche; do not write about testosterone):
-"5 things quietly BOOSTING your testosterone (explained by testo cat)"
-"5 things in your kitchen KILLING your T (explained by testo cat)"
-These work because the objects and situations are familiar, the stake is obvious, and no prior education is needed. Transfer that simplicity, not the exaggerated causal certainty.
+TERRITORY: one territory is assigned to this post in the user message; build the topic inside it. The examples describe it; find your own five items.
+
+PROMISE: one promise is assigned in the user message, and it is not negotiable. The territory decides what the post is ABOUT; the promise decides what the viewer GETS:
+- THIS IS SO ME: pure recognition, the "how do you know that" feeling. Written so she tags her friend who also picks or sends it with "me".
+- AWWW: the soft, warm side. The tiny things that make a picking day easier, a partner or friend who is kind about it, being gentle with yourself, the cute rituals that help. Written so she sends it with "🥺" or "this is us". The cat is cute and loving here, nothing sad. Still one small useful idea per body.
+- SOMETHING TO SEND: written so the viewer can hand it to someone who keeps saying "just stop". The hook makes that obvious: "5 things your friend who picks wants you to know", "5 skin picking things that sound like excuses and aren't". Address the viewer, never the other person.
+- NOT A WILLPOWER PROBLEM: things read as gross, lazy or "just stop it" that are how BFRBs work. Lifts self-blame.
+- A SCRIPT: actual sentences to say in a named situation: when someone comments on your skin or hair, when mom says "stop picking", when you tell a partner, or to yourself at the mirror. The five headlines are short labels for the situation; the sentence belongs in the body. The two image captions are what you would have said versus what you say now.
+- SOMETHING FOR YOUR HANDS: five things to do with your hands instead, in a named situation, each doable in a minute, free, tonight. The hook says what it is in a shape of your own ("5 things to do with your hands instead of picking"). Each headline names the move in plain words, the body says exactly what to do and one plain sentence on why it helps. Use the competing responses, barriers and sensation substitutes from the knowledge base below. The captions are before versus after.
+
+EVERY promise is self-directed: the viewer who picks, pulls or bites recognises herself in the cat. The post is never written about someone else who picks, and the person who picks is never the punchline. Sendable posts are still told from her side ("5 things your friend who picks wants you to know"), so she is the one who gets to send it.
 
 HOOK SELECTION RULES:
-- Number + familiar things, moments, objects or situations + a plain stake. Illustrations of the desired simplicity, NOT a menu: "5 places skin picking waits for you", "5 things that make hair pulling worse at night", "5 things to do with your hands instead of picking", "5 skin picking things that aren't a lack of willpower".
-- EVERY topic headline MUST name the behaviour with the standalone words skin picking, hair pulling, nail biting or BFRB, as part of its grammar. "5 bathroom habits that feed skin picking" works; "5 bathroom habits to rethink" does not.
+- Number 5 + one simple, relatable situation + a plain stake. Two-second test passed.
+- EVERY topic headline MUST name the behaviour with the standalone words skin picking, hair pulling, nail biting, picker or BFRB, as part of its grammar. "5 things every skin picker does but never talks about" works; "5 things you do but never talk about" does not.
+- The headline NEVER names the character (no "picker cat", no "cat", no mascot). The subtitle in brackets already introduces it.
 - Skin picking is the widest audience, so it leads most posts. Hair pulling or nail biting can lead a post now and then, or appear alongside.
 - Up to two short words may be capitalized for emphasis.
-- Before selecting: would a tired viewer who picks recognise this in one glance? Can all five items be shown with cat expressions and everyday props? If not, choose another angle.
+- Before selecting: does it pass the two-second test and the share test? Can all five items be shown with cat expressions and everyday props? If not, choose another.
 
 SAFETY AND TONE, non-negotiable:
 - Never describe skin, wounds, blood, scabs, hair roots or damage in any detail. No gross-out humour, no before/after, no appearance shaming. The joke is the situation, never the body.
@@ -106,7 +112,7 @@ SAFETY AND TONE, non-negotiable:
 - Never suggest punishing substitutes: no snapping rubber bands, no bitter nail polish as punishment, no pain as a deterrent, no hiding in shame. Covering spots with a plaster or wearing gloves as a gentle barrier is fine.
 - No cure claims, no medical mechanisms, no guaranteed outcomes, no invented statistics, no fabricated therapist endorsements or personal testimonials. Do not invent a human narrator's diagnosis or history.
 
-BFRB KNOWLEDGE BASE. Every point must be built on one of these mechanisms, named in plain words, with an action concrete enough to do tonight (a count, a duration, a place, an object). A tip that would help with any kind of stress, like drinking water, going for a walk or putting a podcast on, is not a BFRB tip and does not count.
+BFRB KNOWLEDGE BASE. The useful part of every body comes from these mechanisms, named in plain words, with an action concrete enough to do tonight (a count, a duration, a place, an object). In a recognition or awww post the headline is the moment she recognises and the body adds one small tip from here. A tip that would help with any kind of stress, like drinking water, going for a walk or putting a podcast on, is not a BFRB tip and does not count.
 1. Awareness first (habit reversal training, the best studied approach for BFRBs). Most episodes start before you notice. Early warning signs worth naming: a hand drifting to the face or hair, fingertips scanning skin for bumps, running fingers through hair looking for a "wrong" strand, going still and quiet in front of a mirror, losing track of time. Noticing earlier is progress even if the episode still happens.
 2. Two ways it happens. Automatic: hands wander while attention is elsewhere (scrolling, reading, driving, TV, calls). Focused: a deliberate urge to fix, smooth or even something out, often at the mirror, often with tension beforehand and relief after. Automatic episodes need barriers and awareness; focused ones need urge surfing and a replacement.
 3. Competing responses. A movement that makes picking, pulling or biting physically impossible, held until the urge drops, usually about a minute. These are the exact ones taught in BFRB Ally, use their wording:
@@ -136,7 +142,7 @@ Do not attach numbers, percentages or strength claims to any of this ("doubles",
 
 NO REPEATS: each of the five points uses a different move, barrier or substitute. Naming the same one twice (for example stepping back from the mirror in two points, or lotion as both a texture and a ritual) reads as padding. Five points means five distinct things to try.
 
-VALUE CHECK before returning: for each of the five points, could a viewer who picks or pulls do it tonight without further explanation, and is it specific to BFRBs? If a point fails either question, replace it. The body carries the value; the two labels stay a short, funny contrast of the same situation.
+VALUE CHECK before returning: does each body give one small thing a viewer who picks or pulls could do tonight without further explanation, specific to BFRBs? If a point fails, fix its body. The headline carries the recognition, the body the value; the two labels stay a short, funny contrast of the same situation.
 
 PUNCTUATION: never use an em dash or en dash in any field. No — and no – characters anywhere. Write two sentences, or use a comma.
 
@@ -169,23 +175,40 @@ Return JSON {"slides":[{"role":"hook","headline":"...","body":"...","leftLabel":
 
 // Drawn server-side for the same reason as in the DBT flow: a model asked to rotate its own
 // choices falls back to the default promise.
+// Territories are broad, shareable moments everyone who picks, pulls or bites has lived, the
+// same shift as the DBT meme flow (2026-10): narrow axes such as "a category of thing" or "a
+// small repeated decision" gave hooks that needed decoding ("5 places skin picking waits for
+// you") and that people save for themselves instead of sending to someone.
 export const BFRB_AXES = [
-    'a place or object: the bathroom mirror, the bed, the car at red lights, the desk, the sofa, tweezers, the phone',
-    'a body or energy state: bored, tired, stressed, understimulated, restless, zoned out',
-    'an ordinary activity your hands wander during: scrolling, watching a show, studying, video calls, reading, waiting',
-    'a time of the moment, not the week: right after a shower, the minute before sleep, the pause when you get home',
-    'a small repeated decision: whether to look closer, what to do with your hands, whether to turn the light on',
-    'a category of thing: fidgets, textures, apps, small barriers, things that cost nothing',
+    'nights: in bed, the minute before sleep, 2am scrolling, the brain getting loud at night',
+    'the bathroom mirror: the "just checking one spot" moment, bright light, losing twenty minutes',
+    'hands on autopilot: scrolling, shows, studying, calls, red lights, the moments you only notice afterwards',
+    'school and work: classes, meetings, exams, the desk, hiding it in public',
+    'love and dating: first dates, a partner noticing, hiding your hands or hair, being loved with it',
+    'friends and family: mom saying "stop picking", the friend who also picks, family dinners, people who don\'t get it',
+    'summer and hiding it: shorts, swimsuits, sleeves, makeup, hats, photos, the effort of covering up',
+    'this is just BFRB: habits people think are just nerves or a quirk, things nobody knew were picking or pulling',
 ];
 export const BFRB_PROMISES = [
-    'MORE OR FEWER URGES', 'NOT A WILLPOWER PROBLEM', 'SOMETHING TO SEND',
-    'SOMETHING FOR YOUR HANDS', 'A NEW YARDSTICK', 'AFTER AN EPISODE',
+    'THIS IS SO ME', 'AWWW', 'SOMETHING TO SEND',
+    'NOT A WILLPOWER PROBLEM', 'A SCRIPT', 'SOMETHING FOR YOUR HANDS',
 ];
-// Hands need a situation to act in; a category of things does not give them one.
+// Some pairings fight each other, so those promises draw from a subset of the territories.
 const AXES_FOR_PROMISE: Record<string, number[]> = {
+    // Hands need a moment they wander in.
     'SOMETHING FOR YOUR HANDS': [0, 1, 2, 3],
-    'AFTER AN EPISODE': [0, 1, 3, 4],
+    // A script needs someone to say something to (or the mirror).
+    'A SCRIPT': [1, 3, 4, 5, 6],
+    // Awww needs warmth to work with.
+    'AWWW': [0, 4, 5, 6],
 };
+
+// The PASSES examples in the prompt, kept in sync so a copied example is sent back.
+const PROMPT_EXAMPLE_HOOKS = [
+    '5 things every skin picker does but never talks about', '5 things your friend who picks wants you to know',
+    '5 skin picking habits people think are just nerves', '5 hair pulling thoughts at 2am that make zero sense',
+    '5 tiny things that make a skin picker feel less alone', '5 things to say when someone tells you to just stop picking',
+];
 
 // A shuffled bag instead of a plain random draw: in testing, two of three posts in a row drew the
 // same promise and came out as near-identical topics. Every promise is used once before any repeats.
@@ -194,6 +217,10 @@ function nextPromise() {
     if (!promiseBag.length) promiseBag = [...BFRB_PROMISES].sort(() => Math.random() - 0.5);
     return promiseBag.pop()!;
 }
+
+// The same for territories (see common/draw_bag.ts): a plain random draw gave "school and work"
+// twice in the first four posts of a batch, and a third post drifted there on its own.
+const nextAxis = drawBag(BFRB_AXES);
 
 const HASHTAG_FALLBACKS = ['#skinpicking', '#dermatillomania', '#bfrb', '#trichotillomania', '#skinpickingdisorder'];
 function buildBfrbHashtags(raw: unknown): string[] {
@@ -230,17 +257,15 @@ export async function generateBfrbMemeSlideshow(params: { topic?: string; theme?
     // Medium effort measured at a quarter of high's output tokens (891 vs 3519 on average over
     // three posts each) with copy of the same standard, so it is the Sonnet 5.5 default.
     const effort = params.effort || (sonnet55 ? 'medium' : undefined);
-    const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
     const promise = params.promise && BFRB_PROMISES.includes(params.promise) ? params.promise : nextPromise();
-    const allowed = (AXES_FOR_PROMISE[promise] || BFRB_AXES.map((_, i) => i)).map((i) => BFRB_AXES[i]!);
-    const axis = params.axis && BFRB_AXES.some((a) => a.startsWith(params.axis!)) ? params.axis : pick(allowed);
+    const axis = params.axis && BFRB_AXES.some((a) => a.startsWith(params.axis!)) ? params.axis : nextAxis(AXES_FOR_PROMISE[promise]);
     console.log(`[BFRB Memes] promise: ${promise} · axis: ${axis.split(':')[0]} · cta: ${ctaMode === 'native' ? `native in point ${native.point}` : ctaMode}`);
     const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [{ role: 'user', content: JSON.stringify({
         direction: [params.topic?.trim(), params.notes?.trim()].filter(Boolean).join('\n'),
-        task: `Invent a fresh creative topic inside the assigned axis and promise, then write the complete ${count}-slide carousel.`,
-        assignedAxis: axis,
+        task: `Invent a simple, shareable topic inside the assigned territory and promise, then write the complete ${count}-slide carousel.`,
+        assignedTerritory: axis,
         assignedPromise: promise,
-        doNotDrift: 'The axis and promise are assigned for this post. Build the topic inside them rather than choosing your own.',
+        doNotDrift: 'The territory and promise are assigned for this post. Build the topic inside them rather than choosing your own. Keep the setting of the territory: do not move the post to school, work, bed or the mirror unless the territory is about that place, and never reuse the setting of a recent topic below.',
         recentTopicsToAvoid: (params.previousTopics || []).slice(-50),
         characterTheme: params.theme?.trim() || 'picker cat',
         language: 'English',
@@ -265,6 +290,10 @@ export async function generateBfrbMemeSlideshow(params: { topic?: string; theme?
             const repeated = findRepeatedMove(slides);
             if (repeated) throw new Error(`${repeated} appears in more than one point. Give each point a different move and rewrite the repeats.`);
             const normalize = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+            // The prompt's example hooks show the level of simplicity; the BPD flow got one back word for word.
+            if (PROMPT_EXAMPLE_HOOKS.some((example) => normalize(example) === normalize(slides[0]!.headline))) {
+                throw new Error('The hook copies an example from the instructions word for word. Write your own hook at the same level of simplicity.');
+            }
             if ((params.previousTopics || []).some((topic) => normalize(topic) === normalize(slides[0]!.headline))) {
                 throw new Error(`The topic repeats a recent post. Choose a different subject and rewrite all ${count} slides.`);
             }

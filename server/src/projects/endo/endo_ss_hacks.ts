@@ -10,6 +10,7 @@
 import { buildDescription, buildTitle, extractJsonObject, firstTextBlock, normalizeSsSlideText } from '../dbt/ss_slideshow';
 import { buildEndoHashtags } from './endo_meme_slideshow';
 import { logClaudeUsage } from '../../claude_usage';
+import { drawBag } from '../../common/draw_bag';
 
 const s = (v: any, fallback = ''): string => (typeof v === 'string' && v.trim() ? v.trim() : fallback);
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
@@ -104,6 +105,14 @@ export const endoCtaMode = (value: unknown): EndoCtaMode => (value === 'slide' |
 
 // appPosition 0 = no app hack in the list (modes "slide" and "none").
 const slideTotal = (plan: { hackCount: number; cta: EndoCtaMode }) => plan.hackCount + 1 + (plan.cta === 'slide' ? 1 : 0);
+// Every draw walks a shuffled bag (see common/draw_bag.ts). Plain draws gave two posts of one
+// batch the same territory and hook shape, and so the same hook word for word. The bag replaces
+// the old 65% weighting for fresh territories: 11 of the 15 are fresh, so they still lead.
+const nextTerritory = drawBag(TERRITORIES);
+const nextHook = drawBag(HOOKS);
+const nextAppAngle = drawBag(APP_ANGLES);
+const nextBonus = drawBag(BONUS_ANGLES);
+
 type Plan = { hackCount: number; appPosition: number; numberStyle: '.' | ')'; cta: EndoCtaMode };
 
 function buildPrompt(hook: { label: string; spec: string }, territory: Territory, angle: { label: string; spec: string }, bracket: string, plan: Plan, gynTips: string[], bonus: { label: string; spec: string }) {
@@ -259,6 +268,9 @@ function validate(candidate: any, previousTexts: string[], plan: Plan, hookLabel
         const used = new Set(previousTexts.map(normalizeSsSlideText));
         const repeats = slides.map((slide) => [s(slide?.headline), s(slide?.body)].filter(Boolean).join('\n\n')).filter((t) => used.has(normalizeSsSlideText(t)));
         if (repeats.length) failures.push(`${repeats.length} slide(s) repeat earlier posts word for word. Rewrite them.`);
+        // The hook headline alone, since the bracket under it changes and hid a repeated hook.
+        const hookLine = normalizeSsSlideText(s(slides[0]?.headline));
+        if (previousTexts.some((t) => normalizeSsSlideText(String(t).split('\n')[0] || '') === hookLine)) failures.push('The hook headline repeats an earlier post word for word. Write a different hook for this situation.');
     }
     return failures;
 }
@@ -273,9 +285,8 @@ export async function generateEndoHacksSlideshow(params: { model?: string; previ
     const cta = endoCtaMode(params.cta);
     const plan: Plan = { hackCount, appPosition: cta === 'native' ? 3 + Math.floor(Math.random() * (hackCount - 3)) : 0, numberStyle: Math.random() < 0.5 ? '.' : ')', cta };
     // The topics German endo TikTok barely covers come up more often than the well-worn ones.
-    const fresh = Math.random() < 0.65;
-    const territory = pick(TERRITORIES.filter((t) => Boolean(t.fresh) === fresh));
-    const hook = pick(HOOKS), angle = pick(APP_ANGLES), bracket = pick(BRACKETS), bonus = pick(BONUS_ANGLES);
+    const territory = nextTerritory();
+    const hook = nextHook(), angle = nextAppAngle(), bracket = pick(BRACKETS), bonus = nextBonus();
     const previousTexts = (params.previousTexts || []).filter((t) => typeof t === 'string' && t.trim()).slice(-250);
     console.log(`[Endo Hacks] hook: ${hook.label} · situation: ${territory.label} · app: ${cta === 'slide' ? `bonus ${bonus.label}` : angle.label} · ${plan.hackCount} hacks, ${plan.appPosition ? `app at ${plan.appPosition}` : `cta ${cta}`}${gynTips.length ? ` · ${gynTips.length} gyn tips` : ''}`);
     const system = buildPrompt(hook, territory, angle, bracket, plan, gynTips, bonus);
@@ -335,6 +346,9 @@ export async function generateEndoHacksSlideshow(params: { model?: string; previ
         description: buildDescription(parsed.description),
         pinned_comment: s(parsed.pinned_comment),
         cta,
+        // Relationship and dating posts get a couple under the hook (the shared BPD couple folder),
+        // like the Vent Now originals; every other topic keeps the Endo tab's own hook folder.
+        ...(['Beziehung', 'Dates'].includes(territory.label) ? { photo: 'couple' as const } : {}),
         language: 'de',
     };
 }

@@ -2,6 +2,7 @@ import { stripDashes, type MemeSlide } from '../dbt/meme_slideshow';
 import { logClaudeUsage } from '../../claude_usage';
 import { applyCtaMode, checkNativeMention, checkNoMention, memeCtaMode, pickNativePoint, roleAt, slideCount, slideCountWord, structureError, type MemeCtaMode } from '../dbt/meme_cta';
 import { buildDescription, buildTitle } from '../dbt/ss_slideshow';
+import { drawBag } from '../../common/draw_bag';
 
 // Endumi meme carousels: the same seven-slide cat format as the DBT-Mind meme flow, in German,
 // for people with endometriosis. Kept in its own module so the DBT and BFRB prompts stay exactly
@@ -168,6 +169,9 @@ function nextPromise() {
     return promiseBag.pop()!;
 }
 
+// Territories rotate the same way (see common/draw_bag.ts).
+const nextEndoAxis = drawBag(ENDO_AXES);
+
 const HASHTAG_FALLBACKS = ['#endometriose', '#endometrioseawareness', '#endo', '#periodenschmerzen', '#frauengesundheit'];
 export function buildEndoHashtags(raw: unknown): string[] {
     const list = Array.isArray(raw) ? raw : String(raw ?? '').split(/[\s,]+/);
@@ -205,10 +209,8 @@ export async function generateEndoMemeSlideshow(params: { topic?: string; theme?
     // Medium effort measured at a quarter of high's output tokens (891 vs 3519 on average over
     // three posts each) with copy of the same standard, so it is the Sonnet 5.5 default.
     const effort = params.effort || (sonnet55 ? 'medium' : undefined);
-    const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
     const promise = params.promise && ENDO_PROMISES.includes(params.promise) ? params.promise : nextPromise();
-    const allowed = (AXES_FOR_PROMISE[promise] || ENDO_AXES.map((_, i) => i)).map((i) => ENDO_AXES[i]!);
-    const axis = params.axis && ENDO_AXES.some((a) => a.startsWith(params.axis!)) ? params.axis : pick(allowed);
+    const axis = params.axis && ENDO_AXES.some((a) => a.startsWith(params.axis!)) ? params.axis : nextEndoAxis(AXES_FOR_PROMISE[promise]);
     console.log(`[Endo Memes] promise: ${promise} · axis: ${axis.split(':')[0]} · cta: ${ctaMode === 'native' ? `native in point ${native.point}` : ctaMode}`);
     const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [{ role: 'user', content: JSON.stringify({
         direction: [params.topic?.trim(), params.notes?.trim()].filter(Boolean).join('\n'),

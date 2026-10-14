@@ -472,7 +472,8 @@ export function validateProven(candidate: any, previousTexts: string[], plan: Pl
     for (const tip of plan.kind === 'tips' ? momentTips : []) {
         const headline = s(slides[tip]?.headline);
         if (!/^\s*\d+\.\s*(when|after|if)\b/i.test(headline)) failures.push(`Tip ${tip} is built on a bpd moment: its headline names that moment and starts with "when", "after" or "if" (got "${headline.slice(0, 60)}").`);
-        else if (headline.split(/\s+/).length - 1 > 9) failures.push(`Tip ${tip} headline is ${headline.split(/\s+/).length - 1} words. Keep it at 9 or fewer, short like the others.`);
+        // 11, not 9: at 9 the model kept landing on 10 and a whole post failed after three tries.
+        else if (headline.split(/\s+/).length - 1 > 11) failures.push(`Tip ${tip} headline is ${headline.split(/\s+/).length - 1} words. Keep it at 11 or fewer, short like the others.`);
     }
     const app = slides[plan.appIndex];
     if (!/dbt-mind/i.test(text(app))) failures.push(`Slide ${plan.appIndex + 1} must name dbt-mind once, in first person.`);
@@ -611,6 +612,13 @@ export async function generateProvenSlideshow(params: { model?: string; topic?: 
         caption: s(parsed.caption),
         description: buildDescription(parsed.description),
         pinned_comment: s(parsed.pinned_comment),
+        // Which hook photo fits, like the originals: a couple for love and dating topics, a girl
+        // on her own at the sea for the self topics (anxiety, validation, being alone).
+        photo: provenPhoto(topic),
         language: 'en',
     };
 }
+
+export const provenPhoto = (topic: ProvenTopic): 'couple' | 'solo' =>
+    /anxi(ety|ous thoughts)|self-improvement|emotionally|validation|alone|dislike you|personally|bad day|physical things|bulletproof|high-functioning/i.test(topic.hook)
+        ? 'solo' : 'couple';

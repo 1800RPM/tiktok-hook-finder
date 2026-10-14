@@ -111,7 +111,7 @@ test('a script is never paired with an inner-experience territory, and every pro
         await generateMemeSlideshow({ promise: 'A SCRIPT', ANTHROPIC_API_KEY: 'test' }).catch(() => {});
         const body = JSON.parse(seen[0]!);
         expect(body.assignedPromise).toBe('A SCRIPT');
-        expect(body.assignedAxis).not.toMatch(/^(borrowed personality|invisible effort)/);
+        expect(body.assignedAxis).not.toMatch(/^(nights|this is just BPD)/);
     }
     // The cat only works when the viewer sees themselves in it, so a partner-facing promise
     // does not belong in this format. That audience lives in the slideshow for_partners
