@@ -12,8 +12,12 @@ test('topic ids are unique and every topic has a bracket', () => {
 });
 
 test('a topic used in the last few posts sits out of the random draw', () => {
-    const history = PROVEN_TOPICS.filter((t) => t.id !== 'almost_broke_up').map((t) => hookText(t.id));
-    for (let i = 0; i < 20; i++) expect(pickProvenTopic(history).topic.id).toBe('almost_broke_up');
+    const recent = PROVEN_TOPICS.slice(0, 8).map((t) => t.id);
+    const history = recent.map((id) => hookText(id));
+    for (let i = 0; i < 40; i++) expect(recent).not.toContain(pickProvenTopic(history).topic.id);
+    // A topic asked for by kind still sits out when it ran recently.
+    const solo = PROVEN_TOPICS.filter((t) => t.photo === 'solo').slice(0, 3).map((t) => t.id);
+    for (let i = 0; i < 40; i++) expect(solo).not.toContain(pickProvenTopic(solo.map((id) => hookText(id)), undefined, 'solo').topic.id);
 });
 
 test('picking a series topic again turns it into the next part', () => {

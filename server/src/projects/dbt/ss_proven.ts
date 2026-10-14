@@ -6,6 +6,7 @@
 // in two seconds; BPD shows up only in the bracket, DBT only inside the tips, in plain words.
 import { buildDescription, buildTitle, extractJsonObject, firstTextBlock, normalizeSsSlideText } from './ss_slideshow';
 import { logClaudeUsage } from '../../claude_usage';
+import { drawBag } from '../../common/draw_bag';
 
 const s = (v: any, fallback = ''): string => (typeof v === 'string' && v.trim() ? v.trim() : fallback);
 const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)]!;
@@ -20,8 +21,13 @@ export type ProvenTopic = {
     partner?: boolean;
     // A repeat gets "part N" on the hook. Quizzes repeat verbatim, like the originals did.
     series?: boolean;
-    // A: the original passed 1M plays or a 200K median across accounts. B: 300K+.
-    tier: 'A' | 'B';
+    // A: the original passed 1M plays or a 200K median across accounts. B: 300K+, or a topic the
+    // network posted 3+ times across accounts (recycled means it kept working for them).
+    // C: written in-house in the network's style (2026-10-14), not proven yet. Drawn half as
+    // often as B so the numbers can show which ones carry.
+    tier: 'A' | 'B' | 'C';
+    // Which hook photo fits. Without it, provenPhoto guesses from the hook's words.
+    photo?: 'couple' | 'solo';
     angle: string;
     source: string;
 };
@@ -273,6 +279,123 @@ export const PROVEN_TOPICS: ProvenTopic[] = [
       source: '@sydneysynced' },
 
     // ---- quizzes ----
+    // ---- more self topics from the network's recycled list (2026-10-14), all posted 3+ times ----
+    { id: 'anxiety_less_scary', tier: 'B', kind: 'tips', photo: 'solo',
+      hook: 'things i learned that made my anxiety less scary',
+      brackets: ['(things i WISH i knew sooner, as a girl with bpd)', '(from a girl with bpd who used to panic daily)'],
+      angle: 'plain facts that take the fear out of anxious moments: a spiral peaks and passes, a racing heart is not danger, a thought is not a fact. each with one thing to do',
+      source: 'Vent Now network 962K, 6 posts / 5 accounts' },
+    { id: 'calm_your_anxiety_habits', tier: 'B', kind: 'tips', photo: 'solo',
+      hook: 'habits that actually calm your anxiety',
+      brackets: ['(from a girl with bpd)', '(small ones, from a girl with bpd)'],
+      angle: 'small daily habits with a plain why: a longer breath out, sunlight early, a walk after a hard message, the same wind down every night',
+      source: 'Vent Now network 314K (as "nervous system" habits), 5 posts / 3 accounts' },
+    { id: 'unbothered_boundaries', tier: 'B', kind: 'tips', photo: 'solo',
+      hook: 'boundary habits i stole from the most unbothered person i know',
+      brackets: ['(from a girl with bpd who used to say yes to everything)', '(they actually work, bpd edition)'],
+      angle: 'calm everyday boundaries with the exact words: "let me get back to you", leaving on time, not explaining a no',
+      source: 'Vent Now network 257K, 6 posts / 3 accounts' },
+    { id: 'instantly_cooler', tier: 'B', kind: 'tips', photo: 'solo',
+      hook: 'niche things that make you instantly cooler',
+      brackets: ['(from a girl with bpd who used to overthink being liked)', '(bpd girl approved)'],
+      angle: 'light, fun self-trust habits: having one weird hobby, not filling every silence, being fine eating alone, a signature thing people remember',
+      source: 'Vent Now network 231K, 4 posts / 2 accounts' },
+    { id: 'most_confident', tier: 'B', kind: 'tips', photo: 'solo',
+      hook: 'tips on being the most confident person in the room',
+      brackets: ['(EASIER than you think, from a girl with bpd)', '(from an anxious girl with bpd)'],
+      angle: 'small physical and social moves: slower talking, holding eye contact one second longer, asking people about themselves, not apologizing for taking space',
+      source: 'Vent Now network 116K, 3 posts / 2 accounts' },
+    // ---- self topics written in-house in the network's style (tier C, 2026-10-14) ----
+    { id: 'alone_feels_good', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'things that made being alone feel good instead of scary',
+      brackets: ['(from a girl with bpd who hated being alone)', '(bpd edition, number 4 changed everything)'],
+      angle: 'small solo rituals that turn alone time into her own: a solo date, a playlist only for her, cooking something nice for one',
+      source: 'in-house, Vent Now style' },
+    { id: 'loud_anxiety_rules', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'little rules i follow on days my anxiety is loud',
+      brackets: ['(from a girl with bpd)', '(my bpd survival list)'],
+      angle: 'gentle rules for a loud day: no big decisions, one small task, eat something warm, reply to messages tomorrow',
+      source: 'in-house, Vent Now style' },
+    { id: 'calmest_girl_habits', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'habits i stole from the calmest girl i know',
+      brackets: ['(as a girl with bpd who was never calm)', '(bpd edition, she has no idea)'],
+      angle: 'calm habits with a plain why: she pauses before answering, she leaves the room, she says "let me think about it"',
+      source: 'in-house, Vent Now style' },
+    { id: 'stopped_apologizing', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'things i stopped apologizing for',
+      brackets: ['(and my life got easier, from a girl with bpd)', '(from a girl with bpd who said sorry 40 times a day)'],
+      angle: 'everyday over-apologies and what to say instead: "thanks for waiting" instead of "sorry i\'m late", asking for what you need',
+      source: 'in-house, Vent Now style' },
+    { id: 'replaying_at_2am', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'how to stop replaying conversations at 2am',
+      brackets: ['(from a girl with bpd who replays everything)', '(bpd overthinker edition)'],
+      angle: 'concrete moves for the night replay: write it down and close the note, a boring podcast, the "would i notice this if they said it" check',
+      source: 'in-house, Vent Now style' },
+    { id: 'bad_day_ten_percent', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'small things that make a bad mental health day 10% better',
+      brackets: ['(from a girl with bpd)', '(only 10%, but it counts, bpd edition)'],
+      angle: 'tiny wins on a heavy day: open a window, change your shirt, one glass of water, one text to a safe person',
+      source: 'in-house, Vent Now style' },
+    { id: 'text_already_sent', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'how to stop overthinking a text you already sent',
+      brackets: ['(from a girl with bpd who rereads every message)', '(bpd overthinker approved)'],
+      angle: 'what to do after sending: put the phone in another room, set a time to check, the facts you actually know',
+      source: 'in-house, Vent Now style' },
+    { id: 'healing_signs', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'signs you are healing even if it does not feel like it',
+      brackets: ['(from a girl with bpd who could not see it either)', '(bpd recovery is not linear)'],
+      angle: 'quiet signs of progress: you notice spirals sooner, you recover faster, you ask instead of assuming',
+      source: 'in-house, Vent Now style' },
+    { id: 'everyone_mad_at_me', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'what i do when i feel like everyone is mad at me',
+      brackets: ['(from a girl with bpd who feels it weekly)', '(bpd edition, step 2 helps the most)'],
+      angle: 'steps for the "everyone is mad at me" feeling: list the facts, ask one person, do something kind for yourself',
+      source: 'in-house, Vent Now style' },
+    { id: 'anxious_mornings', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'morning habits that make anxious days easier',
+      brackets: ['(from a girl with bpd)', '(no 5am club, bpd edition)'],
+      angle: 'gentle mornings: phone stays off for the first ten minutes, light first, the same breakfast, one thing you look forward to',
+      source: 'in-house, Vent Now style' },
+    { id: 'calm_down_in_public', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'weird ways to calm down in public that nobody notices',
+      brackets: ['(from a girl with bpd)', '(bpd edition, i do number 3 daily)'],
+      angle: 'invisible calming moves: pressing your feet into the floor, holding something cold, counting five blue things',
+      source: 'in-house, Vent Now style' },
+    { id: 'own_safe_person', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'how to be your own safe person',
+      brackets: ['(from a girl with bpd who always needed someone else)', '(bpd edition, it took me years)'],
+      angle: 'self-soothing that does not need anyone: talk to yourself like a friend, a comfort box, keeping promises to yourself',
+      source: 'in-house, Vent Now style' },
+    { id: 'not_too_much', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'things about you that are not too much',
+      brackets: ['(from a girl with bpd who heard it all her life)', '(bpd girls, read this twice)'],
+      angle: 'reframes with warmth: feeling deeply, remembering details, caring loudly, each with how to keep it and stay okay',
+      source: 'in-house, Vent Now style' },
+    { id: 'after_my_spiral', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'rules i made for myself after my last spiral',
+      brackets: ['(from a girl with bpd)', '(bpd edition, learned the hard way)'],
+      angle: 'rules that catch the next spiral early: no texting during it, name it out loud, a set person to call',
+      source: 'in-house, Vent Now style' },
+    { id: 'good_day_alone', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'how to have a good day completely alone',
+      brackets: ['(from a girl with bpd who used to hate it)', '(bpd edition, try it this weekend)'],
+      angle: 'a simple plan for a solo day: one outing, a nice meal, no checking who is online, ending the day with something cozy',
+      source: 'in-house, Vent Now style' },
+    { id: 'less_reassurance', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'tiny habits that made me need less reassurance',
+      brackets: ['(from a girl with bpd who needed it 24/7)', '(bpd edition, slowly but it works)'],
+      angle: 'self-reassurance moves: write what you know is true, wait ten minutes before asking, keep proof that people care',
+      source: 'in-house, Vent Now style' },
+    { id: 'wish_knew_at_19', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'things i wish someone told me at 19 about my emotions',
+      brackets: ['(from a girl with bpd)', '(bpd edition, for my younger self)'],
+      angle: 'warm truths with one practical line each: feelings pass, you can feel it without acting on it, asking for help is not weak',
+      source: 'in-house, Vent Now style' },
+    { id: 'less_sensitive_criticism', tier: 'C', kind: 'tips', photo: 'solo',
+      hook: 'habits that made me less sensitive to criticism',
+      brackets: ['(from a girl with bpd who cried at every comment)', '(bpd edition, it gets easier)'],
+      angle: 'small moves for feedback: wait a day before reacting, separate the comment from who you are, ask one clear question',
+      source: 'in-house, Vent Now style' },
     { id: 'attachment_quiz', tier: 'A', kind: 'quiz',
       hook: 'how to know your attachment style in 30 seconds',
       brackets: ['(this explains 90% of your relationships, bpd girls especially)', '(this determines your relationship patterns, from a girl with bpd)'],
@@ -325,6 +448,9 @@ const BPD_MOMENTS = [
     'after she overreacts the shame hits hard and she apologises over and over',
     'when the person she loves is not around she feels empty, like she does not quite know who she is',
 ];
+// The moments that need no partner. A self topic drew "when you feel empty without him" and
+// "one late reply" into posts about anxiety and apologising; it takes only these.
+const SOLO_MOMENTS = [1, 2, 5, 6].map((i) => BPD_MOMENTS[i]!.replace(', or the whole relationship,', ''));
 
 const APP = `DBT-MIND: the app tip uses ONE real feature, the assigned one below. Like the originals,
 the app line is one plain, casual sentence in passing, never a scene (no time of day, no "when
@@ -512,14 +638,32 @@ export function provenTopicUses(previousTexts: string[]): Map<string, number[]> 
     return uses;
 }
 
-export function pickProvenTopic(previousTexts: string[], pinned?: string): { topic: ProvenTopic; part: number } {
+// Random posts alternate between a couple topic and a self topic (a woman on her own under the
+// hook), half and half (user's choice, 2026-10-14). A plain draw from the bank gave a batch of five
+// couple posts and no mix of photos.
+const nextPhotoKind = drawBag(['couple', 'solo'] as const);
+
+// Topics this server handed out in the last half hour. The batch writes two posts at once, so the
+// second one starts before the first one's texts reach the history it sends: two posts of one
+// batch got "physical things i did to heal my anxious attachment". A random pick skips these.
+const HANDED_OUT_MS = 30 * 60 * 1000;
+const handedOut = new Map<string, number>();
+function recentlyHandedOut(): Set<string> {
+    const now = Date.now();
+    for (const [id, at] of handedOut) if (now - at > HANDED_OUT_MS) handedOut.delete(id);
+    return new Set(handedOut.keys());
+}
+
+export function pickProvenTopic(previousTexts: string[], pinned?: string, photo?: 'couple' | 'solo', exclude: Set<string> = new Set()): { topic: ProvenTopic; part: number } {
     const uses = provenTopicUses(previousTexts);
     const pinnedTopic = pinned && pinned !== 'random' ? PROVEN_TOPICS.find((t) => t.id === pinned) : undefined;
     // ~8 posts of history: a topic that ran in it sits out, so the feed does not repeat itself.
     const recentFrom = Math.max(0, previousTexts.length - 60);
-    const rested = PROVEN_TOPICS.filter((t) => !(uses.get(t.id) || []).some((i) => i >= recentFrom));
-    const pool = rested.length ? rested : PROVEN_TOPICS;
-    const weighted = pool.flatMap((t) => Array(t.tier === 'A' ? 3 : 2).fill(t) as ProvenTopic[]);
+    const rested = PROVEN_TOPICS.filter((t) => !exclude.has(t.id) && !(uses.get(t.id) || []).some((i) => i >= recentFrom));
+    const all = rested.length ? rested : PROVEN_TOPICS;
+    const ofKind = photo ? all.filter((t) => provenPhoto(t) === photo) : all;
+    const pool = ofKind.length ? ofKind : all;
+    const weighted = pool.flatMap((t) => Array(t.tier === 'A' ? 3 : t.tier === 'B' ? 2 : 1).fill(t) as ProvenTopic[]);
     const topic = pinnedTopic ?? pick(weighted);
     const count = (uses.get(topic.id) || []).length;
     return { topic, part: topic.series && count > 0 ? count + 1 : 1 };
@@ -543,12 +687,14 @@ export async function generateProvenSlideshow(params: { model?: string; topic?: 
     const sonnet55 = model === 'claude-sonnet-5-5';
     const thinks = sonnet55 || model === 'claude-fable-5' || model === 'claude-opus-5';
     const previousTexts = (params.previousTexts || []).filter((t) => typeof t === 'string' && t.trim()).slice(-250);
-    const { topic, part } = pickProvenTopic(previousTexts, params.topic);
+    const pinned = params.topic && params.topic !== 'random';
+    const { topic, part } = pickProvenTopic(previousTexts, params.topic, pinned ? undefined : nextPhotoKind(), pinned ? undefined : recentlyHandedOut());
+    if (!pinned) handedOut.set(topic.id, Date.now());
     const bracket = pick(topic.brackets);
     const appAngle = /\bphysical\b/i.test(topic.hook) ? APP_ANGLES.find((a) => a.startsWith('guided breathing'))! : pick(APP_ANGLES);
     // Two of the four non-app tips (1, 2, 4, 5), each with its own moment.
     const momentTips = [1, 2, 4, 5].sort(() => Math.random() - 0.5).slice(0, 2).sort();
-    const moments = [...BPD_MOMENTS].sort(() => Math.random() - 0.5).slice(0, 2).map((moment, i) => ({ tip: momentTips[i]!, moment }));
+    const moments = [...(provenPhoto(topic) === 'solo' ? SOLO_MOMENTS : BPD_MOMENTS)].sort(() => Math.random() - 0.5).slice(0, 2).map((moment, i) => ({ tip: momentTips[i]!, moment }));
     const plan: Plan = topic.kind === 'quiz' ? { kind: 'quiz', count: 4, appIndex: 5 } : { kind: 'tips', count: 5, appIndex: 3 };
     const hook = `${topic.hook}${part > 1 ? ` part ${part}` : ''}`;
     console.log(`[SS Proven] topic: ${topic.id} (tier ${topic.tier}, ${topic.kind}${part > 1 ? `, part ${part}` : ''}) · bracket: ${bracket} · app: ${appAngle.split(":")[0]} · bpd moments in tips ${moments.map((m) => m.tip).join(", ")}`);
@@ -619,6 +765,6 @@ export async function generateProvenSlideshow(params: { model?: string; topic?: 
     };
 }
 
-export const provenPhoto = (topic: ProvenTopic): 'couple' | 'solo' =>
-    /anxi(ety|ous thoughts)|self-improvement|emotionally|validation|alone|dislike you|personally|bad day|physical things|bulletproof|high-functioning/i.test(topic.hook)
-        ? 'solo' : 'couple';
+export const provenPhoto = (topic: ProvenTopic): 'couple' | 'solo' => topic.photo ??
+    (/anxi(ety|ous thoughts)|self-improvement|emotionally|validation|alone|dislike you|personally|bad day|physical things|bulletproof|high-functioning/i.test(topic.hook)
+        ? 'solo' : 'couple');
