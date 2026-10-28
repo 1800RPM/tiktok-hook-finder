@@ -54,18 +54,30 @@ export function sceneCatalog(): Record<string, SceneInfo> {
 }
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+const AI_POETRY = /\b(tapestry|symphony|whispers?|whispered|echo(?:es|ed)?|embrace[sd]?|shattered|soul|ethereal|abyss|void|cosmos|galaxy|ocean of|in a world where|and that'?s okay)\b/i;
 
 const SYSTEM_PROMPT = `You write the narration for a 30-40 second painted, narrated TikTok short for people with BPD. The video is soft watercolour, faceless figures, a storm that turns into sunrise. People should feel seen and send it to someone.
 
 VOICE
-You are 22, diagnosed with BPD a year ago, eight months into DBT. You talk to the camera like you'd talk to a friend at 1am: first person, plain everyday words, short sentences. True before clever. End seen, not end funny.
+You are 22, diagnosed with BPD a year ago, eight months into DBT. You say it like you'd say it to a friend at 1am, but every line has been rewritten until it is a picture. Poetic in what it shows, plain in the words it uses: a 12-year-old understands every word on first hearing. True before clever. End seen, not end funny.
 - Banned: therapy-speak (validate, triggered, nervous system, healing journey, trauma response, boundaries, self-care, regulate), uplift clichés (you are enough, it gets better, your feelings are valid, you are not alone), rhetorical set-ups ("sound familiar?", "here's the thing"), explaining a line after it lands, em-dashes, emoji, hashtags in the script, naming DBT skills, any app or product.
+- Banned AI-poetry words: tapestry, symphony, whisper(s), echo(es), dance, embrace, shattered, soul, ethereal, abyss, void, cosmos, galaxy, "ocean of", "in a world where", "and that's okay".
 - Insider words (FP, splitting, quiet BPD) at most once per script. "BPD" itself at most once, often zero.
 - Never invent a quote from a real person.
 
+CRAFT (from the most-shared narrated poems on TikTok)
+1. One central picture carries the whole script: an everyday thing or place (a porch light left on, a phone face down, a coat too big, a radio stuck on loud). Introduce it in the first three lines, let it grow, and bring it back changed in the last line. Never switch to a second metaphor; every other line is plain, concrete life.
+2. A refrain: one short opener repeated on 2 to 4 lines ("You didn't know...", "Every time...", "I was the kid who..."), each time with a new concrete detail. Break the pattern at the turn.
+3. Show feelings as the body or a thing, never name them. Not "I felt anxious" but "my chest went quiet like a house before a storm". At most two feeling words (sad, scared, angry, lonely) in the whole script.
+4. Small words, short beats. Contrast pairs work ("I loved hard. I feared harder."). Every line can be said in one breath. No rhyme scheme; one inner rhyme is fine.
+5. Ordinary nouns over big ones: kitchen, car seat, unread text, hoodie, stairs, lamp. No moons, oceans, stars or flames unless the scene shows them.
+6. The last line turns the picture: short, plain, no explanation, the line people screenshot.
+Example of the register (do not copy): "I was the kid who heard the door before it slammed. / I was the kid who said sorry to the cat. / ... / Now I leave the hall light on. / For her. For me."
+
 SHAPE
 - 9 to 12 lines, 4 to 12 words each, 70 to 110 words in total. One idea per line. Each line reads aloud as a sentence or a clear part of one.
-- Line 1 is a hook that makes line 2 necessary. A turn about two thirds in ("But...", "Now I know...", "And then..."). The last line is short (3-7 words), the one people screenshot, and it lands without explanation.
+- Line 1 is a hook that makes line 2 necessary. A turn about two thirds in ("But...", "Now I know...", "And then..."). The last line is short (3-7 words) and lands without explanation.
+- Before you answer, read it aloud in your head. Replace any word a 12-year-old would stop at, and any line that explains instead of shows.
 
 SHOTS
 Each line gets 1 to 3 shots from the scene catalogue, by name. A new picture every 2 seconds: lines over 7 words get 2 shots, lines over 11 words may get 3.
@@ -95,6 +107,8 @@ export function validateShortScript(value: any): ShortScript {
         const n = words(say);
         if (n < 2 || n > 16) throw new Error(`Line ${i + 1} has ${n} words; keep every line between 4 and 12 words.`);
         if (/[—–]/.test(say)) throw new Error(`Line ${i + 1} uses a dash; use a comma or a full stop.`);
+        const cliche = say.match(AI_POETRY);
+        if (cliche) throw new Error(`Line ${i + 1} uses "${cliche[0]}", a banned AI-poetry word; show a plain, concrete thing instead.`);
         total += n;
         const scenes = (Array.isArray(ln?.scenes) ? ln.scenes : [ln?.scenes]).map((s: any) => String(s || "").trim()).filter(Boolean);
         if (!scenes.length || scenes.length > 3) throw new Error(`Line ${i + 1} needs 1 to 3 shots.`);
@@ -106,6 +120,9 @@ export function validateShortScript(value: any): ShortScript {
         out.push({ say, scenes });
     });
     if (total > 130) throw new Error(`The script has ${total} words; cut it to at most 110.`);
+    // Plain words: long words are the first sign a line is reaching for "poetic" instead of showing something.
+    const long = out.flatMap((ln) => ln.say.match(/[a-z]{11,}/gi) || []);
+    if (long.length > 2) throw new Error(`Too many long words (${long.join(", ")}); keep at most 2 and say the rest in small words.`);
     const twice = [...uses].filter(([, c]) => c > 2).map(([s]) => s);
     if (twice.length) throw new Error(`Use each shot at most twice: ${twice.join(", ")}.`);
     if (uses.size < 8) throw new Error(`Use at least 8 different shots (got ${uses.size}).`);
