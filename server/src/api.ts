@@ -13,6 +13,7 @@ import { generateSsSlideshow, generateSsTopicSeeds } from "./projects/dbt/ss_sli
 import { recommendSsSounds, resolveSoundAudio } from "./projects/dbt/ss_sounds";
 import { generateMemeSlideshow } from "./projects/dbt/meme_slideshow";
 import { generateBfrbMemeSlideshow } from "./projects/bfrb/bfrb_meme_slideshow";
+import { generateShortScript, getShortJob, listShortJobs, sceneCatalog, shortVideoFile, startShortRender, SHORTS_THUMBS, SHORTS_TOPICS, SHORTS_VOICES } from "./projects/dbt/shorts";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
 import { generateProvenSlideshow, PROVEN_TOPICS } from "./projects/dbt/ss_proven";
@@ -3039,6 +3040,63 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 console.error("[Meme Slideshow] Generation failed:", error);
                 return sendJSON({ error: "Meme slideshow generation failed. Please retry." }, 500);
             }
+        }
+        // Shorts: painted narrated videos. Claude writes the script from the scene library, the
+        // shorts-animator CLI renders a voiced and a silent cut in the background.
+        else if (cleanPath === "/shorts/setup" && method === "GET") {
+            try {
+                const scenes = Object.entries(sceneCatalog()).map(([name, s]) => ({ name, ...s }));
+                return sendJSON({ topics: SHORTS_TOPICS, scenes, voices: SHORTS_VOICES });
+            } catch (e) {
+                return sendJSON({ error: `Could not read the scene library: ${e instanceof Error ? e.message : String(e)}` }, 500);
+            }
+        }
+        else if (cleanPath === "/shorts/script" && method === "POST") {
+            try {
+                if (!ANTHROPIC_API_KEY) return sendJSON({ error: "Anthropic API key is not configured on the server." }, 503);
+                const body = await req.json() as any;
+                return sendJSON(await generateShortScript({
+                    topic: typeof body?.topic === "string" ? body.topic : undefined,
+                    notes: typeof body?.notes === "string" ? body.notes : undefined,
+                    model: body?.model, ANTHROPIC_API_KEY,
+                }));
+            } catch (e) {
+                console.error("[Shorts] Script failed:", e);
+                return sendJSON({ error: e instanceof Error ? e.message : "Script generation failed. Please retry." }, 500);
+            }
+        }
+        else if (cleanPath === "/shorts/render" && method === "POST") {
+            try {
+                const body = await req.json() as any;
+                return sendJSON(startShortRender({ script: body?.script, cuts: body?.cuts, voice: body?.voice }), 202);
+            } catch (e) {
+                return sendJSON({ error: e instanceof Error ? e.message : "Render could not start." }, 400);
+            }
+        }
+        else if (cleanPath === "/shorts/jobs" && method === "GET") {
+            return sendJSON({ jobs: listShortJobs() });
+        }
+        else if (cleanPath.startsWith("/shorts/jobs/") && method === "GET") {
+            const job = getShortJob(decodeURIComponent(cleanPath.replace("/shorts/jobs/", "")));
+            return job ? sendJSON(job) : sendJSON({ error: "Short not found" }, 404);
+        }
+        // GET /shorts/video?id=<job>&cut=voiced|silent[&download=1] -> the MP4
+        else if (cleanPath === "/shorts/video" && method === "GET") {
+            const file = shortVideoFile(url.searchParams.get("id") || "", url.searchParams.get("cut") || "");
+            if (!file) return sendJSON({ error: "Video not found" }, 404);
+            const headers = new Headers(corsHeaders);
+            headers.set("Content-Type", "video/mp4");
+            if (url.searchParams.get("download")) headers.set("Content-Disposition", `attachment; filename="${path.basename(file)}"`);
+            return new Response(Bun.file(file), { headers });
+        }
+        // GET /shorts/thumb?name=<scene> -> the scene's library thumbnail
+        else if (cleanPath === "/shorts/thumb" && method === "GET") {
+            const file = path.join(SHORTS_THUMBS, `${path.basename(url.searchParams.get("name") || "")}.jpg`);
+            if (!existsSync(file)) return sendJSON({ error: "Thumbnail not found" }, 404);
+            const headers = new Headers(corsHeaders);
+            headers.set("Content-Type", "image/jpeg");
+            headers.set("Cache-Control", "public, max-age=3600");
+            return new Response(Bun.file(file), { headers });
         }
         // BFRB Ally meme carousels: same format and validation limits, separate prompt.
         else if (cleanPath === "/generate-bfrb-meme-slideshow" && method === "POST") {

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TikTok Slide Creator</title>
-    <link rel="stylesheet" href="styles.css?v=20261014c">
+    <link rel="stylesheet" href="styles.css?v=20261028a">
 </head>
 
 <body data-service="dbt">
@@ -27,6 +27,7 @@
                 <button class="service-btn" data-service="endo">Endo Memes</button>
                 <button class="service-btn service-btn-ts" data-service="the_script">The Script</button>
                 <button class="service-btn" data-service="batch">Batch → TikTok</button>
+                <button class="service-btn" data-service="shorts">Shorts</button>
                 <button class="service-btn service-btn-stickman" data-service="stickman">Stickman</button>
             </div>
         </header>
@@ -73,6 +74,42 @@
                                 <div id="batch-editor" class="batch-editor"></div>
                             </div>
                         </section>
+                    </div>
+                </section>
+            </div>
+
+            <div id="panel-shorts" class="service-panel">
+                <section class="panel-section shorts-workspace">
+                    <h2>Shorts</h2>
+                    <p class="section-hint">Painted, narrated BPD shorts. Claude writes the script and picks a shot for each line from the scene library, then the renderer makes a voiced cut and a silent cut for a TikTok sound. Each cut takes about a minute.</p>
+                    <div class="shorts-setup">
+                        <label>Topic<select id="shorts-topic" class="select-input"><option value="">Loading…</option></select></label>
+                        <label>Text model<select id="shorts-model" class="select-input"><option value="claude-sonnet-5-5" selected>Claude Sonnet 5.5 (default)</option><option value="claude-opus-5-5">Claude Opus 5.5</option></select></label>
+                        <button id="shorts-write" type="button" class="btn btn-primary">Write script</button>
+                        <label class="shorts-wide">Direction (optional)<textarea id="shorts-notes" rows="2" maxlength="1500" placeholder="Describe your own topic, or steer the one above"></textarea></label>
+                    </div>
+                    <p id="shorts-status" class="shorts-status" role="status" aria-live="polite"></p>
+                    <div class="shorts-layout">
+                        <section id="shorts-editor" class="shorts-editor" hidden aria-label="Script">
+                            <div class="shorts-editor-head">
+                                <label>Title<input id="shorts-title" maxlength="60"></label>
+                                <span id="shorts-length" class="batch-badge"></span>
+                            </div>
+                            <ol id="shorts-lines" class="shorts-lines"></ol>
+                            <button id="shorts-add-line" type="button" class="btn ss-btn-quiet btn-sm">Add line</button>
+                            <label>Caption<textarea id="shorts-caption" rows="2" maxlength="150"></textarea></label>
+                            <label>Hashtags<input id="shorts-hashtags" placeholder="bpd borderlinepersonalitydisorder bpdtiktok"></label>
+                            <div class="shorts-render-row">
+                                <label class="shorts-check"><input type="checkbox" id="shorts-cut-voiced" checked>Voiced cut</label>
+                                <label class="shorts-voice-field">Voice<select id="shorts-voice" class="select-input"></select></label>
+                                <label class="shorts-check"><input type="checkbox" id="shorts-cut-silent" checked>Silent cut for a TikTok sound</label>
+                                <button id="shorts-render" type="button" class="btn btn-primary">Render video</button>
+                            </div>
+                        </section>
+                        <aside class="shorts-renders" aria-label="Rendered shorts">
+                            <h3>Rendered</h3>
+                            <div id="shorts-jobs" class="shorts-jobs"><p class="section-hint">Nothing rendered yet.</p></div>
+                        </aside>
                     </div>
                 </section>
             </div>
@@ -2216,6 +2253,7 @@ INSIDE: ..."></textarea>
     <script src="batch.js?v=20261014i"></script>
     <script src="bfrb-slides.js?v=20261014a"></script>
     <script src="endo-slides.js?v=20261008a"></script>
+    <script src="shorts.js?v=20261028a"></script>
 </body>
 
 </html>

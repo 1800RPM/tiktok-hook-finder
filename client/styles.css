@@ -77,6 +77,67 @@ body[data-service="batch"] .main-content { display: block; }
 body[data-service="batch"] .main-content > :not(#panel-batch),
 body[data-service="batch"] #floating-download-btn { display: none !important; }
 .batch-workspace { max-width: 1320px; margin: 0 auto; }
+
+/* Shorts: script editor on the left, rendered videos on the right. Same scale as Batch. */
+body[data-service="shorts"] .main-content { display: block; }
+body[data-service="shorts"] .main-content > :not(#panel-shorts),
+body[data-service="shorts"] #floating-download-btn { display: none !important; }
+.shorts-workspace { max-width: 1320px; margin: 0 auto; }
+.shorts-workspace label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--text-secondary); }
+.shorts-workspace input, .shorts-workspace select, .shorts-workspace textarea { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
+.shorts-workspace textarea { resize: vertical; line-height: 1.45; }
+.shorts-workspace :is(input, select, textarea):focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 1px; }
+.shorts-setup { display: grid; grid-template-columns: 2fr 1fr auto; gap: 14px; align-items: end; margin: 20px 0 6px; }
+.shorts-setup .btn { white-space: nowrap; }
+.shorts-wide { grid-column: 1 / -1; }
+.shorts-status { min-height: 22px; margin: 10px 0; color: var(--text-secondary); font-size: .9rem; }
+.shorts-status.is-error { color: #f87171; }
+.shorts-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 20px; align-items: start; }
+.shorts-editor { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); }
+.shorts-editor[hidden] { display: none; }
+.shorts-editor-head { display: flex; align-items: end; gap: 12px; }
+.shorts-editor-head label { flex: 1; }
+.shorts-lines { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: line; }
+.shorts-line { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 12px; align-items: start; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); counter-increment: line; }
+.shorts-line::before { content: counter(line); padding-top: 10px; font-size: .8rem; font-weight: 600; color: var(--text-muted); text-align: right; }
+.shorts-line-text { display: flex; flex-direction: column; gap: 6px; }
+.shorts-workspace .shorts-line-text textarea { min-height: 0; height: auto; background: var(--bg-card); }
+.shorts-line-meta { font-size: .75rem; color: var(--text-muted); }
+.shorts-line-meta.is-long { color: #fbbf24; }
+.shorts-shots { display: flex; gap: 6px; width: 228px; }
+.shorts-shot { position: relative; display: flex; flex-direction: column; gap: 4px; width: 72px; }
+.shorts-shot img { width: 72px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; background: var(--bg-tertiary); }
+.shorts-workspace .shorts-shot select { padding: 3px 4px; font-size: .65rem; }
+.shorts-shot-remove, .shorts-line-remove { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; border: none; border-radius: 50%; background: rgba(10, 10, 15, .7); color: var(--text-primary); font-size: .8rem; line-height: 22px; cursor: pointer; }
+.shorts-line-remove { position: static; align-self: start; margin-top: 8px; background: transparent; color: var(--text-muted); }
+.shorts-shot-remove:hover, .shorts-line-remove:hover { color: #f87171; }
+.shorts-shot-add { width: 72px; aspect-ratio: 9 / 16; border: 1px dashed var(--border-color); border-radius: 6px; background: transparent; color: var(--text-muted); font: inherit; font-size: .8rem; cursor: pointer; transition: border-color .2s ease, color .2s ease; }
+.shorts-shot-add:hover { border-color: var(--accent-cyan); color: var(--text-primary); }
+.shorts-render-row { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; padding-top: 12px; border-top: 1px solid var(--border-color); }
+.shorts-workspace label.shorts-check { flex-direction: row; align-items: center; gap: 8px; padding-bottom: 10px; color: var(--text-primary); font-size: .9rem; }
+.shorts-workspace .shorts-check input { width: 16px; height: 16px; padding: 0; accent-color: var(--accent-cyan); }
+.shorts-voice-field { width: 150px; }
+.shorts-render-row .btn { margin-left: auto; white-space: nowrap; }
+.shorts-renders { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.shorts-renders h3 { margin: 0; font-size: 1rem; }
+.shorts-jobs { display: flex; flex-direction: column; gap: 12px; }
+.shorts-job { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); }
+.shorts-job-head { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
+.shorts-job-head time { font-weight: 400; font-size: .8rem; color: var(--text-muted); white-space: nowrap; }
+.shorts-cuts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.shorts-cut { display: flex; flex-direction: column; gap: 6px; font-size: .8rem; color: var(--text-secondary); }
+.shorts-cut video, .shorts-cut-wait { width: 100%; aspect-ratio: 9 / 16; border-radius: 8px; background: var(--bg-tertiary); }
+.shorts-cut-wait { display: grid; place-items: center; padding: 12px; text-align: center; color: var(--text-muted); }
+.shorts-cut-wait.is-error { color: #f87171; }
+.shorts-cut a { color: var(--accent-cyan); text-decoration: none; }
+.shorts-cut a:hover { text-decoration: underline; }
+.shorts-job-caption { font-size: .85rem; color: var(--text-secondary); line-height: 1.45; }
+@media (max-width: 960px) {
+    .shorts-setup, .shorts-layout { grid-template-columns: 1fr; }
+    .shorts-line { grid-template-columns: 22px minmax(0, 1fr) auto; }
+    .shorts-shots { grid-column: 2; }
+    .shorts-renders { position: static; }
+}
 .batch-workspace label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--text-secondary); }
 .batch-workspace select, .batch-workspace textarea { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
 .batch-workspace textarea { resize: vertical; line-height: 1.45; }
