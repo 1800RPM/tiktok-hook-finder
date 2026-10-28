@@ -92,6 +92,40 @@ function waves(k, y, color, n, amp) {
   }
 }
 
+// a phone lying on a table in perspective; lit 0 = dark screen, 1 = message glowing
+function phone(k, x, y, s, lit) {
+  // portrait phone lying flat, foreshortened: narrower at the far (top) edge
+  const g = k.g, top = 0.042 * s, bottom = 0.056 * s, h = 0.06 * s;
+  const pts = [[x - top, y - h], [x + top, y - h], [x + bottom, y + h], [x - bottom, y + h]];
+  k.shape({ pts: [[pts[0][0], pts[0][1] + 0.012], [pts[1][0], pts[1][1] + 0.012], [pts[2][0], pts[2][1] + 0.012], [pts[3][0], pts[3][1] + 0.012]], color: "rgba(0,0,0,0.25)" });
+  k.shape({ pts, color: "#1d1c26" });
+  const inset = pts.map(([px, py]) => [x + (px - x) * 0.88, y + (py - y) * 0.75]);
+  k.shape({ pts: inset, color: k.mix("#262838", "#fff2d8", lit) });
+  if (lit > 0) {
+    k.glow({ x, y, r: 0.3 * s, color: "#fff2d8", a: 0.45 * lit });
+    g.save();
+    g.fillStyle = k.alpha("#c98b7d", lit);
+    g.beginPath(); g.roundRect(k.X(x - 0.035 * s), k.Y(y - 0.035 * s), k.X(0.07 * s) - k.X(0), k.Y(0.022 * s) - k.Y(0), 8 * k.u); g.fill();
+    g.restore();
+  }
+}
+
+function mug(k, x, y, color, s = 1) {
+  k.block({ x0: x - 0.025 * s, y0: y - 0.05 * s, x1: x + 0.025 * s, y1: y, color });
+  k.g.save();
+  k.g.strokeStyle = color; k.g.lineWidth = 7 * s * k.u;
+  k.g.beginPath(); k.g.arc(k.X(x + 0.03 * s), k.Y(y - 0.025 * s), 14 * s * k.u, -Math.PI / 2, Math.PI / 2); k.g.stroke();
+  k.g.restore();
+}
+
+function line(k, x0, y0, x1, y1, color, width) {
+  const g = k.g;
+  g.save();
+  g.strokeStyle = color; g.lineWidth = width * k.u; g.lineCap = "round";
+  g.beginPath(); g.moveTo(k.X(x0), k.Y(y0)); g.lineTo(k.X(x1), k.Y(y1)); g.stroke();
+  g.restore();
+}
+
 // two backs on a bench in a park, shared by the four seasons
 function benchScene(k, { sky, ground, far, tree, leaves, snow, sun }) {
   k.sky({ stops: sky });
@@ -118,6 +152,8 @@ window.SCENE_INFO = {
   "rain-street": { mood: "storm", who: "child", shows: "wet city street at night, the child walking away under lamps" },
   "tiny-valley": { mood: "storm", who: "child", shows: "a tiny hunched figure in a huge grey valley (making yourself small)" },
   "sea-storm": { mood: "storm", who: "nobody", shows: "a rough sea, big waves, lightning, rain (feelings that won't calm down)" },
+  "back-seat": { mood: "storm", who: "child", shows: "the child in a car's back seat at night, looking out a rainy window, streetlights sliding past" },
+  "stairs-listening": { mood: "storm", who: "child", shows: "the child sitting on the stairs in the dark, two adults arguing in a lit doorway below" },
   // night: adult her, pushing away, waiting to be left, being stayed with
   "night-apart": { mood: "night", who: "her+them", shows: "rainy street at night, her walking off, them standing under a lamp" },
   "her-back-rain": { mood: "night", who: "her", shows: "close on her back in the rain" },
@@ -128,6 +164,11 @@ window.SCENE_INFO = {
   "floor-together": { mood: "night", who: "her+them", shows: "them sitting down on the floor next to her, a lamp in the room" },
   "lamp-window": { mood: "night", who: "her+them", shows: "two backs on the floor facing a rainy window, lamp beside them" },
   "just-stayed": { mood: "night", who: "her+them", shows: "wide dark room, a small island of lamp light, the two together in it" },
+  "phone-dark": { mood: "night", who: "nobody", shows: "close on a phone lying face up on a table at night, screen dark, a cold mug beside it (waiting for a reply)" },
+  "phone-glow": { mood: "night", who: "her", shows: "her sitting alone in a dark room, lit only by the phone in her hands, rain on the window" },
+  "kitchen-table": { mood: "night", who: "her+them", shows: "the two sitting across a kitchen table under one hanging lamp, mugs between them, a little too far apart" },
+  "porch-light": { mood: "night", who: "nobody", shows: "a dark house at night with only the porch light left on, moths around it, stars above" },
+  "stars-roof": { mood: "night", who: "her+them", shows: "the two sitting close on a rooftop under a sky full of stars and a moon (calm, safe night)" },
   // dawn: the turn, relief, being understood
   "clouds-part": { mood: "dawn", who: "nobody", shows: "storm clouds parting, first sun rays breaking through" },
   "first-light": { mood: "dawn", who: "child", shows: "first light over a wet field, the child reaching up toward the sun" },
@@ -136,11 +177,15 @@ window.SCENE_INFO = {
   "sunrise-hill": { mood: "dawn", who: "her", shows: "grown-up her on a hill, arms open to a full sunrise" },
   "together-sunrise": { mood: "dawn", who: "her+child", shows: "grown-up her sitting next to her little self, watching the sun rise" },
   "hill-sunrise": { mood: "dawn", who: "her+them", shows: "the two of them standing close on a hill against a big sunrise" },
+  "phone-lights-up": { mood: "dawn", who: "nobody", shows: "the same phone on the table in morning light, screen lighting up with a message, a small heart" },
+  "letter-desk": { mood: "dawn", who: "her", shows: "her at a desk by a sunrise window, writing a letter (to her younger self, to someone)" },
+  "swing-child": { mood: "dawn", who: "child", shows: "the child swinging high on a swing in golden light, happy" },
   // day: time passing, years of being loved
   "bench-spring": { mood: "day", who: "her+them", shows: "the two on a park bench, pink blossom tree (spring)" },
   "bench-summer": { mood: "day", who: "her+them", shows: "the same bench in summer sun, green tree" },
   "bench-autumn": { mood: "day", who: "her+them", shows: "the same bench in autumn, orange leaves falling" },
   "bench-snow": { mood: "day", who: "her+them", shows: "the same bench in winter, snow falling, bare tree" },
+  "beach-walk": { mood: "day", who: "her+them", shows: "the two walking side by side along a calm sunny beach, small waves" },
 };
 
 window.SCENES = {
@@ -364,4 +409,134 @@ window.SCENES = {
   "bench-summer": (k) => benchScene(k, { sky: ["#8fb6d9", "#f2e2c0"], ground: "#7ea55e", far: "#97b26c", tree: { kind: "round", crown: "#5f8a4a" }, sun: true }),
   "bench-autumn": (k) => benchScene(k, { sky: ["#c9a9a0", "#f1d0a6"], ground: "#a89060", far: "#b58f5c", tree: { kind: "autumn", crown: "#d77f3c" }, leaves: "#e09a4c" }),
   "bench-snow": (k) => benchScene(k, { sky: ["#6f7898", "#a9aec6"], ground: "#b9c0d2", far: "#9aa3bb", tree: { kind: "bare", crown: "#6b5a55" }, snow: true }),
+
+  // ---- second batch ----
+  "back-seat": (k) => {
+    k.block({ x0: 0, y0: 0, x1: 1, y1: 1, color: "#262536" });
+    const g = k.g, wx0 = 0.12, wy0 = 0.16, wx1 = 0.88, wy1 = 0.56;
+    g.save();
+    g.beginPath(); g.roundRect(k.X(wx0), k.Y(wy0), k.X(wx1) - k.X(wx0), k.Y(wy1) - k.Y(wy0), 60 * k.u); g.clip();
+    k.sky({ stops: [C.ink, "#4b5574"] });
+    k.city({ y: 0.5, h: 0.2, color: "#363c55", lit: true, litColor: C.gold, density: 0.3 });
+    for (let i = 0; i < 4; i++) {
+      const x = 1.2 - ((k.t * 0.45 + i * 0.35) % 1.4);
+      k.glow({ x, y: 0.3, r: 0.12, color: C.gold, a: 0.6 });
+    }
+    k.rain({ n: 220, a: 0.85, slant: 0.4, length: 70 });
+    g.restore();
+    k.block({ x0: 0.06, y0: 0.56, x1: 0.94, y1: 0.6, color: "#3a3850" });
+    child(k, { x: 0.5, y: 0.86, h: 0.36, pose: "sit", facing: "back", hair: "hood" });
+    k.block({ x0: 0, y0: 0.8, x1: 1, y1: 1, color: "#30304a" });
+  },
+  "stairs-listening": (k) => {
+    room(k, "#2f2d42", "#25233a", 0.86);
+    k.block({ x0: 0.48, y0: 0.22, x1: 0.96, y1: 0.86, color: C.gold });
+    k.glow({ x: 0.72, y: 0.55, r: 0.4, color: C.gold, a: 0.35 });
+    k.person({ x: 0.58, y: 0.86, h: 0.34, pose: "point", silhouette: "#4a3530", flip: true });
+    k.person({ x: 0.88, y: 0.86, h: 0.36, pose: "open", silhouette: "#4a3530" });
+    const steps = 7;
+    for (let i = 0; i < steps; i++) {
+      const y = 0.4 + i * 0.065;
+      k.block({ x0: 0, y0: y, x1: 0.08 + i * 0.06, y1: 1, color: k.mix("#3d3a52", "#2a283b", i / steps) });
+      k.block({ x0: 0, y0: y, x1: 0.08 + i * 0.06, y1: y + 0.006, color: "#55516e" });
+    }
+    child(k, { x: 0.17, y: 0.53, h: 0.15, pose: "sit", facing: "front", rim: C.gold });
+  },
+  "phone-dark": (k) => {
+    room(k, "#2c2b3e", "#3b3448", 0.42);
+    windowFrame(k, 0.6, 0.06, 0.92, 0.36, "#4a5578");
+    glassRain(k, 0.6, 0.06, 0.92, 0.36, 90);
+    k.block({ x0: 0, y0: 0.42, x1: 1, y1: 1, color: "#4a3c42" });
+    phone(k, 0.46, 0.6, 1.6, 0);
+    mug(k, 0.74, 0.58, "#8d8aa3", 1.8);
+    k.haze({ y: 0.45, h: 0.2, color: "#1e1d2c", a: 0.3 });
+  },
+  "phone-lights-up": (k) => {
+    room(k, "#d9b8a6", "#c09a84", 0.42);
+    windowFrame(k, 0.6, 0.06, 0.92, 0.36, C.peach, "#9a7468");
+    k.sun({ x: 0.76, y: 0.26, r: 36, color: "#fff2d8", glow: C.gold, glowSize: 5, glowAlpha: 0.45 });
+    k.block({ x0: 0, y0: 0.42, x1: 1, y1: 1, color: "#b98f78" });
+    phone(k, 0.46, 0.6, 1.6, Math.min(1, 0.2 + k.p * 2));
+    mug(k, 0.74, 0.58, "#f0e2d0", 1.8);
+    k.heart({ x: 0.46, y: 0.46 - 0.03 * k.p, s: 0.18, color: C.rose });
+  },
+  "phone-glow": (k) => {
+    room(k, "#2a2a3c", "#222132", 0.7);
+    windowFrame(k, 0.55, 0.12, 0.9, 0.46, "#3f4a6c");
+    glassRain(k, 0.55, 0.12, 0.9, 0.46, 110);
+    k.glow({ x: 0.38, y: 0.62, r: 0.28, color: "#cfe0ff", a: 0.5 });
+    her(k, { x: 0.38, y: 0.78, h: 0.3, pose: "hold", facing: "front", rim: "#cfe0ff" });
+    k.block({ x0: 0.355, y0: 0.62, x1: 0.405, y1: 0.645, color: "#eef4ff" });
+  },
+  "kitchen-table": (k) => {
+    room(k, "#4a4058", "#3a3246", 0.74);
+    line(k, 0.5, 0, 0.5, 0.2, "#2a2533", 5);
+    k.glow({ x: 0.5, y: 0.3, r: 0.5, color: C.gold, a: 0.45 });
+    k.shape({ pts: [[0.42, 0.26], [0.58, 0.26], [0.54, 0.2], [0.46, 0.2]], color: "#f6d39a" });
+    her(k, { x: 0.22, y: 0.74, h: 0.3, pose: "sit", facing: "front" });
+    them(k, { x: 0.78, y: 0.74, h: 0.32, pose: "sit", facing: "front", flip: true });
+    k.block({ x0: 0.12, y0: 0.6, x1: 0.88, y1: 0.63, color: "#7a5a46" });
+    k.block({ x0: 0.15, y0: 0.63, x1: 0.17, y1: 0.76, color: "#5e4436" });
+    k.block({ x0: 0.83, y0: 0.63, x1: 0.85, y1: 0.76, color: "#5e4436" });
+    mug(k, 0.36, 0.6, "#e9e2d6");
+    mug(k, 0.62, 0.6, "#9ec2c6");
+  },
+  "porch-light": (k) => {
+    k.sky({ stops: ["#1e2240", C.ink, "#3d4566"] });
+    k.stars({ n: 120, y1: 0.45 });
+    k.ridge({ y: 0.66, amp: 0.02, freq: 2, color: "#252b44", shape: "bush" });
+    k.house({ x: 0.5, y: 0.74, w: 0.6, h: 0.34, wall: "#3a3c56", roof: "#22243a", window: "#2c2f48", lit: false });
+    k.block({ x0: 0.45, y0: 0.6, x1: 0.55, y1: 0.74, color: "#5a4a40" });
+    k.glow({ x: 0.6, y: 0.6, r: 0.4, color: C.gold, a: 0.9 });
+    k.block({ x0: 0.44, y0: 0.74, x1: 0.56, y1: 0.76, color: k.alpha(C.gold, 0.5) });
+    k.sun({ x: 0.6, y: 0.58, r: 20, color: "#fff2d8", glow: C.gold, glowSize: 4, glowAlpha: 0.8 });
+    k.motes({ n: 12, y0: 0.52, y1: 0.64, color: "#fff2d8" });
+    k.ground({ y: 0.74, color: "#2b3446", far: "#323c50" });
+  },
+  "stars-roof": (k) => {
+    k.sky({ stops: ["#141a36", "#27305a", "#4a4f7a"] });
+    k.stars({ n: 260, y1: 0.6 });
+    k.sun({ x: 0.75, y: 0.18, r: 46, color: "#f4f0e0", glow: "#c9d4ff", glowSize: 4, glowAlpha: 0.3 });
+    k.city({ y: 0.72, h: 0.16, color: "#232845", lit: true, litColor: C.gold, density: 0.2 });
+    k.shape({ pts: [[0, 0.7], [1, 0.62], [1, 1], [0, 1]], color: "#3a3550" });
+    her(k, { x: 0.42, y: 0.69, h: 0.2, pose: "sit", facing: "back", rim: "#c9d4ff" });
+    them(k, { x: 0.53, y: 0.68, h: 0.21, pose: "sit", facing: "back", rim: "#c9d4ff" });
+  },
+  "letter-desk": (k) => {
+    room(k, "#e0c0aa", "#c49d86", 0.7);
+    windowFrame(k, 0.25, 0.1, 0.75, 0.44, C.peach, "#9a7468");
+    k.sun({ x: 0.5, y: 0.38, r: 46, color: "#fff2d8", glow: C.gold, glowSize: 6, glowAlpha: 0.5 });
+    k.rays({ x: 0.5, y: 0.38, angle: 100, spread: 50, n: 5, a: 0.16, width: 0.05 });
+    her(k, { x: 0.5, y: 0.8, h: 0.34, pose: "sit", facing: "back" });
+    k.block({ x0: 0.15, y0: 0.6, x1: 0.85, y1: 0.63, color: "#8a6650" });
+    k.shape({ pts: [[0.6, 0.6], [0.72, 0.6], [0.74, 0.585], [0.62, 0.585]], color: "#fff8ec" });
+    k.block({ x0: 0.18, y0: 0.63, x1: 0.2, y1: 0.8, color: "#6e5040" });
+    k.block({ x0: 0.8, y0: 0.63, x1: 0.82, y1: 0.8, color: "#6e5040" });
+  },
+  "swing-child": (k) => {
+    k.sky({ stops: ["#f3c6a4", C.peach, "#fde6c4"] });
+    k.sun({ x: 0.25, y: 0.5, r: 70, color: "#fff4dc", glow: C.gold, glowSize: 6, glowAlpha: 0.5 });
+    k.ridge({ y: 0.62, amp: 0.02, freq: 2, color: "#c4a08e", shape: "bush" });
+    k.ground({ y: 0.66, color: "#a4ad7c", far: "#cdbb8c", flowers: 50 });
+    line(k, 0.25, 0.78, 0.32, 0.18, "#7a5a46", 16);
+    line(k, 0.75, 0.78, 0.68, 0.18, "#7a5a46", 16);
+    line(k, 0.3, 0.18, 0.7, 0.18, "#7a5a46", 18);
+    const a = Math.sin(k.t * 2.2) * 0.45, len = 0.42;
+    const sx = 0.5 + Math.sin(a) * len * 0.56, sy = 0.18 + Math.cos(a) * len;
+    line(k, 0.46, 0.18, sx - 0.04, sy, "#5b4636", 5);
+    line(k, 0.54, 0.18, sx + 0.04, sy, "#5b4636", 5);
+    child(k, { x: sx, y: sy + 0.01, h: 0.17, pose: "sit", facing: "front" });
+    k.block({ x0: sx - 0.06, y0: sy, x1: sx + 0.06, y1: sy + 0.012, color: "#5b4636" });
+    k.motes({ n: 20, y0: 0.4, y1: 0.7, color: "#fff2d8" });
+  },
+  "beach-walk": (k) => {
+    k.sky({ stops: ["#9cc3e0", "#cfe0e8", "#f6e6c8"] });
+    k.sun({ x: 0.8, y: 0.22, r: 54, color: "#fff8e4", glow: C.gold, glowSize: 5, glowAlpha: 0.35 });
+    k.clouds({ y: 0.15, band: 0.1, n: 4, size: 1.4, color: "#ffffff", shade: "#d6e2ee", drift: 0.02 });
+    k.water({ y0: 0.46, y1: 0.6, color: "#7fb3c9", deep: "#5b93b0", glint: "#ffffff", glints: 40 });
+    waves(k, 0.58, "#e9f3f5", 2, 10);
+    k.block({ x0: 0, y0: 0.62, x1: 1, y1: 1, color: "#e6cfa6" });
+    her(k, { x: 0.45, y: 0.76, h: 0.24, pose: "walk", facing: "back", dx: 0.02 });
+    them(k, { x: 0.57, y: 0.76, h: 0.26, pose: "walk", facing: "back", dx: 0.02 });
+  },
 };
