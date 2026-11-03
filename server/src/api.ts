@@ -13,7 +13,8 @@ import { generateSsSlideshow, generateSsTopicSeeds } from "./projects/dbt/ss_sli
 import { recommendSsSounds, resolveSoundAudio } from "./projects/dbt/ss_sounds";
 import { generateMemeSlideshow } from "./projects/dbt/meme_slideshow";
 import { generateBfrbMemeSlideshow } from "./projects/bfrb/bfrb_meme_slideshow";
-import { generateShortScript, getShortJob, listShortJobs, sceneCatalog, shortVideoFile, startShortRender, SHORTS_THUMBS, SHORTS_TOPICS, SHORTS_VOICES } from "./projects/dbt/shorts";
+import { chatExport, chatVideoFile, CHAT_CLIPS, generateChatScript, generateChatTopic, getChatJob, listChatJobs, setChatHidden, startChatRender } from "./projects/dbt/groupchat";
+import { generateShortScript, getShortJob, listShortJobs, sceneCatalog, setShortHidden, shortExport, shortVideoFile, startShortRender, SHORTS_THUMBS, SHORTS_TOPICS, SHORTS_VOICES } from "./projects/dbt/shorts";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
 import { generateProvenSlideshow, PROVEN_TOPICS } from "./projects/dbt/ss_proven";
@@ -3076,6 +3077,21 @@ Output ONLY the JSON object.No markdown, no explanation.`
         else if (cleanPath === "/shorts/jobs" && method === "GET") {
             return sendJSON({ jobs: listShortJobs() });
         }
+        // POST /shorts/jobs/<id>/hide { hidden: boolean } -> take a short off the list (files stay)
+        else if (/^\/shorts\/jobs\/[^/]+\/hide$/.test(cleanPath) && method === "POST") {
+            const body = await req.json().catch(() => ({})) as any;
+            const job = setShortHidden(decodeURIComponent(cleanPath.split("/")[3]), body?.hidden !== false);
+            return job ? sendJSON(job) : sendJSON({ error: "Short not found" }, 404);
+        }
+        // GET /shorts/export?id=<job>[&cut=voiced|silent] -> zip with the MP4(s) and caption.txt
+        else if (cleanPath === "/shorts/export" && method === "GET") {
+            const zip = shortExport(url.searchParams.get("id") || "", url.searchParams.get("cut") || undefined);
+            if (!zip) return sendJSON({ error: "Nothing rendered to export" }, 404);
+            const headers = new Headers(corsHeaders);
+            headers.set("Content-Type", "application/zip");
+            headers.set("Content-Disposition", `attachment; filename="${zip.name}"`);
+            return new Response(zip.data, { headers });
+        }
         else if (cleanPath.startsWith("/shorts/jobs/") && method === "GET") {
             const job = getShortJob(decodeURIComponent(cleanPath.replace("/shorts/jobs/", "")));
             return job ? sendJSON(job) : sendJSON({ error: "Short not found" }, 404);
@@ -3096,6 +3112,69 @@ Output ONLY the JSON object.No markdown, no explanation.`
             const headers = new Headers(corsHeaders);
             headers.set("Content-Type", "image/jpeg");
             headers.set("Cache-Control", "public, max-age=3600");
+            return new Response(Bun.file(file), { headers });
+        }
+        // Group chat: silent "BPD group chat" videos. Claude writes one topic (random BPD or DBT) and the
+        // chat; the HyperFrames template in output/explainers/bpd-chat renders it in the background.
+        else if (cleanPath === "/groupchat/setup" && method === "GET") {
+            return sendJSON({ clips: Object.keys(CHAT_CLIPS) });
+        }
+        else if (cleanPath === "/groupchat/topic" && method === "POST") {
+            try {
+                if (!ANTHROPIC_API_KEY) return sendJSON({ error: "Anthropic API key is not configured on the server." }, 503);
+                const body = await req.json().catch(() => ({})) as any;
+                return sendJSON(await generateChatTopic({ kind: body?.kind, model: body?.model, ANTHROPIC_API_KEY }));
+            } catch (e) {
+                console.error("[Group chat] Topic failed:", e);
+                return sendJSON({ error: e instanceof Error ? e.message : "Topic generation failed. Please retry." }, 500);
+            }
+        }
+        else if (cleanPath === "/groupchat/script" && method === "POST") {
+            try {
+                if (!ANTHROPIC_API_KEY) return sendJSON({ error: "Anthropic API key is not configured on the server." }, 503);
+                const body = await req.json() as any;
+                return sendJSON(await generateChatScript({ topic: body?.topic, kind: body?.kind, notes: body?.notes, model: body?.model, ANTHROPIC_API_KEY }));
+            } catch (e) {
+                console.error("[Group chat] Script failed:", e);
+                return sendJSON({ error: e instanceof Error ? e.message : "Script generation failed. Please retry." }, 500);
+            }
+        }
+        else if (cleanPath === "/groupchat/render" && method === "POST") {
+            try {
+                const body = await req.json() as any;
+                return sendJSON(startChatRender({ script: body?.script }), 202);
+            } catch (e) {
+                return sendJSON({ error: e instanceof Error ? e.message : "Render could not start." }, 400);
+            }
+        }
+        else if (cleanPath === "/groupchat/jobs" && method === "GET") {
+            return sendJSON({ jobs: listChatJobs() });
+        }
+        else if (/^\/groupchat\/jobs\/[^/]+\/hide$/.test(cleanPath) && method === "POST") {
+            const body = await req.json().catch(() => ({})) as any;
+            const job = setChatHidden(decodeURIComponent(cleanPath.split("/")[3]), body?.hidden !== false);
+            return job ? sendJSON(job) : sendJSON({ error: "Video not found" }, 404);
+        }
+        else if (cleanPath.startsWith("/groupchat/jobs/") && method === "GET") {
+            const job = getChatJob(decodeURIComponent(cleanPath.replace("/groupchat/jobs/", "")));
+            return job ? sendJSON(job) : sendJSON({ error: "Video not found" }, 404);
+        }
+        // GET /groupchat/export?id=<job> -> zip with the MP4 and caption.txt
+        else if (cleanPath === "/groupchat/export" && method === "GET") {
+            const zip = chatExport(url.searchParams.get("id") || "");
+            if (!zip) return sendJSON({ error: "Nothing rendered to export" }, 404);
+            const headers = new Headers(corsHeaders);
+            headers.set("Content-Type", "application/zip");
+            headers.set("Content-Disposition", `attachment; filename="${zip.name}"`);
+            return new Response(zip.data, { headers });
+        }
+        // GET /groupchat/video?id=<job>[&download=1] -> the MP4
+        else if (cleanPath === "/groupchat/video" && method === "GET") {
+            const file = chatVideoFile(url.searchParams.get("id") || "");
+            if (!file) return sendJSON({ error: "Video not found" }, 404);
+            const headers = new Headers(corsHeaders);
+            headers.set("Content-Type", "video/mp4");
+            if (url.searchParams.get("download")) headers.set("Content-Disposition", `attachment; filename="${path.basename(path.dirname(file))}.mp4"`);
             return new Response(Bun.file(file), { headers });
         }
         // BFRB Ally meme carousels: same format and validation limits, separate prompt.

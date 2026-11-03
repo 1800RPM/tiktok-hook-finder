@@ -189,10 +189,20 @@
             video.controls = true;
             video.preload = 'metadata';
             video.playsInline = true;
-            const link = document.createElement('a');
-            link.href = `${src}&download=1`;
-            link.textContent = `Download${cut.seconds ? ` (${Math.round(cut.seconds)} s)` : ''}`;
-            box.append(video, link);
+            // Export = zip with this cut's MP4 and caption.txt; MP4 = the video alone.
+            const actions = document.createElement('div');
+            actions.className = 'shorts-cut-actions';
+            const exportLink = document.createElement('a');
+            exportLink.className = 'shorts-export';
+            exportLink.href = withKey(`${API_BASE}/shorts/export?id=${encodeURIComponent(job.id)}&cut=${name}`);
+            exportLink.textContent = 'Export';
+            exportLink.title = 'Video and caption.txt as a zip';
+            const mp4 = document.createElement('a');
+            mp4.className = 'shorts-mp4';
+            mp4.href = `${src}&download=1`;
+            mp4.textContent = `MP4${cut.seconds ? ` · ${Math.round(cut.seconds)} s` : ''}`;
+            actions.append(exportLink, mp4);
+            box.append(video, actions);
         } else {
             const wait = document.createElement('div');
             wait.className = `shorts-cut-wait${cut.status === 'failed' ? ' is-error' : ''}`;
@@ -202,23 +212,50 @@
         return box;
     }
 
-    function renderJobs(jobs) {
+    let showHidden = false;
+    let lastJobs = [];
+
+    async function setHidden(job, hidden) {
+        try {
+            await api(`/shorts/jobs/${encodeURIComponent(job.id)}/hide`, { method: 'POST', body: JSON.stringify({ hidden }) });
+            await loadJobs();
+        } catch (error) {
+            setStatus(error.message, true);
+        }
+    }
+
+    function renderJobs(allJobs) {
+        lastJobs = allJobs;
         const host = $('shorts-jobs');
+        const hiddenCount = allJobs.filter((job) => job.hidden).length;
+        const toggle = $('shorts-show-hidden');
+        toggle.hidden = hiddenCount === 0;
+        toggle.textContent = showHidden ? `Hide hidden (${hiddenCount})` : `Show hidden (${hiddenCount})`;
+        toggle.setAttribute('aria-pressed', String(showHidden));
+        const jobs = showHidden ? allJobs : allJobs.filter((job) => !job.hidden);
         if (!jobs.length) {
-            host.innerHTML = '<p class="section-hint">Nothing rendered yet.</p>';
+            host.innerHTML = `<p class="section-hint">${hiddenCount ? 'All rendered shorts are hidden.' : 'Nothing rendered yet.'}</p>`;
             return;
         }
         host.replaceChildren(...jobs.map((job) => {
             const card = document.createElement('article');
-            card.className = 'shorts-job';
+            card.className = `shorts-job${job.hidden ? ' is-hidden' : ''}`;
             const head = document.createElement('div');
             head.className = 'shorts-job-head';
             const name = document.createElement('span');
             name.textContent = job.title;
+            const meta = document.createElement('div');
+            meta.className = 'shorts-job-meta';
             const when = document.createElement('time');
             when.dateTime = job.createdAt;
             when.textContent = new Date(job.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-            head.append(name, when);
+            const hide = document.createElement('button');
+            hide.type = 'button';
+            hide.className = 'shorts-link-btn';
+            hide.textContent = job.hidden ? 'Unhide' : 'Hide';
+            hide.addEventListener('click', () => setHidden(job, !job.hidden));
+            meta.append(when, hide);
+            head.append(name, meta);
             const cuts = document.createElement('div');
             cuts.className = 'shorts-cuts';
             if (job.cuts.voiced) cuts.append(cutView(job, 'voiced', 'Voiced'));
@@ -285,6 +322,7 @@
         started = true;
         $('shorts-write').addEventListener('click', writeScript);
         $('shorts-render').addEventListener('click', render);
+        $('shorts-show-hidden').addEventListener('click', () => { showHidden = !showHidden; renderJobs(lastJobs); });
         $('shorts-add-line').addEventListener('click', () => {
             script.lines.push({ say: '', scenes: [script.lines[script.lines.length - 1]?.scenes[0] || setup.scenes[0].name] });
             saveDraft();

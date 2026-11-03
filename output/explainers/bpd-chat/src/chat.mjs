@@ -2,7 +2,9 @@
 // The brain parts are the members, a DBT skill joins the chat, the cats from the kit are avatars and
 // reaction clips. Reading speed sets the timing; the post gets its sound in the TikTok app.
 //
-//   node src/chat.mjs src/topics/radical-acceptance-train.json
+//   node src/chat.mjs src/topics/radical-acceptance-train.json [out-dir]
+// Without out-dir the composition is written into this project; the web app passes a job folder
+// that links to this project's assets.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +12,7 @@ import { execFileSync } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const T = JSON.parse(fs.readFileSync(path.resolve(process.argv[2] || "src/topics/radical-acceptance-train.json"), "utf8"));
+const OUT = process.argv[3] ? path.resolve(process.argv[3]) : ROOT;
 const APP = JSON.parse(fs.readFileSync(path.join(ROOT, "src/app.json"), "utf8"));
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -128,8 +131,8 @@ const joinedNames = {};
 { const names = baseMembers.map(([, v]) => v.name); for (const e of ev) if (e.m.join) { names.push(T.members[e.m.join].name); joinedNames[e.m.join] = names.join(", "); } }
 
 const FONT = `@font-face{font-family:'Inter';src:url('assets/fonts/Inter.ttf') format('truetype');font-weight:300 900}`;
-fs.mkdirSync(path.join(ROOT, "compositions"), { recursive: true });
-fs.writeFileSync(path.join(ROOT, "compositions/chat.html"), `<template>
+fs.mkdirSync(path.join(OUT, "compositions"), { recursive: true });
+fs.writeFileSync(path.join(OUT, "compositions/chat.html"), `<template>
 <style>${FONT}
 #root{position:absolute;inset:0;background:#fff;font-family:'Inter',sans-serif;overflow:hidden}
 #top{position:absolute;left:0;right:0;top:0;height:400px;background:${C.bar};border-bottom:2px solid ${C.line};z-index:3}
@@ -278,7 +281,7 @@ document.fonts.ready.then(() => {
 </template>
 `);
 
-fs.writeFileSync(path.join(ROOT, "index.html"), `<!doctype html>
+fs.writeFileSync(path.join(OUT, "index.html"), `<!doctype html>
 <html lang="en" data-resolution="portrait">
   <head>
     <meta charset="UTF-8" />

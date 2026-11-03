@@ -5,7 +5,7 @@
 // and "silent" (no voice, no music) so a TikTok sound can be added in the app for the A/B test.
 import path from "path";
 import os from "os";
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, copyFileSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, copyFileSync, rmSync } from "fs";
 import { logClaudeUsage } from "../../claude_usage";
 
 const SERVER_ROOT = path.resolve(import.meta.dir, "..", "..", "..");
@@ -62,11 +62,12 @@ VOICE
 You are 22, diagnosed with BPD a year ago, eight months into DBT. You say it like you'd say it to a friend at 1am, but every line has been rewritten until it is a picture. Poetic in what it shows, plain in the words it uses: a 12-year-old understands every word on first hearing. True before clever. End seen, not end funny.
 - Banned: therapy-speak (validate, triggered, nervous system, healing journey, trauma response, boundaries, self-care, regulate), uplift clichés (you are enough, it gets better, your feelings are valid, you are not alone), rhetorical set-ups ("sound familiar?", "here's the thing"), explaining a line after it lands, em-dashes, emoji, hashtags in the script, naming DBT skills, any app or product.
 - Banned AI-poetry words: tapestry, symphony, whisper(s), echo(es), dance, embrace, shattered, soul, ethereal, abyss, void, cosmos, galaxy, "ocean of", "in a world where", "and that's okay".
-- Insider words (FP, splitting, quiet BPD) at most once per script. "BPD" itself at most once, often zero.
+- Say "BPD" once or twice where it fits naturally, the way people with it talk about it (for example "my BPD brain heard goodbye"; find your own words, never reuse this one). Hook or turn are good spots. Never as a lecture or a definition. Other insider words (FP, splitting, quiet BPD) at most once.
 - Never invent a quote from a real person.
 
-CRAFT (from the most-shared narrated poems on TikTok)
-1. One central picture carries the whole script: an everyday thing or place (a porch light left on, a phone face down, a coat too big, a radio stuck on loud). Introduce it in the first three lines, let it grow, and bring it back changed in the last line. Never switch to a second metaphor; every other line is plain, concrete life.
+CRAFT (from the most-shared narrated BPD videos and poems on TikTok)
+0. Receipts come first. At least 3 lines are receipts: a specific, slightly embarrassing thing people with BPD actually do, so exact that viewers comment "why is this me" (reading the last message 40 times, checking if they're online, asking "are we okay?" twice in an hour, seeing the 10% frown in a 90% smile, saying "I'm fine" and meaning the opposite, rehearsing the goodbye before it happens). Literal and filmable, not a metaphor. The poetry carries the video; the receipts make people share it.
+1. One central picture ties it together: an everyday thing or place (a porch light left on, a phone face down, a radio stuck on loud). Introduce it early and bring it back changed in the last line. At most 2 lines are figurative; every other line is plain, literal life. A viewer scrolling must get every line in 2 seconds without decoding it.
 2. A refrain: one short opener repeated on 2 to 4 lines ("You didn't know...", "Every time...", "I was the kid who..."), each time with a new concrete detail. Break the pattern at the turn.
 3. Show feelings as the body or a thing, never name them. Not "I felt anxious" but "my chest went quiet like a house before a storm". At most two feeling words (sad, scared, angry, lonely) in the whole script.
 4. Small words, short beats. Contrast pairs work ("I loved hard. I feared harder."). Every line can be said in one breath. No rhyme scheme; one inner rhyme is fine.
@@ -260,8 +261,12 @@ export function startShortRender(input: { script: unknown; cuts?: unknown; voice
     return { id };
 }
 
+// Hidden shorts keep their files; a "hidden" marker in the folder only takes them off the list.
+const hiddenMarker = (id: string) => path.join(SHORTS_OUT, path.basename(id), "hidden");
+
 const publicJob = (job: ShortJob) => ({
     id: job.id, title: job.title, createdAt: job.createdAt, caption: job.caption, hashtags: job.hashtags,
+    hidden: existsSync(hiddenMarker(job.id)),
     cuts: Object.fromEntries(Object.entries(job.cuts).map(([name, c]) => [name, { status: c!.status, progress: c!.progress, seconds: c!.seconds, error: c!.error, ready: !!c!.file }])),
 });
 
@@ -292,7 +297,59 @@ export function shortVideoFile(id: string, cut: string): string | null {
     return file && existsSync(file) ? file : null;
 }
 
-export function listShortJobs(limit = 20) {
+export function setShortHidden(id: string, hidden: boolean) {
+    if (!getShortJob(id)) return null;
+    if (hidden) writeFileSync(hiddenMarker(id), "");
+    else rmSync(hiddenMarker(id), { force: true });
+    return getShortJob(id);
+}
+
+// Export: a zip with the MP4(s) and caption.txt (caption, a blank line, then the hashtags),
+// ready to post. Stored without compression: MP4s don't shrink and the writer stays tiny.
+export function shortExport(id: string, cut?: string): { name: string; data: Uint8Array } | null {
+    const job = jobs.get(id) || jobFromDisk(id);
+    if (!job) return null;
+    const base = slug(job.title);
+    const files: Array<{ name: string; data: Uint8Array }> = [];
+    for (const name of (cut ? [cut] : ["voiced", "silent"]) as CutName[]) {
+        const file = job.cuts[name]?.file;
+        if (file && existsSync(file)) files.push({ name: `${base}-${name}.mp4`, data: readFileSync(file) });
+    }
+    if (!files.length) return null;
+    const caption = [job.caption, (job.hashtags || []).map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n");
+    files.push({ name: "caption.txt", data: new TextEncoder().encode(caption + "\n") });
+    return { name: `${base}${cut ? `-${cut}` : ""}.zip`, data: storeZip(files) };
+}
+
+export function storeZip(files: Array<{ name: string; data: Uint8Array }>): Uint8Array {
+    const parts: Uint8Array[] = [], central: Uint8Array[] = [];
+    let offset = 0;
+    for (const f of files) {
+        const name = new TextEncoder().encode(f.name), crc = Bun.hash.crc32(f.data) >>> 0, size = f.data.length;
+        const local = new DataView(new ArrayBuffer(30));
+        local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true);
+        local.setUint16(12, 0x5821, true); // a fixed date (2024-01-01); the zip doesn't need real times
+        local.setUint32(14, crc, true); local.setUint32(18, size, true); local.setUint32(22, size, true); local.setUint16(26, name.length, true);
+        const entry = new DataView(new ArrayBuffer(46));
+        entry.setUint32(0, 0x02014b50, true); entry.setUint16(4, 20, true); entry.setUint16(6, 20, true); entry.setUint16(8, 0x0800, true);
+        entry.setUint16(14, 0x5821, true);
+        entry.setUint32(16, crc, true); entry.setUint32(20, size, true); entry.setUint32(24, size, true); entry.setUint16(28, name.length, true);
+        entry.setUint32(42, offset, true);
+        parts.push(new Uint8Array(local.buffer), name, f.data);
+        central.push(new Uint8Array(entry.buffer), name);
+        offset += 30 + name.length + size;
+    }
+    const centralSize = central.reduce((n, p) => n + p.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
+    const out = new Uint8Array(offset + centralSize + 22);
+    let at = 0;
+    for (const p of [...parts, ...central, new Uint8Array(end.buffer)]) { out.set(p, at); at += p.length; }
+    return out;
+}
+
+export function listShortJobs(limit = 40) {
     if (!existsSync(SHORTS_OUT)) return [];
     return readdirSync(SHORTS_OUT)
         .filter((d) => existsSync(path.join(SHORTS_OUT, d, "script.json")))

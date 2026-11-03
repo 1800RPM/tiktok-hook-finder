@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TikTok Slide Creator</title>
-    <link rel="stylesheet" href="styles.css?v=20261028a">
+    <link rel="stylesheet" href="styles.css?v=20261028b">
 </head>
 
 <body data-service="dbt">
@@ -28,6 +28,7 @@
                 <button class="service-btn service-btn-ts" data-service="the_script">The Script</button>
                 <button class="service-btn" data-service="batch">Batch → TikTok</button>
                 <button class="service-btn" data-service="shorts">Shorts</button>
+                <button class="service-btn" data-service="groupchat">Group Chat</button>
                 <button class="service-btn service-btn-stickman" data-service="stickman">Stickman</button>
             </div>
         </header>
@@ -107,8 +108,49 @@
                             </div>
                         </section>
                         <aside class="shorts-renders" aria-label="Rendered shorts">
-                            <h3>Rendered</h3>
+                            <div class="shorts-renders-head">
+                                <h3>Rendered</h3>
+                                <button type="button" id="shorts-show-hidden" class="shorts-link-btn" aria-pressed="false" hidden></button>
+                            </div>
                             <div id="shorts-jobs" class="shorts-jobs"><p class="section-hint">Nothing rendered yet.</p></div>
+                        </aside>
+                    </div>
+                </section>
+            </div>
+
+            <div id="panel-groupchat" class="service-panel">
+                <section class="panel-section shorts-workspace">
+                    <h2>BPD Group Chat</h2>
+                    <p class="section-hint">Silent group-chat videos: the parts of one mind text as cats about an ordinary moment until a DBT skill or a strength joins. Claude finds one share-safe topic and writes the chat; the DBT-Mind App Store card is added at the end. A render takes about 4 minutes.</p>
+                    <div class="gc-setup">
+                        <label>Kind<select id="gc-kind" class="select-input"><option value="" selected>Random BPD or DBT</option><option value="bpd">BPD daily life</option><option value="dbt">DBT skill</option></select></label>
+                        <label>Text model<select id="gc-model" class="select-input"><option value="claude-sonnet-5-5" selected>Claude Sonnet 5.5 (default)</option><option value="claude-opus-5-5">Claude Opus 5.5</option></select></label>
+                        <button id="gc-new-topic" type="button" class="btn btn-secondary">New topic</button>
+                        <label class="shorts-wide">Topic<input id="gc-topic" maxlength="300" placeholder="Click New topic, or type your own"></label>
+                        <label class="shorts-wide">Direction (optional)<textarea id="gc-notes" rows="2" maxlength="1000" placeholder="Steer the chat, e.g. which skill, which joke, which clip"></textarea></label>
+                        <button id="gc-write" type="button" class="btn btn-primary gc-write">Write chat</button>
+                    </div>
+                    <p id="gc-status" class="shorts-status" role="status" aria-live="polite"></p>
+                    <div class="shorts-layout">
+                        <section id="gc-editor" class="shorts-editor" hidden aria-label="Chat">
+                            <div class="shorts-editor-head gc-editor-head">
+                                <span id="gc-cast" class="gc-cast"></span>
+                                <span id="gc-length" class="batch-badge"></span>
+                            </div>
+                            <ol id="gc-messages" class="gc-messages"></ol>
+                            <p class="section-hint gc-cta-note">Then DBT-Mind joins and shows its App Store card.</p>
+                            <label>Caption<textarea id="gc-caption" rows="2" maxlength="150"></textarea></label>
+                            <label>Hashtags<input id="gc-hashtags" placeholder="bpd dbt bpdtiktok"></label>
+                            <div class="shorts-render-row">
+                                <button id="gc-render" type="button" class="btn btn-primary">Render video</button>
+                            </div>
+                        </section>
+                        <aside class="shorts-renders" aria-label="Rendered chats">
+                            <div class="shorts-renders-head">
+                                <h3>Rendered</h3>
+                                <button type="button" id="gc-show-hidden" class="shorts-link-btn" aria-pressed="false" hidden></button>
+                            </div>
+                            <div id="gc-jobs" class="shorts-jobs"><p class="section-hint">Nothing rendered yet.</p></div>
                         </aside>
                     </div>
                 </section>
@@ -2253,7 +2295,8 @@ INSIDE: ..."></textarea>
     <script src="batch.js?v=20261014i"></script>
     <script src="bfrb-slides.js?v=20261014a"></script>
     <script src="endo-slides.js?v=20261008a"></script>
-    <script src="shorts.js?v=20261028a"></script>
+    <script src="shorts.js?v=20261028b"></script>
+    <script src="groupchat.js?v=20261103a"></script>
 </body>
 
 </html>
