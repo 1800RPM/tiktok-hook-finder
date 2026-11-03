@@ -1,0 +1,41 @@
+{
+  "topic": "Using DBT mindfulness while doing the dishes",
+  "group": "BPD group chat",
+  "clock": "8:26",
+  "members": {
+    "logic": { "name": "logic brain", "avatar": "loading.png" },
+    "alarm": { "name": "alarm", "avatar": "ginger.png" },
+    "body": { "name": "body", "avatar": "chill.png" },
+    "mf": { "name": "mindfulness", "avatar": "glasses.png", "joins": true },
+    "app": { "name": "DBT-Mind", "avatar": "dbtmind.png", "joins": true }
+  },
+  "messages": [
+    { "from": "me", "text": "doing the dishes and mentally re-arguing a fight from 2019" },
+    { "from": "alarm", "text": "AND THIS TIME WE'RE WINNING" },
+    { "from": "alarm", "text": "\"WELL ACTUALLY\" WOULD HAVE ENDED HIM" },
+    { "from": "logic", "text": "you've washed the same plate for 4 minutes" },
+    { "from": "body", "text": "my fingers are pruning", "react": "haha" },
+    { "from": "me", "text": "how is one chore this exhausting" },
+    { "from": "alarm", "unsent": 1.8 },
+    { "system": "mindfulness joined the chat", "join": "mf" },
+    { "from": "mf", "text": "hi. quick question. where are you right now?" },
+    { "from": "alarm", "text": "2019. OBVIOUSLY", "react": "haha" },
+    { "from": "mf", "text": "cool. come back to the sink for a sec" },
+    { "from": "mf", "card": { "title": "the mindfulness skill", "line": "one thing at a time → less noise in your head" } },
+    { "from": "mf", "text": "observe: warm water. the soap smell. the plate in your hand" },
+    { "from": "mf", "text": "describe, no judging: \"this pan is greasy\". not \"my life is a mess\"" },
+    { "from": "mf", "text": "participate: just wash. throw yourself into it" },
+    { "from": "me", "text": "and when my brain runs back to 2019?" },
+    { "from": "mf", "text": "it will. notice it, come back to the plate. that's the whole rep", "react": "heart" },
+    { "from": "body", "text": "the water is actually really warm" },
+    { "from": "body", "media": "content", "w": 320, "h": 550, "caption": "present" },
+    { "from": "me", "text": "dishes done. like ALL of them" },
+    { "from": "logic", "text": "9 minutes. new record", "react": "bang" },
+    { "from": "alarm", "text": "we'll finish the 2019 fight tomorrow" },
+    { "from": "mf", "text": "sure. just not at the sink" },
+    { "system": "DBT-Mind joined the chat", "join": "app" },
+    { "from": "app", "text": "find more skills like this on DBT-Mind" },
+    { "from": "app", "appcard": true },
+    { "system": "free on the app store" }
+  ]
+}

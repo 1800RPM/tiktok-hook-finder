@@ -1,0 +1,10 @@
+{
+  "_note": "From the live US App Store listing (itunes search API), 2026-11-02. Refresh rating and count before a batch.",
+  "name": "DBT-Mind",
+  "line2": "The DBT App",
+  "icon": "dbtmind.png",
+  "query": "dbt mind",
+  "rating": 4.2,
+  "count": 18,
+  "free": "free on the app store"
+}

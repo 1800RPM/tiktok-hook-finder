@@ -1,0 +1,43 @@
+{
+  "topic": "Using DBT cope ahead before a busy week",
+  "group": "BPD group chat",
+  "clock": "9:12",
+  "members": {
+    "logic": { "name": "logic brain", "avatar": "loading.png" },
+    "alarm": { "name": "alarm", "avatar": "ginger.png" },
+    "body": { "name": "body", "avatar": "chill.png" },
+    "ca": { "name": "cope ahead", "avatar": "glasses.png", "joins": true },
+    "app": { "name": "DBT-Mind", "avatar": "dbtmind.png", "joins": true }
+  },
+  "messages": [
+    { "from": "me", "text": "sunday night. next week has 4 deadlines and a dentist appt" },
+    { "from": "alarm", "text": "WE'RE NOT SURVIVING WEDNESDAY" },
+    { "from": "alarm", "text": "I'VE ALREADY PICTURED EVERY WAY IT GOES WRONG" },
+    { "from": "alarm", "media": "phone_scream", "w": 430, "h": 620 },
+    { "from": "logic", "text": "have you pictured it going right" },
+    { "from": "alarm", "text": "THAT'S NOT HOW I WORK", "react": "haha" },
+    { "from": "body", "text": "stomach in knots and it's not even monday" },
+    { "from": "alarm", "unsent": 1.8 },
+    { "system": "cope ahead joined the chat", "join": "ca" },
+    { "from": "ca", "text": "hi. alarm is already rehearsing. let's rehearse the good version" },
+    { "from": "ca", "card": { "title": "the cope ahead skill", "line": "rehearse it now → handle it better later" } },
+    { "from": "ca", "text": "step 1: pick the hardest moment" },
+    { "from": "me", "text": "wednesday 9am. presenting to my boss" },
+    { "from": "ca", "text": "step 2: pick your skill. slow breath first, notes in your hand" },
+    { "from": "ca", "text": "step 3: close your eyes and play it like a movie. you, handling it" },
+    { "from": "ca", "text": "even the part where your mind goes blank and you check your notes" },
+    { "from": "me", "text": "ok i pictured it. i survived in my head" },
+    { "from": "alarm", "text": "I HATE THAT THAT HELPED", "react": "haha" },
+    { "from": "ca", "text": "your brain rehearses either way. this way it rehearses the good ending", "react": "heart" },
+    { "from": "ca", "text": "step 4: relax after. you earned it" },
+    { "from": "body", "media": "bed", "w": 520, "h": 450, "caption": "say less" },
+    { "system": "wednesday, 9:47am" },
+    { "from": "me", "text": "PRESENTATION DONE" },
+    { "from": "alarm", "media": "dancing", "w": 400, "h": 520, "caption": "WE ATE" },
+    { "from": "logic", "text": "notes in hand and everything", "react": "bang" },
+    { "system": "DBT-Mind joined the chat", "join": "app" },
+    { "from": "app", "text": "find more skills like this on DBT-Mind" },
+    { "from": "app", "appcard": true },
+    { "system": "free on the app store" }
+  ]
+}

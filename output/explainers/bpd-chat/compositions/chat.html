@@ -1,0 +1,214 @@
+<template>
+<style>@font-face{font-family:'Inter';src:url('assets/fonts/Inter.ttf') format('truetype');font-weight:300 900}
+#root{position:absolute;inset:0;background:#fff;font-family:'Inter',sans-serif;overflow:hidden}
+#top{position:absolute;left:0;right:0;top:0;height:400px;background:#F6F6F8;border-bottom:2px solid #E2E2E6;z-index:3}
+.status{position:absolute;left:70px;right:60px;top:34px;font:600 40px/1 'Inter';color:#111;display:flex;justify-content:space-between;align-items:center}
+.back{position:absolute;left:40px;top:180px}
+#stack{position:absolute;top:150px;height:100px}
+.av{position:absolute;top:0;width:96px;height:96px;border-radius:50%;overflow:hidden;background:#E9E9EB;border:4px solid #F6F6F8}
+.av img,.mav img,.sav img{position:absolute;left:50%;top:50%;height:150%;transform:translate(-50%,-38%)}
+.join{opacity:0}
+.gname{position:absolute;left:0;right:0;top:268px;text-align:center;font:650 44px 'Inter';color:#111}
+.gsub{position:absolute;left:60px;right:60px;top:326px;text-align:center;font:500 29px 'Inter';color:#8E8E93;white-space:nowrap}
+#col{position:absolute;left:0;right:0;top:430px;display:flex;flex-direction:column;gap:14px;padding-bottom:40px}
+.row{opacity:0;position:relative}
+.row.out{align-self:flex-end;margin-right:40px;max-width:780px;transform-origin:100% 100%}
+.row.in{margin-left:40px;max-width:860px}
+.row.sys{align-self:center;font:500 31px/1.2 'Inter';color:#8E8E93;margin:14px 0;display:flex;align-items:center;gap:14px}
+.sav{position:relative;width:52px;height:52px;border-radius:50%;overflow:hidden;background:#E9E9EB;display:inline-block}
+.who{font:500 28px 'Inter';color:#8E8E93;margin:10px 0 6px 118px}
+.line{display:flex;align-items:flex-end;gap:22px}
+.mav{position:relative;flex:none;width:86px;height:86px;border-radius:50%;overflow:hidden}
+.mav:not(:empty){background:#E9E9EB}
+.slot{position:relative}
+.bub{position:relative;font:500 52px/1.22 'Inter';padding:26px 40px;border-radius:48px;max-width:720px}
+.in .bub{background:#E9E9EB;color:#111111}
+.out .bub{background:#0A84FF;color:#fff}
+.pre{opacity:0;transform-origin:0 100%}
+.typ{position:absolute;left:0;top:0;width:150px;height:96px;border-radius:48px;background:#E9E9EB;display:flex;align-items:center;justify-content:center;gap:12px;opacity:0}
+.typ i{display:block;width:20px;height:20px;border-radius:50%;background:#A2A2A8}
+.media{padding:0;overflow:hidden;background:#DCEBFF !important}
+.media .poster,.media .vid{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
+.mcap{position:absolute;left:0;right:0;bottom:30px;text-align:center;font:900 62px/1 'Inter';color:#fff;text-shadow:0 0 0 #111,4px 4px 0 #111,-4px 4px 0 #111,4px -4px 0 #111,-4px -4px 0 #111}
+img.ic{left:0 !important;top:0 !important;width:100%;height:100% !important;transform:none !important;object-fit:cover}
+.app{background:#fff !important;border:3px solid #E2E2E6;width:820px;max-width:820px !important;padding:30px 32px 36px;border-radius:44px}
+.q{height:84px;border-radius:24px;background:#EEEEF0;display:flex;align-items:center;gap:16px;padding:0 24px;font:500 42px 'Inter';color:#111}
+.caret{display:block;width:4px;height:46px;background:#0A84FF;margin-left:-10px}
+.res{position:relative;display:flex;align-items:center;gap:30px;margin-top:34px;opacity:0}
+.aic{width:170px;height:170px;border-radius:38px;border:2px solid #E2E2E6;flex:none}
+.an{font:700 46px/1.1 'Inter';color:#111}.a2{font:500 34px/1.3 'Inter';color:#8E8E93;margin-top:4px}
+.ast{display:flex;align-items:center;gap:2px;margin-top:12px;font:500 30px 'Inter';color:#8E8E93}.ast span{margin-left:10px}
+.get{margin-left:auto;background:#0A84FF;color:#fff;font:800 40px/1 'Inter';padding:22px 44px;border-radius:44px}
+.spk{position:absolute;opacity:0}
+.card{background:#fff !important;border:3px solid #E2E2E6;padding:30px 40px 34px}
+.ct{font:600 32px 'Inter';color:#8E8E93;margin-bottom:12px}
+.cl{font:750 54px/1.15 'Inter';color:#111}
+.cl b{color:#FF5A3C}
+.rxt{font:900 30px/1 'Inter';color:#fff;letter-spacing:-.02em}
+.uns{align-self:stretch;margin-right:40px;max-width:none !important}
+.uns .slot{height:96px;width:150px}
+.unote{position:absolute;left:-40px;right:-40px;top:30px;text-align:center;font:500 31px 'Inter';color:#8E8E93;opacity:0}
+.rx{position:absolute;right:-22px;top:-30px;width:74px;height:74px;border-radius:50%;background:#0A84FF;border:5px solid #fff;display:grid;place-items:center;opacity:0}
+#bar{position:absolute;left:0;right:0;bottom:0;height:210px;background:#F6F6F8;border-top:2px solid #E2E2E6;z-index:3}
+.plus{position:absolute;left:44px;top:46px}
+.field{position:absolute;left:136px;right:130px;top:40px;min-height:84px;border:2px solid #D1D1D6;border-radius:42px;font:500 40px/80px 'Inter';color:#111;padding:0 34px;white-space:nowrap;overflow:hidden}
+#ph{color:#8E8E93;position:absolute;left:34px}
+#send{position:absolute;right:40px;top:46px;opacity:0}
+</style>
+<div id="root" data-composition-id="chat" data-width="1080" data-height="1920" data-layout-allow-overlap>
+<div id="col" data-layout-allow-overflow>
+<div id="m0" class="row out"><div class="bub">my sourdough starter is the only thing i've kept alive for 3 months</div></div>
+<div id="m1" class="row in"><div class="who">alarm</div>
+    <div class="line"><div class="mav"><img src="assets/cats/ginger.png"></div><div class="slot"><div id="m1-typ" class="typ"><i></i><i></i><i></i></div><div id="m1-b" class="pre"><div class="bub">HER NAME IS DOUGH-LORES AND SHE IS OUR CHILD<div id="m1-rx" class="rx"><b class="rxt">HA</b></div></div></div></div></div></div>
+<div id="m2" class="row in"><div class="who">logic brain</div>
+    <div class="line"><div class="mav"><img src="assets/cats/loading.png"></div><div class="slot"><div id="m2-typ" class="typ"><i></i><i></i><i></i></div><div id="m2-b" class="pre"><div class="bub">loaf #7 came out flat again</div></div></div></div></div>
+<div id="m3" class="row in"><div class="who">alarm</div>
+    <div class="line"><div class="mav"><img src="assets/cats/ginger.png"></div><div class="slot"><div id="m3-typ" class="typ"><i></i><i></i><i></i></div><div id="m3-b" class="pre"><div class="bub">WE'RE A FAILURE. SELL THE OVEN</div></div></div></div></div>
+<div id="m4" class="row in"><div class="who">body</div>
+    <div class="line"><div class="mav"><img src="assets/cats/chill.png"></div><div class="slot"><div id="m4-typ" class="typ"><i></i><i></i><i></i></div><div id="m4-b" class="pre"><div class="bub media" style="width:440px;height:362px">
+      <img id="m4-p" class="poster" src="assets/cats/typing_poster.png">
+      <video id="m4-v" class="clip vid" src="assets/cats/typing.webm" data-start="10.022" data-duration="5.8" muted playsinline></video>
+      <div class="mcap">why is my bread flat</div></div></div></div></div></div>
+<div id="m5" class="row out"><div class="bub">why do i keep doing this to myself</div></div>
+<div id="m6" class="row in uns">
+    <div class="line"><div class="mav"><img src="assets/cats/ginger.png"></div><div class="slot"><div id="m6-typ" class="typ"><i></i><i></i><i></i></div></div></div>
+    <div id="m6-u" class="unote">alarm unsent a message</div></div>
+<div id="m7" class="row sys">build mastery joined the chat</div>
+<div id="m8" class="row in"><div class="who">build mastery</div>
+    <div class="line"><div class="mav"><img src="assets/cats/sunglasses.png"></div><div class="slot"><div id="m8-typ" class="typ"><i></i><i></i><i></i></div><div id="m8-b" class="pre"><div class="bub">hi. you're not doing it to yourself. you're doing it for yourself</div></div></div></div></div>
+<div id="m9" class="row in">
+    <div class="line"><div class="mav"></div><div class="slot"><div id="m9-typ" class="typ"><i></i><i></i><i></i></div><div id="m9-b" class="pre"><div class="bub card"><div class="ct">the build mastery skill</div><div class="cl">one hard-ish thing a day <b>→</b> you feel capable</div></div></div></div></div></div>
+<div id="m10" class="row in">
+    <div class="line"><div class="mav"></div><div class="slot"><div id="m10-typ" class="typ"><i></i><i></i><i></i></div><div id="m10-b" class="pre"><div class="bub">pick something a little hard. not impossible. a little hard</div></div></div></div></div>
+<div id="m11" class="row in">
+    <div class="line"><div class="mav"></div><div class="slot"><div id="m11-typ" class="typ"><i></i><i></i><i></i></div><div id="m11-b" class="pre"><div class="bub">do it most days. that's how "i can't" slowly turns into "i can"</div></div></div></div></div>
+<div id="m12" class="row in">
+    <div class="line"><div class="mav"></div><div class="slot"><div id="m12-typ" class="typ"><i></i><i></i><i></i></div><div id="m12-b" class="pre"><div class="bub">and count the small wins. loaf #7 rose more than #6</div></div></div></div></div>
+<div id="m13" class="row in"><div class="who">logic brain</div>
+    <div class="line"><div class="mav"><img src="assets/cats/loading.png"></div><div class="slot"><div id="m13-typ" class="typ"><i></i><i></i><i></i></div><div id="m13-b" class="pre"><div class="bub">it did rise 2cm more<div id="m13-rx" class="rx"><b class="rxt">!!</b></div></div></div></div></div></div>
+<div id="m14" class="row out"><div class="bub">so flat bread still counts?</div></div>
+<div id="m15" class="row in"><div class="who">build mastery</div>
+    <div class="line"><div class="mav"><img src="assets/cats/sunglasses.png"></div><div class="slot"><div id="m15-typ" class="typ"><i></i><i></i><i></i></div><div id="m15-b" class="pre"><div class="bub">the bread is the side quest. feeling capable is the main quest<div id="m15-rx" class="rx"><svg width="40" height="36" viewBox="-110 -140 220 220"><path d="M0 70 C-18 24 -100 0 -100 -64 C-100 -114 -46 -138 0 -100 C46 -138 100 -114 100 -64 C100 0 18 24 0 70 Z" fill="#fff"/></svg></div></div></div></div></div></div>
+<div id="m16" class="row sys">two days later</div>
+<div id="m17" class="row out"><div class="bub">LOAF #8 IS IN THE OVEN</div></div>
+<div id="m18" class="row in"><div class="who">alarm</div>
+    <div class="line"><div class="mav"><img src="assets/cats/ginger.png"></div><div class="slot"><div id="m18-typ" class="typ"><i></i><i></i><i></i></div><div id="m18-b" class="pre"><div class="bub media" style="width:320px;height:512px">
+      <img id="m18-p" class="poster" src="assets/cats/knife_poster.png">
+      <video id="m18-v" class="clip vid" src="assets/cats/knife.webm" data-start="44.669" data-duration="5" muted playsinline></video>
+      <div class="mcap">scored it myself</div></div></div></div></div></div>
+<div id="m19" class="row in"><div class="who">body</div>
+    <div class="line"><div class="mav"><img src="assets/cats/chill.png"></div><div class="slot"><div id="m19-typ" class="typ"><i></i><i></i><i></i></div><div id="m19-b" class="pre"><div class="bub">it has an ear. IT HAS AN EAR</div></div></div></div></div>
+<div id="m20" class="row in"><div class="who">alarm</div>
+    <div class="line"><div class="mav"><img src="assets/cats/ginger.png"></div><div class="slot"><div id="m20-typ" class="typ"><i></i><i></i><i></i></div><div id="m20-b" class="pre"><div class="bub">never selling the oven. dough-lores we love you<div id="m20-rx" class="rx"><svg width="40" height="36" viewBox="-110 -140 220 220"><path d="M0 70 C-18 24 -100 0 -100 -64 C-100 -114 -46 -138 0 -100 C46 -138 100 -114 100 -64 C100 0 18 24 0 70 Z" fill="#fff"/></svg></div></div></div></div></div></div>
+<div id="m21" class="row sys">DBT-Mind joined the chat</div>
+<div id="m22" class="row in"><div class="who">DBT-Mind</div>
+    <div class="line"><div class="mav"><img class="ic" src="assets/cats/dbtmind.png"></div><div class="slot"><div id="m22-typ" class="typ"><i></i><i></i><i></i></div><div id="m22-b" class="pre"><div class="bub">find more skills like this on DBT-Mind</div></div></div></div></div>
+<div id="m23" class="row in">
+    <div class="line"><div class="mav"></div><div class="slot"><div id="m23-typ" class="typ"><i></i><i></i><i></i></div><div id="m23-b" class="pre"><div class="bub app">
+      <div class="q"><svg width="38" height="38" viewBox="0 0 40 40"><circle cx="16" cy="16" r="11" fill="none" stroke="#8E8E93" stroke-width="4"/><path d="M25 25 L35 35" stroke="#8E8E93" stroke-width="4" stroke-linecap="round"/></svg><span id="m23-q"></span><i class="caret"></i></div>
+      <div id="m23-res" class="res"><img class="aic" src="assets/cats/dbtmind.png">
+        <div class="ainfo"><div class="an">DBT-Mind</div><div class="a2">The DBT App</div><div class="ast"><svg width="34" height="34" viewBox="0 0 24 24"><defs><linearGradient id="m23-g0"><stop offset="1" stop-color="#8E8E93"/><stop offset="1" stop-color="#D1D1D6"/></linearGradient></defs><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill="url(#m23-g0)"/></svg><svg width="34" height="34" viewBox="0 0 24 24"><defs><linearGradient id="m23-g1"><stop offset="1" stop-color="#8E8E93"/><stop offset="1" stop-color="#D1D1D6"/></linearGradient></defs><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill="url(#m23-g1)"/></svg><svg width="34" height="34" viewBox="0 0 24 24"><defs><linearGradient id="m23-g2"><stop offset="1" stop-color="#8E8E93"/><stop offset="1" stop-color="#D1D1D6"/></linearGradient></defs><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill="url(#m23-g2)"/></svg><svg width="34" height="34" viewBox="0 0 24 24"><defs><linearGradient id="m23-g3"><stop offset="1" stop-color="#8E8E93"/><stop offset="1" stop-color="#D1D1D6"/></linearGradient></defs><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill="url(#m23-g3)"/></svg><svg width="34" height="34" viewBox="0 0 24 24"><defs><linearGradient id="m23-g4"><stop offset="0.20000000000000018" stop-color="#8E8E93"/><stop offset="0.20000000000000018" stop-color="#D1D1D6"/></linearGradient></defs><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill="url(#m23-g4)"/></svg><span>18</span></div></div>
+        <div id="m23-get" class="get">GET</div><svg id="m23-s1" class="spk" style="left:598px;top:-6px" width="54" height="54" viewBox="-50 -50 100 100"><path d="M0 -46 C6 -12 12 -6 46 0 C12 6 6 12 0 46 C-6 12 -12 6 -46 0 C-12 -6 -6 -12 0 -46 Z" fill="#FFD43B" stroke="#111" stroke-width="5" stroke-linejoin="round"/></svg><svg id="m23-s2" class="spk" style="left:760px;top:30px" width="44" height="44" viewBox="-50 -50 100 100"><path d="M0 -46 C6 -12 12 -6 46 0 C12 6 6 12 0 46 C-6 12 -12 6 -46 0 C-12 -6 -6 -12 0 -46 Z" fill="#FFD43B" stroke="#111" stroke-width="5" stroke-linejoin="round"/></svg></div></div></div></div></div></div>
+<div id="m24" class="row sys">free on the app store</div>
+</div>
+
+<div id="top" data-layout-allow-occlusion>
+ <div class="status"><span>7:55</span>
+  <svg class="sb" width="150" height="40" viewBox="0 0 150 40"><rect x="0" y="22" width="9" height="14" rx="2" fill="#111"/><rect x="14" y="16" width="9" height="20" rx="2" fill="#111"/><rect x="28" y="9" width="9" height="27" rx="2" fill="#111"/><rect x="42" y="2" width="9" height="34" rx="2" fill="#111"/>
+   <rect x="78" y="6" width="58" height="28" rx="8" fill="none" stroke="#111" stroke-width="3"/><rect x="83" y="11" width="38" height="18" rx="4" fill="#111"/><rect x="139" y="15" width="5" height="10" rx="2" fill="#111"/></svg></div>
+ <svg class="back" width="40" height="60" viewBox="0 0 40 60"><path d="M32 6 L8 30 L32 54" fill="none" stroke="#0A84FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ <div id="stack" data-layout-allow-overflow style="left:328px"><div class="av" style="left:0px"><img src="assets/cats/loading.png"></div><div class="av" style="left:82px"><img src="assets/cats/ginger.png"></div><div class="av" style="left:164px"><img src="assets/cats/chill.png"></div>
+  <div id="av-bm" class="av join" style="left:246px"><img src="assets/cats/sunglasses.png"></div><div id="av-app" class="av join" style="left:328px"><img class="ic" src="assets/cats/dbtmind.png"></div></div>
+ <div class="gname">BPD group chat</div>
+ <div id="gsub" class="gsub">logic brain, alarm, body</div>
+</div>
+
+<div id="bar" data-layout-allow-occlusion>
+ <svg class="plus" width="70" height="70" viewBox="0 0 70 70"><circle cx="35" cy="35" r="32" fill="#E9E9EB"/><path d="M35 20 L35 50 M20 35 L50 35" stroke="#8E8E93" stroke-width="6" stroke-linecap="round"/></svg>
+ <div class="field"><span id="ph">iMessage</span><span id="ftx"></span></div>
+ <svg id="send" width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="34" fill="#0A84FF"/><path d="M36 52 L36 22 M24 33 L36 21 L48 33" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+const PLAN = [{"id":"m0","kind":"out","appear":0,"typingStart":null,"typingDur":null,"typeStart":null,"typeDur":null,"text":"my sourdough starter is the only thing i've kept alive for 3 months","reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m1","kind":"in","appear":3.712,"typingStart":2.91,"typingDur":0.802,"typeStart":null,"typeDur":null,"text":null,"reactAt":4.262,"join":null,"vidEnd":null,"app":null},{"id":"m2","kind":"in","appear":6.214,"typingStart":5.548,"typingDur":0.666,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m3","kind":"in","appear":8.162,"typingStart":7.472,"typingDur":0.69,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m4","kind":"in","appear":10.022,"typingStart":9.522,"typingDur":0.5,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":15.822,"app":null},{"id":"m5","kind":"out","appear":13.03,"typingStart":null,"typingDur":null,"typeStart":11.722,"typeDur":1.308,"text":"why do i keep doing this to myself","reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m6","kind":"unsent","appear":16.128,"typingStart":14.328,"typingDur":1.8,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m7","kind":"sys","appear":17.228,"typingStart":null,"typingDur":null,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":"bm","vidEnd":null,"app":null},{"id":"m8","kind":"in","appear":19.078,"typingStart":18.228,"typingDur":0.85,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m9","kind":"in","appear":22.422,"typingStart":21.628,"typingDur":0.794,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m10","kind":"in","appear":25.672,"typingStart":24.822,"typingDur":0.85,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m11","kind":"in","appear":28.868,"typingStart":28.018,"typingDur":0.85,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m12","kind":"in","appear":32.2,"typingStart":31.35,"typingDur":0.85,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m13","kind":"in","appear":34.884,"typingStart":34.274,"typingDur":0.61,"typeStart":null,"typeDur":null,"text":null,"reactAt":35.434,"join":null,"vidEnd":null,"app":null},{"id":"m14","kind":"out","appear":36.942,"typingStart":null,"typingDur":null,"typeStart":35.904,"typeDur":1.038,"text":"so flat bread still counts?","reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m15","kind":"in","appear":38.901,"typingStart":38.051,"typingDur":0.85,"typeStart":null,"typeDur":null,"text":null,"reactAt":39.451,"join":null,"vidEnd":null,"app":null},{"id":"m16","kind":"sys","appear":41.349,"typingStart":null,"typingDur":null,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m17","kind":"out","appear":43.195,"typingStart":null,"typingDur":null,"typeStart":42.349,"typeDur":0.846,"text":"LOAF #8 IS IN THE OVEN","reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m18","kind":"in","appear":44.669,"typingStart":44.169,"typingDur":0.5,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":49.669,"app":null},{"id":"m19","kind":"in","appear":47.043,"typingStart":46.369,"typingDur":0.674,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m20","kind":"in","appear":49.161,"typingStart":48.335,"typingDur":0.826,"typeStart":null,"typeDur":null,"text":null,"reactAt":49.711,"join":null,"vidEnd":null,"app":null},{"id":"m21","kind":"sys","appear":51.099,"typingStart":null,"typingDur":null,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":"app","vidEnd":null,"app":null},{"id":"m22","kind":"in","appear":52.853,"typingStart":52.099,"typingDur":0.754,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null},{"id":"m23","kind":"in","appear":54.985,"typingStart":54.485,"typingDur":0.5,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":{"query":"dbt mind","end":60.985}},{"id":"m24","kind":"sys","appear":58.385,"typingStart":null,"typingDur":null,"typeStart":null,"typeDur":null,"text":null,"reactAt":null,"join":null,"vidEnd":null,"app":null}];
+const JOIN = {"bm":"build mastery","app":"DBT-Mind"};
+const SUBS = {"bm":"logic brain, alarm, body, build mastery","app":"logic brain, alarm, body, build mastery, DBT-Mind"};
+const VIEW = 1920 - 210 - 430 - 26; // visible height of the message column
+document.fonts.ready.then(() => {
+  const col = document.getElementById("col");
+  let scroll = 0;
+  const reveal = (row, at) => {
+    const need = row.offsetTop + row.offsetHeight - VIEW;
+    if (need > scroll) {
+      tl.to("#col", { y: -need, duration: 0.34, ease: "power2.out" }, at);
+      scroll = need;
+    }
+  };
+  for (const p of PLAN) {
+    const row = document.getElementById(p.id);
+    const sel = "#" + p.id;
+    if (p.kind === "sys") {
+      reveal(row, p.appear - 0.05);
+      tl.fromTo(sel, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, p.appear);
+      if (p.join) {
+        tl.fromTo("#av-" + p.join, { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(2)" }, p.appear + 0.1);
+        tl.set("#gsub", { textContent: SUBS[p.join] }, p.appear + 0.1);
+      }
+    } else if (p.kind === "unsent") {
+      reveal(row, p.typingStart - 0.05);
+      tl.set(sel, { opacity: 1 }, p.typingStart);
+      tl.fromTo(sel + "-typ", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.2, ease: "back.out(2)" }, p.typingStart);
+      const dots = row.querySelectorAll(".typ i");
+      for (let k = 0; k * 0.3 < p.typingDur - 0.1; k++)
+        dots.forEach((d, j) => tl.fromTo(d, { y: 0 }, { y: -10, duration: 0.12, yoyo: true, repeat: 1, ease: "sine.inOut", immediateRender: false }, p.typingStart + k * 0.3 + j * 0.08));
+      tl.to(sel + " .line", { opacity: 0, duration: 0.2 }, p.appear);
+      tl.fromTo(sel + "-u", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, p.appear + 0.1);
+    } else if (p.kind === "out" && p.typeStart == null) {
+      tl.set(sel, { opacity: 1 }, 0);
+    } else if (p.kind === "out") {
+      tl.set("#ph", { opacity: 0 }, p.typeStart);
+      tl.set("#send", { opacity: 1 }, p.typeStart);
+      for (let i = 0; i <= p.text.length; i++) tl.set("#ftx", { textContent: p.text.slice(0, i) }, Math.min(p.appear - 0.02, p.typeStart + (p.typeDur * i) / p.text.length));
+      tl.set("#ftx", { textContent: "" }, p.appear);
+      tl.set("#ph", { opacity: 1 }, p.appear);
+      tl.set("#send", { opacity: 0 }, p.appear);
+      reveal(row, p.appear - 0.05);
+      tl.fromTo(sel, { opacity: 0, y: 40, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: "back.out(1.6)" }, p.appear);
+    } else {
+      reveal(row, p.typingStart - 0.05);
+      tl.set(sel, { opacity: 1 }, p.typingStart);
+      const who = row.querySelector(".who"), mav = row.querySelector(".mav");
+      if (who) tl.fromTo(who, { opacity: 0 }, { opacity: 1, duration: 0.2 }, p.typingStart);
+      tl.fromTo(sel + "-typ", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.2, ease: "back.out(2)" }, p.typingStart);
+      const dots = row.querySelectorAll(".typ i");
+      for (let k = 0; k * 0.3 < p.typingDur - 0.1; k++) {
+        dots.forEach((d, j) => tl.fromTo(d, { y: 0 }, { y: -10, duration: 0.12, yoyo: true, repeat: 1, ease: "sine.inOut", immediateRender: false }, p.typingStart + k * 0.3 + j * 0.08));
+      }
+      tl.set(sel + "-typ", { opacity: 0 }, p.appear);
+      tl.fromTo(sel + "-b", { opacity: 0, scale: 0.9, y: 20 }, { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: "back.out(1.6)" }, p.appear);
+    }
+    // the poster shows through the clip's transparent parts, so it only stands in before and after the clip
+    if (p.vidEnd) {
+      tl.set(sel + "-p", { opacity: 0 }, p.appear);
+      tl.set(sel + "-p", { opacity: 1 }, p.vidEnd);
+    }
+    if (p.app) {
+      const q = p.query;
+      for (let i = 0; i <= p.app.query.length; i++) tl.set(sel + "-q", { textContent: p.app.query.slice(0, i) }, p.appear + 0.3 + (0.6 * i) / p.app.query.length);
+      tl.fromTo(sel + "-res", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.35, ease: "back.out(1.6)" }, p.appear + 1.05);
+      tl.fromTo(sel + "-get", { scale: 1 }, { scale: 1.12, duration: 0.18, yoyo: true, repeat: 1, ease: "sine.inOut", immediateRender: false }, p.appear + 1.7);
+      // the two sparkles twinkle by the GET button until the end
+      [["-s1", 0], ["-s2", 0.35]].forEach(([s, off]) => {
+        tl.fromTo(sel + s, { opacity: 0, scale: 0.3, rotation: -30 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.3, ease: "back.out(2)" }, p.appear + 1.3 + off);
+        for (let k = p.appear + 1.8 + off; k < p.app.end - 0.4; k += 0.7)
+          tl.fromTo(sel + s, { scale: 1, rotation: 0 }, { scale: 0.7, rotation: 20, duration: 0.35, yoyo: true, repeat: 1, ease: "sine.inOut", immediateRender: false }, k);
+      });
+    }
+    if (p.reactAt) tl.fromTo(sel + "-rx", { opacity: 0, scale: 0 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(2.4)" }, p.reactAt);
+  }
+  tl.set({}, {}, 60.985);
+  window.__timelines["chat"] = tl;
+});
+</script>
+</template>

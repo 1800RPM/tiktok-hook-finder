@@ -1,0 +1,43 @@
+{
+  "topic": "Using DBT opposite action to go for a walk on a gray Sunday",
+  "group": "BPD group chat",
+  "clock": "2:14",
+  "members": {
+    "logic": { "name": "logic brain", "avatar": "loading.png" },
+    "mood": { "name": "mood", "avatar": "sadcat.png" },
+    "body": { "name": "body", "avatar": "chill.png" },
+    "oa": { "name": "opposite action", "avatar": "sunglasses.png", "joins": true },
+    "app": { "name": "DBT-Mind", "avatar": "dbtmind.png", "joins": true }
+  },
+  "messages": [
+    { "from": "me", "text": "day 2 of rotting in bed" },
+    { "from": "mood", "text": "and we're staying here forever" },
+    { "from": "body", "text": "the blanket is my whole personality now" },
+    { "from": "body", "media": "bed", "w": 520, "h": 450 },
+    { "from": "logic", "text": "we said we'd go for a walk today" },
+    { "from": "mood", "text": "i'll go when i feel like it" },
+    { "from": "logic", "text": "you said that yesterday" },
+    { "from": "mood", "text": "and i'll say it tomorrow" },
+    { "from": "me", "text": "scrolled for 3 hours. somehow feel worse" },
+    { "system": "opposite action joined the chat", "join": "oa" },
+    { "from": "oa", "text": "hi. what's the urge right now?" },
+    { "from": "mood", "text": "hide. stay in bed. cancel everything" },
+    { "from": "oa", "text": "cool. then we do the opposite. on purpose." },
+    { "from": "oa", "card": { "title": "opposite action", "line": "urge to hide → go outside anyway" } },
+    { "from": "me", "text": "but i don't feel like it" },
+    { "from": "oa", "text": "that's the point. you don't wait for the feeling. it catches up" },
+    { "from": "oa", "text": "and do it all the way. shoes on, shoulders back, eyes up" },
+    { "from": "body", "text": "ugh. shoes are on", "react": "haha" },
+    { "from": "me", "text": "ok i'm outside. it's still gray" },
+    { "from": "mood", "unsent": 1.8 },
+    { "from": "oa", "text": "gray is allowed. keep walking", "react": "heart" },
+    { "from": "body", "media": "outside", "w": 420, "h": 450, "caption": "WE'RE OUTSIDE" },
+    { "from": "mood", "text": "ok the air is kind of nice" },
+    { "from": "logic", "text": "told you", "react": "bang" },
+    { "from": "mood", "text": "don't make it weird" },
+    { "system": "DBT-Mind joined the chat", "join": "app" },
+    { "from": "app", "text": "find more skills like this on DBT-Mind" },
+    { "from": "app", "appcard": true },
+    { "system": "free on the app store" }
+  ]
+}

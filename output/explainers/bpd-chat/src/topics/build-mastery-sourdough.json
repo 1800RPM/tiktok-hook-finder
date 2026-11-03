@@ -1,0 +1,39 @@
+{
+  "topic": "The DBT skill behind my sourdough hobby",
+  "group": "BPD group chat",
+  "clock": "7:55",
+  "members": {
+    "logic": { "name": "logic brain", "avatar": "loading.png" },
+    "alarm": { "name": "alarm", "avatar": "ginger.png" },
+    "body": { "name": "body", "avatar": "chill.png" },
+    "bm": { "name": "build mastery", "avatar": "sunglasses.png", "joins": true },
+    "app": { "name": "DBT-Mind", "avatar": "dbtmind.png", "joins": true }
+  },
+  "messages": [
+    { "from": "me", "text": "my sourdough starter is the only thing i've kept alive for 3 months" },
+    { "from": "alarm", "text": "HER NAME IS DOUGH-LORES AND SHE IS OUR CHILD", "react": "haha" },
+    { "from": "logic", "text": "loaf #7 came out flat again" },
+    { "from": "alarm", "text": "WE'RE A FAILURE. SELL THE OVEN" },
+    { "from": "body", "media": "typing", "w": 440, "h": 362, "caption": "why is my bread flat" },
+    { "from": "me", "text": "why do i keep doing this to myself" },
+    { "from": "alarm", "unsent": 1.8 },
+    { "system": "build mastery joined the chat", "join": "bm" },
+    { "from": "bm", "text": "hi. you're not doing it to yourself. you're doing it for yourself" },
+    { "from": "bm", "card": { "title": "the build mastery skill", "line": "one hard-ish thing a day → you feel capable" } },
+    { "from": "bm", "text": "pick something a little hard. not impossible. a little hard" },
+    { "from": "bm", "text": "do it most days. that's how \"i can't\" slowly turns into \"i can\"" },
+    { "from": "bm", "text": "and count the small wins. loaf #7 rose more than #6" },
+    { "from": "logic", "text": "it did rise 2cm more", "react": "bang" },
+    { "from": "me", "text": "so flat bread still counts?" },
+    { "from": "bm", "text": "the bread is the side quest. feeling capable is the main quest", "react": "heart" },
+    { "system": "two days later" },
+    { "from": "me", "text": "LOAF #8 IS IN THE OVEN" },
+    { "from": "alarm", "media": "knife", "w": 320, "h": 512, "caption": "scored it myself" },
+    { "from": "body", "text": "it has an ear. IT HAS AN EAR" },
+    { "from": "alarm", "text": "never selling the oven. dough-lores we love you", "react": "heart" },
+    { "system": "DBT-Mind joined the chat", "join": "app" },
+    { "from": "app", "text": "find more skills like this on DBT-Mind" },
+    { "from": "app", "appcard": true },
+    { "system": "free on the app store" }
+  ]
+}

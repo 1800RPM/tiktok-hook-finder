@@ -1,0 +1,41 @@
+{
+  "topic": "Using DBT accumulate positives when your brain only keeps the bad stuff",
+  "group": "BPD group chat",
+  "clock": "11:48",
+  "members": {
+    "logic": { "name": "logic brain", "avatar": "loading.png" },
+    "alarm": { "name": "alarm", "avatar": "ginger.png" },
+    "body": { "name": "body", "avatar": "chill.png" },
+    "ap": { "name": "accumulate positives", "avatar": "sunglasses.png", "joins": true },
+    "app": { "name": "DBT-Mind", "avatar": "dbtmind.png", "joins": true }
+  },
+  "messages": [
+    { "from": "me", "text": "good day today but my brain only replays the one awkward thing" },
+    { "from": "alarm", "text": "THE WAITER SAID ENJOY YOUR MEAL AND YOU SAID \"YOU TOO\"" },
+    { "from": "alarm", "text": "I'LL BE THINKING ABOUT IT AT 3AM FOR 6 YEARS" },
+    { "from": "alarm", "media": "baffled", "w": 340, "h": 570 },
+    { "from": "logic", "text": "you also got a compliment, the sun was out and the coffee was perfect" },
+    { "from": "alarm", "text": "DIDN'T NOTICE. BUSY CRINGING", "react": "haha" },
+    { "from": "body", "text": "i don't remember any of that" },
+    { "from": "me", "text": "why does the bad stuff stick and the good stuff just. leaves" },
+    { "from": "alarm", "unsent": 1.8 },
+    { "system": "accumulate positives joined the chat", "join": "ap" },
+    { "from": "ap", "text": "hi. brains are built to remember threats. good stuff needs help to stick" },
+    { "from": "ap", "card": { "title": "the accumulate positives skill", "line": "notice the good on purpose → it starts to stick" } },
+    { "from": "ap", "text": "short term: one pleasant thing every day. planned, on purpose" },
+    { "from": "ap", "text": "and when it happens, actually be there. not in your head about the waiter", "react": "haha" },
+    { "from": "ap", "text": "long term: do stuff that matches what you care about. life gets fuller, not just less bad" },
+    { "from": "me", "text": "ok. today's good thing was the coffee" },
+    { "from": "ap", "text": "tell me one thing about it" },
+    { "from": "me", "text": "it was hot. perfect amount of oat milk. drank it by the window" },
+    { "from": "body", "text": "oh. i remember it now", "react": "heart" },
+    { "from": "body", "media": "kitten", "w": 400, "h": 470, "caption": "tiny win" },
+    { "from": "alarm", "text": "and the waiter??" },
+    { "from": "logic", "text": "served 200 people today. he forgot you exist", "react": "bang" },
+    { "from": "alarm", "text": "...healing" },
+    { "system": "DBT-Mind joined the chat", "join": "app" },
+    { "from": "app", "text": "find more skills like this on DBT-Mind" },
+    { "from": "app", "appcard": true },
+    { "system": "free on the app store" }
+  ]
+}

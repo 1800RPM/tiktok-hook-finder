@@ -1,0 +1,175 @@
+{
+  "topic": "Using DBT radical acceptance when the train is late again",
+  "group": "BPD group chat",
+  "clock": "8:41",
+  "members": {
+    "logic": {
+      "name": "logic brain",
+      "avatar": "loading.png"
+    },
+    "alarm": {
+      "name": "alarm",
+      "avatar": "ginger.png"
+    },
+    "body": {
+      "name": "body",
+      "avatar": "chill.png"
+    },
+    "ra": {
+      "name": "radical acceptance",
+      "avatar": "glasses.png",
+      "joins": true
+    },
+    "app": {
+      "name": "DBT-Mind",
+      "avatar": "dbtmind.png",
+      "joins": true
+    }
+  },
+  "messages": [
+    {
+      "from": "me",
+      "text": "train's delayed 9 min"
+    },
+    {
+      "from": "alarm",
+      "text": "IT'S SO OVER"
+    },
+    {
+      "from": "alarm",
+      "text": "EVERYONE AT WORK WILL HATE US"
+    },
+    {
+      "from": "alarm",
+      "media": "phone_scream",
+      "w": 430,
+      "h": 620
+    },
+    {
+      "from": "logic",
+      "text": "it's literally 9 minutes"
+    },
+    {
+      "from": "alarm",
+      "text": "9 MINUTES OF PUBLIC HUMILIATION"
+    },
+    {
+      "from": "alarm",
+      "text": "should we just move to another country"
+    },
+    {
+      "from": "body",
+      "text": "jaw clenched. shoulders in my ears. i'm crashing out"
+    },
+    {
+      "system": "logic brain went offline",
+      "avatar": "loading.png"
+    },
+    {
+      "from": "me",
+      "text": "refreshed the app 14 times. still 9 min"
+    },
+    {
+      "from": "alarm",
+      "unsent": 1.8
+    },
+    {
+      "system": "radical acceptance joined the chat",
+      "join": "ra"
+    },
+    {
+      "from": "ra",
+      "text": "hi. the train is late."
+    },
+    {
+      "from": "alarm",
+      "text": "WE KNOW",
+      "react": "haha"
+    },
+    {
+      "from": "ra",
+      "text": "and being mad at that fact won't make it come faster"
+    },
+    {
+      "from": "ra",
+      "card": {
+        "title": "the DBT math",
+        "line": "pain + refusing it = suffering"
+      }
+    },
+    {
+      "from": "ra",
+      "text": "late train = pain. \"this shouldn't be happening to me\" = suffering"
+    },
+    {
+      "from": "me",
+      "text": "so i'm supposed to be fine with it??"
+    },
+    {
+      "from": "ra",
+      "text": "nope. accepting isn't approving. it's just admitting it's real"
+    },
+    {
+      "from": "ra",
+      "text": "unclench your hands. palms up. it's called willing hands"
+    },
+    {
+      "from": "body",
+      "text": "wait. shoulders just dropped",
+      "react": "heart"
+    },
+    {
+      "from": "body",
+      "media": "chill",
+      "w": 400,
+      "h": 520
+    },
+    {
+      "from": "alarm",
+      "text": "ok fine. still mad tho"
+    },
+    {
+      "from": "ra",
+      "text": "mad is allowed",
+      "react": "heart"
+    },
+    {
+      "from": "me",
+      "text": "texted my boss \"train's late, there in 15\". done"
+    },
+    {
+      "system": "logic brain is back online",
+      "avatar": "loading.png"
+    },
+    {
+      "from": "logic",
+      "text": "hi what did i miss"
+    },
+    {
+      "from": "alarm",
+      "text": "the train is here"
+    },
+    {
+      "from": "alarm",
+      "media": "dancing",
+      "w": 400,
+      "h": 520,
+      "caption": "WE'RE SO BACK"
+    },
+    {
+      "system": "DBT-Mind joined the chat",
+      "join": "app"
+    },
+    {
+      "from": "app",
+      "text": "find more skills like this on DBT-Mind"
+    },
+    {
+      "from": "app",
+      "appcard": true
+    },
+    {
+      "system": "free on the app store"
+    }
+  ]
+}

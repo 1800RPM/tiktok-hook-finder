@@ -1,0 +1,42 @@
+{
+  "topic": "Using DBT self-soothe after the supermarket",
+  "group": "BPD group chat",
+  "clock": "6:32",
+  "members": {
+    "logic": { "name": "logic brain", "avatar": "loading.png" },
+    "alarm": { "name": "alarm", "avatar": "ginger.png" },
+    "body": { "name": "body", "avatar": "chill.png" },
+    "ss": { "name": "self-soothe", "avatar": "sunglasses.png", "joins": true },
+    "app": { "name": "DBT-Mind", "avatar": "dbtmind.png", "joins": true }
+  },
+  "messages": [
+    { "from": "me", "text": "survived the supermarket. barely" },
+    { "from": "alarm", "text": "A KID SCREAMED IN AISLE 4" },
+    { "from": "alarm", "text": "AND THE SELF CHECKOUT YELLED AT US" },
+    { "from": "alarm", "media": "phone_scream", "w": 430, "h": 620 },
+    { "from": "body", "text": "lights too bright. music too loud. i need to lie on the floor" },
+    { "from": "logic", "text": "we forgot the milk btw" },
+    { "from": "alarm", "text": "WE ARE NOT GOING BACK", "react": "haha" },
+    { "from": "me", "text": "home now. still buzzing" },
+    { "from": "alarm", "unsent": 1.8 },
+    { "system": "self-soothe joined the chat", "join": "ss" },
+    { "from": "ss", "text": "hi. too much input went in. let's give the senses something soft" },
+    { "from": "ss", "card": { "title": "the self-soothe skill", "line": "loud senses → feed them something calm" } },
+    { "from": "ss", "text": "see: big light off. lamp on" },
+    { "from": "ss", "text": "hear: one song you know every word to" },
+    { "from": "ss", "text": "smell: the good hand cream" },
+    { "from": "ss", "text": "taste: something warm. sip it slow" },
+    { "from": "ss", "text": "touch: hoodie on. blanket on top" },
+    { "from": "body", "text": "hoodie is on. i am a burrito now", "react": "haha" },
+    { "from": "body", "media": "chill", "w": 400, "h": 520, "caption": "burrito mode" },
+    { "from": "me", "text": "this is so simple why does it work" },
+    { "from": "ss", "text": "your body calms down through the senses. no thinking required", "react": "heart" },
+    { "from": "alarm", "text": "ok. heart rate is normal again" },
+    { "from": "logic", "text": "so about the milk" },
+    { "from": "alarm", "text": "TOMORROW", "react": "bang" },
+    { "system": "DBT-Mind joined the chat", "join": "app" },
+    { "from": "app", "text": "find more skills like this on DBT-Mind" },
+    { "from": "app", "appcard": true },
+    { "system": "free on the app store" }
+  ]
+}
