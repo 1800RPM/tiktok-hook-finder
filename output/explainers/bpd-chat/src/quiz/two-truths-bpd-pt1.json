@@ -1,0 +1,75 @@
+{
+  "hook": "two truths and a lie: bpd edition",
+  "sub": "pt 1 · spot the lie",
+  "chip": "spot the lie",
+  "hookCat": "phone_scream",
+  "questions": [
+    {
+      "chip": "round 1/5",
+      "q": "which one is the lie?",
+      "a": [
+        "we feel emotions faster and stronger",
+        "we're manipulative on purpose",
+        "a small change in tone can feel huge"
+      ],
+      "lie": 1,
+      "cat": "typing"
+    },
+    {
+      "chip": "round 2/5",
+      "q": "which one is the lie?",
+      "a": [
+        "it's just attention seeking",
+        "dbt was made for people with bpd",
+        "lots of people get better with treatment"
+      ],
+      "lie": 0,
+      "cat": "content"
+    },
+    {
+      "chip": "round 3/5",
+      "q": "which one is the lie?",
+      "a": [
+        "we notice the tiniest details about people",
+        "we can be fiercely loyal friends",
+        "we can't love anyone for real"
+      ],
+      "lie": 2,
+      "cat": "kitten"
+    },
+    {
+      "chip": "round 4/5",
+      "q": "which one is the lie?",
+      "a": [
+        "we often hurt more than we show",
+        "we're dangerous to be around",
+        "splitting isn't a choice we make"
+      ],
+      "lie": 1,
+      "cat": "outside"
+    },
+    {
+      "chip": "round 5/5",
+      "q": "which one is the lie?",
+      "a": [
+        "bpd means no healthy relationships, ever",
+        "symptoms often ease with time",
+        "skills like TIPP can calm a spiral fast"
+      ],
+      "lie": 0,
+      "cat": "dancing"
+    }
+  ],
+  "end": {
+    "line": "learn the real stuff on DBT-Mind",
+    "cat": "content"
+  },
+  "caption": "how many did you get before the reveal? 👀 comment your score",
+  "hashtags": [
+    "bpd",
+    "dbt",
+    "bpdawareness",
+    "twotruthsandalie",
+    "mentalhealth"
+  ]
+}

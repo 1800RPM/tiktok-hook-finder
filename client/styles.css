@@ -151,6 +151,9 @@ body[data-service="shorts"] #floating-download-btn { display: none !important; }
     .shorts-renders { position: static; }
 }
 
+/* Retired tabs stay in the markup but off the switcher. */
+.service-btn[hidden] { display: none; }
+
 /* Group chat: same workspace as Shorts; the editor reads like the chat (me on the right, in blue). */
 body[data-service="groupchat"] .main-content { display: block; }
 body[data-service="groupchat"] .main-content > :not(#panel-groupchat),
@@ -190,6 +193,20 @@ body[data-service="groupchat"] #floating-download-btn { display: none !important
 .batch-workspace textarea:focus-visible, .batch-workspace select:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 1px; }
 .batch-setup { display: grid; grid-template-columns: 1.4fr 1.6fr .6fr .8fr auto; gap: 14px; align-items: end; margin: 20px 0 6px; }
 .batch-setup .btn { white-space: nowrap; }
+/* Format picker: a select-looking summary that opens a checkbox list. */
+.batch-format-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: .85rem; color: var(--text-secondary); }
+.batch-format-picker { position: relative; }
+.batch-format-picker > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); color: var(--text-primary); font-size: .95rem; cursor: pointer; user-select: none; transition: border-color .2s ease; }
+.batch-format-picker > summary::-webkit-details-marker { display: none; }
+.batch-format-picker > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-format-picker > summary::after { content: ''; flex: 0 0 auto; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .7; transition: transform .2s ease; }
+.batch-format-picker[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.batch-format-picker > summary:hover, .batch-format-picker[open] > summary { border-color: var(--accent-cyan); }
+.batch-format-picker > summary:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 1px; }
+.batch-format-menu { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 100%; width: max-content; max-width: min(420px, 90vw); max-height: 360px; overflow-y: auto; padding: 6px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-secondary); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+.batch-workspace label.batch-format-option { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: var(--text-primary); font-size: .9rem; cursor: pointer; transition: background .15s ease; }
+.batch-format-option:hover { background: var(--bg-tertiary); }
+.batch-format-option input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; accent-color: var(--accent-cyan); }
 .batch-setup [hidden] { display: none; }
 /* Meme formats add the App CTA choice as one more column (wide screens only; narrow ones wrap). */
 @media (min-width: 1101px) {
@@ -260,6 +277,17 @@ body[data-service="groupchat"] #floating-download-btn { display: none !important
 .batch-hint { margin: -4px 0 0; font-size: .78rem; color: var(--text-muted); line-height: 1.4; }
 .batch-hook-picker { display: flex; flex-direction: column; gap: 8px; }
 .batch-meme-tools { display: flex; flex-direction: column; gap: 8px; }
+.batch-pack-stage { width: 100%; max-width: 380px; aspect-ratio: 9 / 16; border-radius: var(--radius-md); overflow: hidden; background: #171a21; }
+.batch-pack-stage > img, .batch-pack-stage > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.batch-pack-stage.is-draggable { touch-action: none; user-select: none; }
+.batch-pack-stage.is-over-sticker { cursor: grab; }
+.batch-pack-stage.is-dragging { cursor: grabbing; }
+.batch-pack-tools { display: flex; flex-direction: column; gap: 12px; }
+.batch-pack-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.batch-pack-objects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.batch-pack-object { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.batch-pack-object img { width: 30px; height: 30px; flex: none; object-fit: contain; }
+.batch-pack-object select { min-width: 0; flex: 1; }
 .batch-meme-canvas { display: block; width: 100%; max-width: 380px; height: auto; aspect-ratio: 4 / 5; border-radius: var(--radius-md); background: #ffffff; cursor: move; touch-action: none; }
 .batch-meme-canvas:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 3px; }
 .batch-canvas-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -281,6 +309,9 @@ body[data-service="groupchat"] #floating-download-btn { display: none !important
 .batch-meme-thumb .ss-library-thumb { object-fit: contain; padding: 3px; }
 .batch-workspace input[type="search"] { width: 100%; padding: 9px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
 .batch-hook-grid { max-height: 220px; }
+/* Used on one of the account's last 40 posts: still clickable, but not suggested. */
+.batch-hook-grid .ss-library-thumb-wrap.is-recent .ss-library-thumb { opacity: .35; filter: grayscale(1); transition: opacity .2s ease, filter .2s ease; }
+.batch-hook-grid .ss-library-thumb-wrap.is-recent:hover .ss-library-thumb { opacity: .7; }
 .batch-stage-skeleton { display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: .85rem; }
 .batch-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .batch-thumb { width: 44px; aspect-ratio: 9 / 16; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 6px; background: var(--bg-tertiary); color: var(--text-muted); cursor: pointer; font-size: .75rem; }
@@ -295,6 +326,10 @@ body[data-service="groupchat"] #floating-download-btn { display: none !important
 .batch-editor-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .batch-editor-who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .batch-editor-account { font-size: .75rem; color: var(--text-muted); letter-spacing: .02em; }
+/* The account a post goes to, changeable until it is sent. Compact so the header stays one block. */
+.batch-account-move { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.batch-workspace select.batch-account-pick { width: auto; max-width: 100%; padding: 4px 8px; font-size: .78rem; color: var(--text-secondary); }
+.batch-account-move .btn { width: auto; padding: 4px 8px; font-size: .75rem; }
 .batch-editor-format { font-size: .95rem; font-weight: 600; line-height: 1.3; color: var(--text-primary); text-wrap: balance; }
 .batch-badge { flex: 0 0 auto; padding: 3px 8px; border-radius: var(--radius-sm); background: var(--bg-tertiary); font-size: .75rem; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
 .batch-field span { font-size: .8rem; }
@@ -2354,10 +2389,30 @@ input[type="color"]::-webkit-color-swatch {
 .ss-photo-query { max-width: 76%; text-align: center; font-size: .7rem; }
 .ss-overlay-text { position: absolute; z-index: 2; width: 84%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9em; color: var(--ss-text-color, #fff); text-align: center; font-family: var(--ss-font-family, 'TikTok Sans', sans-serif); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.08; text-shadow: 0 var(--ss-shadow-offset, 1px) var(--ss-shadow-blur, 2px) rgba(0,0,0,.3); cursor: move; user-select: none; transform-origin: center center; }
 .batch-ss-stage, .ss-slide-preview { container-type: inline-size; }
+/* TikTok's UI-free area (SS_SAFE_ZONE in app.js): native text always stays inside it. */
+body.show-safe-zone .batch-ss-stage::after, body.show-safe-zone .ss-slide-preview::after {
+    content: ''; position: absolute; top: 24%; bottom: 26%; left: 10%; right: 20%;
+    border: 1.5px dashed rgba(255, 255, 255, .9); outline: 1px dashed rgba(0, 0, 0, .55); outline-offset: 1px;
+    border-radius: 4px; pointer-events: none; z-index: 5;
+}
+.safe-zone-label { margin-top: 8px; }
 .ss-overlay-text.is-native { font-weight: 600; letter-spacing: 0; line-height: 1.21; gap: 1.21em; text-shadow: none; }
 .ss-overlay-text.is-native.is-hook { gap: 0.77em; }
 .ss-overlay-text.is-native.is-hook .ss-overlay-para:first-child { font-size: 1.383em; }
 .ss-overlay-text.is-native.is-hook .ss-overlay-para:not(:first-child) { font-size: 0.723em; max-width: 63%; }
+/* TikTok's outline style in the live preview: a ring of 16 hard shadows 0.09em out, i.e. the
+   outer half of the canvas export's 0.18em stroke (SS_NATIVE.outline). A text-stroke here sat
+   half inside the letters and thinned them; shadows stay outside. Declared on each paragraph so
+   em follows that paragraph's size. */
+.ss-overlay-text.is-native.has-outline .ss-overlay-para {
+    -webkit-text-stroke: 0 transparent;
+    --r: var(--ss-ring, #000);
+    text-shadow:
+        0.09em 0 0 var(--r), 0.083em 0.034em 0 var(--r), 0.064em 0.064em 0 var(--r), 0.034em 0.083em 0 var(--r),
+        0 0.09em 0 var(--r), -0.034em 0.083em 0 var(--r), -0.064em 0.064em 0 var(--r), -0.083em 0.034em 0 var(--r),
+        -0.09em 0 0 var(--r), -0.083em -0.034em 0 var(--r), -0.064em -0.064em 0 var(--r), -0.034em -0.083em 0 var(--r),
+        0 -0.09em 0 var(--r), 0.034em -0.083em 0 var(--r), 0.064em -0.064em 0 var(--r), 0.083em -0.034em 0 var(--r);
+}
 .ss-overlay-text.selected { outline: 2px solid var(--accent-cyan); outline-offset: 4px; border-radius: 6px; }
 .ss-overlay-para { position: relative; max-width: 100%; white-space: pre-wrap; -webkit-text-stroke: var(--ss-outline-width, 2px) var(--ss-outline-color, rgba(0, 0, 0, 0.96)); paint-order: stroke fill; cursor: grab; }
 .ss-role-badge { position: absolute; z-index: 3; top: 8px; left: 8px; padding: 3px 6px; border-radius: 4px; background: rgba(0,0,0,.55); color: rgba(255,255,255,.8); font-size: .55rem; font-weight: 800; letter-spacing: .04em; }

@@ -16,7 +16,7 @@ const root = path.resolve(import.meta.dir, '../../../..');
 // The two tabs need opposite sounds, so each gets its own pool. Mixing them is the mistake
 // worth designing against: melancholic indie is right under moody Pinterest photography and
 // wrong under a deadpan cat explaining that making the bed takes two minutes.
-export type SoundFlow = 'slideshow' | 'meme';
+export type SoundFlow = 'slideshow' | 'meme' | 'pack';
 
 // Five buckets, because the posts themselves sit somewhere between a joke and real advice and
 // the right sound depends on which way a given post leans. The labels are what the filter row
@@ -59,6 +59,8 @@ type Profile = {
     minVetted: number;
     // Whether scraped candidates get a model taste check before they can be suggested.
     taste: boolean;
+    // The criteria for that check. Defaults to the meme criteria.
+    tastePrompt?: string;
 };
 
 const PROFILES: Record<SoundFlow, Profile> = {
@@ -207,6 +209,92 @@ const PROFILES: Record<SoundFlow, Profile> = {
         minVetted: 1,
         taste: true,
     },
+    // Starter pack carousels want neither of the above: they run on catchy pop hooks and
+    // throwbacks, playful and confident. 229 starter pack posts used 212 different sounds, so
+    // there is no single format sound; the pool grows outward from the five the user approved.
+    pack: {
+        file: path.join(root, 'server/data/pack_sound_pool.json'),
+        // Accounts whose "which one are you" collages put these sounds under them.
+        handles: ['matsx06pl', 'thebikinibottommulato', 'asoymengaji'],
+        handlePages: 4,
+        hashtags: ['starterpack', 'starterpacks', 'whichoneareyou', 'typesofgirls', 'friendgroup',
+            'starterpackchallenge', 'girlstarterpack', 'thatgirlstarterpack', 'starterpackmeme'],
+        hashtagPages: 4,
+        region: 'US',
+        minDuration: 15, maxDuration: 70,
+        // Named, licensed tracks only: an "original sound" re-upload cannot be judged by title
+        // and often carries someone's voice.
+        licensedOnly: true,
+        photoOnly: true,
+        reject: /\b(slowed|reverb|sad|cry|crying|lonely|heartbreak|grief|tears|rape|kill|suicide|drug)\b/i,
+        // Approved by ear on 2026-10-15; Two of Hearts and Real Love Baby were the favourites.
+        seeds: [
+            { id: '224007197989416960', category: 'upbeat' },   // Two of Hearts - Stacey Q
+            { id: '6704973888922601474', category: 'calm' },    // Real Love Baby - Father John Misty
+            { id: '6820844457634580482', category: 'playful' }, // Freek-A-Leek (Instrumental) - Petey Pablo
+            { id: '7204850031173569286', category: 'calm' },    // Moonlight (Sped Up) - Kali Uchis
+            { id: '7450082359028844561', category: 'upbeat' },  // Devotion - Lance Savali
+        ],
+        neighboursOf: [
+            '224007197989416960', '6704973888922601474', '6820844457634580482', '7204850031173569286', '7450082359028844561',
+            // Second degree: kept in the first round and closest to the two favourites.
+            '6930969294893221890', // Put Your Records On - Corinne Bailey Rae
+            '6755976970753804290', // Rich Girl - Gwen Stefani
+            '6696413801350170626', // Girlfriend - Avril Lavigne
+            '6709851285102790657', // West End Girls - Pet Shop Boys
+            '6739948504556259329', // Lady (Hear Me Tonight) - Modjo
+            '7168903203530476293', // Sure Thing (sped up) - Miguel
+            '6716922565811537922', // Young Dumb & Broke - Khalid
+        ],
+        // Passed the title check but wrong for a BPD account or out of season.
+        blocked: [
+            '7086563693013518338', // GASLIGHT - INJI
+            '7019087686937872386', // Own Brand Freestyle - FelixThe1st & Dreya Mac
+            '6382847629876808449', // Party - Chris Brown
+            '6827802349512165377', // Mistletoe - Justin Bieber
+            '6956990112127585029', // Build a B*tch - Bella Poarch
+            '7152127814236391425', // Under The Influence (Sped Up)
+        ],
+        target: 260,
+        drawWindow: 0.8,
+        minVetted: 1,
+        taste: true,
+        tastePrompt: `You are judging TikTok sounds for one specific format: "starter pack" photo
+carousels ("which one are you?"), collages of cut-out girls with emoji stickers, Pantone chips and
+short funny quotes about living with BPD and DBT skills. The tone is warm, funny and confident;
+the viewer sends it to her best friend ("you're slide 4").
+
+The approved sounds, picked by ear: Two of Hearts by Stacey Q and Real Love Baby by Father John
+Misty (the favourites), Moonlight (Sped Up) by Kali Uchis, Devotion by Lance Savali, and the
+Freek-A-Leek instrumental by Petey Pablo.
+
+A sound fits when it is a catchy, recognisable song hook with a light, girly, confident or sweet
+feel: 80s, 90s and 2000s throwbacks, feel-good indie, soft R&B and pop, sped-up versions of sweet
+songs, dance-pop and the upbeat TikTok-trending song snippets people put under "which one are you"
+and friend-group posts.
+
+A sound does NOT fit when it is:
+- sad, a heartbreak ballad, slowed and reverb, or solo piano
+- ambient, lo-fi, study or sleep music
+- library, elevator, cartoon or comedy production music (that is another format's pool)
+- aggressive rap, drill, phonk, hardstyle or metal
+- a song whose title is about sex, drugs, violence, death or self-harm
+- children's music or a sound effect
+- sung in a language other than English (instrumentals are fine)
+You cannot hear these tracks, so judge from what the title and artist tell you; when the signal
+is weak, reject.
+
+Sort each sound you keep into one bucket:
+- upbeat: bright pop and dance, the default
+- calm: soft, sweet and warm
+- playful: cheeky, bouncy, a little funny
+- neutral: a plain instrumental groove
+A rejected sound still needs a bucket; it is ignored.
+
+Return JSON only:
+{"verdicts":[{"id":"...","fits":true|false,"category":"upbeat","reason":"under 12 words"}]}
+One entry per supplied id, no invented ids.`,
+    },
 };
 
 const POOL_TTL_MS = 12 * 60 * 60 * 1000;
@@ -285,7 +373,8 @@ async function scrape(key: string, profile: Profile, label: string): Promise<SsS
                 for (const item of data?.aweme_list || []) {
                     // Only carousels: a sound chosen for a video is not evidence for a slideshow.
                     if (!item?.image_post_info) continue;
-                    const sound = toSound(item, 'reference', '@' + handle, profile);
+                    // With a taste check on, an account is a lead, not a verdict: its sounds get judged too.
+                    const sound = toSound(item, profile.taste ? 'hashtag' : 'reference', '@' + handle, profile);
                     if (sound) found.push(sound);
                 }
                 cursor = data?.has_more && data?.max_cursor != null ? String(data.max_cursor) : '';
@@ -308,7 +397,7 @@ async function scrape(key: string, profile: Profile, label: string): Promise<SsS
             if (seenHandles.has(handle)) continue;
             seenHandles.add(handle);
             try {
-                const data = await api(`https://api.scrapecreators.com/v3/tiktok/profile/videos?handle=${handle}&sort_by=popular&region=DE`, key);
+                const data = await api(`https://api.scrapecreators.com/v3/tiktok/profile/videos?handle=${handle}&sort_by=popular&region=${profile.region}`, key);
                 for (const item of data?.aweme_list || []) {
                     const sound = toSound(item, 'hashtag', '~' + handle, profile);
                     if (sound) found.push(sound);
@@ -382,7 +471,7 @@ export async function getSoundPool(key: string, flow: SoundFlow, force = false, 
     const running = builds.get(flow);
     if (running) return !force && cached?.sounds.length ? cached : running;
     const build = (async () => {
-        const scraped = await scrape(key, profile, flow === 'meme' ? 'Meme Sounds' : 'SS Sounds');
+        const scraped = await scrape(key, profile, flow === 'meme' ? 'Meme Sounds' : flow === 'pack' ? 'Pack Sounds' : 'SS Sounds');
         // Carry forward verdicts already paid for, so a rebuild only judges what is new.
         const known = new Map((cached?.sounds || []).map((s) => [s.id, s]));
         for (const sound of scraped) {
@@ -402,7 +491,7 @@ export async function getSoundPool(key: string, flow: SoundFlow, force = false, 
         for (const previous of cached?.sounds || []) {
             if (previous.fits === true && !scrapedIds.has(previous.id) && !profile.blocked?.includes(previous.id)) scraped.push(previous);
         }
-        const sounds = profile.taste ? await vetSounds(scraped, anthropicKey) : scraped;
+        const sounds = profile.taste ? await vetSounds(scraped, anthropicKey, profile.tastePrompt || MEME_TASTE_PROMPT) : scraped;
         // A failed scrape must not wipe a working pool.
         if (!sounds.length && cached?.sounds.length) return cached;
         const next: Pool = { updated: Date.now(), sounds };
@@ -490,7 +579,7 @@ const TASTE_BATCH = 60;
 // would otherwise never be applied to it. Re-judging is a couple of cents and one run.
 const TASTE_VERSION = 4;
 
-async function vetSounds(sounds: SsSound[], anthropicKey: string): Promise<SsSound[]> {
+async function vetSounds(sounds: SsSound[], anthropicKey: string, prompt: string): Promise<SsSound[]> {
     // Judge anything not yet judged, and anything judged before a later field was introduced.
     // Without the second case an existing pool could never gain categories, and the only way
     // to get them would be deleting the pool, which throws away verdicts already paid for.
@@ -500,20 +589,20 @@ async function vetSounds(sounds: SsSound[], anthropicKey: string): Promise<SsSou
     // Batched: a few hundred verdicts do not fit in one response, and a truncated JSON body
     // would lose the whole run rather than one chunk of it.
     for (let start = 0; start < candidates.length; start += TASTE_BATCH) {
-        await vetBatch(sounds, candidates.slice(start, start + TASTE_BATCH), anthropicKey);
+        await vetBatch(sounds, candidates.slice(start, start + TASTE_BATCH), anthropicKey, prompt);
     }
     console.log(`[Meme Sounds] taste check: ${sounds.filter((s) => s.fits !== false).length}/${sounds.length} kept`);
     return sounds;
 }
 
-async function vetBatch(sounds: SsSound[], candidates: SsSound[], anthropicKey: string) {
+async function vetBatch(sounds: SsSound[], candidates: SsSound[], anthropicKey: string, prompt: string) {
     const payload = candidates.map((s) => ({ id: s.id, title: s.title, artist: s.artist, seconds: s.duration }));
     try {
         const response = await fetch('https://api.anthropic.com/v1/messages', {
             method: 'POST', signal: AbortSignal.timeout(120000),
             headers: { 'x-api-key': anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
             body: JSON.stringify({
-                model: 'claude-sonnet-4-6', max_tokens: 4000, system: MEME_TASTE_PROMPT,
+                model: 'claude-sonnet-4-6', max_tokens: 4000, system: prompt,
                 messages: [{ role: 'user', content: JSON.stringify({ sounds: payload }) }],
             }),
         });
@@ -590,7 +679,7 @@ export async function recommendSsSounds(key: string, flow: SoundFlow, count: num
 // The CDN URL can expire, so a stale pool entry is refetched once before giving up. Both pools
 // are searched: the player only knows a sound id, not which tab suggested it.
 export async function resolveSoundAudio(key: string, id: string): Promise<string | null> {
-    for (const flow of ['slideshow', 'meme'] as SoundFlow[]) {
+    for (const flow of ['slideshow', 'meme', 'pack'] as SoundFlow[]) {
         const known = (await load(flow))?.sounds.find((s) => s.id === id);
         if (known?.playUrl) return known.playUrl;
     }

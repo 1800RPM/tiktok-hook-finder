@@ -13,8 +13,10 @@ import { generateSsSlideshow, generateSsTopicSeeds } from "./projects/dbt/ss_sli
 import { recommendSsSounds, resolveSoundAudio } from "./projects/dbt/ss_sounds";
 import { generateMemeSlideshow } from "./projects/dbt/meme_slideshow";
 import { generateBfrbMemeSlideshow } from "./projects/bfrb/bfrb_meme_slideshow";
+import { generateStarterPack } from "./projects/dbt/starter_pack";
 import { chatExport, chatVideoFile, CHAT_CLIPS, generateChatScript, generateChatTopic, getChatJob, listChatJobs, setChatHidden, startChatRender } from "./projects/dbt/groupchat";
 import { generateShortScript, getShortJob, listShortJobs, sceneCatalog, setShortHidden, shortExport, shortVideoFile, startShortRender, SHORTS_THUMBS, SHORTS_TOPICS, SHORTS_VOICES } from "./projects/dbt/shorts";
+import { generateEndoStarterPack } from "./projects/endo/endo_starter_pack";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
 import { generateProvenSlideshow, PROVEN_TOPICS } from "./projects/dbt/ss_proven";
@@ -658,6 +660,33 @@ function resolveImageLibraryDir(setId: string): string | null {
     if (!existsSync(full)) return null;
     try { if (!statSync(full).isDirectory()) return null; } catch { return null; }
     return full;
+}
+
+// Starter-pack stickers: the woman cut out of a library photo by server/scripts/cutout.py
+// (rembg). One cut per photo version, kept in server/cache/cutouts; two requests for the same
+// photo share one run.
+const CUTOUT_DIR = path.join(import.meta.dir, "..", "cache", "cutouts");
+const cutoutRuns = new Map<string, Promise<string>>();
+function starterCutout(source: string): Promise<string> {
+    const stamp = statSync(source).mtimeMs;
+    const key = new Bun.CryptoHasher("sha1").update(`${source}|${stamp}`).digest("hex");
+    const out = path.join(CUTOUT_DIR, `${key}.png`);
+    if (existsSync(out)) return Promise.resolve(out);
+    if (!cutoutRuns.has(key)) {
+        mkdirSync(CUTOUT_DIR, { recursive: true });
+        const run = (async () => {
+            // Not "python -I": rembg's dependencies live in the user's site-packages.
+            const proc = Bun.spawn(["python", path.join(import.meta.dir, "..", "scripts", "cutout.py"), source, out], { stdout: "pipe", stderr: "pipe" });
+            const code = await proc.exited;
+            if (code !== 0 || !existsSync(out)) {
+                const err = (await new Response(proc.stderr).text()).trim().split("\n").pop();
+                throw new Error(err || `cutout exited with ${code}`);
+            }
+            return out;
+        })().finally(() => cutoutRuns.delete(key));
+        cutoutRuns.set(key, run);
+    }
+    return cutoutRuns.get(key)!;
 }
 
 // Load UGC Base Prompts for realistic Slide 1 generation
@@ -3177,6 +3206,52 @@ Output ONLY the JSON object.No markdown, no explanation.`
             if (url.searchParams.get("download")) headers.set("Content-Disposition", `attachment; filename="${path.basename(path.dirname(file))}.mp4"`);
             return new Response(Bun.file(file), { headers });
         }
+        // Starter-pack carousels: the copy and the object stickers per type; the client renders.
+        else if (cleanPath === "/generate-starter-pack" && method === "POST") {
+            try {
+                const body = await req.json() as any;
+                if (body?.previousTypes !== undefined && (!Array.isArray(body.previousTypes) || body.previousTypes.length > 120 ||
+                    body.previousTypes.some((t: unknown) => typeof t !== 'string' || t.length > 200))) {
+                    return sendJSON({ error: "Recent types must be a list of up to 120 short names." }, 400);
+                }
+                if (!ANTHROPIC_API_KEY) return sendJSON({ error: "Anthropic API key is not configured on the server." }, 503);
+                const shortList = (v: unknown) => Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && t.length <= 60).slice(0, 40) : undefined;
+                // The German Endumi account has its own copy rules and topics, same response shape.
+                if (body.niche === 'endo') {
+                    return sendJSON(await generateEndoStarterPack({
+                        previousTypes: body.previousTypes, topic: typeof body.topic === 'string' ? body.topic : undefined,
+                        recentTopics: shortList(body.recentTopics), model: body.model, cta: body.cta, ANTHROPIC_API_KEY,
+                    }));
+                }
+                return sendJSON(await generateStarterPack({
+                    previousTypes: body.previousTypes, topic: typeof body.topic === 'string' ? body.topic : undefined,
+                    recentTopics: shortList(body.recentTopics), busySkills: shortList(body.busySkills),
+                    appName: typeof body.appName === 'string' ? body.appName : undefined,
+                    model: body.model, cta: body.cta, ANTHROPIC_API_KEY,
+                }));
+            } catch (error) {
+                console.error("[Starter pack] Generation failed:", error);
+                return sendJSON({ error: error instanceof Error ? error.message : "Starter pack generation failed. Please retry." }, 500);
+            }
+        }
+        // GET /starter-pack/cutout?set=<rel>&name=<file> -> the woman from a library photo with
+        // the background removed (PNG). Cut once with rembg and cached by file and change time.
+        else if (cleanPath === "/starter-pack/cutout" && method === "GET") {
+            try {
+                const dir = resolveImageLibraryDir(url.searchParams.get("set") || "");
+                const name = path.basename(url.searchParams.get("name") || "");
+                if (!dir || !name || !isLibraryImage(name)) return sendJSON({ error: "Bad request" }, 400);
+                const source = path.join(dir, name);
+                if (!existsSync(source)) return sendJSON({ error: "Not found" }, 404);
+                const out = await starterCutout(source);
+                const headers = new Headers(corsHeaders);
+                headers.set("Content-Type", "image/png");
+                headers.set("Cache-Control", "public, max-age=86400");
+                return new Response(readFileSync(out), { headers });
+            } catch (e) {
+                return sendJSON({ error: `Could not cut out the photo: ${e instanceof Error ? e.message : String(e)}` }, 500);
+            }
+        }
         // BFRB Ally meme carousels: same format and validation limits, separate prompt.
         else if (cleanPath === "/generate-bfrb-meme-slideshow" && method === "POST") {
             try {
@@ -3227,7 +3302,7 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 const exclude = (params.get("exclude") || "").split(",").map((id) => id.trim()).filter(Boolean).slice(0, 60);
                 const count = Math.min(Math.max(parseInt(params.get("count") || "3", 10) || 3, 1), 10);
                 // The two tabs need opposite sounds, so each draws from its own pool.
-                const flow = params.get("flow") === "meme" ? "meme" : "slideshow";
+                const flow = params.get("flow") === "meme" ? "meme" : params.get("flow") === "pack" ? "pack" : "slideshow";
                 // The taste check needs the Anthropic key; without it the pool still works,
                 // it just falls back to the vetted core plus unjudged finds.
                 const category = (params.get("category") || "").trim().slice(0, 20);
@@ -3315,11 +3390,12 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 const result = await generateSsSlideshow({
                     theme: typeof body?.theme === 'string' ? body.theme : undefined,
                     language: body?.language === 'de' ? 'de' : 'en',
-                    format: ['legacy', 'simple', 'dbt', 'hacks', 'meme'].includes(String(body?.format)) ? String(body.format) : 'current',
+                    format: ['legacy', 'simple', 'dbt', 'hacks', 'family_hacks', 'meme'].includes(String(body?.format)) ? String(body.format) : 'current',
                     topicSeed: typeof body?.topicSeed === 'string' ? body.topicSeed : undefined,
                     archetype: typeof body?.archetype === 'string' ? body.archetype : undefined,
                     territory: typeof body?.territory === 'string' ? body.territory : undefined,
                     hook: typeof body?.hook === 'string' ? body.hook : undefined,
+                    relative: typeof body?.relative === 'string' ? body.relative : undefined,
                     previousTexts: Array.isArray(body?.previousTexts) ? body.previousTexts : undefined,
                     effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
                     model,

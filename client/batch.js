@@ -16,6 +16,7 @@
     const FORMATS = [
         { id: 'ss:proven', label: 'Slideshow · Proven topics (Vent Now look)', kind: 'ss', format: 'proven', vent: true },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
+        { id: 'ss:family_hacks', label: 'Slideshow · Weird hacks from mum, dad or aunt', kind: 'ss', format: 'family_hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
         { id: 'ss:simple', label: 'Slideshow · Simple listicle', kind: 'ss', format: 'simple' },
         { id: 'ss:dbt', label: 'Slideshow · DBT listicle', kind: 'ss', format: 'dbt' },
@@ -23,6 +24,8 @@
         { id: 'ss:endo_hacks', label: 'Endo Slideshow · Endo-Hacks (DE)', kind: 'ss', format: 'endo_hacks', profile: 'endo', cta: true },
         { id: 'meme', label: 'Meme Slides · bpd cat', kind: 'meme', tab: 'dbtMemeSlides' },
         { id: 'meme:bfrb', label: 'Meme Slides · BFRB Ally', kind: 'meme', tab: 'bfrbMemeSlides' },
+        { id: 'pack', label: 'Starter pack · bpd girls (women)', kind: 'pack', cta: true },
+        { id: 'pack:endo', label: 'Endo Starter Pack · Endo-Girls (DE)', kind: 'pack', cta: true, niche: 'endo' },
     ];
     const STATUS_LABEL = { queued: 'Queued', generating: 'Writing', ready: 'To review', failed: 'Failed', approved: 'Approved', rejected: 'Rejected', sending: 'Sending', sent: 'Sent as draft', downloaded: 'Downloaded' };
     // A pseudo account: its posts never go to post-bridge. Approved ones download as a .zip
@@ -195,8 +198,8 @@
     // ---- Vent Now photos ------------------------------------------------------------------------
     // Proven-topic posts look like the Vent Now originals: a couple under the hook for love and
     // dating topics, a woman on her own for the self topics (SS_HOOK_FOLDERS, filled by hand from
-    // Pinterest), then the same background photo on two or three slides in a row, text in the
-    // TikTok Native look. Backgrounds come from the post's pink or green theme like the other
+    // Pinterest), then a different background photo on every tip slide, text in the TikTok
+    // Native look. Backgrounds come from the post's pink or green theme like the other
     // formats.
     const VENT = { couples: SS_HOOK_FOLDERS.couple, solo: SS_HOOK_FOLDERS.solo };
     const VENT_LOW = 20;
@@ -219,37 +222,67 @@
         markUsed(channelId, set, picked);
         return picked;
     }
+    // Hook photos per account, one entry per post, the newest last: a photo on any of the
+    // account's last 40 posts is never drawn again, by generation or the New photo button, and
+    // the picker greys it out. A post that is removed before it went out gives its photo back.
+    const HOOK_HISTORY_KEY = 'batch_hook_history';
+    const HOOK_BLOCK_POSTS = 40;
+    function hookHistory() { try { return JSON.parse(localStorage.getItem(HOOK_HISTORY_KEY) || '{}'); } catch { return {}; } }
+    function writeHookHistory(channelId, entries) {
+        const all = hookHistory();
+        all[channelId] = entries.slice(-HOOK_BLOCK_POSTS);
+        try { localStorage.setItem(HOOK_HISTORY_KEY, JSON.stringify(all)); } catch { /* storage blocked */ }
+    }
+    // A new photo on a post replaces its entry and moves it to the newest end.
+    function recordHook(p, set, name) {
+        writeHookHistory(p.channelId, [...(hookHistory()[p.channelId] || []).filter((e) => e.post !== p.id), { post: p.id, key: `${set}|${name}` }]);
+    }
+    function releaseHook(p) {
+        const entries = hookHistory()[p.channelId];
+        if (entries?.some((e) => e.post === p.id)) writeHookHistory(p.channelId, entries.filter((e) => e.post !== p.id));
+    }
+    // The photos this post must not take: those on the account's other recent posts.
+    const blockedHooks = (p) => new Set((hookHistory()[p.channelId] || []).filter((e) => e.post !== p.id).map((e) => e.key));
+    // The hook folder's photos this post may take; all of them if the folder has run out.
+    function allowedHooks(p, set, names) {
+        const blocked = blockedHooks(p);
+        const allowed = names.filter((n) => !blocked.has(`${set}|${n}`));
+        return allowed.length ? allowed : names;
+    }
     const unusedCount = (channelId, set, names) => { const used = useLog()[channelId] || {}; return names.filter((n) => !used[`${set}|${n}`]).length; };
     // How bright the photo is where the text sits (0 dark to 255 light).
-    async function textAreaLuminance(set, name, top, bottom) {
-        const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; imageData(set, name).then((src) => { i.src = src; }, reject); });
-        const canvas = document.createElement('canvas'); canvas.width = 54; canvas.height = 96;
-        const ctx = canvas.getContext('2d');
-        const scale = Math.max(54 / img.width, 96 / img.height);
-        ctx.drawImage(img, (54 - img.width * scale) / 2, (96 - img.height * scale) / 2, img.width * scale, img.height * scale);
-        const px = ctx.getImageData(11, Math.round(top * 96), 32, Math.max(1, Math.round((bottom - top) * 96))).data;
-        let sum = 0;
-        for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
-        return sum / (px.length / 4);
-    }
+    const textAreaLuminance = async (set, name, top, bottom) => ssBandLuminance(await imageData(set, name), top, bottom);
     // One text colour per post, black or white, like the Vent Now creators set it once in the
     // editor. Per-slide colours put white on a dark hook and black on the light skies of the same
     // post. The pick is the colour that reads best on the post's hardest slide.
-    async function postTextColor(p) {
-        const levels = (await Promise.all(p.slides.filter((s) => s.imageRef).map((s) => textAreaLuminance(s.imageRef.set, s.imageRef.name, ...textBand(s.ss?.role, s.imageRef.set)).catch(() => null)))).filter((l) => l !== null);
-        if (!levels.length) return '#141414';
-        const worst = (textLevel) => Math.min(...levels.map((l) => Math.abs(textLevel - l)));
-        return worst(20) >= worst(255) ? '#141414' : '#ffffff';
+    // Black, white, or white with TikTok's outline when neither reads on every slide
+    // (ssPickTextStyle). Measured where each text actually sits once it is placed.
+    async function postTextLook(p) {
+        const band = (s) => (p.nativeHome && s.position ? ssTextBandAt(s) : textBand(s.ss?.role, s.imageRef.set));
+        const stats = (await Promise.all(p.slides.filter((s) => s.imageRef && !s.overlay).map(async (s) => ssBandStats(await imageData(s.imageRef.set, s.imageRef.name), ...band(s)).catch(() => null)))).filter(Boolean);
+        return ssPickTextStyle(stats);
     }
-    // Posts that pick their own colour (autoColor) get it measured again when a photo changes;
-    // picking a colour by hand ends that.
+    // Every DBT post's text goes to the calmest spot of its photo inside TikTok's safe zone
+    // (ssSmartTextPosition), except text that was dragged by hand. The app slide with the phone
+    // keeps its fixed spot.
+    async function placeText(p) {
+        if (!p.nativeHome) return;
+        await document.fonts?.load?.(`600 47px "${SS_NATIVE_FONT}"`).catch(() => {});
+        await Promise.all(p.slides.map(async (slide) => {
+            if (!slide.imageRef || slide.manualPosition || slide.overlay) return;
+            try { slide.position = await ssSmartTextPosition(slide, await imageData(slide.imageRef.set, slide.imageRef.name), slide.imageRef.set); } catch { /* keep the old spot */ }
+        }));
+    }
+    // Runs whenever a photo changes: the text is placed again, then posts that pick their own
+    // colour (autoColor) get it measured again; picking a colour by hand ends that.
     async function refreshPostColor(p) {
+        await placeText(p);
         if (!p.autoColor) return;
-        p.textStyle = { ...styleOf(p), textColor: await postTextColor(p) };
+        p.textStyle = { ...styleOf(p), ...(await postTextLook(p)) };
     }
     // Where the text sits, top and bottom as fractions of the height (the same bands the
     // library script checks for calm sky).
-    const textBand = (role, set) => (role !== 'hook' ? [0.18, 0.64] : set === VENT.solo ? [0.1, 0.36] : [0.15, 0.45]);
+    const textBand = ssTextBand;
     const ventFolderName = (set) => set.split('/').pop();
     // A new photo on a slide that picks its own colour gets that colour measured again.
     async function generateVent(p, formatDef, batchTexts) {
@@ -268,33 +301,33 @@
         const skySet = state.ssStepPhotoSets[Math.floor(Math.random() * state.ssStepPhotoSets.length)].id;
         const horizons = await folderImages(skySet);
         if (!horizons.length) throw new Error('No background photos found for the tip slides.');
-        // The tips share photos in runs of two or three, as the originals do.
-        const tips = slides.length - 1, runs = [];
-        while (runs.reduce((a, b) => a + b, 0) < tips) runs.push(Math.random() < 0.5 ? 2 : 3);
-        const skies = pickFresh(p.channelId, skySet, horizons, runs.length);
+        // Every tip slide gets its own photo. The originals repeat a photo on two or three slides
+        // in a row; the user did not want that (2026-10-27).
+        const tips = slides.length - 1;
+        const skies = pickFresh(p.channelId, skySet, horizons, tips);
         // The post has one text colour, so the hook photo should be as light or as dark as the
         // tip photos: of the four least used hooks, the one closest to the skies' brightness.
         const tipBand = textBand('skill', skySet);
         const skyLevels = (await Promise.all(skies.map((n) => textAreaLuminance(skySet, n, ...tipBand).catch(() => null)))).filter((l) => l !== null);
         const skyLevel = skyLevels.length ? skyLevels.reduce((a, l) => a + l, 0) / skyLevels.length : 160;
-        const candidates = freshest(p.channelId, hookSet, hooks, 4);
+        const candidates = freshest(p.channelId, hookSet, allowedHooks(p, hookSet, hooks), 4);
         const hookLevels = await Promise.all(candidates.map((n) => textAreaLuminance(hookSet, n, ...textBand('hook', hookSet)).catch(() => skyLevel)));
         const hook = candidates[hookLevels.reduce((best, l, i) => (Math.abs(l - skyLevel) < Math.abs(hookLevels[best] - skyLevel) ? i : best), 0)];
         markUsed(p.channelId, hookSet, [hook]);
-        const tipPhotos = runs.flatMap((run, i) => Array(run).fill(skies[i % skies.length])).slice(0, tips);
+        recordHook(p, hookSet, hook);
+        // A folder smaller than the post repeats only once it has run out.
+        const tipPhotos = Array.from({ length: tips }, (_, i) => skies[i % skies.length]);
         const built = await Promise.all(slides.map(async (s, i) => {
             const hookSlide = s.role === 'hook';
             const imageRef = hookSlide ? { set: hookSet, name: hook } : { set: skySet, name: tipPhotos[i - 1] };
-            // A girl on her own fills more of the frame, so her hook sits higher than a couple's.
-            const solo = hookSlide && hookSet === VENT.solo;
-            const position = hookSlide ? { x: 50, y: solo ? 23 : 30 } : { x: 50, y: 36 };
+            const position = ssTextHome(s, i, { native: true, hookSet });
             return { text: String(s.text || ''), position, ssTextScale: 1, ss: { n: s.n || i + 1, role: s.role, skill: s.skill || '' }, imageRef };
         }));
         Object.assign(p, {
             title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
             caption: data.caption || '', pinned: data.pinned_comment || '', stepSet: skySet, hookSet,
-            textStyle: { fontFamily: 'TikTok Native', textColor: '#141414', outlineEnabled: false },
-            slides: built, autoColor: true,
+            textStyle: { fontFamily: SS_NATIVE_FONT, textColor: '#141414', outlineEnabled: false },
+            slides: built, autoColor: true, nativeHome: true,
         });
         await refreshPostColor(p);
     }
@@ -302,19 +335,36 @@
     // has not used yet, and a nudge to refill a folder that is running out.
     async function renderVentStock() {
         const line = $('stock');
-        const formatDef = FORMATS.find((f) => f.id === $('format').value);
-        if (!line || !formatDef?.vent) { if (line) line.hidden = true; return; }
+        if (!line) return;
+        const formats = selectedFormats();
         const channelId = $('account').value;
-        const counts = await Promise.all([VENT.couples, VENT.solo].map(async (set) => {
+        const parts = [];
+        let warn = false;
+        // Starter packs use six women per post, so the folder runs out six times faster.
+        if (formats.some((f) => f.kind === 'pack')) {
+            const set = starterPack.WOMEN_SET;
             listCache.delete(set);
             const names = await folderImages(set).catch(() => []);
-            return { set, total: names.length, fresh: unusedCount(channelId, set, names) };
-        }));
-        const low = counts.filter((c) => c.fresh < VENT_LOW);
-        line.hidden = false;
-        line.textContent = `Hook photos unused on this account: ${counts.map((c) => `${ventFolderName(c.set)} ${c.fresh}/${c.total}`).join(' · ')}`
-            + (low.length ? `. Running low: add photos to ${low.map((c) => `"${ventFolderName(c.set)}"`).join(', ')}.` : '');
-        line.classList.toggle('batch-warning', low.length > 0);
+            const fresh = unusedCount(channelId, set, names);
+            if (fresh < 12) warn = true;
+            parts.push(names.length
+                ? `Women photos unused on this account: ${fresh}/${names.length}${fresh < 12 ? `. Running low: add photos to "${set}".` : ''}`
+                : `No photos yet. Add photos of women to "${set}" in the image library folder.`);
+        }
+        if (formats.some((f) => f.vent)) {
+            const counts = await Promise.all([VENT.couples, VENT.solo].map(async (set) => {
+                listCache.delete(set);
+                const names = await folderImages(set).catch(() => []);
+                return { set, total: names.length, fresh: unusedCount(channelId, set, names) };
+            }));
+            const low = counts.filter((c) => c.fresh < VENT_LOW);
+            if (low.length) warn = true;
+            parts.push(`Hook photos unused on this account: ${counts.map((c) => `${ventFolderName(c.set)} ${c.fresh}/${c.total}`).join(' · ')}`
+                + (low.length ? `. Running low: add photos to ${low.map((c) => `"${ventFolderName(c.set)}"`).join(', ')}.` : ''));
+        }
+        line.hidden = !parts.length;
+        line.textContent = parts.join(' ');
+        line.classList.toggle('batch-warning', warn);
     }
 
     async function generateSs(p, formatDef, language, batchTexts) {
@@ -342,29 +392,34 @@
         const stepSet = state.ssStepPhotoSets[Math.floor(Math.random() * state.ssStepPhotoSets.length)].id;
         const steps = shuffle(await folderImages(stepSet));
         if (!steps.length) throw new Error('The step photo folder is empty.');
-        // The hook folder saved for this profile, not whatever the Slideshows tab shows right now:
-        // that one may be switched to Couple images for a single post.
+        // The profile's default hook folder ("Hook images" for DBT, the saved one for Endo), not
+        // whatever the Slideshows tab shows right now: that one may be switched for a single post.
         let hookSet = state.ssHookSet, hooks = state.ssHookImages;
-        let saved = '';
-        try { saved = localStorage.getItem(ssProfileKey('ss_hook_set', profile)) || ''; } catch { /* storage blocked */ }
+        const saved = ssDefaultHookSet(profile);
         if (saved && saved !== hookSet) { hookSet = saved; hooks = await folderImages(saved).catch(() => []); }
-        // A relationship or dating topic asks for a couple under the hook.
-        if (data.photo === 'couple') {
-            const couples = await folderImages(SS_HOOK_FOLDERS.couple).catch(() => []);
-            if (couples.length) { hookSet = SS_HOOK_FOLDERS.couple; hooks = couples; }
+        // A topic may ask for its own hook folder: a couple for relationship topics, the narrator
+        // with her mum, dad or aunt for family hacks. An empty folder keeps the default one.
+        const topicSet = SS_HOOK_FOLDERS[data.photo];
+        if (topicSet) {
+            const topicHooks = await folderImages(topicSet).catch(() => []);
+            if (topicHooks.length) { hookSet = topicSet; hooks = topicHooks; }
+            else p.warning = `The folder "${topicSet}" is empty, so the hook photo comes from "${hookSet}". Add photos there.`;
         }
         if (!hooks.length) throw new Error('The hook photo folder is empty. Pick one in the Slideshows tab.');
-        const [hookName] = pickFresh(p.channelId, hookSet, hooks, 1);
+        const [hookName] = pickFresh(p.channelId, hookSet, allowedHooks(p, hookSet, hooks), 1);
+        recordHook(p, hookSet, hookName);
         Object.assign(p, {
             title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
             caption: data.caption || '', pinned: data.pinned_comment || '', stepSet, hookSet,
-            // Starts from the Slideshows tab's style, then lives with the post. Endo posts use the
-            // TikTok Native look like @isabelle_endo's: no outline, the tab's colour or soft yellow.
+            // Endo posts use the TikTok Native look like @isabelle_endo's: no outline, the tab's
+            // colour or soft yellow. Every DBT format uses the Proven (Vent Now) look: black or
+            // white measured on the post's photos, the text where the Vent Now posts have it.
             textStyle: endo
                 ? { ...currentTabStyle(), fontFamily: SS_NATIVE_FONT, outlineEnabled: false, ...(state.textStyleCustomized ? {} : { textColor: '#fdfea9' }) }
-                : currentTabStyle(),
+                : { fontFamily: SS_NATIVE_FONT, textColor: '#141414', outlineEnabled: false },
+            autoColor: !endo, nativeHome: !endo,
             slides: slides.map((s, i) => ({
-                text: String(s.text || ''), position: { ...SS_TEXT_HOME }, ssTextScale: 1,
+                text: String(s.text || ''), position: { ...ssTextHome(s, i, { native: !endo, hookSet }) }, ssTextScale: 1,
                 ss: { n: s.n || i + 1, role: s.role, skill: s.skill || '' },
                 // The hook photo comes from the account's use log, so two posts of one batch do
                 // not open on the same photo (a random draw did, with the same couple twice).
@@ -378,6 +433,7 @@
             const last = p.slides[p.slides.length - 1];
             if (last?.ss.role === 'cta') Object.assign(last, { overlay: ENDO_SS_APP_OVERLAY, position: { ...APP_SLIDE_TEXT_HOME } });
         }
+        await refreshPostColor(p);
     }
 
     async function generateMeme(p, language, batchTopics) {
@@ -402,6 +458,70 @@
         });
     }
 
+    // Starter packs: the server writes the types and picks their objects; the women come from
+    // the "Starter Pack/Women" folder, least used on this account first, one per type and all of
+    // them together on the cover. Type names are remembered so later posts pick other habits.
+    // The Endo starter pack (German, Endumi) keeps its own type and topic history.
+    const packKey = (key, niche) => (niche === 'endo' ? `${key}_endo` : key);
+    const PACK_HISTORY_KEY = 'starter_pack_types';
+    const packHistory = (niche) => { try { return JSON.parse(localStorage.getItem(packKey(PACK_HISTORY_KEY, niche)) || '[]'); } catch { return []; } };
+    function rememberPackTypes(names, niche) {
+        try { localStorage.setItem(packKey(PACK_HISTORY_KEY, niche), JSON.stringify([...packHistory(niche), ...names].slice(-100))); } catch { /* storage blocked */ }
+    }
+    // The last 15 topics (half the list) are skipped, so a batch never repeats one and a
+    // restarted server does not bring back last week's topics. Endo has 15 topics, so it skips 7.
+    const PACK_TOPICS_KEY = 'starter_pack_topics';
+    const packTopics = (niche) => { try { return JSON.parse(localStorage.getItem(packKey(PACK_TOPICS_KEY, niche)) || '[]'); } catch { return []; } };
+    function rememberPackTopic(id, niche) {
+        if (!id) return;
+        try { localStorage.setItem(packKey(PACK_TOPICS_KEY, niche), JSON.stringify([...packTopics(niche).filter((t) => t !== id), id].slice(niche === 'endo' ? -7 : -15))); } catch { /* storage blocked */ }
+    }
+    // The Endumi phone on the closing app slide, and the word its note underlines.
+    const ENDO_PACK_APP = { screen: 'assets/starter-pack/app_screen_endo.png', mark: 'endumi' };
+    // Flipped when the request goes out, so the two parallel workers still alternate.
+    function nextAppName(batchTopics) {
+        const name = batchTopics.appName || (Math.random() < 0.5 ? 'home' : 'routine');
+        batchTopics.appName = name === 'home' ? 'routine' : 'home';
+        return name;
+    }
+    async function generatePack(p, batchTopics) {
+        const set = starterPack.WOMEN_SET;
+        const names = await folderImages(set).catch(() => []);
+        if (!names.length) throw new Error(`The folder "${set}" is empty. Add photos of women there (one woman per photo).`);
+        const niche = FORMATS.find((f) => f.id === p.formatId)?.niche;
+        const endo = niche === 'endo';
+        const data = await api('/generate-starter-pack', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                model: BATCH_MODEL, cta: p.cta || 'native', previousTypes: [...packHistory(niche), ...batchTopics].slice(-120),
+                recentTopics: packTopics(niche),
+                ...(endo ? { niche: 'endo' } : {
+                    // App slides alternate between the two name tests, from a random start per batch.
+                    ...(p.cta === 'slide' ? { appName: nextAppName(batchTopics) } : {}),
+                    // A skill already in three posts of this batch goes to the back of the line.
+                    busySkills: Object.entries(batchTopics.packSkills || {}).filter(([, n]) => n >= 3).map(([k]) => k),
+                }),
+            }),
+        });
+        if (!Array.isArray(data.types) || !data.types.length) throw new Error('The generator returned no types.');
+        const typeNames = data.types.map((t) => t.name);
+        batchTopics.push(...typeNames); rememberPackTypes(typeNames, niche); rememberPackTopic(data.theme, niche);
+        if (data.appName) {
+            p.formatLabel = `${p.formatLabel} · ${data.appName === 'home' ? 'app in name' : 'routine name'}`;
+        }
+        batchTopics.packSkills ||= {};
+        for (const skill of data.skills || []) batchTopics.packSkills[skill] = (batchTopics.packSkills[skill] || 0) + 1;
+        // A folder smaller than the post repeats women rather than failing.
+        const picked = pickFresh(p.channelId, set, names, Math.min(names.length, data.types.length));
+        const women = data.types.map((_, i) => ({ set, name: picked[i % picked.length] }));
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            theme: data.theme || '', slides: starterPack.buildSlides(data, women, endo ? ENDO_PACK_APP : null),
+            // A post kept on the last attempt with a content flaw says what to check.
+            ...(data.warning ? { warning: data.warning } : {}),
+        });
+    }
+
     // "Mixed" deals the three CTA modes out evenly and shuffles them, so a batch of 24 gets eight
     // of each in random order rather than whatever a coin flip per post happens to produce.
     const CTA_LABEL = { slide: 'app slide', native: 'native CTA', none: 'no CTA' };
@@ -413,20 +533,40 @@
         return shuffle(Array.from({ length: count }, (_, i) => ['slide', 'native', 'none'][(start + i) % 3]));
     }
 
+    // The formats ticked in the setup row, in list order.
+    const FORMAT_KEY = 'batch_format';
+    const selectedFormats = () => FORMATS.filter((f) => $('format-menu')?.querySelector(`input[value="${f.id}"]`)?.checked);
+    // Several formats share a batch evenly: each gets the same number of posts, the leftover
+    // posts of an uneven batch go to different formats at random, and the order is shuffled so
+    // the two workers never run a whole block of one format.
+    function dealFormats(formats, count) {
+        const extra = new Set(shuffle(formats).slice(0, count % formats.length));
+        return shuffle(formats.flatMap((f) => Array(Math.floor(count / formats.length) + (extra.has(f) ? 1 : 0)).fill(f)));
+    }
+
     async function startBatch() {
         if (running) return;
-        const channelId = $('account').value, formatDef = FORMATS.find((f) => f.id === $('format').value);
+        const channelId = $('account').value, formats = selectedFormats();
         const count = Number($('count').value), language = $('language').value;
         if (!channelId) return notify('Pick a TikTok account first.', 'error');
+        if (!formats.length) return notify('Tick at least one format.', 'error');
         running = true; syncControls();
-        const ctas = ctaModes(count);
-        const fresh = Array.from({ length: count }, (_, i) => ({
-            id: crypto.randomUUID(), kind: formatDef.kind, formatId: formatDef.id,
-            ...(hasCtaChoice(formatDef) ? { cta: ctas[i] } : {}),
-            ...(formatDef.tab ? { memeTab: formatDef.tab } : {}),
-            formatLabel: hasCtaChoice(formatDef) ? `${formatDef.label} · ${CTA_LABEL[ctas[i]]}` : formatDef.label,
-            channelId, language, status: 'queued', createdAt: Date.now(), slides: [],
-        }));
+        // Photos added since the last batch should be in the draw.
+        if (formats.some((f) => f.kind === 'pack')) listCache.delete(starterPack.WOMEN_SET);
+        const dealt = dealFormats(formats, count);
+        // CTA modes are dealt over the posts that have the choice, so "Mixed" stays even there.
+        const ctas = ctaModes(dealt.filter(hasCtaChoice).length);
+        let ctaCursor = 0;
+        const fresh = dealt.map((formatDef) => {
+            const cta = hasCtaChoice(formatDef) ? ctas[ctaCursor++] : null;
+            return {
+                id: crypto.randomUUID(), kind: formatDef.kind, formatId: formatDef.id,
+                ...(cta ? { cta } : {}),
+                ...(formatDef.tab ? { memeTab: formatDef.tab } : {}),
+                formatLabel: cta ? `${formatDef.label} · ${CTA_LABEL[cta]}` : formatDef.label,
+                channelId, language, status: 'queued', createdAt: Date.now(), slides: [],
+            };
+        });
         posts = [...posts, ...fresh]; save(); renderAll();
         const batchTexts = [], batchTopics = [];
         let cursor = 0;
@@ -437,7 +577,8 @@
                 const p = fresh[cursor++];
                 p.status = 'generating'; save(); renderAll();
                 try {
-                    if (p.kind === 'ss') await generateSs(p, formatDef, language, batchTexts);
+                    if (p.kind === 'ss') await generateSs(p, FORMATS.find((f) => f.id === p.formatId), language, batchTexts);
+                    else if (p.kind === 'pack') await generatePack(p, batchTopics);
                     else await generateMeme(p, language, batchTopics);
                     p.status = 'ready';
                 } catch (error) { p.status = 'failed'; p.error = error.message || 'Generation failed.'; }
@@ -507,6 +648,7 @@
     }
     async function renderPreview(p, index) {
         if (p.kind === 'ss') return renderSsSlide(p, p.slides[index]);
+        if (p.kind === 'pack') return (await starterPack.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         const blob = await withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(index); });
         return URL.createObjectURL(blob);
     }
@@ -516,7 +658,10 @@
         const indices = only === null ? p.slides.map((_, i) => i).filter((i) => !list[i]) : [only];
         for (const i of indices) {
             if (list[i]?.startsWith('blob:')) URL.revokeObjectURL(list[i]);
-            try { list[i] = await renderPreview(p, i); } catch (error) { list[i] = ''; console.error('[Batch] preview', error); }
+            try { list[i] = await renderPreview(p, i); } catch (error) {
+                list[i] = ''; console.error('[Batch] preview', error);
+                if (p.kind === 'pack' && p.id === currentId) notify(`Slide ${i + 1} could not render: ${error.message}`, 'error');
+            }
             if (p.id === currentId) renderStage();
         }
     }
@@ -560,9 +705,17 @@
                 const slide = p.slides[currentSlide];
                 const isHook = slide.ss.role === 'hook';
                 const set = isHook ? (p.hookSet || state.ssHookSet) : p.stepSet;
-                const options = (await folderImages(set)).filter((name) => name !== slide.imageRef?.name);
-                if (!options.length) throw new Error('No other photo in this folder.');
-                slide.imageRef = { set, name: options[Math.floor(Math.random() * options.length)] };
+                const all = (await folderImages(set)).filter((name) => name !== slide.imageRef?.name);
+                if (!all.length) throw new Error('No other photo in this folder.');
+                // Never a photo another slide of this post already shows, unless the folder has
+                // nothing else left.
+                const onPost = new Set(p.slides.map((s) => s.imageRef?.set === set && s.imageRef.name).filter(Boolean));
+                const unused = all.filter((name) => !onPost.has(name));
+                const others = unused.length ? unused : all;
+                // The hook takes the least used photo this account has not had in its last 40 posts.
+                const name = isHook ? freshest(p.channelId, set, allowedHooks(p, set, others), 1)[0] : others[Math.floor(Math.random() * others.length)];
+                slide.imageRef = { set, name };
+                if (isHook) { markUsed(p.channelId, set, [name]); recordHook(p, set, name); }
                 await refreshPostColor(p);
             }
             save(); await ensurePreviews(p, currentSlide);
@@ -632,6 +785,85 @@
                 remove,
             ]);
         }));
+    }
+    // Starter pack review: the woman of a type slide (also on the cover), the six objects, the
+    // background colour and the layout seed.
+    function packImageTools(p, slide, locked) {
+        const index = currentSlide;
+        const wrap = el('div', { className: 'batch-pack-tools' });
+        const rerender = (alsoCover = false) => {
+            save(); renderReview();
+            ensurePreviews(p, index).then(() => (alsoCover && index !== 0 ? ensurePreviews(p, 0) : null));
+        };
+        const setWoman = (name) => {
+            slide.woman = { set: starterPack.WOMEN_SET, name };
+            const cover = p.slides[0];
+            if (cover?.women) cover.women[index - 1] = slide.woman;
+            markUsed(p.channelId, starterPack.WOMEN_SET, [name]);
+            rerender(true);
+        };
+        const buttons = [];
+        if (slide.role !== 'hook') {
+            const random = el('button', { type: 'button', className: 'btn btn-secondary', textContent: 'Random woman' });
+            random.addEventListener('click', async () => {
+                const names = (await folderImages(starterPack.WOMEN_SET).catch(() => [])).filter((n) => n !== slide.woman?.name);
+                if (!names.length) return notify('No other photo in the Women folder.', 'error');
+                setWoman(freshest(p.channelId, starterPack.WOMEN_SET, names, 1)[0]);
+            });
+            buttons.push(random);
+        }
+        const shuffleLayout = el('button', { type: 'button', className: 'btn btn-secondary', textContent: 'Shuffle layout' });
+        shuffleLayout.addEventListener('click', () => { slide.seed = Math.floor(Math.random() * 1e9); rerender(); });
+        if (slide.offsets && Object.keys(slide.offsets).length) {
+            const reset = el('button', { type: 'button', className: 'btn ss-btn-quiet btn-sm', textContent: 'Reset moved stickers' });
+            reset.addEventListener('click', () => { delete slide.offsets; rerender(); });
+            buttons.push(reset);
+        }
+        const color = el('input', { type: 'color', value: slide.bg, className: 'batch-color' });
+        color.setAttribute('aria-label', 'Background colour');
+        color.addEventListener('change', () => { slide.bg = color.value; rerender(); });
+        const nextColor = el('button', { type: 'button', className: 'btn ss-btn-quiet btn-sm', textContent: 'Next colour' });
+        nextColor.addEventListener('click', () => {
+            const list = starterPack.PALETTE, at = list.indexOf(slide.bg);
+            slide.bg = list[(at + 1) % list.length]; rerender();
+        });
+        buttons.push(shuffleLayout);
+        for (const b of [...buttons, color, nextColor]) b.disabled = locked;
+        wrap.append(el('div', { className: 'batch-pack-row' }, buttons),
+            el('label', { className: 'batch-field' }, [el('span', { textContent: 'Background' }), el('div', { className: 'batch-pack-row' }, [color, nextColor])]));
+
+        // Objects: one select per sticker, from the object library.
+        const objectRow = el('div', { className: 'batch-pack-objects' });
+        starterPack.objects().then((names) => {
+            objectRow.replaceChildren(...(slide.objects || []).slice(0, slide.app ? 3 : 6).map((current, k) => {
+                const select = el('select', { className: 'select-input' });
+                select.append(...names.map((n) => new Option(n.replace(/_/g, ' '), n)));
+                select.value = current; select.disabled = locked;
+                select.setAttribute('aria-label', `Object ${k + 1}`);
+                select.addEventListener('change', () => { slide.objects[k] = select.value; rerender(); });
+                return el('div', { className: 'batch-pack-object' }, [el('img', { src: `assets/starter-pack/objects/${current}.png`, alt: '' }), select]);
+            }));
+        });
+        wrap.append(el('label', { className: 'batch-field' }, [el('span', { textContent: slide.role === 'hook' ? 'Cover stickers' : 'Object stickers' }), objectRow]));
+
+        // The woman: any photo of the Women folder.
+        if (slide.role !== 'hook') {
+            const grid = el('div', { className: 'ss-library-grid batch-hook-grid' });
+            folderImages(starterPack.WOMEN_SET).then((names) => {
+                grid.replaceChildren(...names.map((name) => {
+                    const button = el('button', { type: 'button', className: `ss-library-thumb-wrap${slide.woman?.name === name ? ' is-selected' : ''}`, title: 'Use this woman on this slide' });
+                    button.disabled = locked;
+                    button.append(el('img', { className: 'ss-library-thumb', loading: 'lazy', src: ssLibraryFileUrl(starterPack.WOMEN_SET, name), alt: `Woman ${name}` }));
+                    button.addEventListener('click', () => setWoman(name));
+                    return button;
+                }));
+                if (!names.length) grid.append(el('p', { className: 'batch-hint', textContent: `No photos in "${starterPack.WOMEN_SET}" yet.` }));
+            }).catch(() => grid.append(el('p', { className: 'batch-hint', textContent: 'The Women folder could not load.' })));
+            wrap.append(el('label', { className: 'batch-field' }, [el('span', { textContent: 'Woman (also changes her spot on the cover)' }), grid]));
+        } else {
+            wrap.append(el('p', { className: 'batch-hint', textContent: 'The cover shows the women of the type slides. Change a woman on her slide.' }));
+        }
+        return wrap;
     }
     function memeImageTools(p, slide, locked) {
         const wrap = el('div', { className: 'batch-meme-tools' });
@@ -826,7 +1058,9 @@
     }
     const slidePng = (p, i) => (p.kind === 'ss'
         ? renderSsSlide(p, p.slides[i], 'image/png')
-        : withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(i); }));
+        : p.kind === 'pack'
+            ? starterPack.render(p.slides[i]).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png')))
+            : withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(i); }));
     const captionText = (p, withSound) => [p.description, (p.hashtags || []).join(' '), withSound ? soundLine(p.sound) : ''].filter(Boolean).join('\n\n');
 
     // TokPortal posts: one .zip with a folder per approved post (slide PNGs, title, caption,
@@ -900,6 +1134,7 @@
 
     function clearFinished() {
         const before = posts.length;
+        posts.filter((p) => ['rejected', 'failed'].includes(p.status)).forEach(releaseHook);
         posts = posts.filter((p) => !['sent', 'downloaded', 'rejected', 'failed'].includes(p.status));
         for (const id of [...previews.keys()]) if (!post(id)) previews.delete(id);
         if (!post(currentId)) currentId = null;
@@ -961,6 +1196,8 @@
         if (index < 0) return;
         for (const url of previews.get(id) || []) if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
         previews.delete(id);
+        // A post that never went out gives its hook photo back.
+        if (!['sent', 'downloaded', 'approved', 'sending'].includes(posts[index].status)) releaseHook(posts[index]);
         posts.splice(index, 1);
         save();
         if (currentId === id) {
@@ -1011,6 +1248,9 @@
             };
             const end = () => {
                 overlay.removeEventListener('pointermove', move);
+                // A dragged text stays where it was put (inside the safe zone for native text).
+                slide.manualPosition = true;
+                if (styleOf(p).fontFamily === SS_NATIVE_FONT) { slide.position = ssClampToSafeZone(slide, slide.position); placeOverlay(overlay, slide); }
                 save(); ensurePreviews(p, currentSlide);
             };
             overlay.addEventListener('pointermove', move);
@@ -1019,12 +1259,14 @@
             event.preventDefault();
         });
         overlay.addEventListener('dblclick', () => {
-            slide.position = { ...SS_TEXT_HOME }; slide.ssTextScale = 1;
-            placeOverlay(overlay, slide); save(); renderReview(); ensurePreviews(p, currentSlide);
+            slide.position = { ...ssTextHome(slide, p.slides.indexOf(slide), { native: p.nativeHome, hookSet: p.hookSet }) }; slide.ssTextScale = 1;
+            // Back to automatic: the text returns to the calmest spot of its photo.
+            delete slide.manualPosition;
+            placeText(p).then(() => { placeOverlay(overlay, slide); save(); renderReview(); ensurePreviews(p, currentSlide); });
         });
     }
     function placeOverlay(overlay, slide) {
-        const pos = slide.position || SS_TEXT_HOME;
+        const pos = slide.position || ssTextHome(slide, -1);
         overlay.style.left = `${pos.x}%`; overlay.style.top = `${pos.y}%`;
         overlay.style.transform = `translate(-50%, -50%) scale(${slide.ssTextScale || 1})`;
     }
@@ -1034,6 +1276,60 @@
         const slide = p.slides[currentSlide];
         overlay.innerHTML = ssOverlayParasHtml(slide.text);
         placeOverlay(overlay, slide);
+    }
+
+    // The starter pack stage: drag any sticker (woman, object, phone, Pantone, note) to move it.
+    // The move is stored as an offset on the slide, so exports and later renders keep it.
+    let dragging = false;
+    function packStage(p, index, url) {
+        const slide = p.slides[index];
+        const box = el('div', { className: 'batch-pack-stage' }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
+        if (['sent', 'sending'].includes(p.status)) return box;
+        box.classList.add('is-draggable');
+        box.title = 'Drag a sticker to move it';
+        // In the layout's design coordinates: the collage is drawn scaled into the visible band,
+        // and the stickers' spots and drag offsets live in those coordinates.
+        const point = (e) => {
+            const r = box.firstElementChild.getBoundingClientRect(), k = 1080 / r.width;
+            return starterPack.toDesign((e.clientX - r.left) * k, (e.clientY - r.top) * k);
+        };
+        let drag = null;
+        const draw = async () => {
+            if (drag.busy) { drag.pending = true; return; }
+            drag.busy = true;
+            try { const canvas = await starterPack.render(slide); box.replaceChildren(canvas); } catch { /* keep the last frame */ }
+            drag.busy = false;
+            if (drag.pending && dragging) { drag.pending = false; draw(); }
+        };
+        box.addEventListener('pointermove', (e) => {
+            if (!drag) { const { x, y } = point(e); box.classList.toggle('is-over-sticker', Boolean(starterPack.stickerAt(slide, x, y))); return; }
+            const { x, y } = point(e);
+            drag.moved ||= Math.hypot(x - drag.start.x, y - drag.start.y) > 4;
+            if (!drag.moved) return;
+            slide.offsets = { ...slide.offsets, [drag.key]: { dx: Math.round(drag.base.dx + x - drag.start.x), dy: Math.round(drag.base.dy + y - drag.start.y) } };
+            draw();
+        });
+        box.addEventListener('pointerdown', (e) => {
+            const start = point(e);
+            const key = starterPack.stickerAt(slide, start.x, start.y);
+            if (!key || e.button !== 0) return;
+            e.preventDefault();
+            box.setPointerCapture(e.pointerId);
+            dragging = true; box.classList.add('is-dragging');
+            drag = { key, start, base: { dx: 0, dy: 0, ...slide.offsets?.[key] }, moved: false, busy: false, pending: false };
+        });
+        const end = () => {
+            if (!drag) return;
+            const moved = drag.moved;
+            drag = null; dragging = false; box.classList.remove('is-dragging');
+            if (!moved) return;
+            // The live frame stays up until the new preview is ready, so nothing jumps back.
+            save();
+            ensurePreviews(p, index).then(() => { if (p.id === currentId) renderReview(); });
+        };
+        box.addEventListener('pointerup', end);
+        box.addEventListener('pointercancel', end);
+        return box;
     }
 
     function renderStage() {
@@ -1048,6 +1344,14 @@
         const urls = previews.get(p.id) || [];
         const url = urls[currentSlide];
         if (p.kind === 'ss') renderSsStage(p);
+        else if (p.kind === 'pack') {
+            // A starter pack slide is a finished render; text and pictures are edited in the
+            // panel, and any sticker can be dragged to a new spot right on the slide.
+            stageKey = '';
+            if (!dragging) stage.replaceChildren(url
+                ? packStage(p, currentSlide, url)
+                : el('p', { className: 'batch-empty', textContent: 'Rendering… The first render of a new photo cuts out the woman, about 3 seconds.' }));
+        }
         else {
             stageKey = '';
             showLiveStage(p, stage);
@@ -1082,7 +1386,7 @@
         details.append(summary, el('div', { className: 'batch-acc-body' }, children.filter(Boolean)));
         return details;
     }
-    const ROLE_LABEL = { hook: 'Hook', cta: 'App', point: 'Tip', skill: 'Tip' };
+    const ROLE_LABEL = { hook: 'Hook', cta: 'App', point: 'Tip', skill: 'Tip', type: 'Type', app: 'App type' };
     const COLOR_NAME = { '#141414': 'black', '#000000': 'black', '#ffffff': 'white', '#fdfea9': 'yellow', '#eff0b2': 'yellow' };
     const folderLabel = (set) => String(set || '').split(/[\\/]/).pop() || 'photos';
 
@@ -1108,7 +1412,7 @@
         panel.append(el('div', { className: 'batch-editor-top' }, [
             el('div', { className: 'batch-editor-head' }, [
                 el('div', { className: 'batch-editor-who' }, [
-                    el('span', { className: 'batch-editor-account', textContent: channelName(p.channelId) }),
+                    accountPicker(p),
                     el('strong', { className: 'batch-editor-format', textContent: p.formatLabel }),
                 ]),
                 el('span', { className: `batch-badge is-${p.status}`, textContent: STATUS_LABEL[p.status] }),
@@ -1131,6 +1435,16 @@
             size.disabled = locked;
             textBody.push(el('label', { className: 'batch-field batch-range' }, [el('span', { textContent: 'Text size' }), el('div', {}, [size, sizeValue])]),
                 el('p', { className: 'batch-hint', textContent: 'Drag the text on the slide to move it. Double-click it to reset position and size.' }));
+        } else if (p.kind === 'pack') {
+            const changed = () => { save(); scheduleRerender(p, currentSlide); };
+            if (slide.role === 'hook') {
+                textBody.push(field('Cover title', slide.headline, (v) => { slide.headline = v; changed(); }, 2),
+                    field('Subtitle', slide.sub, (v) => { slide.sub = v; changed(); }, 1));
+            } else {
+                textBody.push(field('Type', slide.headline, (v) => { slide.headline = v; changed(); }, 2));
+                [0, 1, 2].forEach((k) => textBody.push(field(`Quote ${k + 1}`, slide.quotes[k], (v) => { slide.quotes[k] = v; changed(); }, 1)));
+                textBody.push(field('Pantone colour name', slide.pantone.name, (v) => { slide.pantone.name = v; changed(); }, 1));
+            }
         } else {
             const keys = [['headline', 'Headline'], ['body', slide.role === 'hook' ? 'Subtitle' : 'Explanation']];
             if (slide.role === 'point') keys.push(['leftLabel', 'Left caption'], ['rightLabel', 'Right caption']);
@@ -1156,12 +1470,15 @@
                 photoBody.push(el('label', { className: 'batch-field' }, [el('span', { textContent: 'Photo theme for slides 2 onwards' }), theme]));
             }
             photoMeta = role === 'hook' ? folderLabel(slide.imageRef?.set) : (/pink$/i.test(p.stepSet || '') ? 'Pink skies' : /green$/i.test(p.stepSet || '') ? 'Green fields' : folderLabel(p.stepSet));
+        } else if (p.kind === 'pack') {
+            photoBody.push(packImageTools(p, slide, locked));
+            photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';
         } else {
             photoBody.push(memeImageTools(p, slide, locked));
             const placed = (p.scenes?.[currentSlide]?.images || []).filter((o) => !o.gauge && !o.template).length;
             photoMeta = role === 'cta' ? 'App slide' : `${placed} on this slide`;
         }
-        panel.append(section('photos', p.kind === 'ss' ? 'Photos' : 'Images', photoMeta, photoBody));
+        panel.append(section('photos', p.kind === 'ss' ? 'Photos' : p.kind === 'pack' ? 'Woman, objects, colour' : 'Images', photoMeta, photoBody));
 
         // 3-5. Post-wide settings.
         if (p.kind === 'ss') {
@@ -1191,14 +1508,19 @@
         const folderName = (id) => { const name = String(id).split(/[\\/]/).pop() || id; return name.charAt(0).toUpperCase() + name.slice(1); };
         async function fill() {
             const set = select.value;
-            const names = await folderImages(set);
+            // Photos from the account's last 40 posts go to the end, greyed out; a click still takes one.
+            const blocked = blockedHooks(p);
+            const isBlocked = (name) => blocked.has(`${set}|${name}`);
+            const names = (await folderImages(set)).slice().sort((a, b) => isBlocked(a) - isBlocked(b));
             const visible = expanded ? names : names.slice(0, 12);
             grid.replaceChildren(...visible.map((name) => {
-                const button = el('button', { type: 'button', className: `ss-library-thumb-wrap${slide.imageRef?.set === set && slide.imageRef?.name === name ? ' is-selected' : ''}`, title: 'Use this photo on slide 1' });
+                const used = isBlocked(name);
+                const button = el('button', { type: 'button', className: `ss-library-thumb-wrap${slide.imageRef?.set === set && slide.imageRef?.name === name ? ' is-selected' : ''}${used ? ' is-recent' : ''}`, title: used ? 'Used in this account\'s last 40 posts' : 'Use this photo on slide 1' });
                 button.disabled = locked;
                 button.append(el('img', { className: 'ss-library-thumb', loading: 'lazy', src: ssLibraryFileUrl(set, name), alt: `Hook photo ${name}` }));
                 button.addEventListener('click', () => {
                     slide.imageRef = { set, name }; p.hookSet = set;
+                    recordHook(p, set, name);
                     refreshPostColor(p).then(() => { save(); previews.set(p.id, []); renderReview(); ensurePreviews(p); });
                     save();
                     grid.querySelectorAll('.is-selected').forEach((b) => b.classList.remove('is-selected'));
@@ -1289,6 +1611,8 @@
             try {
                 const query = new URLSearchParams({ count: '3' });
                 if (p.kind === 'meme') query.set('flow', 'meme');
+                // Starter packs run on catchy pop hooks, not the meme or Vent Now sounds.
+                if (p.kind === 'pack') query.set('flow', 'pack');
                 const exclude = (soundShown.get(p.id) || []).map((s) => s.id).join(',');
                 if (refresh && exclude) query.set('exclude', exclude);
                 const data = await api(`/ss-sounds?${query}`);
@@ -1317,7 +1641,9 @@
         let timer = null;
         const apply = () => {
             // Picking a colour by hand ends the colour chosen from the photos.
-            if (p.textStyle?.textColor && p.textStyle.textColor !== color.value) { p.autoColor = false; p.slides.forEach((slide) => { delete slide.textColor; }); }
+            // Picking a colour or the outline by hand ends the look chosen from the photos.
+            const prev = styleOf(p);
+            if (prev.textColor !== color.value || prev.outlineEnabled !== outline.checked) { p.autoColor = false; p.slides.forEach((slide) => { delete slide.textColor; }); }
             p.textStyle = { fontFamily: font.value, textColor: color.value, outlineEnabled: outline.checked };
             save();
             const frame = $('stage').querySelector('.batch-ss-stage'), overlay = frame?.querySelector('.ss-overlay-text');
@@ -1342,20 +1668,60 @@
             const steps = shuffle(await folderImages(set));
             if (!steps.length) throw new Error('That photo folder is empty.');
             p.stepSet = set;
-            // Slides that shared a photo share the new one too (Proven posts repeat a photo on
-            // two or three slides), and slides that pick their own text colour get it measured.
-            const swap = new Map();
-            p.slides.forEach((slide, i) => {
+            // Every slide after the hook gets its own photo (an older post that repeated one gets
+            // them split up here too); slides that pick their own text colour get it measured.
+            let next = 0;
+            p.slides.forEach((slide) => {
                 if (slide.ss.role === 'hook') return;
-                const old = slide.imageRef?.name ?? `slide-${i}`;
-                if (!swap.has(old)) swap.set(old, steps[swap.size % steps.length]);
-                slide.imageRef = { set, name: swap.get(old) };
+                slide.imageRef = { set, name: steps[next++ % steps.length] };
             });
             await refreshPostColor(p);
             save();
             previews.set(p.id, []);
             renderStage(); await ensurePreviews(p);
         } catch (error) { notify(error.message, 'error'); }
+    }
+    // A post's account can change until it is sent, e.g. posts made for TokPortal that should go
+    // to a post-bridge account after all. Its hook photo moves to the new account's 40-post
+    // history and use log, so neither account sees it come back too soon.
+    const accountChoices = () => [
+        ...channels.filter((c) => c.service === 'tiktok').sort((a, b) => a.name.localeCompare(b.name)).map((c) => [c.id, c.name]),
+        [TOKPORTAL, 'TokPortal (download only)'],
+    ];
+    const movable = (p) => !['sent', 'sending'].includes(p.status);
+    function moveToAccount(p, channelId) {
+        if (!movable(p) || p.channelId === channelId) return;
+        releaseHook(p);
+        p.channelId = channelId;
+        const hook = p.kind === 'ss' && p.slides.find((s) => s.ss?.role === 'hook')?.imageRef;
+        if (hook) { recordHook(p, hook.set, hook.name); markUsed(channelId, hook.set, [hook.name]); }
+        // A post already downloaded for TokPortal waits for approval again on its new account.
+        if (p.status === 'downloaded') p.status = 'approved';
+    }
+    function accountPicker(p) {
+        if (!movable(p)) return el('span', { className: 'batch-editor-account', textContent: channelName(p.channelId) });
+        const select = el('select', { className: 'select-input batch-account-pick', title: 'Account this post goes to' });
+        select.setAttribute('aria-label', 'Account for this post');
+        select.append(...accountChoices().map(([id, name]) => new Option(name, id)));
+        if (!accountChoices().some(([id]) => id === p.channelId)) select.append(new Option(channelName(p.channelId), p.channelId));
+        select.value = p.channelId;
+        // The other unsent posts still on this post's old account can follow it in one click.
+        const all = el('button', { type: 'button', className: 'btn ss-btn-quiet btn-sm', hidden: true });
+        let from = p.channelId;
+        select.addEventListener('change', () => {
+            const left = posts.filter((q) => q !== p && q.channelId === from && movable(q));
+            moveToAccount(p, select.value);
+            save(); renderQueue(); syncControls();
+            all.hidden = !left.length;
+            all.textContent = `Move the other ${left.length} ${channelName(from)} post${left.length === 1 ? '' : 's'} too`;
+            all.onclick = () => {
+                left.forEach((q) => moveToAccount(q, select.value));
+                save(); renderAll();
+                notify(`${left.length + 1} posts now go to ${channelName(select.value)}.`, 'success');
+            };
+            from = select.value;
+        });
+        return el('div', { className: 'batch-account-move' }, [select, all]);
     }
     function renderChannels() {
         const select = $('account');
@@ -1371,12 +1737,36 @@
     async function init() {
         if (init.done) return;
         init.done = true;
-        $('format').replaceChildren(...FORMATS.map((f) => new Option(f.label, f.id)));
-        try { const savedFormat = localStorage.getItem('batch_format'); if (FORMATS.some((f) => f.id === savedFormat)) $('format').value = savedFormat; } catch { /* storage blocked */ }
-        $('format').addEventListener('change', () => { try { localStorage.setItem('batch_format', $('format').value); } catch { /* storage blocked */ } });
+        // Formats are checkboxes: a batch can mix several, dealt out evenly (dealFormats). The
+        // saved choice was one id before, a list now; both load.
+        let saved = [];
+        try { const raw = localStorage.getItem(FORMAT_KEY) || ''; saved = raw.startsWith('[') ? JSON.parse(raw) : [raw]; } catch { /* storage blocked */ }
+        saved = saved.filter((id) => FORMATS.some((f) => f.id === id));
+        if (!saved.length) saved = [FORMATS[0].id];
+        $('format-menu').replaceChildren(...FORMATS.map((f) => el('label', { className: 'batch-format-option' }, [
+            el('input', { type: 'checkbox', value: f.id, checked: saved.includes(f.id) }),
+            el('span', { textContent: f.label }),
+        ])));
+        const syncFormatSummary = () => {
+            const picked = selectedFormats();
+            $('format-summary').textContent = !picked.length ? 'Pick formats'
+                : picked.length === 1 ? picked[0].label : `${picked.length} formats, mixed evenly`;
+            $('format').title = picked.map((f) => f.label).join('\n');
+        };
+        $('format-menu').addEventListener('change', (event) => {
+            // The last ticked format stays ticked: a batch needs one.
+            if (!selectedFormats().length) event.target.checked = true;
+            try { localStorage.setItem(FORMAT_KEY, JSON.stringify(selectedFormats().map((f) => f.id))); } catch { /* storage blocked */ }
+            // The event bubbles on to the picker, where the CTA field and stock line listen.
+            syncFormatSummary();
+        });
+        // The menu closes on a click outside it or on Escape, like a select.
+        document.addEventListener('click', (event) => { if ($('format').open && !$('format').contains(event.target)) $('format').open = false; });
+        $('format').addEventListener('keydown', (event) => { if (event.key === 'Escape' && $('format').open) { $('format').open = false; $('format').querySelector('summary').focus(); } });
+        syncFormatSummary();
         // App CTA matters for meme posts and the Endo slideshow; the other slideshows mention the
         // app in their own copy.
-        const syncCtaField = () => { $('cta-field').hidden = !hasCtaChoice(FORMATS.find((f) => f.id === $('format').value)); };
+        const syncCtaField = () => { $('cta-field').hidden = !selectedFormats().some(hasCtaChoice); };
         try { const savedCta = localStorage.getItem('batch_cta'); if (['mixed', 'slide', 'native', 'none'].includes(savedCta)) $('cta').value = savedCta; } catch { /* storage blocked */ }
         $('cta').addEventListener('change', () => { try { localStorage.setItem('batch_cta', $('cta').value); } catch { /* storage blocked */ } });
         $('format').addEventListener('change', syncCtaField);

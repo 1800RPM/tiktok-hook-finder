@@ -1,0 +1,98 @@
+{
+  "hook": "can your boyfriend pass this bpd quiz?",
+  "sub": "pt 1 · he needs 4/5",
+  "chip": "bf quiz",
+  "mascot": "bunny",
+  "hookFaces": [
+    "side",
+    "shock"
+  ],
+  "questions": [
+    {
+      "q": "i say \"do whatever you want\". what do you do?",
+      "a": [
+        "literally whatever i want",
+        "ask 3 follow-up questions",
+        "show up with snacks",
+        "panic quietly"
+      ],
+      "faces": [
+        "smug",
+        "shock"
+      ],
+      "chip": "bf quiz · 1/5"
+    },
+    {
+      "q": "i've replayed one thing you said for 3 hours. you:",
+      "a": [
+        "\"which thing??\"",
+        "\"i meant it nicely, promise\"",
+        "send a voice memo",
+        "distract me with a cat video"
+      ],
+      "faces": [
+        "side",
+        "happy"
+      ],
+      "chip": "bf quiz · 2/5"
+    },
+    {
+      "q": "my emotions went 0 to 100. what helps?",
+      "a": [
+        "\"breathe with me\"",
+        "cold water + a hug",
+        "give me 10 minutes",
+        "all of the above"
+      ],
+      "faces": [
+        "shock",
+        "sleepy"
+      ],
+      "chip": "bf quiz · 3/5"
+    },
+    {
+      "q": "i go quiet at dinner. why?",
+      "a": [
+        "i'm mad at you",
+        "i'm tired",
+        "the music is too loud",
+        "i'm just enjoying being next to you"
+      ],
+      "faces": [
+        "hearts",
+        "side"
+      ],
+      "chip": "bf quiz · 4/5"
+    },
+    {
+      "q": "what makes me feel safest?",
+      "a": [
+        "you saying it out loud",
+        "you remembering tiny things",
+        "you staying when i'm a lot",
+        "you texting \"home safe\""
+      ],
+      "faces": [
+        "hearts",
+        "hearts"
+      ],
+      "chip": "bf quiz · 5/5"
+    }
+  ],
+  "end": {
+    "line": "for the 0 to 100 days, there’s DBT-Mind",
+    "faces": [
+      "hearts",
+      "hearts"
+    ]
+  },
+  "caption": "send it to him and make him answer like 1C 2B 😤 he needs at least 4/5",
+  "hashtags": [
+    "bpd",
+    "dbt",
+    "couplesquiz",
+    "boyfriendquiz",
+    "bpdawareness"
+  ],
+  "style": "deadpan"
+}

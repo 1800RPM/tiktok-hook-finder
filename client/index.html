@@ -18,14 +18,14 @@
             <p class="tagline">Create stunning TikTok slideshow text overlays</p>
             <div class="service-switcher">
                 <button class="service-btn active" data-service="dbt">DBT-Mind</button>
-                <button class="service-btn" data-service="syp">SaveYourPet</button>
-                <button class="service-btn service-btn-lh" data-service="lh">Little Habits</button>
+                <button class="service-btn" data-service="syp" hidden>SaveYourPet</button>
+                <button class="service-btn service-btn-lh" data-service="lh" hidden>Little Habits</button>
                 <button class="service-btn service-btn-ss" data-service="ss" data-ss-profile="dbt">Slideshows</button>
                 <button class="service-btn service-btn-ss" data-service="ss" data-ss-profile="endo">Endo Slideshows</button>
                 <button class="service-btn" data-service="meme">Meme Slides</button>
                 <button class="service-btn" data-service="bfrb">BFRB Memes</button>
                 <button class="service-btn" data-service="endo">Endo Memes</button>
-                <button class="service-btn service-btn-ts" data-service="the_script">The Script</button>
+                <button class="service-btn service-btn-ts" data-service="the_script" hidden>The Script</button>
                 <button class="service-btn" data-service="batch">Batch → TikTok</button>
                 <button class="service-btn" data-service="shorts">Shorts</button>
                 <button class="service-btn" data-service="groupchat">Group Chat</button>
@@ -40,7 +40,13 @@
                     <p class="section-hint">Generate several posts for one account, review them one by one, then send the approved ones through post-bridge straight into the account's TikTok drafts. Photo folders come from the Slideshows tab.</p>
                     <div class="batch-setup">
                         <label>TikTok account<select id="batch-account" class="select-input"><option value="">Loading…</option></select></label>
-                        <label>Format<select id="batch-format" class="select-input"></select></label>
+                        <div class="batch-format-field">
+                            <span class="batch-format-label" id="batch-format-label">Formats</span>
+                            <details id="batch-format" class="batch-format-picker">
+                                <summary class="select-input" aria-labelledby="batch-format-label"><span id="batch-format-summary">Pick formats</span></summary>
+                                <div id="batch-format-menu" class="batch-format-menu" role="group" aria-label="Formats in this batch"></div>
+                            </details>
+                        </div>
                         <label>Posts<select id="batch-count" class="select-input"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>16</option><option>24</option></select></label>
                         <label>Language<select id="batch-language" class="select-input"><option value="en">English</option><option value="de">German</option></select></label>
                         <label id="batch-cta-field" hidden>App CTA<select id="batch-cta" class="select-input"><option value="mixed">Mixed, random per post</option><option value="slide">App slide at the end</option><option value="native">Native mention in a point</option><option value="none">No CTA</option></select></label>
@@ -70,6 +76,10 @@
                                 <div class="batch-preview">
                                     <div id="batch-stage" class="batch-stage"></div>
                                     <div id="batch-strip" class="batch-strip"></div>
+                                    <label class="testing-toggle safe-zone-label">
+                                        <input type="checkbox" class="safe-zone-toggle">
+                                        <span>Show TikTok safe zone</span>
+                                    </label>
                                     <p class="section-hint batch-keys">← → post · ↑ ↓ slide · A approve · X reject</p>
                                 </div>
                                 <div id="batch-editor" class="batch-editor"></div>
@@ -1612,6 +1622,7 @@ Slide 3: App Placement..." style="height: 120px;"></textarea>
                                 <option value="dbt">DBT · "N things I learned in DBT"</option>
                                 <option value="proven">Proven topics · Vent Now playbook, relationship topics</option>
                                 <option value="hacks">Weird hacks · therapist hacks + app bridge</option>
+                                <option value="family_hacks">Weird hacks · from my mum, dad or aunt (a therapist)</option>
                                 <option value="legacy">Legacy · 6 slides / face hook + atmospheric photos</option>
                                 <option value="endo_hacks" data-profile="endo">Endo-Hacks · Gyn-Hacks auf Deutsch, Endumi mittendrin</option>
                             </select>
@@ -1811,6 +1822,10 @@ Slide 3: App Placement..." style="height: 120px;"></textarea>
                         <label for="ss-native-text-toggle" class="testing-toggle">
                             <input type="checkbox" id="ss-native-text-toggle">
                             <span>Add slide text natively in TikTok</span>
+                        </label>
+                        <label class="testing-toggle safe-zone-label">
+                            <input type="checkbox" class="safe-zone-toggle">
+                            <span>Show TikTok safe zone on the previews</span>
                         </label>
                         <p class="ss-hint" style="margin: 4px 0 10px;">Slides export as clean photos, and the zip
                             gets slide_texts.txt with every slide's text to paste into TikTok's text tool.</p>
@@ -2292,7 +2307,8 @@ INSIDE: ..."></textarea>
     <script src="app.js?v=20261014e"></script>
     <script src="meme-canvas.js?v=20261005b"></script>
     <script src="meme-slides.js?v=20261008b"></script>
-    <script src="batch.js?v=20261014i"></script>
+    <script src="starter-pack.js?v=20261015f"></script>
+    <script src="batch.js?v=20261015e"></script>
     <script src="bfrb-slides.js?v=20261014a"></script>
     <script src="endo-slides.js?v=20261008a"></script>
     <script src="shorts.js?v=20261028b"></script>

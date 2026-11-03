@@ -1063,6 +1063,19 @@ function updateSelectedSlideEditor() {
 // Slideshow text starts centered in the upper half of the photo (keeps faces and the
 // horizon clear). Batch posts use the same spot.
 const SS_TEXT_HOME = { x: 50, y: 33 };
+// Slides 2 onwards carry their text 10% of the slide height lower than the hook.
+const SS_BODY_TEXT_HOME = { x: 50, y: 43 };
+// The Vent Now look (every DBT slideshow format) sits lower: tips at 46%, the hook at 30%,
+// or 23% over a girl on her own, who fills more of the frame than a couple.
+function ssTextHome(slide, index, { native = false, hookSet = '' } = {}) {
+    const role = slide?.ss?.role || slide?.role;
+    const hook = role ? role === 'hook' : index === 0;
+    if (native) return hook ? { x: 50, y: hookSet === SS_HOOK_FOLDERS.solo ? 23 : 30 } : { x: 50, y: 46 };
+    return hook ? SS_TEXT_HOME : SS_BODY_TEXT_HOME;
+}
+// The Slideshows tab: every DBT format gets the Vent Now look, Endo keeps @isabelle_endo's.
+const ssTabNative = () => state.ssProfile !== 'endo';
+const ssTabTextHome = (slide, index) => ssTextHome(slide, index, { native: ssTabNative(), hookSet: state.ssHookSet });
 
 // One-click text colours next to the colour picker (Slideshows preview and Batch review).
 const TEXT_COLOR_PRESETS = [
@@ -4778,7 +4791,7 @@ function renderSsSlides(slides) {
         text: ssSlideText(slide),
         image: null,
         id: Date.now() + index,
-        position: { ...SS_TEXT_HOME },
+        position: { ...ssTabTextHome(slide, index) },
         scale: 1.5,
         maxWidth: 120,
         fontSize: null,
@@ -4835,7 +4848,7 @@ function ssOverlayParasHtml(text) {
 function applySsNativeOverlay(overlay, textStyle, ratio) {
     const native = textStyle.fontFamily === SS_NATIVE_FONT;
     overlay.classList.toggle('is-native', native);
-    if (!native) { overlay.style.width = ''; return false; }
+    if (!native) { overlay.style.width = ''; overlay.classList.remove('has-outline'); return false; }
     const isHook = overlay.classList.contains('is-hook');
     // Container units follow the preview frame's width even when it resizes after this ran;
     // a pixel size taken from the width at render time came out a third too small.
@@ -4844,6 +4857,10 @@ function applySsNativeOverlay(overlay, textStyle, ratio) {
     overlay.style.width = `${(isHook ? SS_NATIVE.hook.width : SS_NATIVE.tip.width) * 100}%`;
     overlay.style.setProperty('--ss-text-color', textStyle.textColor);
     overlay.style.setProperty('--ss-font-family', `"${SS_NATIVE_FONT}", "TikTok Sans", Arial, sans-serif`);
+    // The outline style is drawn by the has-outline shadow ring in styles.css (outside the
+    // letters only, like the export), never by text-stroke.
+    overlay.classList.toggle('has-outline', Boolean(textStyle.outlineEnabled));
+    overlay.style.setProperty('--ss-ring', ssOutlineColor(textStyle.textColor));
     overlay.style.setProperty('--ss-outline-width', '0px');
     overlay.style.setProperty('--ss-outline-color', 'transparent');
     overlay.style.setProperty('--ss-shadow-blur', '0px');
@@ -4887,7 +4904,18 @@ const SS_NATIVE_FONT = 'TikTok Native';
 const SS_HOOK_FOLDERS = {
     couple: 'New Slideshow Format/Assets/Couple images',
     solo: 'New Slideshow Format/Assets/Hook images',
+    // Family hacks: the narrator with the relative the hook names (the server sends
+    // photo: 'family_dad' or 'family_mum'; aunts use the mum folder). New photos go into the
+    // matching subfolder; "unsure" holds the ones that fit neither.
+    family_dad: 'New Slideshow Format/Assets/Hook images/mum_dad_aunt/dad',
+    family_mum: 'New Slideshow Format/Assets/Hook images/mum_dad_aunt/mum',
 };
+// The hook folder a post starts from: "Hook images" for every DBT slideshow (Proven still
+// switches to couples by topic), the folder saved in the tab for Endo.
+function ssDefaultHookSet(profile = state.ssProfile) {
+    if (profile !== 'endo') return SS_HOOK_FOLDERS.solo;
+    try { return localStorage.getItem(ssProfileKey('ss_hook_set', profile)) || ''; } catch { return ''; }
+}
 const SS_NATIVE = {
     tip: { size: 47, width: 0.51 },
     hook: { size: 65, width: 0.57 },
@@ -4895,10 +4923,92 @@ const SS_NATIVE = {
     // 30 the bracket read too small on a phone (about 11pt).
     bracket: { size: 34, width: 0.36 },
     lineHeight: 1.21,
+    // Stroke width of the outline style as a share of the font size (half of it shows).
+    outline: 0.18,
 };
-function drawSsNativeText(ctx, slide, textStyle, width, height, exportScale) {
+// The native look has one text colour per post, black or white, like the Vent Now creators set
+// it once in the editor. These measure how bright each photo is where its text sits (the same
+// bands the library script checks for calm sky) and pick the colour that reads best on the
+// post's hardest slide.
+const ssTextBand = (role, hookSet) => (role !== 'hook' ? [0.18, 0.64] : hookSet === SS_HOOK_FOLDERS.solo ? [0.1, 0.36] : [0.15, 0.45]);
+// Brightness and busyness behind the text: mean light and its spread (a busy or patchy
+// background has a high spread, and flat text gets lost in it).
+async function ssBandStats(src, top, bottom) {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = src; });
+    const canvas = document.createElement('canvas'); canvas.width = 54; canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    const scale = Math.max(54 / img.width, 96 / img.height);
+    ctx.drawImage(img, (54 - img.width * scale) / 2, (96 - img.height * scale) / 2, img.width * scale, img.height * scale);
+    const px = ctx.getImageData(11, Math.round(top * 96), 32, Math.max(1, Math.round((bottom - top) * 96))).data;
+    let sum = 0, sum2 = 0;
+    const n = px.length / 4;
+    for (let i = 0; i < px.length; i += 4) { const l = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; sum += l; sum2 += l * l; }
+    const mean = sum / n;
+    return { mean, spread: Math.sqrt(Math.max(0, sum2 / n - mean * mean)) };
+}
+// One look per post. Flat black or white wins when it reads on every slide; when even the
+// better of the two struggles on some slide (mid-tone light or a busy background), the post
+// switches to TikTok's outline style: white text, black outline, readable on anything.
+// A calm sky spreads about 15, a busy restaurant or a crowd behind the text 45 and more: there
+// flat text loses its thin bracket line even at good average contrast.
+const SS_PLAIN_MIN_CONTRAST = 70, SS_PLAIN_MAX_SPREAD = 36;
+function ssPickTextStyle(stats) {
+    if (!stats.length) return { textColor: '#141414', outlineEnabled: false };
+    const worst = (level) => Math.min(...stats.map((s) => Math.abs(level - s.mean) - 1.2 * s.spread));
+    const black = worst(20), white = worst(255);
+    const busy = stats.some((s) => s.spread > SS_PLAIN_MAX_SPREAD);
+    if (busy || Math.max(black, white) < SS_PLAIN_MIN_CONTRAST) return { textColor: '#ffffff', outlineEnabled: true };
+    return { textColor: black >= white ? '#141414' : '#ffffff', outlineEnabled: false };
+}
+async function ssBandLuminance(src, top, bottom) {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = src; });
+    const canvas = document.createElement('canvas'); canvas.width = 54; canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    const scale = Math.max(54 / img.width, 96 / img.height);
+    ctx.drawImage(img, (54 - img.width * scale) / 2, (96 - img.height * scale) / 2, img.width * scale, img.height * scale);
+    const px = ctx.getImageData(11, Math.round(top * 96), 32, Math.max(1, Math.round((bottom - top) * 96))).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    return sum / (px.length / 4);
+}
+function ssPickTextColor(levels) {
+    if (!levels.length) return '#141414';
+    const worst = (textLevel) => Math.min(...levels.map((l) => Math.abs(textLevel - l)));
+    return worst(20) >= worst(255) ? '#141414' : '#ffffff';
+}
+// Slideshows tab: each slide's text goes to the calmest safe spot of its photo, unless the
+// user dragged it. Runs whenever photos change, then the colour is measured where the text is.
+async function ssTabPlaceText() {
+    if (!ssTabNative() || getTextOverlayStyleSettings().fontFamily !== SS_NATIVE_FONT) return;
+    await document.fonts?.load?.(`600 47px "${SS_NATIVE_FONT}"`).catch(() => {});
+    await Promise.all(state.slides.filter((s) => s?.ss && s.image && !s.manualPosition).map(async (s) => {
+        try { s.position = await ssSmartTextPosition(s, s.image, state.ssHookSet); } catch { /* keep the old spot */ }
+    }));
+    renderSlidesPreview();
+    await ssAutoTextColor();
+}
+// Slideshows tab: measured again whenever photos change, until the user picks a colour by hand.
+async function ssAutoTextColor() {
+    if (state.textStyleCustomized || !ssTabNative() || getTextOverlayStyleSettings().fontFamily !== SS_NATIVE_FONT) return;
+    const stats = (await Promise.all(state.slides.filter((s) => s?.ss && s.image)
+        .map((s) => ssBandStats(s.image, ...ssTextBandAt(s)).catch(() => null)))).filter(Boolean);
+    if (!stats.length) return;
+    setTextOverlayControls(ssPickTextStyle(stats));
+    renderSlidesPreview();
+}
+// The tab's starting look before the user touches the text controls.
+function ssApplyTabTextDefaults() {
+    if (state.textStyleCustomized) return;
+    if (!ssTabNative()) { setTextOverlayControls({ textColor: '#ffffff', outlineEnabled: true }); return; }
+    if (elements.previewTextFontFamilySelect) elements.previewTextFontFamilySelect.value = SS_NATIVE_FONT;
+    setTextOverlayControls({ textColor: '#141414', outlineEnabled: false });
+    syncLegacyTextStyleControlsFromPreview();
+}
+// Lines and size of a native text block, the wrapping drawSsNativeText draws with.
+function ssNativeLayout(ctx, slide, width, exportScale) {
     const isHook = slide.ss?.role === 'hook';
     const scale = (slide.ssTextScale || 1) * exportScale;
+    let widest = 0;
     const blocks = ssTextParas(slide.text).map((para, index) => {
         const spec = !isHook ? SS_NATIVE.tip : index === 0 ? SS_NATIVE.hook : SS_NATIVE.bracket;
         const size = spec.size * scale;
@@ -4914,22 +5024,145 @@ function drawSsNativeText(ctx, slide, textStyle, width, height, exportScale) {
             });
             if (current) lines.push(current);
         });
+        lines.forEach((line) => { widest = Math.max(widest, ctx.measureText(line).width); });
         return { lines, font, lineHeight: size * SS_NATIVE.lineHeight };
     });
     // One empty line between paragraphs, the way the TikTok editor spaces a blank line.
     const gaps = blocks.slice(1).map((block) => block.lineHeight);
     const total = blocks.reduce((sum, block) => sum + block.lines.length * block.lineHeight, 0) + gaps.reduce((a, b) => a + b, 0);
-    const centerX = ((slide.position?.x ?? 50) / 100) * width;
-    let y = ((slide.position?.y ?? 50) / 100) * height - total / 2;
+    return { blocks, gaps, total, widest };
+}
+
+// TikTok's own UI over a 1080x1920 post, as fractions of the frame: the search bar and
+// "Following / For you" on top, the like/comment/share rail on the right, the username,
+// caption and sound line at the bottom, plus a margin on the left. Native text always stays
+// inside, so nothing touches an edge or hides under a button.
+// Measured on a real post (2026-10-16, photos of an iPhone): TikTok shows a 9:16 photo
+// full-screen on a taller phone, zoomed until the screen is covered, so about 6% goes on each
+// side and about 10% above the screen. The search bar then sits over 15 to 24% of the slide, the
+// carousel dots and caption start around 76%, and the like/comment rail begins at about 81% of
+// the width. Text that started at 14% sat under the search bar.
+const SS_SAFE_ZONE = { top: 0.24, bottom: 0.74, left: 0.1, right: 0.8 };
+const ssMeasureCtx = document.createElement('canvas').getContext('2d');
+// "Show TikTok safe zone" outlines that area on every preview; one setting for both tabs.
+function initSafeZoneToggles() {
+    let on = false;
+    try { on = localStorage.getItem('ss_show_safe_zone') === '1'; } catch { /* storage blocked */ }
+    const toggles = [...document.querySelectorAll('.safe-zone-toggle')];
+    const apply = (value) => {
+        document.body.classList.toggle('show-safe-zone', value);
+        toggles.forEach((t) => { t.checked = value; });
+        try { localStorage.setItem('ss_show_safe_zone', value ? '1' : '0'); } catch { /* storage blocked */ }
+    };
+    toggles.forEach((t) => t.addEventListener('change', () => apply(t.checked)));
+    apply(on);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSafeZoneToggles);
+else initSafeZoneToggles();
+// The text block's width and height as fractions of the frame.
+function ssNativeTextBox(slide) {
+    const { total, widest } = ssNativeLayout(ssMeasureCtx, slide, 1080, 1);
+    return { w: widest / 1080, h: total / 1920 };
+}
+// The closest centre (in %) that keeps the whole block inside the safe zone.
+function ssClampToSafeZone(slide, pos) {
+    const { w, h } = ssNativeTextBox(slide), z = SS_SAFE_ZONE;
+    const fit = (value, low, high) => (low > high ? (low + high) / 2 : Math.max(low, Math.min(high, value)));
+    return {
+        x: fit((pos?.x ?? 50) / 100, z.left + w / 2, z.right - w / 2) * 100,
+        y: fit((pos?.y ?? 50) / 100, z.top + h / 2, z.bottom - h / 2) * 100,
+    };
+}
+// Top and bottom of the text block, for measuring the photo behind it.
+function ssTextBandAt(slide) {
+    const { h } = ssNativeTextBox(slide), y = (slide.position?.y ?? 50) / 100;
+    return [Math.max(0, y - h / 2), Math.min(1, y + h / 2)];
+}
+// Picks where the text sits on its photo: the calmest stretch of the safe zone (little
+// detail, even light, no skin, so faces stay clear), pulled towards the Vent Now home spot so
+// posts still look alike. The hook stays in the upper half, tips stay around the middle.
+const SS_GRID = { w: 54, h: 96 };
+async function ssSmartTextPosition(slide, src, hookSet) {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = src; });
+    const { w: gw, h: gh } = SS_GRID;
+    const canvas = document.createElement('canvas'); canvas.width = gw; canvas.height = gh;
+    const ctx = canvas.getContext('2d');
+    const scale = Math.max(gw / img.width, gh / img.height);
+    ctx.drawImage(img, (gw - img.width * scale) / 2, (gh - img.height * scale) / 2, img.width * scale, img.height * scale);
+    const px = ctx.getImageData(0, 0, gw, gh).data;
+    const lum = new Float32Array(gw * gh), skin = new Uint8Array(gw * gh);
+    for (let i = 0; i < gw * gh; i++) {
+        const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+        lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+        skin[i] = r > 95 && g > 40 && b > 20 && r > g && r > b && r - g > 15 && Math.max(r, g, b) - Math.min(r, g, b) > 15 ? 1 : 0;
+    }
+    // Detail per cell: how much the light changes towards the next cells.
+    const cost = new Float32Array(gw * gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        const i = y * gw + x;
+        const dx = x < gw - 1 ? Math.abs(lum[i] - lum[i + 1]) : 0, dy = y < gh - 1 ? Math.abs(lum[i] - lum[i + gw]) : 0;
+        cost[i] = (dx + dy) / 40 + skin[i] * 1.5;
+    }
+    const home = ssTextHome(slide, -1, { native: true, hookSet });
+    const { w, h } = ssNativeTextBox(slide), z = SS_SAFE_ZONE, pad = 0.02;
+    const hook = slide.ss?.role === 'hook';
+    const lowest = Math.max(z.top + h / 2, hook ? 0 : 0.28), highest = Math.min(z.bottom - h / 2, hook ? 0.5 : 0.62);
+    const x = ssClampToSafeZone(slide, { x: home.x, y: 50 }).x / 100;
+    const cols = [Math.max(0, Math.floor((x - w / 2 - pad) * gw)), Math.min(gw, Math.ceil((x + w / 2 + pad) * gw))];
+    let best = { y: home.y / 100, score: Infinity };
+    for (let cy = lowest; cy <= highest + 1e-6; cy += 1 / gh) {
+        const rows = [Math.max(0, Math.floor((cy - h / 2 - pad) * gh)), Math.min(gh, Math.ceil((cy + h / 2 + pad) * gh))];
+        let sum = 0, light = 0, light2 = 0, n = 0;
+        for (let yy = rows[0]; yy < rows[1]; yy++) for (let xx = cols[0]; xx < cols[1]; xx++) {
+            const i = yy * gw + xx; sum += cost[i]; light += lum[i]; light2 += lum[i] * lum[i]; n++;
+        }
+        if (!n) continue;
+        const spread = Math.sqrt(Math.max(0, light2 / n - (light / n) ** 2));
+        const score = sum / n + spread / 60 + Math.abs(cy - home.y / 100) * 2;
+        if (score < best.score) best = { y: cy, score };
+    }
+    // An empty range (a very tall block) falls back to the home spot.
+    return ssClampToSafeZone(slide, { x: x * 100, y: best.score === Infinity ? home.y : best.y * 100 });
+}
+
+function drawSsNativeText(ctx, slide, textStyle, width, height, exportScale) {
+    const { blocks, gaps, total } = ssNativeLayout(ctx, slide, width, exportScale);
+    // Whatever position the slide carries, the export never leaves TikTok's safe zone.
+    const safe = ssClampToSafeZone(slide, slide.position);
+    const centerX = (safe.x / 100) * width;
+    let y = (safe.y / 100) * height - total / 2;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // A slide may carry its own colour (black on a light sky, white on a dark one).
-    ctx.fillStyle = slide.textColor || textStyle.textColor;
+    const fill = slide.textColor || textStyle.textColor;
+    ctx.fillStyle = fill;
+    // TikTok's outline text style: the stroke takes the opposite of the text colour (black
+    // around light text, white around dark text), round joins, no shadow. Drawn under the fill,
+    // so only its outer half shows.
+    const stroke = textStyle.outlineEnabled ? ssOutlineColor(fill) : null;
     blocks.forEach((block, index) => {
         if (index > 0) y += gaps[index - 1];
         ctx.font = block.font;
-        block.lines.forEach((line) => { ctx.fillText(line, centerX, y + block.lineHeight / 2); y += block.lineHeight; });
+        const size = block.lineHeight / SS_NATIVE.lineHeight;
+        block.lines.forEach((line) => {
+            const lineY = y + block.lineHeight / 2;
+            if (stroke) {
+                ctx.save();
+                ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.miterLimit = 2;
+                ctx.lineWidth = size * SS_NATIVE.outline; ctx.strokeStyle = stroke;
+                ctx.strokeText(line, centerX, lineY);
+                ctx.restore();
+            }
+            ctx.fillText(line, centerX, lineY);
+            y += block.lineHeight;
+        });
     });
+}
+// The outline is black around light text and white around dark text, as TikTok sets it.
+function ssOutlineColor(textColor) {
+    const hex = String(textColor || '#ffffff').replace('#', '');
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
+    return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#000000' : '#ffffff';
 }
 
 async function renderSsSlideToCanvas(slide, canvas) {
@@ -5093,9 +5326,7 @@ async function loadSsLibrarySets() {
 
         // Step photos are Pink or Green only. Slide 1 remains a dedicated hook image.
         elements.ssLibrarySelect.value = '__random-pink-green__';
-        let savedHookSet = '';
-        try { savedHookSet = localStorage.getItem(ssProfileKey('ss_hook_set')) || ''; } catch { /* storage blocked */ }
-        const hook = hookChoices.find(s => s.id === savedHookSet) || hookChoices[0];
+        const hook = hookChoices.find(s => s.id === ssDefaultHookSet()) || hookChoices[0];
         if (hook && elements.ssHookLibrarySelect) elements.ssHookLibrarySelect.value = hook.id;
 
         await Promise.all([loadSsLibraryImages(), loadSsHookImages()]);
@@ -5176,6 +5407,7 @@ async function ssApplyHookPhoto(name) {
     renderSlidesPreview();
     setCurrentSlideIndex(index);
     renderSsHookGrid();
+    await ssTabPlaceText();
 }
 
 // EVERY slide gets the same photo treatment, including the app step. If the app
@@ -5233,6 +5465,7 @@ async function ssFillRandomPhotos() {
             stepCursor++;
         }
         renderSlidesPreview();
+        await ssTabPlaceText();
         setSsWorkflowSection('ss-slides-section');
         const themeLabel = /pink$/i.test(setId) ? 'Pink skies' : 'Green fields';
         if (elements.ssPhotoPickerStatus) elements.ssPhotoPickerStatus.textContent = `${targets.length} slides filled with ${themeLabel} — one theme kept across this post`;
@@ -5293,7 +5526,7 @@ async function generateSsSlideshow(format = 'current') {
     const legacy = format === 'legacy';
     const simple = format === 'simple';
     const dbt = format === 'dbt';
-    const hacks = format === 'hacks';
+    const hacks = format === 'hacks' || format === 'family_hacks';
     // Simple + dbt share the listicle skeleton and one slide-text history, so no slide
     // ever repeats word for word across either format. The hacks flow shares that history.
     const listicle = simple || dbt;
@@ -5350,15 +5583,21 @@ async function generateSsSlideshow(format = 'current') {
         renderSsSlides(slides);
         // A topic may say which hook photo fits (Proven: couple or solo, Endo: couple for
         // relationship topics). The folder switches for this post only; a post without that hint
-        // goes back to the folder saved as this tab's default.
-        let savedHookSet = '';
-        try { savedHookSet = localStorage.getItem(ssProfileKey('ss_hook_set')) || ''; } catch { /* storage blocked */ }
-        const topicHookSet = SS_HOOK_FOLDERS[data.photo] || savedHookSet;
+        // goes back to the default folder ("Hook images" for DBT, the saved one for Endo).
+        const topicHookSet = SS_HOOK_FOLDERS[data.photo] || ssDefaultHookSet();
+        if (SS_HOOK_FOLDERS[data.photo] && elements.ssHookLibrarySelect && ![...elements.ssHookLibrarySelect.options].some((o) => o.value === topicHookSet)) {
+            showNotification(`The folder "${topicHookSet}" has no photos yet, so the hook photo stays in the current folder.`, 'info');
+        }
         if (topicHookSet && elements.ssHookLibrarySelect && elements.ssHookLibrarySelect.value !== topicHookSet
             && [...elements.ssHookLibrarySelect.options].some((o) => o.value === topicHookSet)) {
             elements.ssHookLibrarySelect.value = topicHookSet;
             await loadSsHookImages();
         }
+        // The hook text height depends on the hook folder (solo sits higher), known only now.
+        ssApplyTabTextDefaults();
+        const hookSlide = state.slides.find((s) => s?.ss?.role === 'hook');
+        if (hookSlide) hookSlide.position = { ...ssTabTextHome(hookSlide, 0) };
+        renderSlidesPreview();
         // Endo slideshows use the TikTok Native look (no outline), like @isabelle_endo's posts.
         if (endoHacks && elements.previewTextFontFamilySelect) {
             elements.previewTextFontFamilySelect.value = SS_NATIVE_FONT;
@@ -5583,7 +5822,7 @@ function syncSsFormatChoice() {
     const legacy = format === 'legacy';
     const simple = format === 'simple';
     const dbt = format === 'dbt';
-    const hacks = format === 'hacks';
+    const hacks = format === 'hacks' || format === 'family_hacks';
     if (elements.ssTopicSeedTools) elements.ssTopicSeedTools.style.display = legacy ? 'block' : 'none';
     // The archetype pool belongs to the current flow; the territory pool to the listicle formats.
     if (elements.ssArchetypeGroup) elements.ssArchetypeGroup.style.display = format === 'current' ? 'block' : 'none';
@@ -5596,6 +5835,8 @@ function syncSsFormatChoice() {
             ? 'Proven topics: the Vent Now playbook. A topic from a bank of 50 that already went viral (relationships, everyday feelings), a bracket under the hook, 5 tips with the DBT-Mind tip at number 3. Use bright sky and ocean photos.'
             : format === 'endo_hacks'
             ? 'Endo-Hacks: Selfie-Hook "Weird Endo-Hacks von meiner Gyn ..." auf Denglisch, dann 5 bis 7 nummerierte Hacks. Ein Hack in der Mitte ist die eigene Endumi-Gewohnheit, der Post endet auf dem letzten Hack. Keine Medikamente, keine Behandlung.'
+            : format === 'family_hacks'
+            ? 'Family hacks: the weird hacks post, but the hook credits my mum, dad or aunt, a therapist for years (the AI writes its own hook line). Same bracket and hacks. The hook photo matches the relative: Hook images/mum_dad_aunt/dad or /mum (aunts use mum).'
             : hacks
             ? 'Weird hacks format: a face-cam hook, then 5–7 numbered therapist hacks (each with a plain-language "why it works"). One hack mid-list is the DBT-Mind habit; the post ends on the last hack. 6–8 slides.'
             : legacy
@@ -9439,8 +9680,7 @@ function applySsProfile(profile) {
     // The other account's post must not stay on screen or be saved under this profile.
     state.slides = state.slides.filter((slide) => !slide?.ss);
     if (elements.ssHookLibrarySelect && state.ssLibraryLoaded) {
-        let saved = '';
-        try { saved = localStorage.getItem(ssProfileKey('ss_hook_set')) || ''; } catch { /* storage blocked */ }
+        const saved = ssDefaultHookSet();
         if (saved && [...elements.ssHookLibrarySelect.options].some((o) => o.value === saved) && elements.ssHookLibrarySelect.value !== saved) {
             elements.ssHookLibrarySelect.value = saved;
             loadSsHookImages();
@@ -9468,12 +9708,10 @@ function switchService(service, ssProfile) {
         loadSsLibrarySets();
     }
 
-    // SS slides read the shared text controls (color, outline, font). Their default look
-    // is white text + hard black TikTok outline, so seed those values when the tab opens —
-    // but never clobber a style the user deliberately set this session.
-    if (service === 'ss' && !state.textStyleCustomized) {
-        setTextOverlayControls({ textColor: '#ffffff', outlineEnabled: true });
-    }
+    // SS slides read the shared text controls (color, outline, font). Their default look is
+    // the Vent Now one (TikTok Native, no outline, black or white per post), so seed it when
+    // the tab opens — but never clobber a style the user deliberately set this session.
+    if (service === 'ss') ssApplyTabTextDefaults();
 
     // Restore the last generated slideshow when opening the Slideshows tab — survives
     // page reloads (live-server auto-reload on code changes), so no regeneration needed.
@@ -10551,6 +10789,13 @@ function initEventListeners() {
             if (moved) {
                 state.isDragging = true;
                 setTimeout(() => { state.isDragging = false; }, 0);
+                // A dragged text stays where it was put, inside TikTok's safe zone.
+                slide.manualPosition = true;
+                if (getTextOverlayStyleSettings().fontFamily === SS_NATIVE_FONT) {
+                    slide.position = ssClampToSafeZone(slide, slide.position);
+                    overlayEl.style.left = `${slide.position.x}%`;
+                    overlayEl.style.top = `${slide.position.y}%`;
+                }
             }
         };
         document.addEventListener('mousemove', onMove);
@@ -10563,10 +10808,14 @@ function initEventListeners() {
         if (!overlayEl) return;
         const slide = state.slides[parseInt(overlayEl.dataset.ssOverlay, 10)];
         if (!slide) return;
-        slide.position = { ...SS_TEXT_HOME };
+        const home = ssTabTextHome(slide, parseInt(overlayEl.dataset.ssOverlay, 10));
+        slide.position = { ...home };
         slide.ssTextScale = 1;
-        overlayEl.style.left = `${SS_TEXT_HOME.x}%`;
-        overlayEl.style.top = `${SS_TEXT_HOME.y}%`;
+        // Back to automatic: the text returns to the calmest spot of its photo.
+        delete slide.manualPosition;
+        if (slide.image) { ssTabPlaceText(); return; }
+        overlayEl.style.left = `${home.x}%`;
+        overlayEl.style.top = `${home.y}%`;
         overlayEl.style.transform = 'translate(-50%, -50%) scale(1)';
         const indicator = overlayEl.querySelector('.scale-indicator');
         if (indicator) indicator.textContent = '100%';
@@ -10866,6 +11115,7 @@ function initEventListeners() {
             try {
                 slide.image = await ssFetchImageAsDataUrl(state.ssLibrarySet, thumb.dataset.name);
                 renderSlidesPreview();
+                await ssTabPlaceText();
                 if (elements.ssPhotoPickerStatus) elements.ssPhotoPickerStatus.textContent = `Photo applied to slide ${state.currentSlideIndex + 1}`;
                 showNotification(`Photo added to slide ${state.currentSlideIndex + 1}`, 'success');
             } catch (error) {

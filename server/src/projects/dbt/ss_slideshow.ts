@@ -1040,6 +1040,35 @@ const SS_HACKS_HOOK_ARCHETYPES: Array<{ label: string; spec: string }> = [
     }
 ];
 
+// "Family hacks": the same carousel, but the hacks come from the narrator's mum, dad or aunt,
+// who has worked as a therapist for years. Only the hook slide differs. The hook photo is the
+// narrator with that relative, so the relative is the face of the authority, and the years
+// in the job are the proof. The shapes below are angles, not sentences: the model writes its
+// own line, so the account does not post one hook with the relative swapped out.
+const SS_FAMILY_RELATIVES = ['mum', 'dad', 'aunt'];
+const SS_FAMILY_HACKS_HOOK_ARCHETYPES: Array<{ label: string; spec: string }> = [
+    {
+        label: 'Years in the job',
+        spec: `the credential carries the whole hook: the relative and how long they have been a therapist, nothing about a situation. The years are the proof, so the number sits near the end where it lands.`
+    },
+    {
+        label: 'Years plus moment',
+        spec: `the relative and their years as a therapist, then the broad felt moment the hacks are for ("for when ..." or "to stop ..."). The longest shape, so keep the credential tight.`
+    },
+    {
+        label: 'Grew up with these',
+        spec: `the narrator grew up with these hacks at home because the relative is a therapist: the hacks were normal family habits long before she knew she had BPD. Name the years in the job.`
+    },
+    {
+        label: 'Hacks they use at home',
+        spec: `the tricks the relative actually uses on their own family, not the ones from the textbook. Behind the scenes energy: what a therapist does off the clock. Name the years in the job.`
+    },
+    {
+        label: 'DBT therapist relative',
+        spec: `the relative is specifically a DBT therapist, and the headline says "DBT hacks" or "BPD hacks". Name the years in the job.`
+    }
+];
+
 // The bracket under the hook, verbatim from the proven posts. One is assigned per post: left
 // to itself the model settles on one safe paraphrase ("(that actually helped)") every time.
 const SS_HACKS_PROOF_BRACKETS = [
@@ -1098,6 +1127,13 @@ const SS_HACKS_CTA_ANGLES: Array<{ label: string; spec: string }> = [
     }
 ];
 
+// In the family flow the "my therapist recommended it" angle would bring a second therapist
+// into a post that is about the relative, so the relative hands the app over instead.
+const SS_FAMILY_HACKS_CTA_ANGLE = {
+    label: 'Relative rec',
+    spec: 'the same relative from the hook put the narrator onto it, said in passing like a family habit, never as a pitch. Rhythm: "my [relative] put dbt-mind on my phone for me and now i [feature] before i spiral".'
+};
+
 const SS_HACKS_TONE = `LANGUAGE RULES (this is what makes or breaks the format):
 - BANNED VOCABULARY on every slide: cortisol, adrenaline, prefrontal cortex, amygdala,
   nervous system, dysregulation, dysregulated, neural, neuroscience, emotional hijack,
@@ -1121,12 +1157,65 @@ const SS_HACKS_SAFETY = `SAFETY AND TOPIC GUARDRAILS (hard rules):
 - Never tell the viewer to stop or start therapy or medication.
 - The account is a person sharing what works for them, never a clinician.`;
 
-function buildHacksSystemPrompt(language: 'en' | 'de', hook: { label: string; spec: string }, territory: { label: string; spec: string }, ctaAngle: { label: string; spec: string }, proofBracket: string, plan: { hackCount: number; appPosition: number; numberStyle: '.' | ')' }): string {
+function buildHacksSystemPrompt(language: 'en' | 'de', hook: { label: string; spec: string }, territory: { label: string; spec: string }, ctaAngle: { label: string; spec: string }, proofBracket: string, plan: { hackCount: number; appPosition: number; numberStyle: '.' | ')' }, family?: { relative: string; years: number }): string {
     const n = (i: number) => `${i}${plan.numberStyle}`;
+    const therapistHook = `1. HOOK SLIDE (role "hook"). The text sits over a selfie of the narrator, so it is one
+   sentence plus one bracket. This slide copies a PROVEN template. Do not get creative with
+   its shape, only with the situation inside it. The four proven originals (other niches):
+     "Crazy effective hacks from my therapist for when my thoughts won't shut up" + "(that changed my life)"
+     "Weird bedtime hacks my psychiatrist shared to stop nighttime anxiety" + "(and they actually work)"
+     "Weird hacks my counselor gave me for being scared my sadness will never end" + "(that actually made a lot of sense)"
+     "Weird ADHD tricks my therapist taught me" + "(That actually work)..."
+   "headline" rules:
+   - Skeleton: [Weird | Crazy effective] + BPD + [hacks | tricks] + [my therapist | my DBT
+     therapist | my psychiatrist | my counselor] + [gave me | taught me | shared] + [for when
+     ... | for being scared ... | to stop ...]. Follow the assigned hook shape exactly.
+   - Must contain "BPD" (capitals) and the word "hacks" or "tricks".
+   - The situation is BROAD, a feeling every person with BPD has had, 2 to 8 words:
+     "when my thoughts won't shut up", "nighttime anxiety", "being scared my sadness will
+     never end". NEVER one specific scene or trigger: no texts, replies, paragraphs,
+     friends, hangouts, mornings after, specific people. Wrong: "when my whole day depends
+     on one person texting back". Right: "when my emotions feel too big".
+   - The situation is written the way it FEELS, in first person, like the narrator is
+     saying it to a friend: "when one dry text ruins my entire day", "being scared everyone
+     I love will leave me". Never the clinical or community label: no "splitting", "FP",
+     "favorite person", "quiet bpd", "dysregulation", "emotional regulation", "episode".
+   - Sentence case: capital first letter, "BPD" in capitals, the rest lowercase. Normal
+     grammar and apostrophes ("won't", "I'm"). This is the one slide NOT written lowercase.
+   - 7 to 16 words. No period at the end.`;
+    // Only the hook differs in the family flow. Its rules name the ingredients and the feel,
+    // never a finished headline, so the model writes its own instead of one line on repeat.
+    const familyHook = family && `1. HOOK SLIDE (role "hook"). The text sits over a photo of the narrator together with her
+   ${family.relative}, so it is one sentence plus one bracket. The ${family.relative} is the source of every
+   hack: they have worked as a therapist for ${family.years} years.
+   "headline" rules:
+   - Ingredients, all of them in the headline: an odd opener ("Weird" or "Crazy effective"),
+     "BPD" or "DBT" in capitals, the word "hacks" or "tricks", "my ${family.relative}" in exactly those
+     words, and the ${family.years} years as a therapist written as the number ${family.years}. How they combine
+     follows the assigned hook angle. The wording is yours: no template, find the line a real
+     girl would say about her own family to the camera.
+   - The lazy default is tacking the credential on after a comma ("my ${family.relative}, a therapist
+     for N years"). Most posts should not do that: build the years into the sentence itself, as
+     its own clause or as what the sentence turns on. Check the hooks in the ALREADY USED list
+     and attach the years in a way none of them did.
+   - Why it works: a relative alone is a cute story, a relative with ${family.years} years of practice is
+     proof. The viewer gets insider advice usually locked behind a therapy appointment, so the
+     years must read as a fact, not a brag.
+   - Say it warm and a little proud, the way you talk about your own ${family.relative}. Not a CV line:
+     never "licensed", "certified", "clinical", "professional", "experienced", "expert".
+   - The job is plain: a therapist, a DBT therapist or a psychologist. Never "counselor",
+     never a made up clinic or hospital, never "doctor".
+   - If the angle names a situation, it is BROAD, a feeling every person with BPD has had,
+     written the way it feels ("when my emotions feel too big"), never one scene or trigger
+     (no texts, replies, partners, friends) and never a clinical label (no "splitting", "FP",
+     "dysregulation", "episode").
+   - Sentence case: capital first letter, "BPD"/"DBT" in capitals, the rest lowercase.
+     Normal grammar and apostrophes. This is the one slide NOT written lowercase.
+   - 8 to 18 words. No period at the end.`;
     return `You are the writer for a gen-z mental-health TikTok account in the BPD/DBT niche.
 
 This format: the WEIRD HACKS carousel. A talking-to-the-camera hook slide, then a numbered
-list of hacks a therapist actually gave the narrator. One of the hacks is the narrator's own
+list of hacks ${family ? `the narrator's ${family.relative}, a therapist for ${family.years} years, actually gave her` : 'a therapist actually gave the narrator'}. One of the hacks is the narrator's own
 habit with the DBT-Mind app, sitting in the list like any other hack. Nothing comes after
 the last hack: no summary, no outro. It performs because the hacks are small, physical and
 slightly embarrassing, so people save them and send them to one friend.
@@ -1160,30 +1249,7 @@ THE THREE-BEAT BODY (every hack slide uses this exact shape):
 Whole body under 40 words. Beat 1 and beat 2 are mandatory.
 
 STRUCTURE, exactly 6 to 9 slides in this order (3 hacks makes 6, 5 hacks makes 9):
-1. HOOK SLIDE (role "hook"). The text sits over a selfie of the narrator, so it is one
-   sentence plus one bracket. This slide copies a PROVEN template. Do not get creative with
-   its shape, only with the situation inside it. The four proven originals (other niches):
-     "Crazy effective hacks from my therapist for when my thoughts won't shut up" + "(that changed my life)"
-     "Weird bedtime hacks my psychiatrist shared to stop nighttime anxiety" + "(and they actually work)"
-     "Weird hacks my counselor gave me for being scared my sadness will never end" + "(that actually made a lot of sense)"
-     "Weird ADHD tricks my therapist taught me" + "(That actually work)..."
-   "headline" rules:
-   - Skeleton: [Weird | Crazy effective] + BPD + [hacks | tricks] + [my therapist | my DBT
-     therapist | my psychiatrist | my counselor] + [gave me | taught me | shared] + [for when
-     ... | for being scared ... | to stop ...]. Follow the assigned hook shape exactly.
-   - Must contain "BPD" (capitals) and the word "hacks" or "tricks".
-   - The situation is BROAD, a feeling every person with BPD has had, 2 to 8 words:
-     "when my thoughts won't shut up", "nighttime anxiety", "being scared my sadness will
-     never end". NEVER one specific scene or trigger: no texts, replies, paragraphs,
-     friends, hangouts, mornings after, specific people. Wrong: "when my whole day depends
-     on one person texting back". Right: "when my emotions feel too big".
-   - The situation is written the way it FEELS, in first person, like the narrator is
-     saying it to a friend: "when one dry text ruins my entire day", "being scared everyone
-     I love will leave me". Never the clinical or community label: no "splitting", "FP",
-     "favorite person", "quiet bpd", "dysregulation", "emotional regulation", "episode".
-   - Sentence case: capital first letter, "BPD" in capitals, the rest lowercase. Normal
-     grammar and apostrophes ("won't", "I'm"). This is the one slide NOT written lowercase.
-   - 7 to 16 words. No period at the end.
+${familyHook || therapistHook}
    "body" is the proof bracket and nothing else. THIS POST'S ASSIGNED BRACKET, word for
    word${language === 'de' ? ' (translated into natural German, same meaning)' : ''}: ${proofBracket}
    It is proven copy, so it is exempt from the "nothing copied" rule. Nothing else goes in "body".
@@ -1231,12 +1297,11 @@ position ${plan.appPosition} of the hacks). ${plan.hackCount + 1} slides in tota
 For EVERY slide also write "image_query": a Pinterest search phrase for a dim, warm,
 lived-in room photo matching the slide's mood (e.g. "dark bedroom lamp night aesthetic",
 "messy desk warm light evening"). No people facing camera, no horror energy, no stock
-photo energy. The hook slide's query describes a close-up selfie-style front camera shot
-in a bedroom. The app hack gets a normal photo query too.
+photo energy. The hook slide's query describes ${family ? `a candid photo of a young woman with her ${family.relative}` : 'a close-up selfie-style front camera shot\nin a bedroom'}. The app hack gets a normal photo query too.
 
 TITLE (typed into TikTok when the post goes up): MAXIMUM 8 WORDS, lowercase, in the
 account's voice, no hashtags, no emoji, no quotation marks.
-Model: "weird bpd hacks my therapist gave me for rejection"
+${family ? `It mentions the ${family.relative} and says something different from the hook headline.` : 'Model: "weird bpd hacks my therapist gave me for rejection"'}
 
 HASHTAGS: exactly 5, lowercase, no spaces, each starting with #. At least 3 BPD/DBT
 specific (#bpd #dbtskills #bpdrecovery #dbt #emotionregulation), the rest broader mental
@@ -1269,8 +1334,12 @@ PINNED_COMMENT: the plain friendly answer to "what app?", naming DBT-Mind once, 
 SAVE_TRIGGER: one sentence naming why a viewer would save this post.
 
 FINAL CHECK before answering:
-- the hook headline follows the proven skeleton, contains "BPD" and "hacks" or "tricks",
-  names the situation the way it feels (no jargon), sentence case, 7 to 16 words, broad situation (no single scene)
+${family
+        ? `- the hook headline opens with "Weird" or "Crazy effective", contains "BPD" or "DBT", "hacks" or
+  "tricks", "my ${family.relative}" and the number ${family.years}, follows the assigned angle in your own
+  words, sentence case, 8 to 18 words, no CV words`
+        : `- the hook headline follows the proven skeleton, contains "BPD" and "hacks" or "tricks",
+  names the situation the way it feels (no jargon), sentence case, 7 to 16 words, broad situation (no single scene)`}
 - the hook body is exactly the assigned proof bracket
 - exactly ${plan.hackCount} hack slides, headlines "${n(1)}" to "${n(plan.hackCount)}", max 8 words after the number
 - every hack passes the weirdness test and is a physical or behavioural action
@@ -1304,7 +1373,10 @@ const SS_HACKS_GENERIC_HACKS = [
     'be kind to yourself', 'practice self care', 'talk to someone'
 ];
 
-function validateSsHacks(candidate: any, previousTexts: string[], plan: { hackCount: number; appPosition: number; numberStyle: '.' | ')' }): string[] {
+// CV words: the family hook says the years as a plain fact, never like a job listing.
+const SS_FAMILY_HOOK_CV_WORDS = ['licensed', 'certified', 'clinical', 'professional', 'experienced', 'expert', 'counselor', 'doctor'];
+
+function validateSsHacks(candidate: any, previousTexts: string[], plan: { hackCount: number; appPosition: number; numberStyle: '.' | ')' }, family?: { relative: string; years: number }): string[] {
     const failures: string[] = [];
     const slides: any[] = Array.isArray(candidate?.slides) ? candidate.slides : [];
     if (slides.length !== plan.hackCount + 1) {
@@ -1316,14 +1388,23 @@ function validateSsHacks(candidate: any, previousTexts: string[], plan: { hackCo
     const hookHeadline = s(slides[0]?.headline);
     const hookText = normalizeSsSlideText(hookHeadline);
     if (!/\b(hacks|tricks)\b/.test(hookText)) failures.push('The hook headline must literally contain "hacks" or "tricks".');
-    if (!/\bBPD\b/.test(hookHeadline)) failures.push('The hook headline must contain "BPD" in capitals, e.g. "Weird BPD hacks my therapist gave me for when...".');
-    if (!/\bmy (dbt )?(therapist|psychiatrist|counselor)\b/.test(hookText)) {
-        failures.push('The hook headline must credit "my therapist", "my DBT therapist", "my psychiatrist" or "my counselor", like the proven hooks.');
+    if (family) {
+        if (!/\b(BPD|DBT)\b/.test(hookHeadline)) failures.push('The hook headline must contain "BPD" or "DBT" in capitals.');
+        if (!new RegExp(`\\bmy ${family.relative}\\b`).test(hookText)) failures.push(`The hook headline must name "my ${family.relative}" in exactly those words: the photo shows the narrator with them.`);
+        if (!new RegExp(`\\b${family.years}\\b`).test(hookHeadline)) failures.push(`The hook headline must say how long the ${family.relative} has been a therapist, as the number ${family.years}.`);
+        const cv = SS_FAMILY_HOOK_CV_WORDS.filter((word) => hookText.includes(word));
+        if (cv.length > 0) failures.push(`The hook sounds like a CV (${cv.join(', ')}). Say the job plainly: a therapist, a DBT therapist or a psychologist.`);
+    } else {
+        if (!/\bBPD\b/.test(hookHeadline)) failures.push('The hook headline must contain "BPD" in capitals, e.g. "Weird BPD hacks my therapist gave me for when...".');
+        if (!/\bmy (dbt )?(therapist|psychiatrist|counselor)\b/.test(hookText)) {
+            failures.push('The hook headline must credit "my therapist", "my DBT therapist", "my psychiatrist" or "my counselor", like the proven hooks.');
+        }
     }
     if (!/^(weird|crazy effective)\b/.test(hookText)) failures.push('The hook headline must open with "Weird" or "Crazy effective", like the proven hooks.');
     if (hookHeadline && hookHeadline[0] !== hookHeadline[0]!.toUpperCase()) failures.push('The hook headline is sentence case: capital first letter.');
     const hookWords = hookHeadline.split(/\s+/).filter(Boolean).length;
-    if (hookWords < 7 || hookWords > 16) failures.push(`The hook headline is ${hookWords} words. Keep it between 7 and 16, like the proven hooks.`);
+    const [minHookWords, maxHookWords] = family ? [8, 18] : [7, 16];
+    if (hookWords < minHookWords || hookWords > maxHookWords) failures.push(`The hook headline is ${hookWords} words. Keep it between ${minHookWords} and ${maxHookWords}.`);
     const hookJargon = SS_HACKS_HOOK_JARGON.filter((word) => hookText.includes(word));
     if (hookJargon.length > 0) {
         failures.push(`The hook names the situation with a label (${hookJargon.join(', ')}). Say how it feels instead, e.g. "when I go from loving someone to hating them in one conversation".`);
@@ -1788,6 +1869,8 @@ export async function generateSsSlideshow(params: {
     hook?: string;
     language?: string;
     format?: string;
+    // Family hacks only: 'mum' | 'dad' | 'aunt'.
+    relative?: string;
     topicSeed?: string;
     model?: string;
     previousTexts?: string[];
@@ -1800,7 +1883,17 @@ export async function generateSsSlideshow(params: {
     const simple = params.format === 'simple';
     const dbt = params.format === 'dbt';
     // Weird hacks: hook + 5-7 numbered hacks, one of which is the app hack.
-    const hacks = params.format === 'hacks';
+    // Family hacks: the same post, but the hook credits the narrator's mum, dad or aunt, a
+    // therapist for years. The relative and the years are drawn here so posts rotate them.
+    const familyHacks = params.format === 'family_hacks';
+    const hacks = params.format === 'hacks' || familyHacks;
+    // A caller may pin the relative (to match a photo it already has); otherwise it rotates.
+    const family = familyHacks
+        ? {
+            relative: SS_FAMILY_RELATIVES.includes(s(params.relative)) ? s(params.relative) : SS_FAMILY_RELATIVES[Math.floor(Math.random() * SS_FAMILY_RELATIVES.length)]!,
+            years: 12 + Math.floor(Math.random() * 24)
+        }
+        : undefined;
     // Meme: the meme-slides topic discovery, written as a normal UGC slideshow. Same 6-slide
     // output as the current format, so only the topic block differs.
     const meme = params.format === 'meme';
@@ -1821,7 +1914,7 @@ export async function generateSsSlideshow(params: {
 
     // One hook shape + one topic territory per generation so the feed rotates across
     // genuinely different posts instead of only "just my bpd" reveals.
-    const hookPool = hacks ? SS_HACKS_HOOK_ARCHETYPES : dbt ? SS_DBT_HOOK_ARCHETYPES : SS_SIMPLE_HOOK_ARCHETYPES;
+    const hookPool = familyHacks ? SS_FAMILY_HACKS_HOOK_ARCHETYPES : hacks ? SS_HACKS_HOOK_ARCHETYPES : dbt ? SS_DBT_HOOK_ARCHETYPES : SS_SIMPLE_HOOK_ARCHETYPES;
     const territoryPool = hacks ? SS_HACKS_TERRITORIES : dbt ? SS_DBT_TERRITORIES : SS_SIMPLE_TERRITORIES;
     // A picked hook or territory wins; anything unknown (including another format's label)
     // falls back to the rotation rather than failing the request.
@@ -1860,7 +1953,12 @@ export async function generateSsSlideshow(params: {
             return { label: `${pickedTerritory.label} / ${axis.label}`, spec: `${pickedTerritory.spec} THIS POST'S AXIS: ${axis.label} — ${axis.spec}. Every one of the numbered items must sit on this axis.` };
         })()
         : pickedTerritory;
-    const hacksCtaAngle = SS_HACKS_CTA_ANGLES[Math.floor(Math.random() * SS_HACKS_CTA_ANGLES.length)]!;
+    const ctaAngles = familyHacks
+        ? SS_HACKS_CTA_ANGLES.map((angle) => (angle.label === 'Therapist rec'
+            ? { ...SS_FAMILY_HACKS_CTA_ANGLE, spec: SS_FAMILY_HACKS_CTA_ANGLE.spec.replace('[relative]', family!.relative) }
+            : angle))
+        : SS_HACKS_CTA_ANGLES;
+    const hacksCtaAngle = ctaAngles[Math.floor(Math.random() * ctaAngles.length)]!;
     const hacksProofBracket = SS_HACKS_PROOF_BRACKETS[Math.floor(Math.random() * SS_HACKS_PROOF_BRACKETS.length)]!;
     // Drawn in code, not left to the model: left alone it always picks the same count, the
     // same "1." style and parks the app last.
@@ -1933,7 +2031,7 @@ export async function generateSsSlideshow(params: {
                     'Return valid JSON only.'
                 ].filter(Boolean).join('\n');
 
-    console.log(`[SS Slideshow] Generating slideshow (format: ${hacks ? `hacks/${listicleHook.label}/${listicleTerritory.label}/cta:${hacksCtaAngle.label}` : legacy ? 'legacy' : listicle ? `${dbt ? 'dbt' : 'simple'}/${listicleHook.label}/${listicleTerritory.label}` : meme ? `meme/${memeAxis!.label}` : `current/${archetypeId}${everydayAxis ? `/${everydayAxis.label}` : `/${domainId}`}`}, model: ${model}, seed: ${s(params.topicSeed) || '(none)'})...`);
+    console.log(`[SS Slideshow] Generating slideshow (format: ${hacks ? `${family ? `family_hacks/${family.relative} ${family.years}y` : 'hacks'}/${listicleHook.label}/${listicleTerritory.label}/cta:${hacksCtaAngle.label}` : legacy ? 'legacy' : listicle ? `${dbt ? 'dbt' : 'simple'}/${listicleHook.label}/${listicleTerritory.label}` : meme ? `meme/${memeAxis!.label}` : `current/${archetypeId}${everydayAxis ? `/${everydayAxis.label}` : `/${domainId}`}`}, model: ${model}, seed: ${s(params.topicSeed) || '(none)'})...`);
 
     let response: Response | null = null;
     let parsed: any = null;
@@ -1991,7 +2089,7 @@ export async function generateSsSlideshow(params: {
                 ...(model === 'claude-fable-5' || model === 'claude-opus-5' ? { fallbacks: [{ model: 'claude-opus-4-8' }] } : {}),
                 ...(model === 'claude-sonnet-5-5' ? { fallbacks: 'default' } : {}),
                 system: hacks
-                    ? buildHacksSystemPrompt(language, listicleHook, listicleTerritory, hacksCtaAngle, hacksProofBracket, hacksPlan)
+                    ? buildHacksSystemPrompt(language, listicleHook, listicleTerritory, hacksCtaAngle, hacksProofBracket, hacksPlan, family)
                     : legacy
                         ? LEGACY_SS_PROMPT
                         : dbt
@@ -2015,7 +2113,7 @@ export async function generateSsSlideshow(params: {
                 const candidate = legacy ? parseLegacyText(rawText) : extractJsonObject(rawText);
                 if (!candidate) throw new Error('Legacy output did not match the required COVER and numbered-point format');
                 if (hacks && attempt < 2) {
-                    const hackFailures = validateSsHacks(candidate, previousTexts, hacksPlan);
+                    const hackFailures = validateSsHacks(candidate, previousTexts, hacksPlan, family);
                     if (hackFailures.length > 0) {
                         console.warn(`[SS Slideshow] Hacks-format check failed (attempt ${attempt + 1}):`, hackFailures.join(' | '));
                         messages.push({ role: 'assistant', content: rawText });
@@ -2157,6 +2255,9 @@ export async function generateSsSlideshow(params: {
         caption: s(parsed?.caption),
         description: buildDescription(parsed?.description),
         pinned_comment: s(parsed?.pinned_comment),
+        // The family flow's hook photo shows the narrator with the relative the hook names: a
+        // man for "dad", a woman for "mum" or "aunt" (the client maps these to its folders).
+        ...(family ? { photo: family.relative === 'dad' ? 'family_dad' : 'family_mum', relative: family.relative } : {}),
         language
     };
 }

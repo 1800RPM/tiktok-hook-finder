@@ -1,0 +1,70 @@
+{
+  "hook": "can your person pass this quiz?",
+  "sub": "pt 1 · they need 4/5",
+  "chip": "for your person",
+  "hookCat": "phone_scream",
+  "questions": [
+    {
+      "q": "when i go quiet, what do i need?",
+      "a": [
+        "space, forever",
+        "a \"no pressure\" text",
+        "you, just sitting next to me",
+        "a 20 question interview"
+      ],
+      "cat": "bed"
+    },
+    {
+      "q": "my comfort after a long day?",
+      "a": [
+        "ice cream in bed",
+        "hoodie + the same show again",
+        "a long walk with music",
+        "a 45 minute shower"
+      ],
+      "cat": "content"
+    },
+    {
+      "q": "what calms me fastest when i spiral?",
+      "a": [
+        "cold water on my face",
+        "\"breathe with me\"",
+        "\"this will pass\"",
+        "memes. so many memes"
+      ],
+      "cat": "outside"
+    },
+    {
+      "q": "what does \"i'm fine\" mean?",
+      "a": [
+        "i'm fine",
+        "ask again in 10 minutes",
+        "hug me, don't ask",
+        "snacks would help"
+      ],
+      "cat": "kitten"
+    },
+    {
+      "q": "how do i say i love you without saying it?",
+      "a": [
+        "sending you memes",
+        "remembering tiny details",
+        "saving you the last bite",
+        "all of the above, obviously"
+      ],
+      "cat": "dancing"
+    }
+  ],
+  "end": {
+    "line": "find more skills for you two on DBT-Mind",
+    "cat": "content"
+  },
+  "caption": "send this to your person and make them answer like 1C 2B 🤍",
+  "hashtags": [
+    "bpd",
+    "dbt",
+    "favoriteperson",
+    "couplesquiz",
+    "bpdawareness"
+  ]
+}
