@@ -29,6 +29,7 @@
                 <button class="service-btn" data-service="batch">Batch → TikTok</button>
                 <button class="service-btn" data-service="shorts">Shorts</button>
                 <button class="service-btn" data-service="groupchat">Group Chat</button>
+                <button class="service-btn" data-service="quiz">Quiz</button>
                 <button class="service-btn service-btn-stickman" data-service="stickman">Stickman</button>
             </div>
         </header>
@@ -161,6 +162,44 @@
                                 <button type="button" id="gc-show-hidden" class="shorts-link-btn" aria-pressed="false" hidden></button>
                             </div>
                             <div id="gc-jobs" class="shorts-jobs"><p class="section-hint">Nothing rendered yet.</p></div>
+                        </aside>
+                    </div>
+                </section>
+            </div>
+
+            <div id="panel-quiz" class="service-panel">
+                <section class="panel-section shorts-workspace">
+                    <h2>BPD Edition Quiz</h2>
+                    <p class="section-hint">Silent quiz videos with the deadpan bunnies: a boyfriend, girlfriend or bestie quiz, or two truths and a lie. Claude writes five questions and an end line that calls back to the quiz; the DBT-Mind App Store card closes it. A render takes about 1 to 2 minutes.</p>
+                    <div class="gc-setup">
+                        <label>Angle<select id="qz-angle" class="select-input"><option value="" selected>Random angle</option></select></label>
+                        <label>Text model<select id="qz-model" class="select-input"><option value="claude-sonnet-5-5" selected>Claude Sonnet 5.5 (default)</option><option value="claude-opus-5-5">Claude Opus 5.5</option></select></label>
+                        <label class="shorts-wide">Direction (optional)<textarea id="qz-notes" rows="2" maxlength="1000" placeholder="Steer the quiz, e.g. a theme like date night or a long week"></textarea></label>
+                        <button id="qz-write" type="button" class="btn btn-primary gc-write">Write quiz</button>
+                    </div>
+                    <p id="qz-status" class="shorts-status" role="status" aria-live="polite"></p>
+                    <div class="shorts-layout">
+                        <section id="qz-editor" class="shorts-editor" hidden aria-label="Quiz">
+                            <div class="shorts-editor-head gc-editor-head">
+                                <span id="qz-hook" class="gc-cast"></span>
+                                <span id="qz-length" class="batch-badge"></span>
+                            </div>
+                            <div id="qz-hook-faces"></div>
+                            <ol id="qz-questions" class="qz-questions"></ol>
+                            <label>End line<input id="qz-end" maxlength="52"></label>
+                            <div id="qz-end-faces"></div>
+                            <label>Caption<textarea id="qz-caption" rows="2" maxlength="140"></textarea></label>
+                            <label>Hashtags<input id="qz-hashtags" placeholder="bpd dbt couplesquiz"></label>
+                            <div class="shorts-render-row">
+                                <button id="qz-render" type="button" class="btn btn-primary">Render video</button>
+                            </div>
+                        </section>
+                        <aside class="shorts-renders" aria-label="Rendered quizzes">
+                            <div class="shorts-renders-head">
+                                <h3>Rendered</h3>
+                                <button type="button" id="qz-show-hidden" class="shorts-link-btn" aria-pressed="false" hidden></button>
+                            </div>
+                            <div id="qz-jobs" class="shorts-jobs"><p class="section-hint">Nothing rendered yet.</p></div>
                         </aside>
                     </div>
                 </section>
@@ -2313,6 +2352,7 @@ INSIDE: ..."></textarea>
     <script src="endo-slides.js?v=20261008a"></script>
     <script src="shorts.js?v=20261028b"></script>
     <script src="groupchat.js?v=20261103a"></script>
+    <script src="quiz.js?v=20261104a"></script>
 </body>
 
 </html>

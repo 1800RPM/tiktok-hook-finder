@@ -181,6 +181,25 @@ body[data-service="groupchat"] #floating-download-btn { display: none !important
 .gc-msg .shorts-line-remove:disabled { visibility: hidden; }
 .gc-cta-note { margin: 0; text-align: center; }
 .gc-cut { max-width: 300px; }
+/* Quiz tab: same workspace as the group chat; one card per question with its answers and faces. */
+body[data-service="quiz"] .main-content { display: block; }
+body[data-service="quiz"] .main-content > :not(#panel-quiz),
+body[data-service="quiz"] #floating-download-btn { display: none !important; }
+#qz-length.is-long { color: #fbbf24; }
+.qz-questions { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.qz-q { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border-color); border-left: 3px solid #e8826b; border-radius: 8px; background: var(--bg-secondary); }
+.qz-q-head { display: flex; align-items: center; gap: 10px; }
+.qz-num { flex: none; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: #e8826b; color: #17161f; font-size: .8rem; font-weight: 700; }
+.qz-answers { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0 0 0 36px; list-style: lower-alpha inside; color: var(--text-muted); }
+.qz-answers li { display: flex; align-items: center; gap: 10px; }
+.qz-lie { flex-direction: row !important; align-items: center; gap: 4px !important; font-size: .78rem; white-space: nowrap; }
+.qz-faces { display: flex; gap: 8px; padding-left: 36px; }
+#qz-hook-faces .qz-faces, #qz-end-faces .qz-faces { padding-left: 0; }
+.shorts-workspace :is(.qz-q, #qz-hook-faces, #qz-end-faces) :is(input, select) { padding: 7px 10px; background: var(--bg-card); }
+.shorts-workspace .qz-q-head input { flex: 1; font-weight: 600; }
+.shorts-workspace .qz-answers input { flex: 1; }
+.shorts-workspace .qz-faces select { width: auto; font-size: .8rem; }
+.shorts-workspace .qz-q input:disabled { opacity: .7; }
 @media (max-width: 960px) {
     .gc-setup { grid-template-columns: 1fr; }
     .gc-setup .gc-write { grid-column: auto; }

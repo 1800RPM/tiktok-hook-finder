@@ -44,7 +44,7 @@ export type ChatScript = {
     messages: ChatMessage[]; caption: string; hashtags: string[];
 };
 
-async function callClaude(label: string, model: string, system: string, messages: Array<{ role: "user" | "assistant"; content: string }>, key: string, attempt: number) {
+export async function callClaude(label: string, model: string, system: string, messages: Array<{ role: "user" | "assistant"; content: string }>, key: string, attempt: number) {
     const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST", signal: AbortSignal.timeout(150000),
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -56,7 +56,7 @@ async function callClaude(label: string, model: string, system: string, messages
     return (data.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
 }
 
-const parseJson = (raw: string) => {
+export const parseJson = (raw: string) => {
     try { return JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")); }
     catch { throw new Error("The response was not valid JSON. Return only the JSON object."); }
 };
@@ -334,7 +334,7 @@ const jobs = new Map<string, ChatJob>();
 let queue: Promise<void> = Promise.resolve();
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "chat";
 
-async function run(cmd: string[], cwd: string, onLine?: (text: string) => void) {
+export async function run(cmd: string[], cwd: string, onLine?: (text: string) => void) {
     const proc = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe" });
     let log = "";
     const decoder = new TextDecoder();

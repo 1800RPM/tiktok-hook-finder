@@ -15,6 +15,7 @@ import { generateMemeSlideshow } from "./projects/dbt/meme_slideshow";
 import { generateBfrbMemeSlideshow } from "./projects/bfrb/bfrb_meme_slideshow";
 import { generateStarterPack } from "./projects/dbt/starter_pack";
 import { chatExport, chatVideoFile, CHAT_CLIPS, generateChatScript, generateChatTopic, getChatJob, listChatJobs, setChatHidden, startChatRender } from "./projects/dbt/groupchat";
+import { generateQuiz, listQuizJobs, quizExport, quizVideoFile, QUIZ_ANGLES, QUIZ_FACES, setQuizHidden, startQuizRender } from "./projects/dbt/quiz";
 import { generateShortScript, getShortJob, listShortJobs, sceneCatalog, setShortHidden, shortExport, shortVideoFile, startShortRender, SHORTS_THUMBS, SHORTS_TOPICS, SHORTS_VOICES } from "./projects/dbt/shorts";
 import { generateEndoStarterPack } from "./projects/endo/endo_starter_pack";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
@@ -3200,6 +3201,55 @@ Output ONLY the JSON object.No markdown, no explanation.`
         // GET /groupchat/video?id=<job>[&download=1] -> the MP4
         else if (cleanPath === "/groupchat/video" && method === "GET") {
             const file = chatVideoFile(url.searchParams.get("id") || "");
+            if (!file) return sendJSON({ error: "Video not found" }, 404);
+            const headers = new Headers(corsHeaders);
+            headers.set("Content-Type", "video/mp4");
+            if (url.searchParams.get("download")) headers.set("Content-Disposition", `attachment; filename="${path.basename(path.dirname(file))}.mp4"`);
+            return new Response(Bun.file(file), { headers });
+        }
+        // Quiz: silent "bpd edition" quiz videos with the deadpan bunnies. Claude writes one quiz for an
+        // angle; the same HyperFrames template project renders it in the background.
+        else if (cleanPath === "/quiz/setup" && method === "GET") {
+            return sendJSON({ angles: Object.entries(QUIZ_ANGLES).map(([id, a]) => ({ id, label: a.label, lie: !!a.lie })), faces: QUIZ_FACES });
+        }
+        else if (cleanPath === "/quiz/write" && method === "POST") {
+            try {
+                if (!ANTHROPIC_API_KEY) return sendJSON({ error: "Anthropic API key is not configured on the server." }, 503);
+                const body = await req.json().catch(() => ({})) as any;
+                return sendJSON(await generateQuiz({ angle: body?.angle, notes: body?.notes, model: body?.model, ANTHROPIC_API_KEY }));
+            } catch (e) {
+                console.error("[Quiz] Write failed:", e);
+                return sendJSON({ error: e instanceof Error ? e.message : "Quiz generation failed. Please retry." }, 500);
+            }
+        }
+        else if (cleanPath === "/quiz/render" && method === "POST") {
+            try {
+                const body = await req.json() as any;
+                return sendJSON(startQuizRender({ quiz: body?.quiz }), 202);
+            } catch (e) {
+                return sendJSON({ error: e instanceof Error ? e.message : "Render could not start." }, 400);
+            }
+        }
+        else if (cleanPath === "/quiz/jobs" && method === "GET") {
+            return sendJSON({ jobs: listQuizJobs() });
+        }
+        else if (/^\/quiz\/jobs\/[^/]+\/hide$/.test(cleanPath) && method === "POST") {
+            const body = await req.json().catch(() => ({})) as any;
+            const job = setQuizHidden(decodeURIComponent(cleanPath.split("/")[3]), body?.hidden !== false);
+            return job ? sendJSON(job) : sendJSON({ error: "Video not found" }, 404);
+        }
+        // GET /quiz/export?id=<job> -> zip with the MP4 and caption.txt
+        else if (cleanPath === "/quiz/export" && method === "GET") {
+            const zip = quizExport(url.searchParams.get("id") || "");
+            if (!zip) return sendJSON({ error: "Nothing rendered to export" }, 404);
+            const headers = new Headers(corsHeaders);
+            headers.set("Content-Type", "application/zip");
+            headers.set("Content-Disposition", `attachment; filename="${zip.name}"`);
+            return new Response(zip.data, { headers });
+        }
+        // GET /quiz/video?id=<job>[&download=1] -> the MP4
+        else if (cleanPath === "/quiz/video" && method === "GET") {
+            const file = quizVideoFile(url.searchParams.get("id") || "");
             if (!file) return sendJSON({ error: "Video not found" }, 404);
             const headers = new Headers(corsHeaders);
             headers.set("Content-Type", "video/mp4");
