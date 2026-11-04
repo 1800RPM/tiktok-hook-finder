@@ -15,6 +15,7 @@
     const BATCH_MODEL = 'claude-sonnet-5-5';
     const FORMATS = [
         { id: 'ss:proven', label: 'Slideshow · Proven topics (Vent Now look)', kind: 'ss', format: 'proven', vent: true },
+        { id: 'ss:healing', label: 'Slideshow · Healing POV (Upwell look)', kind: 'ss', format: 'healing', healing: true },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
         { id: 'ss:family_hacks', label: 'Slideshow · Weird hacks from mum, dad or aunt', kind: 'ss', format: 'family_hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
@@ -258,8 +259,9 @@
     // Black, white, or white with TikTok's outline when neither reads on every slide
     // (ssPickTextStyle). Measured where each text actually sits once it is placed.
     async function postTextLook(p) {
-        const band = (s) => (p.nativeHome && s.position ? ssTextBandAt(s) : textBand(s.ss?.role, s.imageRef.set));
-        const stats = (await Promise.all(p.slides.filter((s) => s.imageRef && !s.overlay).map(async (s) => ssBandStats(await imageData(s.imageRef.set, s.imageRef.name), ...band(s)).catch(() => null)))).filter(Boolean);
+        const band = (s) => ((p.nativeHome || p.healing) && s.position ? ssTextBandAt(s) : textBand(s.ss?.role, s.imageRef.set));
+        // Only slides that carry text: a healing post has text on its hook alone.
+        const stats = (await Promise.all(p.slides.filter((s) => s.imageRef && !s.overlay && String(s.text || '').trim()).map(async (s) => ssBandStats(await imageData(s.imageRef.set, s.imageRef.name), ...band(s)).catch(() => null)))).filter(Boolean);
         return ssPickTextStyle(stats);
     }
     // Every DBT post's text goes to the calmest spot of its photo inside TikTok's safe zone
@@ -367,7 +369,88 @@
         line.classList.toggle('batch-warning', warn);
     }
 
+    // ---- Healing POV --------------------------------------------------------------------------
+    // The @gymwithlevin look (2026-11-04): 7 photos at 3:4, text only on the hook, the app as a
+    // finished phone photo with the App Store sticker on slide 4, and the 5 other photos each from
+    // a different category folder (both sky folders count as one), least used first per account.
+    const HEALING = {
+        hook: 'Healing Posts/Assets/Hook images',
+        app: 'Healing Posts/Assets/CTA images/final',
+        slides: 'Healing Posts/Assets/Slide Images/',
+    };
+    const HEALING_TEXT_HOME = { x: 50, y: 47 };
+    const healingGroup = (set) => (/\/sky-[^/]+$/.test(set) ? 'sky' : set);
+    let healingSets = null;
+    async function healingCategories() {
+        healingSets ??= api('/image-library').then((data) => (data.sets || []).map((s) => s.id)
+            .filter((id) => id.startsWith(HEALING.slides) && !id.slice(HEALING.slides.length).includes('/') && !/\/_/.test(id)))
+            .catch((error) => { healingSets = null; throw error; });
+        const groups = new Map();
+        for (const set of await healingSets) groups.set(healingGroup(set), [...(groups.get(healingGroup(set)) || []), set]);
+        return [...groups.values()];
+    }
+    // The account's posted hooks, newest last, so the model never repeats one.
+    const HEALING_HOOKS_KEY = 'healing_hooks';
+    const healingHooks = (channelId) => { try { return JSON.parse(localStorage.getItem(HEALING_HOOKS_KEY) || '{}')[channelId] || []; } catch { return []; } };
+    function rememberHealingHook(channelId, hook) {
+        try {
+            const all = JSON.parse(localStorage.getItem(HEALING_HOOKS_KEY) || '{}');
+            all[channelId] = [...(all[channelId] || []), hook].slice(-120);
+            localStorage.setItem(HEALING_HOOKS_KEY, JSON.stringify(all));
+        } catch { /* storage blocked */ }
+    }
+    async function generateHealing(p, batchTexts) {
+        // Two workers write at once, so hooks of this batch count as used straight away.
+        batchTexts.healingHooks ||= [];
+        const data = await api('/generate-ss-slideshow', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ format: 'healing', model: BATCH_MODEL, previousHooks: [...healingHooks(p.channelId), ...batchTexts.healingHooks] }),
+        });
+        const slides = Array.isArray(data.slides) ? data.slides : [];
+        if (slides.length !== 7) throw new Error('The generator did not return 7 slides.');
+        const hookText = String(slides[0].text || '');
+        batchTexts.healingHooks.push(hookText);
+        rememberHealingHook(p.channelId, hookText);
+
+        const [hooks, apps, groups] = await Promise.all([folderImages(HEALING.hook).catch(() => []), folderImages(HEALING.app).catch(() => []), healingCategories()]);
+        if (!hooks.length) throw new Error(`The folder "${HEALING.hook}" is empty.`);
+        if (!apps.length) throw new Error(`The folder "${HEALING.app}" is empty. Put the finished app photos there.`);
+        const filled = (await Promise.all(groups.map(async (sets) => {
+            const named = await Promise.all(sets.map(async (set) => (await folderImages(set).catch(() => [])).map((name) => ({ set, name }))));
+            return named.flat();
+        }))).filter((photos) => photos.length);
+        const photoSlides = slides.filter((s) => s.role === 'photo').length;
+        if (filled.length < photoSlides) throw new Error(`Only ${filled.length} photo categories have images; the format needs ${photoSlides}.`);
+        // One photo per category, the categories in random order, the least used photo of each.
+        const used = useLog()[p.channelId] || {};
+        const photos = shuffle(filled).slice(0, photoSlides).map((category) => {
+            const pick = shuffle(category).sort((a, b) => (used[`${a.set}|${a.name}`] || 0) - (used[`${b.set}|${b.name}`] || 0))[0];
+            markUsed(p.channelId, pick.set, [pick.name]);
+            return pick;
+        });
+        const [hookName] = pickFresh(p.channelId, HEALING.hook, allowedHooks(p, HEALING.hook, hooks), 1);
+        recordHook(p, HEALING.hook, hookName);
+        const [appName] = pickFresh(p.channelId, HEALING.app, apps, 1);
+
+        let next = 0;
+        Object.assign(p, {
+            title: data.title || '', description: data.description || data.caption || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            caption: data.caption || '', pinned: data.pinned_comment || '', hookSet: HEALING.hook, stepSet: '', healing: true,
+            textStyle: { fontFamily: SS_NATIVE_FONT, textColor: '#ffffff', outlineEnabled: false },
+            autoColor: true, nativeHome: false,
+            slides: slides.map((s, i) => ({
+                text: s.role === 'hook' ? hookText : '', position: { ...HEALING_TEXT_HOME }, ssTextScale: 1, aspect: '3:4',
+                ss: { n: i + 1, role: s.role, skill: '' },
+                imageRef: s.role === 'hook' ? { set: HEALING.hook, name: hookName }
+                    : s.role === 'app' ? { set: HEALING.app, name: appName }
+                    : photos[next++],
+            })),
+        });
+        await refreshPostColor(p);
+    }
+
     async function generateSs(p, formatDef, language, batchTexts) {
+        if (formatDef.healing) return generateHealing(p, batchTexts);
         if (formatDef.vent) return generateVent(p, formatDef, batchTexts);
         await ensureSsLibrary();
         const model = BATCH_MODEL;
@@ -704,7 +787,8 @@
             if (p.kind === 'ss') {
                 const slide = p.slides[currentSlide];
                 const isHook = slide.ss.role === 'hook';
-                const set = isHook ? (p.hookSet || state.ssHookSet) : p.stepSet;
+                // Healing posts keep each slide in its own category folder.
+                const set = isHook ? (p.hookSet || state.ssHookSet) : p.healing ? slide.imageRef?.set : p.stepSet;
                 const all = (await folderImages(set)).filter((name) => name !== slide.imageRef?.name);
                 if (!all.length) throw new Error('No other photo in this folder.');
                 // Never a photo another slide of this post already shows, unless the folder has
@@ -1220,7 +1304,7 @@
         if (key === stageKey && stage.querySelector('.batch-ss-stage')) return;
         stageKey = key;
         // Not .ss-slide-preview: the tab's own metrics sync would restyle this layer with its style.
-        const frame = el('div', { className: 'batch-ss-stage' });
+        const frame = el('div', { className: `batch-ss-stage${slide.aspect === '3:4' ? ' is-3x4' : ''}` });
         const overlay = el('div', { className: `ss-overlay-text selected${slide.ss?.role === 'hook' ? ' is-hook' : ''}`, title: 'Drag to move. Double-click to reset.' });
         overlay.innerHTML = ssOverlayParasHtml(slide.text);
         placeOverlay(overlay, slide);
@@ -1359,7 +1443,7 @@
             liveEditor.exporting = ['sent', 'sending'].includes(p.status);
         }
         strip.replaceChildren(...p.slides.map((_, i) => {
-            const b = el('button', { type: 'button', className: `batch-thumb${i === currentSlide ? ' is-current' : ''}`, title: `Slide ${i + 1}` });
+            const b = el('button', { type: 'button', className: `batch-thumb${i === currentSlide ? ' is-current' : ''}${p.slides[i]?.aspect === '3:4' ? ' is-3x4' : ''}`, title: `Slide ${i + 1}` });
             b.setAttribute('aria-label', `Show slide ${i + 1}`);
             if (urls[i]) b.append(el('img', { src: urls[i], alt: '' })); else b.textContent = String(i + 1);
             b.addEventListener('click', () => { currentSlide = i; renderReview(); });
@@ -1386,7 +1470,7 @@
         details.append(summary, el('div', { className: 'batch-acc-body' }, children.filter(Boolean)));
         return details;
     }
-    const ROLE_LABEL = { hook: 'Hook', cta: 'App', point: 'Tip', skill: 'Tip', type: 'Type', app: 'App type' };
+    const ROLE_LABEL = { hook: 'Hook', cta: 'App', point: 'Tip', skill: 'Tip', type: 'Type', app: 'App type', photo: 'Photo' };
     const COLOR_NAME = { '#141414': 'black', '#000000': 'black', '#ffffff': 'white', '#fdfea9': 'yellow', '#eff0b2': 'yellow' };
     const folderLabel = (set) => String(set || '').split(/[\\/]/).pop() || 'photos';
 
@@ -1450,7 +1534,7 @@
             if (slide.role === 'point') keys.push(['leftLabel', 'Left caption'], ['rightLabel', 'Right caption']);
             for (const [key, labelText] of keys) textBody.push(field(labelText, slide[key], (v) => { slide[key] = v; save(); refreshLive(); scheduleRerender(p, currentSlide); }, key === 'body' ? 3 : 2));
         }
-        panel.append(section('text', 'Slide text', `Slide ${currentSlide + 1} of ${p.slides.length} · ${ROLE_LABEL[role] || role || ''}`, textBody));
+        panel.append(section('text', 'Slide text', `Slide ${currentSlide + 1} of ${p.slides.length} · ${(p.healing && role === 'app' ? 'App' : ROLE_LABEL[role]) || role || ''}`, textBody));
 
         // 2. Photos: this slide's photo, and the theme for the slides after the hook.
         const photoBody = [];
@@ -1461,7 +1545,7 @@
             imageButton.disabled = locked;
             imageButton.addEventListener('click', () => newImage());
             photoBody.push(imageButton);
-            if (state.ssStepPhotoSets?.length) {
+            if (state.ssStepPhotoSets?.length && !p.healing) {
                 const theme = el('select', { className: 'select-input' });
                 theme.append(...state.ssStepPhotoSets.map((s) => new Option(/pink$/i.test(s.id) ? 'Pink skies' : 'Green fields', s.id)));
                 theme.value = p.stepSet;
@@ -1469,7 +1553,7 @@
                 theme.addEventListener('change', () => changeTheme(p, theme.value));
                 photoBody.push(el('label', { className: 'batch-field' }, [el('span', { textContent: 'Photo theme for slides 2 onwards' }), theme]));
             }
-            photoMeta = role === 'hook' ? folderLabel(slide.imageRef?.set) : (/pink$/i.test(p.stepSet || '') ? 'Pink skies' : /green$/i.test(p.stepSet || '') ? 'Green fields' : folderLabel(p.stepSet));
+            photoMeta = role === 'hook' || p.healing ? folderLabel(slide.imageRef?.set) : (/pink$/i.test(p.stepSet || '') ? 'Pink skies' : /green$/i.test(p.stepSet || '') ? 'Green fields' : folderLabel(p.stepSet));
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';

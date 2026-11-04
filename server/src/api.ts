@@ -21,6 +21,7 @@ import { generateEndoStarterPack } from "./projects/endo/endo_starter_pack";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
 import { generateProvenSlideshow, PROVEN_TOPICS } from "./projects/dbt/ss_proven";
+import { generateHealingSlideshow } from "./projects/dbt/ss_healing";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
 import { createTikTokDraft, getDraftStatus, listPublishAccounts, listScheduledTimes, publishingStatus, uploadSlideImage } from "./publish";
@@ -3423,6 +3424,15 @@ Output ONLY the JSON object.No markdown, no explanation.`
                         previousTexts: Array.isArray(body?.previousTexts) ? body.previousTexts : undefined,
                         gynTips: Array.isArray(body?.gynTips) ? body.gynTips.filter((t: unknown) => typeof t === 'string' && t.length <= 400) : undefined,
                         cta: endoCtaMode(body?.cta),
+                        effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
+                // Healing POV (the @gymwithlevin look): the hook only, photos come from the browser.
+                if (body?.format === 'healing') {
+                    return sendJSON(await generateHealingSlideshow({
+                        model,
+                        previousHooks: Array.isArray(body?.previousHooks) ? body.previousHooks : undefined,
                         effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));

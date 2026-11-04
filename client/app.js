@@ -5168,7 +5168,9 @@ function ssOutlineColor(textColor) {
 async function renderSsSlideToCanvas(slide, canvas) {
     // Render at the chosen export resolution (default TikTok-native 1080x1920 so the
     // uploader never rescales the text).
-    const { width, height, scale: exportScale } = ssExportDims();
+    const { width, height: fullHeight, scale: exportScale } = ssExportDims();
+    // Healing POV posts are 3:4 (1080x1440), like the gym carousels they copy.
+    const height = slide.aspect === '3:4' ? (width / 3) * 4 : fullHeight;
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
