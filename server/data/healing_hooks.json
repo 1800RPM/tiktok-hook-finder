@@ -1,0 +1,23 @@
+{
+  "_note": "Hook bank for the Healing POV batch format (ss_healing.ts). Edit freely: hook = slide 1 text, weight 1-3 (higher = drawn more often). A hook rests while it is in the account's last few posts. Levin reuses his winners, so repeats are intended.",
+  "hooks": [
+    { "hook": "cleaning your fyp...", "weight": 3 },
+    { "hook": "pov: getting better everyday", "weight": 3 },
+    { "hook": "hey you, it gets quieter", "weight": 2 },
+    { "hook": "pov: bpd finally feels quieter", "weight": 2 },
+    { "hook": "pov: life after choosing peace", "weight": 2 },
+    { "hook": "healing mentality...", "weight": 2 },
+    { "hook": "pov: protecting your peace", "weight": 1 },
+    { "hook": "pov: choosing yourself everyday", "weight": 1 },
+    { "hook": "romanticizing getting better...", "weight": 1 },
+    { "hook": "pov: it's finally getting easier", "weight": 1 },
+    { "hook": "your sign to keep going...", "weight": 1 },
+    { "hook": "pov: life after dbt", "weight": 1 },
+    { "hook": "pov: slowly becoming her", "weight": 1 },
+    { "hook": "pov: falling in love with life again", "weight": 1 },
+    { "hook": "a reminder for your fyp...", "weight": 1 },
+    { "hook": "pov: peace looks good on you", "weight": 1 },
+    { "hook": "but if...", "weight": 1 },
+    { "hook": "pov: the version of you that made it", "weight": 1 }
+  ]
+}
