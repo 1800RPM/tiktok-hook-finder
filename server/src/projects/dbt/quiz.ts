@@ -1,6 +1,7 @@
-// Quiz tab: silent "bpd edition" quiz videos in the deadpan night look with our bunny pair.
+// Quiz tab: silent "bpd edition" quiz videos on a spiral notebook page with two ballpoint doodles
+// (the notebook look replaced the deadpan bunnies on 2026-11-06).
 // One angle per video (a partner or bestie quiz, or two truths and a lie); the server fixes the hook,
-// the part number and the card labels, Claude writes the five questions, their answers, the bunnies'
+// the part number and the card labels, Claude writes the five questions, their answers, the doodles'
 // faces and an end line that calls back to the quiz. The template output/explainers/bpd-chat/src/quiz.mjs
 // renders it with HyperFrames, one render at a time, the same way as the group chat.
 import path from "path";
@@ -17,18 +18,64 @@ const HYPERFRAMES = "hyperframes@0.9.2";
 const MODELS = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-1"];
 const pickModel = (m?: string) => (MODELS.includes(m || "") ? m! : "claude-sonnet-5-5");
 
-export const QUIZ_FACES = ["happy", "hearts", "side", "shock", "sleepy", "smug"] as const;
+export const QUIZ_FACES = ["happy", "hearts", "side", "shock", "sleepy", "smug", "teary"] as const;
 type Face = typeof QUIZ_FACES[number];
 
-// What the server fixes per angle: hook, sub line (with the part number) and the card label.
-export const QUIZ_ANGLES: Record<string, { label: string; hook: string; sub: (pt: number) => string; chip: (i: number) => string; lie?: boolean; who: string }> = {
-    bf: { label: "Boyfriend quiz", hook: "can your boyfriend pass this bpd quiz?", sub: (pt) => `pt ${pt} · he needs 4/5`, chip: (i) => `bf quiz · ${i}/5`, who: "her boyfriend" },
-    gf: { label: "Girlfriend quiz", hook: "can your girlfriend pass this bpd quiz?", sub: (pt) => `pt ${pt} · she needs 4/5`, chip: (i) => `gf quiz · ${i}/5`, who: "his or her girlfriend" },
-    bestie: { label: "Bestie quiz", hook: "can your bestie pass this bpd quiz?", sub: (pt) => `pt ${pt} · they need 4/5`, chip: (i) => `bestie quiz · ${i}/5`, who: "her best friend" },
-    truths: { label: "Two truths and a lie", hook: "two truths and a lie: bpd edition", sub: (pt) => `pt ${pt} · spot the lie`, chip: (i) => `round ${i}/5`, lie: true, who: "" },
+// What the server fixes per angle: hook, sub line (with the part number), card label and how many
+// answers a card has. The formats are the ones that carry @lovelee_app's reach, rewritten as a bpd
+// edition. The audience is mostly women, so every quiz is hers: she sends it to someone in her life
+// (send) or answers it herself in the comments (comment). No girlfriend quiz.
+type Angle = {
+    label: string; hook: string; sub: (pt: number) => string; chip: (i: number) => string;
+    n: 2 | 3 | 4; mode: "send" | "comment"; who: string; brief: string; caption: string;
+    max: number; lie?: boolean; fixed?: string[];
+};
+export const QUIZ_ANGLES: Record<string, Angle> = {
+    pick: {
+        label: "Boyfriend has to pick", hook: "your boyfriend has to pick: bpd edition", sub: (pt) => `pt ${pt} · no skipping`, chip: (i) => `he picks · ${i}/5`,
+        n: 2, mode: "send", who: "her boyfriend", max: 30,
+        brief: `5 cards, each a choice he has to make between two things that would both be lovely for her, written as "x or y?" ("when i spiral: hold me or make me laugh?", "after a long day: quiet car ride or my favourite takeout?"). The question is at most 50 characters; the two answers repeat its two options in 1-4 words each. Both options are kind; the fun is that he has to pick.`,
+        caption: `tells her to send it to him, e.g. "send it to him and make him pick. no skipping"`,
+    },
+    bf: {
+        label: "Boyfriend quiz", hook: "can your boyfriend pass this bpd quiz?", sub: (pt) => `pt ${pt} · he needs 4/5`, chip: (i) => `bf quiz · ${i}/5`,
+        n: 4, mode: "send", who: "her boyfriend", max: 36,
+        brief: `5 questions she writes to her boyfriend, first person ("i say...", "when i go quiet..."). Each has 4 answers (A-D): one sweet right one, one deadpan funny one, two plausible. Do not mark a right answer.`,
+        caption: `tells her to send it to him, e.g. "send it to him and make him answer like 1C 2B"`,
+    },
+    one: {
+        label: "Only 1 person can answer", hook: "only 1 person in your life can answer this", sub: (pt) => `pt ${pt} · bpd edition`, chip: (i) => `only you · ${i}/5`,
+        n: 4, mode: "send", who: "the one person who knows her best (partner, bestie, sister or mum)", max: 36,
+        brief: `5 soft, specific questions only the person closest to her could answer ("what's the one thing that always calms me down?", "what song do i play when i need to feel like me again?"). Each has 4 answers (A-D), all believable and warm, one a little funny. Tender, not a test.`,
+        caption: `tells her to send it to that one person, e.g. "send it to the one person who knows. answer like 1A 2C"`,
+    },
+    bestie: {
+        label: "Bestie quiz", hook: "how well does your bestie know your bpd brain?", sub: (pt) => `pt ${pt} · she needs 4/5`, chip: (i) => `bestie quiz · ${i}/5`,
+        n: 4, mode: "send", who: "her best friend", max: 36,
+        brief: `5 questions she writes to her best friend about her day-to-day brain, friend-group funny ("what do i do after a long social day?", "my go-to after a hard therapy session?"). Each has 4 answers (A-D): one right-feeling, one deadpan funny, two plausible.`,
+        caption: `tells her to send it to her bestie, e.g. "send it to your bestie. she needs 4/5"`,
+    },
+    thisorthat: {
+        label: "This or that", hook: "this or that: bpd edition", sub: (pt) => `pt ${pt} · no "both" allowed`, chip: (i) => `this or that · ${i}/5`,
+        n: 2, mode: "comment", who: "", max: 30,
+        brief: `5 cards, each "x or y?" between two real, relatable ways she handles a moment ("rehearse the text 40 times or send it and run?", "replay the convo all night or all week?", "cold shower reset or cry in the car?"). The question is at most 56 characters; the two answers repeat its options in 1-4 words each. Self-aware and funny, never self-mocking.`,
+        caption: `asks for answers in the comments, e.g. "no 'both' allowed. comment yours like 1 this 2 that"`,
+    },
+    likely: {
+        label: "Who's more likely", hook: "who's more likely: me or my bestie?", sub: (pt) => `pt ${pt} · bpd edition`, chip: (i) => `who's more likely · ${i}/5`,
+        n: 2, mode: "comment", who: "", max: 30, fixed: ["me", "my bestie"],
+        brief: `5 cards, each a question that starts "who's more likely to" and ends with a small, real, funny habit ("who's more likely to cry at a dog video then deny it?", "who's more likely to replay a convo all night?"). At most 60 characters. The answers are always "me" and "my bestie" (the server adds them; send them anyway).`,
+        caption: `asks for answers in the comments, e.g. "comment yours like 1 me 2 her"`,
+    },
+    truths: {
+        label: "Two truths and a lie", hook: "two truths and a lie: bpd edition", sub: (pt) => `pt ${pt} · spot the lie`, chip: (i) => `round ${i}/5`,
+        n: 3, mode: "comment", who: "", max: 48, lie: true,
+        brief: `5 rounds. Each round asks "which one is the lie?" with exactly 3 statements about BPD: two are true, one is a lie. The lie is a common stereotype or myth (manipulative, attention seeking, can't love, dangerous, can't get better, it's a choice). The truths are accurate, plain and kind (feeling things fast and strong, noticing small details, loyalty, DBT was made for BPD, many people get better). Never state anything as true that is not supported by research; keep truths soft ("often", "many", "can"). Vary where the lie sits (index 0, 1 or 2), never the same index three times.`,
+        caption: `asks for their score, e.g. "how many did you get before the reveal?"`,
+    },
 };
 
-export type QuizQuestion = { q: string; a: string[]; faces: [Face, Face]; lie?: number };
+export type QuizQuestion = { q: string; a: string[]; faces: [Face, Face]; lie?: number; hl?: string };
 export type QuizScript = {
     angle: string; part: number; hook: string; sub: string; hookFaces: [Face, Face];
     questions: QuizQuestion[]; end: { line: string; faces: [Face, Face] }; caption: string; hashtags: string[];
@@ -42,16 +89,14 @@ function readLog(): QuizLog {
 const PROMPT = (angle: string) => {
     const a = QUIZ_ANGLES[angle];
     const truths = !!a.lie;
-    return `You write a silent 25-35 second TikTok quiz video in the "bpd edition" series. Two deadpan bunnies (her with a coral ear clip, him with a slate beanie) stand under each card and react with a face. The viewer pauses, answers, and ${truths ? "comments their score" : `sends it to ${a.who} to answer like "1C 2B"`}. The sound is added in the TikTok app.
+    const shape = truths ? '{"a": ["...", "...", "..."], "lie": 0|1|2, "faces": [her, them]}' : `{"q": "...", "hl": "...", "a": [${Array(a.n).fill('"..."').join(", ")}], "faces": [her, them]}`;
+    const them = a.who.includes("boyfriend") ? "her boyfriend (a boy with a fringe)" : "her person (a girl with long hair and bangs)";
+    return `You write a silent 25-35 second TikTok quiz video in the "bpd edition" series, for an audience of mostly women. The quiz is drawn on a spiral notebook page in blue ballpoint. Two doodles stand under each card and react with a face: her (a girl with a messy bun, the one posting) and ${them}. The viewer pauses and ${a.mode === "send" ? `sends it to ${a.who} to answer like "1A 2B"` : "answers in the comments"}. The sound is added in the TikTok app.
 
 THE VIDEO (the hook card and card labels are fixed, you write the rest)
 - Hook card: "${a.hook}"
-${truths
-    ? `- 5 rounds. Each round asks "which one is the lie?" with exactly 3 statements about BPD: two are true, one is a lie. The lie is a common stereotype or myth (manipulative, attention seeking, can't love, dangerous, can't get better, it's a choice). The truths are accurate, plain and kind (feeling things fast and strong, noticing small details, loyalty, DBT was made for BPD, many people get better). Never state anything as true that is not supported by research; keep truths soft ("often", "many", "can").
-- Vary where the lie sits (index 0, 1 or 2), never the same index three times.`
-    : `- 5 questions written by the person with BPD to ${a.who}, first person ("i say...", "when i go quiet..."). Each has 4 answers (A-D). One answer is the sweet right one, one is the deadpan funny one, the others are plausible. Do not mark a right answer.
-- The person with BPD is self-aware and warm, never the punchline. The quiz tests how well ${a.who} knows and cares for her, never how much they "put up with" her.
-- Good ground: what helps when emotions go 0 to 100, what "i'm fine" means, replaying a conversation, going quiet, what makes her feel safe, small rituals, comfort after a long day, how she shows love.`}
+- ${a.brief}
+- She is self-aware and warm, never the punchline. A quiz someone else answers tests how well they know and care for her, never how much they "put up with" her.
 - End card: one line of at most 46 characters that calls back to a moment from THIS quiz and ends with DBT-Mind (for example "for the 0 to 100 days, there's DBT-Mind", "for the 3-hour replays: DBT-Mind"). Never "more skills", the quiz does not teach skills.
 
 GUARDRAILS (they override any joke)
@@ -61,16 +106,17 @@ GUARDRAILS (they override any joke)
 
 VOICE
 - Gen-z, lowercase, plain and specific, deadpan. No therapy-speak (validate, triggered, nervous system, healing, self-care, regulate), no em dashes, no emoji, at most 2 slang words in the whole quiz.
-- Questions at most 60 characters. ${truths ? "Statements" : "Answers"} at most ${truths ? 44 : 32} characters.
+- Questions at most 60 characters. ${truths ? "Statements" : "Answers"} at most ${a.max - 4} characters.
 
 FACES
-Each card gives [her, him] one face each from: ${QUIZ_FACES.join(", ")} (happy = soft smile, hearts = closed eyes and blush, side = side-eye, shock = blank stare with a sweat drop, sleepy = half-lidded, smug = smirk). Faces react to the question: ${truths ? "side-eye or shock at the lie, hearts at the warm truths" : "her smug or side-eye at a test question, him shock when he is put on the spot, both hearts at the warm ones"}. Vary them from card to card; end on hearts or happy.
+Each card gives [her, them] one face each from: ${QUIZ_FACES.join(", ")} (happy = soft smile, hearts = closed happy eyes and blush, side = side-eye, shock = blank stare with a sweat drop, sleepy = half-lidded, smug = smirk, teary = moved to tears, holding a tissue). Faces react to the card: ${truths ? "side-eye or shock at the lie, hearts at the warm truths" : "her smug or side-eye at a tricky one, them shock when put on the spot, teary when the card is about crying or being moved, both hearts at the warm ones"}. Vary them from card to card; end on hearts or happy.
 
 ALSO
-- caption: lowercase, at most 110 characters, no hashtags, ${truths ? 'asks for their score, e.g. "how many did you get before the reveal?"' : `tells her to send it to ${a.who}, e.g. "send it to him and make him answer like 1C 2B"`}.
+${truths ? "" : `- hl: one word copied exactly from the question that carries the joke (it gets a yellow highlighter stroke), e.g. "cry", "replay", "sunset".
+`}- caption: lowercase, at most 110 characters, no hashtags, ${a.caption}.
 - hashtags: 5, without spaces: bpd, dbt and three that fit.
 
-Return only JSON: {"hookFaces": [her, him], "questions": [${truths ? '{"a": ["...", "...", "..."], "lie": 0|1|2, "faces": [her, him]}' : '{"q": "...", "a": ["...", "...", "...", "..."], "faces": [her, him]}'}, x5], "end": {"line": "...", "faces": [her, him]}, "caption": "...", "hashtags": [...]}`;
+Return only JSON: {"hookFaces": [her, him], "questions": [${shape}, x5], "end": {"line": "...", "faces": [her, him]}, "caption": "...", "hashtags": [...]}`;
 };
 
 const face = (v: any, fallback: Face): Face => (QUIZ_FACES.includes(v) ? v : fallback);
@@ -86,8 +132,8 @@ export function validateQuiz(value: any, angle: string, part: number): QuizScrip
     if (list.length !== 5) throw new Error(`Write exactly 5 ${a.lie ? "rounds" : "questions"} (got ${list.length}).`);
     const questions = list.map((x: any, i: number): QuizQuestion => {
         const at = `${a.lie ? "Round" : "Question"} ${i + 1}`;
-        const answers = (Array.isArray(x?.a) ? x.a : []).map(clean).filter(Boolean);
-        const need = a.lie ? 3 : 4, max = a.lie ? 48 : 36;
+        const answers = a.fixed ? [...a.fixed] : (Array.isArray(x?.a) ? x.a : []).map(clean).filter(Boolean);
+        const need = a.n, max = a.max;
         if (answers.length !== need) throw new Error(`${at} needs exactly ${need} ${a.lie ? "statements" : "answers"}.`);
         answers.forEach((s: string, k: number) => {
             noDash(s, `${at} answer ${k + 1}`);
@@ -96,7 +142,11 @@ export function validateQuiz(value: any, angle: string, part: number): QuizScrip
         const q = a.lie ? "which one is the lie?" : noDash(clean(x?.q), at);
         if (!q) throw new Error(`${at} has no question.`);
         if (q.length > 66) throw new Error(`${at} has ${q.length} characters; keep questions at most 60.`);
+        if (a.fixed && !/^who'?s more likely to /i.test(q)) throw new Error(`${at} must start with "who's more likely to".`);
         const out: QuizQuestion = { q, a: answers, faces: faces(x?.faces, ["side", "shock"]) };
+        // the highlighted word has to be in the question, otherwise there is just no highlight
+        const hl = a.lie ? "lie" : clean(x?.hl).replace(/[^a-z0-9' -]/gi, "").slice(0, 24);
+        if (hl && q.toLowerCase().includes(hl.toLowerCase())) out.hl = hl;
         if (a.lie) {
             const lie = Number(x?.lie);
             if (![0, 1, 2].includes(lie)) throw new Error(`${at} needs "lie": 0, 1 or 2.`);
@@ -122,7 +172,7 @@ const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 export const quizSeconds = (s: QuizScript) => Math.round(2.6 + 3.8 + s.questions.reduce((t, q) => t + Math.max(3.2, 0.6 + 0.25 * words(q.q) + 0.08 * words(q.a.join(" "))) + (q.lie != null ? 1.8 : 0), 0));
 
 export async function generateQuiz(params: { angle?: string; notes?: string; model?: string; ANTHROPIC_API_KEY: string }): Promise<QuizScript & { seconds: number }> {
-    const angle = QUIZ_ANGLES[params.angle || ""] ? params.angle! : ["bf", "gf", "bestie", "truths"][Math.floor(Math.random() * 4)];
+    const angle = QUIZ_ANGLES[params.angle || ""] ? params.angle! : Object.keys(QUIZ_ANGLES)[Math.floor(Math.random() * Object.keys(QUIZ_ANGLES).length)];
     const log = readLog();
     const part = (log[angle]?.parts || 0) + 1;
     const recent = (log[angle]?.questions || []).slice(-40);
@@ -146,12 +196,13 @@ export async function generateQuiz(params: { angle?: string; notes?: string; mod
     throw new Error("Quiz failed.");
 }
 
-// The template's quiz file: deadpan bunnies, the server's labels on every card.
+// The template's quiz file: the notebook look, the server's labels on every card. Her person on the
+// right is a boy in the boyfriend angles and a girl otherwise.
 function templateQuiz(s: QuizScript) {
     const a = QUIZ_ANGLES[s.angle];
     return {
-        hook: s.hook, sub: s.sub, chip: a.chip(1), style: "deadpan", mascot: "bunny", hookFaces: s.hookFaces,
-        questions: s.questions.map((q, i) => ({ chip: a.chip(i + 1), q: q.q, a: q.a, faces: q.faces, ...(q.lie != null ? { lie: q.lie } : {}) })),
+        hook: s.hook, sub: s.sub, chip: a.chip(1), style: "notebook", partner: a.who.includes("boyfriend") ? "him" : "her", hookFaces: s.hookFaces,
+        questions: s.questions.map((q, i) => ({ chip: a.chip(i + 1), q: q.q, a: q.a, faces: q.faces, ...(q.hl ? { hl: q.hl } : {}), ...(q.lie != null ? { lie: q.lie } : {}) })),
         end: s.end, caption: s.caption, hashtags: s.hashtags,
     };
 }
@@ -210,6 +261,28 @@ export function startQuizRender(input: { quiz: any }): { id: string } {
         job.error = e instanceof Error ? e.message : String(e);
     });
     return { id };
+}
+
+// Renders a saved quiz again under the same id, e.g. after a server restart dropped the in-memory
+// render queue. The quiz text comes from its folder, so nothing is written or counted again.
+export function rerenderQuiz(id: string): { id: string } | null {
+    const running = jobs.get(id);
+    if (running && (running.status === "queued" || running.status === "rendering")) return { id };
+    const disk = jobFromDisk(id);
+    if (!disk || !existsSync(path.join(disk.dir, "quiz.json"))) return null;
+    if (disk.status === "done") { jobs.set(disk.id, disk); return { id: disk.id }; }
+    // rebuild the template file from the saved script, so a re-render gets the current look
+    try {
+        const script = JSON.parse(readFileSync(path.join(disk.dir, "script.json"), "utf8"));
+        if (QUIZ_ANGLES[script.angle]) writeFileSync(path.join(disk.dir, "quiz.json"), JSON.stringify(templateQuiz(script), null, 2));
+    } catch { /* keep the quiz.json that is there */ }
+    const job: QuizJob = { ...disk, status: "queued", progress: "Waiting for the renderer…", error: undefined, file: undefined };
+    jobs.set(job.id, job);
+    queue = queue.then(() => renderJob(job)).catch((e) => {
+        job.status = "failed";
+        job.error = e instanceof Error ? e.message : String(e);
+    });
+    return { id: job.id };
 }
 
 const hiddenMarker = (id: string) => path.join(QUIZ_OUT, path.basename(id), "hidden");

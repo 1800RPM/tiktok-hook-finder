@@ -389,6 +389,23 @@ export function startChatRender(input: { script: unknown }): { id: string } {
     return { id };
 }
 
+// Renders a saved chat again under the same id, e.g. after a server restart dropped the in-memory
+// render queue. The chat comes from its folder (topic.json).
+export function rerenderChat(id: string): { id: string } | null {
+    const running = jobs.get(id);
+    if (running && (running.status === "queued" || running.status === "rendering")) return { id };
+    const disk = jobFromDisk(id);
+    if (!disk || !existsSync(path.join(disk.dir, "topic.json"))) return null;
+    if (disk.status === "done") { jobs.set(disk.id, disk); return { id: disk.id }; }
+    const job: ChatJob = { ...disk, status: "queued", progress: "Waiting for the renderer…", error: undefined, file: undefined };
+    jobs.set(job.id, job);
+    queue = queue.then(() => renderJob(job)).catch((e) => {
+        job.status = "failed";
+        job.error = e instanceof Error ? e.message : String(e);
+    });
+    return { id: job.id };
+}
+
 const hiddenMarker = (id: string) => path.join(GROUPCHAT_OUT, path.basename(id), "hidden");
 
 function jobFromDisk(id: string): ChatJob | null {

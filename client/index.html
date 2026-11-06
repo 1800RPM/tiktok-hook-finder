@@ -63,6 +63,10 @@
                                 <button id="batch-clear" type="button" class="btn ss-btn-quiet btn-sm">Clear sent and rejected</button>
                             </div>
                             <div id="batch-queue" class="batch-queue"></div>
+                            <label class="batch-schedule-field">Schedule<select id="batch-schedule" class="select-input">
+                                <option value="peak">1 per day · 7 pm New York (US peak)</option>
+                                <option value="spread">Spread: 1 per hour, max 5 a day</option>
+                            </select></label>
                             <button id="batch-send" type="button" class="btn btn-success full-width" disabled>Send as drafts</button>
                             <button id="batch-download" type="button" class="btn btn-secondary full-width" disabled hidden>Download for TokPortal (.zip)</button>
                         </aside>
@@ -170,7 +174,7 @@
             <div id="panel-quiz" class="service-panel">
                 <section class="panel-section shorts-workspace">
                     <h2>BPD Edition Quiz</h2>
-                    <p class="section-hint">Silent quiz videos with the deadpan bunnies: a boyfriend, girlfriend or bestie quiz, or two truths and a lie. Claude writes five questions and an end line that calls back to the quiz; the DBT-Mind App Store card closes it. A render takes about 1 to 2 minutes.</p>
+                    <p class="section-hint">Silent quiz videos on a spiral notebook page with two ballpoint doodles: a boyfriend or bestie quiz she sends on, or two truths and a lie. Claude writes five questions and an end line that calls back to the quiz; the DBT-Mind App Store card closes it. A render takes about 1 to 2 minutes.</p>
                     <div class="gc-setup">
                         <label>Angle<select id="qz-angle" class="select-input"><option value="" selected>Random angle</option></select></label>
                         <label>Text model<select id="qz-model" class="select-input"><option value="claude-sonnet-5-5" selected>Claude Sonnet 5.5 (default)</option><option value="claude-opus-5-5">Claude Opus 5.5</option></select></label>
@@ -2347,7 +2351,8 @@ INSIDE: ..."></textarea>
     <script src="meme-canvas.js?v=20261005b"></script>
     <script src="meme-slides.js?v=20261008b"></script>
     <script src="starter-pack.js?v=20261015f"></script>
-    <script src="batch.js?v=20261015e"></script>
+    <script src="explain-cards.js?v=20261105a"></script>
+    <script src="batch.js?v=20261105a"></script>
     <script src="bfrb-slides.js?v=20261014a"></script>
     <script src="endo-slides.js?v=20261008a"></script>
     <script src="shorts.js?v=20261028b"></script>

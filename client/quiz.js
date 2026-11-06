@@ -1,5 +1,5 @@
 // Quiz tab: Claude writes one "bpd edition" quiz (a partner or bestie quiz, or two truths and a lie),
-// edit the questions, answers and the bunnies' faces, then the server renders the silent quiz video
+// edit the questions, answers and the doodles' faces, then the server renders the silent quiz video
 // with HyperFrames. The draft survives reloads in localStorage.
 (() => {
     const $ = (id) => document.getElementById(id);
@@ -60,7 +60,7 @@
     function facePair(pair, label) {
         const wrap = document.createElement('div');
         wrap.className = 'qz-faces';
-        ['her', 'him'].forEach((who, k) => {
+        ['me', 'them'].forEach((who, k) => {
             const select = document.createElement('select');
             select.setAttribute('aria-label', `${label}: ${who}`);
             faces.forEach((f) => select.append(new Option(`${who} · ${f}`, f, false, pair[k] === f)));

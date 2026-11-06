@@ -14,17 +14,19 @@ import { recommendSsSounds, resolveSoundAudio } from "./projects/dbt/ss_sounds";
 import { generateMemeSlideshow } from "./projects/dbt/meme_slideshow";
 import { generateBfrbMemeSlideshow } from "./projects/bfrb/bfrb_meme_slideshow";
 import { generateStarterPack } from "./projects/dbt/starter_pack";
-import { chatExport, chatVideoFile, CHAT_CLIPS, generateChatScript, generateChatTopic, getChatJob, listChatJobs, setChatHidden, startChatRender } from "./projects/dbt/groupchat";
-import { generateQuiz, listQuizJobs, quizExport, quizVideoFile, QUIZ_ANGLES, QUIZ_FACES, setQuizHidden, startQuizRender } from "./projects/dbt/quiz";
+import { chatExport, chatVideoFile, CHAT_CLIPS, generateChatScript, generateChatTopic, getChatJob, listChatJobs, rerenderChat, setChatHidden, startChatRender } from "./projects/dbt/groupchat";
+import { generateQuiz, listQuizJobs, quizExport, quizVideoFile, QUIZ_ANGLES, QUIZ_FACES, rerenderQuiz, setQuizHidden, startQuizRender } from "./projects/dbt/quiz";
 import { generateShortScript, getShortJob, listShortJobs, sceneCatalog, setShortHidden, shortExport, shortVideoFile, startShortRender, SHORTS_THUMBS, SHORTS_TOPICS, SHORTS_VOICES } from "./projects/dbt/shorts";
 import { generateEndoStarterPack } from "./projects/endo/endo_starter_pack";
+import { generateEndoExplain } from "./projects/endo/endo_explain";
+import { generateKitty, kittyExport, kittyVideoFile, listKittyJobs, startKittyRender } from "./projects/endo/endo_kitty";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
 import { generateProvenSlideshow, PROVEN_TOPICS } from "./projects/dbt/ss_proven";
 import { generateHealingSlideshow } from "./projects/dbt/ss_healing";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
-import { createTikTokDraft, getDraftStatus, listPublishAccounts, listScheduledTimes, publishingStatus, uploadSlideImage } from "./publish";
+import { createInstagramPost, createTikTokDraft, getDraftStatus, listPublishAccounts, listScheduledTimes, curatedInstagramAudio, publishingStatus, searchInstagramAudio, uploadSlideImage, uploadVideoFile } from "./publish";
 import { generateSsBatch, SS_FORMATS } from "./projects/dbt/ss_batch";
 import type { SsFormatId } from "./projects/dbt/ss_batch";
 import { generateTheScriptSlideshow } from "./projects/dbt/the_script";
@@ -3018,6 +3020,23 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 return sendJSON({ url: await uploadSlideImage(imagePath, await req.arrayBuffer(), contentType) });
             } catch (error: any) { console.error('[Publish] upload:', error); return sendJSON({ error: error.message || 'Upload failed.' }, 500); }
         }
+        // POST /publish/upload-video {type: 'groupchat'|'quiz', id, path} -> {url}: a rendered MP4 to Storage.
+        else if (cleanPath === '/publish/upload-video' && method === 'POST') {
+            try {
+                const body: any = await req.json();
+                const id = typeof body?.id === 'string' ? body.id : '';
+                const file = body?.type === 'quiz' ? quizVideoFile(id) : body?.type === 'groupchat' ? chatVideoFile(id) : null;
+                if (!file) return sendJSON({ error: 'That video is not rendered (yet).' }, 404);
+                return sendJSON({ url: await uploadVideoFile(String(body.path || ''), file) });
+            } catch (error: any) { console.error('[Publish] video upload:', error); return sendJSON({ error: error.message || 'Upload failed.' }, 500); }
+        }
+        // GET /publish/instagram-audio?accountId=&query=&type=music|original_sound -> {tracks}
+        else if (cleanPath === '/publish/instagram-audio' && method === 'GET') {
+            try {
+                if (url.searchParams.get('type') === 'curated') return sendJSON({ tracks: await curatedInstagramAudio(url.searchParams.get('accountId') || '') });
+                return sendJSON({ tracks: await searchInstagramAudio(url.searchParams.get('accountId') || '', url.searchParams.get('query') || '', url.searchParams.get('type') || 'music') });
+            } catch (error: any) { return sendJSON({ error: error.message || 'Instagram sounds could not load.' }, 502); }
+        }
         else if (cleanPath === '/publish/draft-status' && method === 'GET') {
             try { return sendJSON(await getDraftStatus(url.searchParams.get('id') || '')); }
             catch (error: any) { return sendJSON({ error: error.message || 'Status unavailable.' }, 502); }
@@ -3034,7 +3053,10 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 if (scheduledAt && (Number.isNaN(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() - 60000)) {
                     return sendJSON({ error: 'scheduledAt must be a future time.' }, 400);
                 }
-                return sendJSON({ post: await createTikTokDraft({ accountId: body.channelId, caption: body.text, title: typeof body.title === 'string' ? body.title : '', imageUrls: body.imageUrls, autoAddMusic: typeof body.autoAddMusic === 'boolean' ? body.autoAddMusic : undefined, scheduledAt: scheduledAt?.toISOString() }) });
+                if (body.platform === 'instagram') {
+                    return sendJSON({ post: await createInstagramPost({ accountId: body.channelId, caption: body.text, imageUrls: body.imageUrls, scheduledAt: scheduledAt?.toISOString(), video: body.video === true, audioId: typeof body.audioId === 'string' ? body.audioId : undefined }) });
+                }
+                return sendJSON({ post: await createTikTokDraft({ accountId: body.channelId, caption: body.text, title: typeof body.title === 'string' ? body.title : '', imageUrls: body.imageUrls, autoAddMusic: typeof body.autoAddMusic === 'boolean' ? body.autoAddMusic : undefined, scheduledAt: scheduledAt?.toISOString(), video: body.video === true }) });
             } catch (error: any) { console.error('[Publish] draft:', error); return sendJSON({ error: error.message || 'Draft failed.' }, 502); }
         }
         else if (cleanPath === '/meme-assets/select' && method === 'POST') {
@@ -3181,6 +3203,12 @@ Output ONLY the JSON object.No markdown, no explanation.`
         else if (cleanPath === "/groupchat/jobs" && method === "GET") {
             return sendJSON({ jobs: listChatJobs() });
         }
+        // POST /groupchat/jobs/<id>/rerender and /quiz/jobs/<id>/rerender: render a saved video again
+        else if (/^\/(groupchat|quiz)\/jobs\/[^/]+\/rerender$/.test(cleanPath) && method === "POST") {
+            const [, kind, , id] = cleanPath.split("/");
+            const job = kind === "quiz" ? rerenderQuiz(decodeURIComponent(id || "")) : rerenderChat(decodeURIComponent(id || ""));
+            return job ? sendJSON(job, 202) : sendJSON({ error: "Nothing saved to render again." }, 404);
+        }
         else if (/^\/groupchat\/jobs\/[^/]+\/hide$/.test(cleanPath) && method === "POST") {
             const body = await req.json().catch(() => ({})) as any;
             const job = setChatHidden(decodeURIComponent(cleanPath.split("/")[3]), body?.hidden !== false);
@@ -3208,7 +3236,7 @@ Output ONLY the JSON object.No markdown, no explanation.`
             if (url.searchParams.get("download")) headers.set("Content-Disposition", `attachment; filename="${path.basename(path.dirname(file))}.mp4"`);
             return new Response(Bun.file(file), { headers });
         }
-        // Quiz: silent "bpd edition" quiz videos with the deadpan bunnies. Claude writes one quiz for an
+        // Quiz: silent "bpd edition" quiz videos on a notebook page with two doodles. Claude writes one quiz for an
         // angle; the same HyperFrames template project renders it in the background.
         else if (cleanPath === "/quiz/setup" && method === "GET") {
             return sendJSON({ angles: Object.entries(QUIZ_ANGLES).map(([id, a]) => ({ id, label: a.label, lie: !!a.lie })), faces: QUIZ_FACES });
@@ -3257,7 +3285,62 @@ Output ONLY the JSON object.No markdown, no explanation.`
             if (url.searchParams.get("download")) headers.set("Content-Disposition", `attachment; filename="${path.basename(path.dirname(file))}.mp4"`);
             return new Response(Bun.file(file), { headers });
         }
+        // "Endo erklärt mit Katzen" videos (German, Endumi): write, render, list, export, video.
+        else if (cleanPath === "/kitty/write" && method === "POST") {
+            try {
+                if (!ANTHROPIC_API_KEY) return sendJSON({ error: "Anthropic API key is not configured on the server." }, 503);
+                const body = await req.json().catch(() => ({})) as any;
+                const recent = Array.isArray(body?.recentTopics) ? body.recentTopics.filter((t: unknown): t is string => typeof t === "string" && t.length <= 40).slice(-20) : undefined;
+                return sendJSON(await generateKitty({ topic: body?.topic, recentTopics: recent, cta: body?.cta, model: body?.model, ANTHROPIC_API_KEY }));
+            } catch (e) {
+                console.error("[Kitty] Write failed:", e);
+                return sendJSON({ error: e instanceof Error ? e.message : "Script generation failed. Please retry." }, 500);
+            }
+        }
+        else if (cleanPath === "/kitty/render" && method === "POST") {
+            try {
+                const body = await req.json() as any;
+                return sendJSON(startKittyRender({ script: body?.script }), 202);
+            } catch (e) {
+                return sendJSON({ error: e instanceof Error ? e.message : "Render could not start." }, 400);
+            }
+        }
+        else if (cleanPath === "/kitty/jobs" && method === "GET") {
+            return sendJSON({ jobs: listKittyJobs() });
+        }
+        else if (cleanPath === "/kitty/export" && method === "GET") {
+            const zip = kittyExport(url.searchParams.get("id") || "");
+            if (!zip) return sendJSON({ error: "Nothing rendered to export" }, 404);
+            const headers = new Headers(corsHeaders);
+            headers.set("Content-Type", "application/zip");
+            headers.set("Content-Disposition", `attachment; filename="${zip.name}"`);
+            return new Response(zip.data, { headers });
+        }
+        else if (cleanPath === "/kitty/video" && method === "GET") {
+            const file = kittyVideoFile(url.searchParams.get("id") || "");
+            if (!file) return sendJSON({ error: "Video not found" }, 404);
+            const headers = new Headers(corsHeaders);
+            headers.set("Content-Type", "video/mp4");
+            if (url.searchParams.get("download")) headers.set("Content-Disposition", `attachment; filename="${path.basename(path.dirname(file))}.mp4"`);
+            return new Response(Bun.file(file), { headers });
+        }
         // Starter-pack carousels: the copy and the object stickers per type; the client renders.
+        // POST /generate-endo-explain - "Endo erklären" text-card carousel (German, Endumi)
+        else if (cleanPath === "/generate-endo-explain" && method === "POST") {
+            try {
+                const body = await req.json() as any;
+                if (!ANTHROPIC_API_KEY) return sendJSON({ error: "Anthropic API key is not configured on the server." }, 503);
+                const shortList = (v: unknown, max: number, len: number) => Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && t.length <= len).slice(-max) : undefined;
+                return sendJSON(await generateEndoExplain({
+                    model: body?.model, cta: body?.cta, topic: typeof body?.topic === 'string' ? body.topic : undefined,
+                    recentTopics: shortList(body?.recentTopics, 20, 40), previousTexts: shortList(body?.previousTexts, 150, 600),
+                    ANTHROPIC_API_KEY,
+                }));
+            } catch (error) {
+                console.error("[Endo explain] Generation failed:", error);
+                return sendJSON({ error: error instanceof Error ? error.message : "Generation failed. Please retry." }, 500);
+            }
+        }
         else if (cleanPath === "/generate-starter-pack" && method === "POST") {
             try {
                 const body = await req.json() as any;

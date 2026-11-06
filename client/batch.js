@@ -23,10 +23,19 @@
         { id: 'ss:dbt', label: 'Slideshow · DBT listicle', kind: 'ss', format: 'dbt' },
         { id: 'ss:meme', label: 'Slideshow · Everyday', kind: 'ss', format: 'meme' },
         { id: 'ss:endo_hacks', label: 'Endo Slideshow · Endo-Hacks (DE)', kind: 'ss', format: 'endo_hacks', profile: 'endo', cta: true },
+        // Text cards in the @fieflow look ("So erklärst du Endometriose ..."), client/explain-cards.js.
+        { id: 'cards:endo', label: 'Endo Slideshow · Endo erklären, Textkarten (DE)', kind: 'cards', cta: true, niche: 'endo' },
         { id: 'meme', label: 'Meme Slides · bpd cat', kind: 'meme', tab: 'dbtMemeSlides' },
         { id: 'meme:bfrb', label: 'Meme Slides · BFRB Ally', kind: 'meme', tab: 'bfrbMemeSlides' },
         { id: 'pack', label: 'Starter pack · bpd girls (women)', kind: 'pack', cta: true },
         { id: 'pack:endo', label: 'Endo Starter Pack · Endo-Girls (DE)', kind: 'pack', cta: true, niche: 'endo' },
+        // Videos from the Group Chat and Quiz tabs: written here, rendered by the server
+        // (HyperFrames, one at a time), reviewed as the finished MP4. English only.
+        { id: 'video:groupchat', label: 'Video · Group chat (bpd cats)', kind: 'video', video: 'groupchat' },
+        { id: 'video:quiz', label: 'Video · Quiz (bpd edition)', kind: 'video', video: 'quiz' },
+        // German voice + meme cats in the @kittyexplainings format (output/explainers/endo-kitty).
+        // "App slide" counts as the native Endumi beat: a video has no app slide.
+        { id: 'video:kitty', label: 'Endo Video · Endo erklärt mit Katzen (DE, Stimme)', kind: 'video', video: 'kitty', cta: true, niche: 'endo' },
     ];
     const STATUS_LABEL = { queued: 'Queued', generating: 'Writing', ready: 'To review', failed: 'Failed', approved: 'Approved', rejected: 'Rejected', sending: 'Sending', sent: 'Sent as draft', downloaded: 'Downloaded' };
     // A pseudo account: its posts never go to post-bridge. Approved ones download as a .zip
@@ -62,6 +71,12 @@
     const post = (id) => posts.find((p) => p.id === id);
     const reviewable = () => posts.filter((p) => ['ready', 'approved', 'rejected', 'sent', 'downloaded', 'failed'].includes(p.status));
     const channelName = (id) => (id === TOKPORTAL ? 'TokPortal' : channels.find((c) => c.id === id)?.name || 'Unknown account');
+    // post-bridge accounts the Batch tab can send to: TikTok (drafts) and Instagram (posts live).
+    const PLATFORM_LABEL = { tiktok: 'TikTok', instagram: 'Instagram' };
+    const sendable = () => channels.filter((c) => PLATFORM_LABEL[c.service])
+        .sort((a, b) => a.service.localeCompare(b.service) || a.name.localeCompare(b.name));
+    const accountLabel = (c) => `${c.name} · ${PLATFORM_LABEL[c.service]}${c.service === 'instagram' ? ' (posts live)' : ''}`;
+    const isInstagram = (id) => channels.find((c) => c.id === id)?.service === 'instagram';
     const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
     // Formats that take the App CTA choice: memes, and slideshows that opt in with cta: true.
     const hasCtaChoice = (f) => f?.kind === 'meme' || Boolean(f?.cta);
@@ -605,6 +620,104 @@
         });
     }
 
+    // "Endo erklären" text cards: the server writes the questions and answers, the angle (who the
+    // post is for) rotates and the last 5 angles of this browser are skipped. The answers of
+    // earlier posts are sent along so none repeats word for word.
+    const CARDS_TOPICS_KEY = 'explain_cards_topics_endo', CARDS_TEXTS_KEY = 'explain_cards_texts_endo';
+    const KITTY_TOPICS_KEY = 'kitty_topics_endo';
+    const readList = (key) => { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+    const writeList = (key, list, max) => { try { localStorage.setItem(key, JSON.stringify(list.slice(-max))); } catch { /* storage blocked */ } };
+    async function generateCards(p, batchTopics) {
+        batchTopics.cards ||= [];
+        const data = await api('/generate-endo-explain', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                model: BATCH_MODEL, cta: p.cta || 'native',
+                recentTopics: [...readList(CARDS_TOPICS_KEY).slice(-5), ...batchTopics.cards],
+                previousTexts: readList(CARDS_TEXTS_KEY).slice(-150),
+            }),
+        });
+        if (!Array.isArray(data.slides) || data.slides.length < 3) throw new Error('The generator returned no cards.');
+        batchTopics.cards.push(data.theme);
+        writeList(CARDS_TOPICS_KEY, [...readList(CARDS_TOPICS_KEY).filter((t) => t !== data.theme), data.theme], 10);
+        writeList(CARDS_TEXTS_KEY, [...readList(CARDS_TEXTS_KEY), ...data.slides.filter((s) => s.role === 'answer').map((s) => s.body)], 150);
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            theme: data.theme || '', slides: explainCards.buildSlides(data),
+        });
+    }
+    const cardsPng = (slide, type = 'image/png') => explainCards.render(slide).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), type)));
+
+    // Group Chat and Quiz videos: the same endpoints as their own tabs. The worker is free again
+    // once the render is queued; pollVideos follows the server's render queue.
+    const videoSrc = (p, download = false) => {
+        const key = (localStorage.getItem('TIKTOK_API_KEY') || localStorage.getItem('TIKTOK_API_PASSWORD') || '').trim();
+        return `${API_BASE}/${p.video.type}/video?id=${encodeURIComponent(p.video.id)}${key ? `&key=${encodeURIComponent(key)}` : ''}${download ? '&download=1' : ''}`;
+    };
+    const jsonPost = (route, body) => api(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    async function generateVideo(p, batchTopics) {
+        const type = FORMATS.find((f) => f.id === p.formatId)?.video;
+        if (type === 'groupchat') {
+            // A topic already in this batch is drawn once more.
+            let topic = null;
+            for (let i = 0; i < 3 && (!topic || batchTopics.includes(topic.topic)); i++) topic = await jsonPost('/groupchat/topic', { kind: '', model: BATCH_MODEL });
+            batchTopics.push(topic.topic);
+            const script = await jsonPost('/groupchat/script', { topic: topic.topic, kind: topic.kind, notes: '', model: BATCH_MODEL });
+            const { id } = await jsonPost('/groupchat/render', { script });
+            Object.assign(p, { title: script.topic, description: script.caption || '', hashtags: (script.hashtags || []).map((h) => `#${String(h).replace(/^#/, '')}`) });
+            p.video = { type, id, status: 'queued', progress: 'Waiting for the renderer…' };
+        } else if (type === 'quiz') {
+            const quiz = await jsonPost('/quiz/write', { angle: '', notes: '', model: BATCH_MODEL });
+            const { id } = await jsonPost('/quiz/render', { quiz });
+            Object.assign(p, { title: `${quiz.hook} · ${quiz.sub}`, description: quiz.caption || '', hashtags: (quiz.hashtags || []).map((h) => `#${String(h).replace(/^#/, '')}`) });
+            p.video = { type, id, status: 'queued', progress: 'Waiting for the renderer…' };
+        } else if (type === 'kitty') {
+            // The last 4 topics of this browser and this batch's topics are skipped.
+            batchTopics.kitty ||= [];
+            const recent = [...readList(KITTY_TOPICS_KEY).slice(-4), ...batchTopics.kitty];
+            const script = await jsonPost('/kitty/write', { cta: p.cta || 'native', recentTopics: recent, model: BATCH_MODEL });
+            batchTopics.kitty.push(script.topic.lane);
+            writeList(KITTY_TOPICS_KEY, [...readList(KITTY_TOPICS_KEY).filter((t) => t !== script.topic.lane), script.topic.lane], 10);
+            const { id } = await jsonPost('/kitty/render', { script });
+            Object.assign(p, { title: script.title, description: script.caption || '', hashtags: (script.hashtags || []).map((h) => `#${String(h).replace(/^#/, '')}`) });
+            p.video = { type, id, status: 'queued', progress: 'Waiting for the renderer…' };
+        } else throw new Error('Unknown video format.');
+        pollVideos();
+    }
+    async function rerenderVideos(list) {
+        let ok = 0;
+        for (const p of list) {
+            try {
+                await api(`/${p.video.type}/jobs/${encodeURIComponent(p.video.id)}/rerender`, { method: 'POST' });
+                Object.assign(p.video, { status: 'queued', progress: 'Waiting for the renderer…', ready: false, error: '' });
+                ok++;
+            } catch (error) { p.video.error = error.message; }
+        }
+        save(); renderAll();
+        notify(ok ? `${ok} video${ok === 1 ? '' : 's'} rendering again, one at a time.` : 'Nothing could be rendered again.', ok ? 'success' : 'error');
+        pollVideos();
+    }
+    const videoPending = (p) => p.kind === 'video' && p.video && !p.video.ready && p.video.status !== 'failed' && p.status !== 'failed';
+    let videoTimer = null;
+    async function pollVideos() {
+        clearTimeout(videoTimer);
+        const pending = posts.filter(videoPending);
+        if (!pending.length) return;
+        for (const type of new Set(pending.map((p) => p.video.type))) {
+            try {
+                const { jobs } = await api(`/${type}/jobs`);
+                for (const p of pending.filter((q) => q.video.type === type)) {
+                    const job = jobs.find((j) => j.id === p.video.id);
+                    if (!job) { Object.assign(p.video, { status: 'failed', error: 'The render job is gone (server restarted?).' }); continue; }
+                    Object.assign(p.video, { status: job.status, progress: job.progress, ready: Boolean(job.ready), seconds: job.seconds, error: job.error });
+                }
+            } catch { /* try again next round */ }
+        }
+        save(); renderQueue();
+        if (pending.some((p) => p.id === currentId)) renderReview();
+        if (posts.some(videoPending)) videoTimer = setTimeout(pollVideos, 5000);
+    }
+
     // "Mixed" deals the three CTA modes out evenly and shuffles them, so a batch of 24 gets eight
     // of each in random order rather than whatever a coin flip per post happens to produce.
     const CTA_LABEL = { slide: 'app slide', native: 'native CTA', none: 'no CTA' };
@@ -631,7 +744,7 @@
         if (running) return;
         const channelId = $('account').value, formats = selectedFormats();
         const count = Number($('count').value), language = $('language').value;
-        if (!channelId) return notify('Pick a TikTok account first.', 'error');
+        if (!channelId) return notify('Pick an account first.', 'error');
         if (!formats.length) return notify('Tick at least one format.', 'error');
         running = true; syncControls();
         // Photos added since the last batch should be in the draw.
@@ -662,6 +775,8 @@
                 try {
                     if (p.kind === 'ss') await generateSs(p, FORMATS.find((f) => f.id === p.formatId), language, batchTexts);
                     else if (p.kind === 'pack') await generatePack(p, batchTopics);
+                    else if (p.kind === 'cards') await generateCards(p, batchTopics);
+                    else if (p.kind === 'video') await generateVideo(p, batchTopics);
                     else await generateMeme(p, language, batchTopics);
                     p.status = 'ready';
                 } catch (error) { p.status = 'failed'; p.error = error.message || 'Generation failed.'; }
@@ -732,6 +847,7 @@
     async function renderPreview(p, index) {
         if (p.kind === 'ss') return renderSsSlide(p, p.slides[index]);
         if (p.kind === 'pack') return (await starterPack.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
+        if (p.kind === 'cards') return (await explainCards.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         const blob = await withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(index); });
         return URL.createObjectURL(blob);
     }
@@ -1058,6 +1174,31 @@
             time = inWindow[inWindow.length - DAILY_CAP] + DAY_MS;
         }
     }
+    // "1 per day at US peak": every post gets its own New York calendar day at 7 pm Eastern (4 pm
+    // Pacific), the US evening peak, plus 0 to 20 random minutes so the posts are not on the dot.
+    // A day that already holds a post for the account (this browser's record or post-bridge's
+    // bookings) is skipped, so a second batch continues after the first one.
+    const PEAK_TZ = 'America/New_York', PEAK_HOUR = 19;
+    const zoneParts = (t) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: PEAK_TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+        .formatToParts(t).filter((x) => x.type !== 'literal').map((x) => [x.type, Number(x.value)]));
+    const peakDay = (t) => { const z = zoneParts(t); return `${z.year}-${z.month}-${z.day}`; };
+    // New York wall-clock time to a timestamp (the offset is read from the zone, so DST is right).
+    function newYorkTime(year, month, day, hour, minute) {
+        let t = Date.UTC(year, month - 1, day, hour, minute);
+        for (let i = 0; i < 2; i++) { const z = zoneParts(t); t -= Date.UTC(z.year, z.month - 1, z.day, z.hour, z.minute) - Date.UTC(year, month - 1, day, hour, minute); }
+        return t;
+    }
+    function nextPeakSlot(taken, notBefore = 0) {
+        const earliest = Math.max(Date.now() + 10 * 60 * 1000, notBefore);
+        const today = zoneParts(Date.now()), used = new Set(taken.map(peakDay));
+        for (let i = 0; i < 800; i++) {
+            const d = new Date(Date.UTC(today.year, today.month - 1, today.day + i));
+            const time = newYorkTime(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), PEAK_HOUR, Math.floor(Math.random() * 21));
+            if (time >= earliest && !used.has(peakDay(time))) return time;
+        }
+        throw new Error('No free day found in the next two years.');
+    }
+    const scheduleMode = () => ($('schedule')?.value === 'spread' ? 'spread' : 'peak');
     // Taken slots = this browser's record plus what post-bridge already has booked for the account.
     async function planSlots(queue) {
         const taken = new Map(), scheduled = [];
@@ -1067,7 +1208,8 @@
                     .then((r) => (r.times || []).map((t) => Date.parse(t)).filter(Number.isFinite)).catch(() => []);
                 taken.set(p.channelId, [...new Set([...accountSlots(p.channelId), ...booked])].sort((a, b) => a - b));
             }
-            const slots = taken.get(p.channelId), time = nextSlot(slots, cooldownUntil(p.channelId));
+            const slots = taken.get(p.channelId);
+            const time = scheduleMode() === 'peak' ? nextPeakSlot(slots, cooldownUntil(p.channelId)) : nextSlot(slots, cooldownUntil(p.channelId));
             slots.push(time);
             scheduled.push({ p, time });
         }
@@ -1096,7 +1238,7 @@
                 sendRun.done = n + 1; syncControls();
             }
             const later = sentNow.filter((p) => p.delivery === 'scheduled');
-            notify(`${sentNow.length} of ${scheduled.length} posts sent to post-bridge${later.length ? `, ${later.length} of them scheduled from ${when(Math.min(...later.map((p) => p.scheduledFor)))} to ${when(Math.max(...later.map((p) => p.scheduledFor)))} (one per hour, at most ${DAILY_CAP} a day per account)` : ''}.`, sentNow.length ? 'success' : 'error');
+            notify(`${sentNow.length} of ${scheduled.length} posts sent to post-bridge${later.length ? `, ${later.length} of them scheduled from ${when(Math.min(...later.map((p) => p.scheduledFor)))} to ${when(Math.max(...later.map((p) => p.scheduledFor)))} (${scheduleMode() === 'peak' ? 'one a day at 7 pm New York time per account' : `one per hour, at most ${DAILY_CAP} a day per account`})` : ''}.`, sentNow.length ? 'success' : 'error');
             verifyDelivery(sentNow.filter((p) => p.delivery === 'checking'));
         } finally { sendRun = null; syncControls(); }
     }
@@ -1118,18 +1260,28 @@
                 // The first post per account goes right away; later ones wait for their hour.
                 const later = time - Date.now() > 2 * 60 * 1000;
                 const urls = [];
-                for (let i = 0; i < p.slides.length; i++) {
+                const isVideo = p.kind === 'video';
+                if (isVideo) {
+                    if (!p.video?.ready) throw new Error('The video is not rendered yet.');
+                    const { url } = await api('/publish/upload-video', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: p.video.type, id: p.video.id, path: `${folder}/video.mp4` }) });
+                    urls.push(url);
+                }
+                for (let i = 0; !isVideo && i < p.slides.length; i++) {
                     const blob = await slidePng(p, i);
                     const { url } = await api(`/publish/upload?path=${encodeURIComponent(`${folder}/slide-${i + 1}.png`)}`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: blob });
                     urls.push(url);
                 }
                 // The title travels in its own TikTok field, so the caption is description + tags,
                 // plus the chosen sound as a last line to add by hand and delete before posting.
-                const text = captionText(p, true);
+                // Instagram posts go live with no title field and no way to add a sound afterwards,
+                // so the title leads the caption and the sound line stays out.
+                const instagram = isInstagram(p.channelId);
+                // A video's title is internal (the topic), so it never leads the caption.
+                const text = instagram ? [isVideo ? '' : p.title, captionText(p, false)].filter(Boolean).join('\n\n') : captionText(p, true);
                 const { post: draft } = await api('/publish/draft', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     // With a sound chosen, TikTok must not add its own; without one it may.
-                    body: JSON.stringify({ channelId: p.channelId, text: text || p.title || ' ', title: p.title, imageUrls: urls, autoAddMusic: !p.sound, ...(later ? { scheduledAt: new Date(time).toISOString() } : {}) }),
+                    body: JSON.stringify({ channelId: p.channelId, platform: instagram ? 'instagram' : 'tiktok', text: text || p.title || ' ', title: p.title, imageUrls: urls, autoAddMusic: !p.sound, ...(isVideo ? { video: true } : {}), ...(instagram && isVideo && p.igAudio?.id ? { audioId: p.igAudio.id } : {}), ...(later ? { scheduledAt: new Date(time).toISOString() } : {}) }),
                 });
                 Object.assign(p, { status: 'sent', draftId: draft.id, sentAt: Date.now(), scheduledFor: later ? time : Date.now(), delivery: later ? 'scheduled' : 'checking' }); delete p.error;
             save(); renderAll();
@@ -1142,6 +1294,7 @@
     }
     const slidePng = (p, i) => (p.kind === 'ss'
         ? renderSsSlide(p, p.slides[i], 'image/png')
+        : p.kind === 'cards' ? cardsPng(p.slides[i])
         : p.kind === 'pack'
             ? starterPack.render(p.slides[i]).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png')))
             : withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(i); }));
@@ -1163,10 +1316,15 @@
             const done = [];
             for (const [n, p] of queue.entries()) {
                 try {
-                    const first = p.kind === 'ss' ? p.slides[0]?.text.split('\n')[0] : p.slides[0]?.headline;
+                    const first = p.kind === 'video' ? p.title : p.kind === 'ss' ? p.slides[0]?.text.split('\n')[0] : p.slides[0]?.headline;
                     const slug = String(first || p.title || 'post').toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
                     const folder = zip.folder(`${String(n + 1).padStart(2, '0')}-${slug || 'post'}`);
-                    for (let i = 0; i < p.slides.length; i++) folder.file(`slide-${i + 1}.png`, await slidePng(p, i));
+                    if (p.kind === 'video') {
+                        const response = await fetch(videoSrc(p), { headers: getApiAuthHeaders() });
+                        if (!response.ok) throw new Error(`video ${response.status}`);
+                        folder.file('video.mp4', await response.blob());
+                    }
+                    for (let i = 0; p.kind !== 'video' && i < p.slides.length; i++) folder.file(`slide-${i + 1}.png`, await slidePng(p, i));
                     folder.file('title.txt', p.title || '');
                     folder.file('caption.txt', captionText(p, false));
                     if (p.sound) folder.file('sound.txt', soundLine(p.sound).replace(/^🎵 Sound: /, ''));
@@ -1205,7 +1363,7 @@
                         if (restricted) { setCooldown(p.channelId); p.cooldownApplied = true; }
                         Object.assign(p, { status: 'approved', error: restricted
                             ? `TikTok restricted this account for posting too often: ${reason} The account is paused for 24 hours: sending it again schedules it for after the pause.`
-                            : `TikTok did not take the draft: ${reason}. Send it again.` });
+                            : `${isInstagram(p.channelId) ? 'Instagram did not take the post' : 'TikTok did not take the draft'}: ${reason}. Send it again.` });
                         delete p.delivery; delete p.draftId;
                     }
                     save(); renderAll();
@@ -1213,7 +1371,7 @@
             }
         }
         const failed = list.filter((p) => post(p.id) && p.status === 'approved').length;
-        if (list.length) notify(failed ? `${failed} post${failed === 1 ? '' : 's'} not accepted by TikTok and back in the queue to send again.` : 'All sent posts arrived in the TikTok inbox.', failed ? 'error' : 'success');
+        if (list.length) notify(failed ? `${failed} post${failed === 1 ? '' : 's'} not accepted and back in the queue to send again.` : 'All sent posts arrived (TikTok inbox / live on Instagram).', failed ? 'error' : 'success');
     }
 
     function clearFinished() {
@@ -1240,7 +1398,9 @@
         $('send').disabled = Boolean(sendRun) || !approved || running;
         $('send').textContent = sendRun
             ? `Sending ${Math.min(sendRun.done + 1, sendRun.total)} of ${sendRun.total}…`
-            : approved ? `Send ${approved} as drafts` : 'Send as drafts';
+            : scheduleMode() === 'peak'
+                ? (approved ? `Schedule ${approved} · 1 a day, US peak` : 'Schedule · 1 a day, US peak')
+                : (approved ? `Send ${approved} as drafts` : 'Send as drafts');
         const toDownload = posts.filter((p) => p.status === 'approved' && isDownloadOnly(p)).length;
         $('download').hidden = !posts.some(isDownloadOnly) && $('account').value !== TOKPORTAL;
         $('download').disabled = Boolean(downloadRun) || !toDownload || running;
@@ -1263,8 +1423,8 @@
             const item = el('button', { type: 'button', className: `batch-chip is-${p.status}${p.id === currentId ? ' is-current' : ''}`, title: p.error || p.formatLabel });
             item.disabled = ['queued', 'generating'].includes(p.status);
             item.append(el('span', { className: 'batch-chip-n', textContent: String(i + 1) }),
-                el('span', { className: 'batch-chip-text', textContent: p.slides?.[0] ? (p.kind === 'ss' ? p.slides[0].text.split('\n')[0] : p.slides[0].headline) : p.formatLabel }),
-                el('span', { className: 'batch-chip-status', textContent: p.status === 'sent' ? (p.delivery === 'delivered' ? 'In TikTok inbox' : p.delivery === 'checking' ? 'Sent, checking…' : p.delivery === 'scheduled' ? `Arrives ${when(p.scheduledFor)}` : STATUS_LABEL.sent) : STATUS_LABEL[p.status] || p.status }));
+                el('span', { className: 'batch-chip-text', textContent: p.kind === 'video' ? `${p.video?.type === 'quiz' ? '🎬 Quiz' : p.video?.type === 'kitty' ? '🎬 Kitty' : '🎬 Chat'} · ${p.title || p.formatLabel}` : p.slides?.[0] ? (p.kind === 'ss' ? p.slides[0].text.split('\n')[0] : p.slides[0].headline) : p.formatLabel }),
+                el('span', { className: 'batch-chip-status', textContent: p.status === 'sent' ? (p.delivery === 'delivered' ? (isInstagram(p.channelId) ? 'Live on Instagram' : 'In TikTok inbox') : p.delivery === 'checking' ? 'Sent, checking…' : p.delivery === 'scheduled' ? `Arrives ${when(p.scheduledFor)}` : STATUS_LABEL.sent) : STATUS_LABEL[p.status] || p.status }));
             item.addEventListener('click', () => openPost(p.id));
             // The remove button sits beside the chip, not inside it: a button cannot hold a button.
             const remove = el('button', { type: 'button', className: 'batch-chip-remove', textContent: '×', title: 'Remove this post' });
@@ -1419,6 +1579,20 @@
     function renderStage() {
         const p = post(currentId);
         const stage = $('stage'), strip = $('strip');
+        if (p?.kind === 'video' && p.video) {
+            // The finished MP4 plays in place; until then the render progress shows.
+            const key = `video|${p.id}|${p.video.ready ? 'ready' : `${p.video.status}|${p.video.progress}`}`;
+            if (key !== stageKey) {
+                stageKey = key;
+                stage.replaceChildren(p.video.ready
+                    ? el('video', { src: videoSrc(p), controls: true, preload: 'metadata', playsInline: true, className: 'batch-video' })
+                    : el('p', { className: 'batch-empty', textContent: p.video.status === 'failed'
+                        ? `Render failed: ${p.video.error || 'unknown error'}`
+                        : `Rendering the video: ${p.video.progress || 'waiting…'} · The server renders one video at a time (group chat about 4 min, quiz 1 to 2 min).` }));
+            }
+            strip.replaceChildren();
+            return;
+        }
         if (!p || !p.slides?.length) {
             stageKey = '';
             stage.replaceChildren(el('p', { className: 'batch-empty', textContent: p?.status === 'failed' ? `This post failed: ${p.error}` : 'Select a post on the left to review it.' }));
@@ -1428,6 +1602,13 @@
         const urls = previews.get(p.id) || [];
         const url = urls[currentSlide];
         if (p.kind === 'ss') renderSsStage(p);
+        else if (p.kind === 'cards') {
+            // A finished render; the text is edited in the panel.
+            stageKey = '';
+            stage.replaceChildren(url
+                ? el('div', { className: 'batch-pack-stage' }, [el('img', { src: url, alt: `Slide ${currentSlide + 1}` })])
+                : el('p', { className: 'batch-empty', textContent: 'Rendering…' }));
+        }
         else if (p.kind === 'pack') {
             // A starter pack slide is a finished render; text and pictures are edited in the
             // panel, and any sticker can be dragged to a new spot right on the slide.
@@ -1470,7 +1651,7 @@
         details.append(summary, el('div', { className: 'batch-acc-body' }, children.filter(Boolean)));
         return details;
     }
-    const ROLE_LABEL = { hook: 'Hook', cta: 'App', point: 'Tip', skill: 'Tip', type: 'Type', app: 'App type', photo: 'Photo' };
+    const ROLE_LABEL = { question: 'Question', answer: 'Answer', hook: 'Hook', cta: 'App', point: 'Tip', skill: 'Tip', type: 'Type', app: 'App type', photo: 'Photo' };
     const COLOR_NAME = { '#141414': 'black', '#000000': 'black', '#ffffff': 'white', '#fdfea9': 'yellow', '#eff0b2': 'yellow' };
     const folderLabel = (set) => String(set || '').split(/[\\/]/).pop() || 'photos';
 
@@ -1480,10 +1661,11 @@
         panel.replaceChildren();
         const list = reviewable();
         $('position').textContent = p ? `Post ${list.findIndex((q) => q.id === p.id) + 1} of ${list.length}` : '';
-        if (!p || !p.slides?.length) return;
+        const isVideo = p?.kind === 'video' && Boolean(p.video);
+        if (!p || (!p.slides?.length && !isVideo)) return;
         const locked = ['sent', 'sending'].includes(p.status);
-        const slide = p.slides[currentSlide];
-        const role = p.kind === 'ss' ? slide.ss?.role : slide.role;
+        const slide = isVideo ? null : p.slides[currentSlide];
+        const role = isVideo ? '' : p.kind === 'ss' ? slide.ss?.role : slide.role;
 
         // Decision bar: stays at the top of the column while the sections below scroll.
         const approve = el('button', { type: 'button', className: 'btn btn-primary', textContent: p.status === 'approved' ? 'Approved' : 'Approve' });
@@ -1491,6 +1673,8 @@
         approve.append(el('kbd', { className: 'batch-kbd', textContent: 'A' }));
         reject.append(el('kbd', { className: 'batch-kbd', textContent: 'X' }));
         approve.disabled = reject.disabled = locked || p.status === 'failed';
+        // A video can be approved once its render is finished.
+        if (isVideo && !p.video.ready) { approve.disabled = true; approve.title = 'Waiting for the render to finish'; }
         approve.addEventListener('click', () => decide('approved'));
         reject.addEventListener('click', () => decide('rejected'));
         panel.append(el('div', { className: 'batch-editor-top' }, [
@@ -1506,6 +1690,32 @@
         if (p.warning) panel.append(el('p', { className: 'batch-warning', textContent: p.warning }));
         if (p.error && p.status !== 'failed') panel.append(el('p', { className: 'batch-warning', textContent: p.error }));
 
+        // A video is finished on the server; here only its caption, sound note and an MP4 link.
+        if (isVideo) {
+            const info = [el('p', { className: 'batch-hint', textContent: p.video.ready
+                ? `${p.video.seconds ? `${Math.round(p.video.seconds)} s · ` : ''}${p.video.type === 'kitty' ? 'With German voice. To change it, write a new one.' : 'Silent video. To change the chat or quiz itself, edit it in its own tab and render it there.'}`
+                : p.video.status === 'failed' ? `Render failed: ${p.video.error || ''}` : `Rendering: ${p.video.progress || 'waiting…'}` })];
+            if (p.video.ready) info.push(el('a', { href: videoSrc(p, true), className: 'btn ss-btn-quiet btn-sm', textContent: 'Download MP4' }));
+            // A render lost to a server restart (or a failed one) renders again from the saved text.
+            if (p.video.status === 'failed' && !locked) {
+                const failed = posts.filter((q) => q.kind === 'video' && q.video?.status === 'failed' && !['sent', 'sending'].includes(q.status));
+                const again = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', textContent: failed.length > 1 ? `Render all ${failed.length} failed videos again` : 'Render again' });
+                again.addEventListener('click', () => rerenderVideos(failed));
+                info.push(again);
+            }
+            panel.append(section('video', 'Video', p.video.ready ? 'Rendered' : p.video.status, info));
+            panel.append(isInstagram(p.channelId)
+                ? section('sound', 'Sound', p.igAudio ? p.igAudio.title : 'None chosen', [igSoundPicker(p, locked)])
+                : section('sound', 'Sound', p.sound ? p.sound.title : 'None chosen', [soundPicker(p, locked)]));
+            panel.append(section('caption', 'Caption', p.title || 'No title yet', [
+                field('Title (internal only: video posts have no title field)', p.title, (v) => { p.title = v; save(); }, 1),
+                field('Description', p.description, (v) => { p.description = v; save(); }, 3),
+                field('Hashtags', (p.hashtags || []).join(' '), (v) => { p.hashtags = v.split(/\s+/).filter(Boolean); save(); }, 1),
+            ]));
+            panel.querySelectorAll('textarea').forEach((t) => { t.disabled = locked; });
+            return;
+        }
+
         // 1. The text of the slide on screen.
         const textBody = [];
         if (p.kind === 'ss') {
@@ -1519,6 +1729,20 @@
             size.disabled = locked;
             textBody.push(el('label', { className: 'batch-field batch-range' }, [el('span', { textContent: 'Text size' }), el('div', {}, [size, sizeValue])]),
                 el('p', { className: 'batch-hint', textContent: 'Drag the text on the slide to move it. Double-click it to reset position and size.' }));
+        } else if (p.kind === 'cards') {
+            const changed = () => { slide.headline = explainCards.headlineOf(slide); save(); scheduleRerender(p, currentSlide); };
+            const hint = el('p', { className: 'batch-hint', textContent: 'Answer cards: "- " starts a bullet, **word** is bold. Question cards: *word* is italic.' });
+            if (slide.role === 'hook') textBody.push(field('Cover title (*word* = italic)', slide.title, (v) => { slide.title = v; changed(); }, 2), field('Subline', slide.sub, (v) => { slide.sub = v; changed(); }, 2));
+            else if (slide.role === 'question') textBody.push(field('Question', slide.q, (v) => { slide.q = v; changed(); }, 2), hint);
+            else if (slide.role === 'answer') textBody.push(field('Answer', slide.body, (v) => { slide.body = v; changed(); }, 8), hint);
+            else textBody.push(field('App card headline', slide.q, (v) => { slide.q = v; changed(); }, 2), field('App card text', slide.body, (v) => { slide.body = v; changed(); }, 4));
+            const colours = el('button', { type: 'button', className: 'btn btn-secondary', textContent: 'Next colour' });
+            colours.disabled = locked;
+            colours.addEventListener('click', () => {
+                const all = explainCards.TRIOS.flat(), at = all.findIndex((c) => c[0] === slide.colors?.[0]);
+                slide.colors = all[(at + 1) % all.length]; save(); scheduleRerender(p, currentSlide);
+            });
+            textBody.push(colours);
         } else if (p.kind === 'pack') {
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
             if (slide.role === 'hook') {
@@ -1557,19 +1781,22 @@
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';
-        } else {
+        } else if (p.kind !== 'cards') {
             photoBody.push(memeImageTools(p, slide, locked));
             const placed = (p.scenes?.[currentSlide]?.images || []).filter((o) => !o.gauge && !o.template).length;
             photoMeta = role === 'cta' ? 'App slide' : `${placed} on this slide`;
         }
-        panel.append(section('photos', p.kind === 'ss' ? 'Photos' : p.kind === 'pack' ? 'Woman, objects, colour' : 'Images', photoMeta, photoBody));
+        if (p.kind !== 'cards') panel.append(section('photos', p.kind === 'ss' ? 'Photos' : p.kind === 'pack' ? 'Woman, objects, colour' : 'Images', photoMeta, photoBody));
 
         // 3-5. Post-wide settings.
         if (p.kind === 'ss') {
             const style = styleOf(p);
             panel.append(section('style', 'Text style', `${style.fontFamily} · ${COLOR_NAME[String(style.textColor).toLowerCase()] || style.textColor}${style.outlineEnabled ? ' · outline' : ''}`, [textStylePicker(p, locked)]));
         }
-        panel.append(section('sound', 'Sound', p.sound ? p.sound.title : 'None chosen', [soundPicker(p, locked)]));
+        // Meta allows no API music on photo carousels; a sound is added in the Instagram app.
+        panel.append(isInstagram(p.channelId)
+            ? section('sound', 'Sound', 'Not via API', [el('p', { className: 'batch-hint', textContent: 'Instagram carousels cannot get music through the API. Add a sound in the Instagram app after it goes live, or use a video format for sound.' })])
+            : section('sound', 'Sound', p.sound ? p.sound.title : 'None chosen', [soundPicker(p, locked)]));
         panel.append(section('caption', 'Caption', p.title ? p.title : 'No title yet', [
             field('Title', p.title, (v) => { p.title = v; save(); }, 1),
             field('Description', p.description, (v) => { p.description = v; save(); }, 3),
@@ -1712,6 +1939,99 @@
         return wrap;
     }
 
+    // Instagram reels take a real track: post-bridge searches the catalogue Meta clears for apps
+    // on this account (trending when the search is empty), and the chosen audio_id goes with the
+    // post, so Instagram lays the track under the silent video itself. Kept apart from p.sound
+    // (the TikTok caption line), so moving a post between accounts keeps both picks.
+    const igSearchCache = new Map();   // "account|type|query" -> tracks
+    // Default view: the curated quirky deadpan list (server/data/ig_sound_pool.json). Typing a
+    // search switches to Meta's music search; "Trending" is that search left empty.
+    let igSearch = { query: '', type: 'curated' };
+    function playPreview(id, url, button) {
+        const wasPlaying = soundAudio?.dataset.soundId === id && !soundAudio.paused;
+        stopSound();
+        if (wasPlaying || !url) return;
+        const audio = new Audio(url);
+        audio.dataset.soundId = id;
+        audio.addEventListener('ended', stopSound);
+        audio.addEventListener('error', () => { stopSound(); notify('This preview has expired or cannot play. Search again.', 'error'); });
+        soundAudio = audio; button.textContent = '❚❚'; button.dataset.playing = 'true';
+        audio.play().catch(() => stopSound());
+    }
+    function igSoundPicker(p, locked) {
+        const wrap = el('div', { className: 'batch-field batch-sound' });
+        const status = el('span', { className: 'batch-hint' });
+        const list = el('div', { className: 'ss-sound-list' });
+        const input = el('input', { type: 'search', className: 'prompt-textarea', placeholder: 'Search songs or artists', value: igSearch.query });
+        input.setAttribute('aria-label', 'Search Instagram sounds');
+        const type = el('select', { className: 'select-input' });
+        type.append(new Option('Quirky deadpan picks', 'curated'), new Option('Music (empty = trending)', 'music'), new Option('Original sounds', 'original_sound'));
+        type.value = igSearch.type;
+        const go = el('button', { type: 'button', className: 'btn ss-btn-quiet btn-sm', textContent: 'Search' });
+        [input, type, go].forEach((c) => { c.disabled = locked; });
+        let tracks = [];
+        const card = (track) => {
+            const selected = p.igAudio?.id === track.id;
+            const item = el('div', { className: 'ss-sound-card', tabIndex: locked ? -1 : 0 });
+            item.dataset.selected = String(selected);
+            item.setAttribute('role', 'button'); item.setAttribute('aria-pressed', String(selected));
+            const play = el('button', { type: 'button', className: 'ss-sound-play', textContent: '▶' });
+            play.setAttribute('aria-label', `Play ${track.title}`);
+            play.disabled = !track.preview;
+            play.addEventListener('click', (event) => { event.stopPropagation(); playPreview(track.id, track.preview, play); });
+            const pick = () => {
+                if (locked) return;
+                p.igAudio = selected ? null : { id: track.id, title: track.title, artist: track.artist, duration: track.duration, preview: track.preview };
+                save(); render();
+            };
+            item.append(play, el('div', { className: 'ss-sound-main' }, [
+                el('div', { className: 'ss-sound-title', textContent: track.title }),
+                el('div', { className: 'ss-sound-meta', textContent: [track.artist, track.duration ? `${track.duration}s` : ''].filter(Boolean).join(' · ') }),
+            ]), el('span', { className: 'ss-sound-check', textContent: selected ? '✓' : '' }));
+            item.addEventListener('click', pick);
+            item.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(); } });
+            return item;
+        };
+        const render = () => {
+            const cards = p.igAudio && !tracks.some((t) => t.id === p.igAudio.id) ? [p.igAudio, ...tracks] : tracks;
+            list.replaceChildren(...cards.slice(0, igSearch.type === 'curated' ? 40 : 12).map(card));
+            const meta = wrap.closest('details')?.querySelector('.batch-acc-meta');
+            if (meta) meta.textContent = p.igAudio ? p.igAudio.title : 'None chosen';
+            if (!status.dataset.error) status.textContent = p.igAudio
+                ? `Instagram puts "${p.igAudio.title}" under the reel when it goes live.`
+                : 'No sound chosen: the reel goes live silent.';
+        };
+        const load = async () => {
+            // Words typed while the curated list is shown search Meta's music catalogue.
+            if (type.value === 'curated' && input.value.trim()) type.value = 'music';
+            igSearch = { query: type.value === 'curated' ? '' : input.value.trim(), type: type.value };
+            if (igSearch.type === 'curated') input.value = '';
+            const key = `${p.channelId}|${igSearch.type}|${igSearch.query}`;
+            go.disabled = true; delete status.dataset.error;
+            status.textContent = igSearch.type === 'curated' ? 'Loading the quirky deadpan picks… (about 6 s the first time)'
+                : igSearch.query ? `Searching "${igSearch.query}"…` : 'Loading trending sounds…';
+            try {
+                if (!igSearchCache.has(key)) {
+                    const query = new URLSearchParams({ accountId: p.channelId, type: igSearch.type, query: igSearch.query });
+                    igSearchCache.set(key, (await api(`/publish/instagram-audio?${query}`)).tracks || []);
+                }
+                tracks = igSearchCache.get(key);
+                if (!tracks.length) { status.dataset.error = '1'; status.textContent = 'Nothing found. Try other words.'; }
+                render();
+            } catch (error) { status.dataset.error = '1'; status.textContent = `Sounds could not load: ${error.message}`; }
+            finally { go.disabled = locked; }
+        };
+        go.addEventListener('click', load);
+        type.addEventListener('change', load);
+        input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); load(); } });
+        wrap.append(el('span', { textContent: 'Instagram sound' }),
+            el('div', { className: 'batch-ig-search' }, [input, type, go]),
+            list, el('div', { className: 'batch-sound-foot' }, [status]));
+        render();
+        load();
+        return wrap;
+    }
+
     // Font, colour and outline for every slide of this post, with the Slideshows tab's font list.
     function textStylePicker(p, locked) {
         const style = styleOf(p);
@@ -1769,7 +2089,7 @@
     // to a post-bridge account after all. Its hook photo moves to the new account's 40-post
     // history and use log, so neither account sees it come back too soon.
     const accountChoices = () => [
-        ...channels.filter((c) => c.service === 'tiktok').sort((a, b) => a.name.localeCompare(b.name)).map((c) => [c.id, c.name]),
+        ...sendable().map((c) => [c.id, accountLabel(c)]),
         [TOKPORTAL, 'TokPortal (download only)'],
     ];
     const movable = (p) => !['sent', 'sending'].includes(p.status);
@@ -1810,11 +2130,11 @@
     function renderChannels() {
         const select = $('account');
         const previous = select.value || localStorage.getItem('batch_channel') || '';
-        const tiktok = channels.filter((c) => c.service === 'tiktok').sort((a, b) => a.name.localeCompare(b.name));
+        const accounts = sendable();
         select.replaceChildren(
-            ...tiktok.map((c) => new Option(`${c.name}${c.needsReconnect ? ' (reconnect in post-bridge)' : ''}`, c.id)),
+            ...accounts.map((c) => new Option(`${accountLabel(c)}${c.needsReconnect ? ' (reconnect in post-bridge)' : ''}`, c.id)),
             new Option('TokPortal (download only, no post-bridge)', TOKPORTAL));
-        if (previous === TOKPORTAL || tiktok.some((c) => c.id === previous)) select.value = previous;
+        if (previous === TOKPORTAL || accounts.some((c) => c.id === previous)) select.value = previous;
     }
     function renderAll() { renderQueue(); renderReview(); syncControls(); }
 
@@ -1823,23 +2143,22 @@
         init.done = true;
         // Formats are checkboxes: a batch can mix several, dealt out evenly (dealFormats). The
         // saved choice was one id before, a list now; both load.
-        let saved = [];
-        try { const raw = localStorage.getItem(FORMAT_KEY) || ''; saved = raw.startsWith('[') ? JSON.parse(raw) : [raw]; } catch { /* storage blocked */ }
-        saved = saved.filter((id) => FORMATS.some((f) => f.id === id));
-        if (!saved.length) saved = [FORMATS[0].id];
+        // No stored choice yet starts with the first format; a stored empty list stays empty.
+        let saved = null;
+        try { const raw = localStorage.getItem(FORMAT_KEY); if (raw) saved = raw.startsWith('[') ? JSON.parse(raw) : [raw]; } catch { /* storage blocked */ }
+        saved = Array.isArray(saved) ? saved.filter((id) => FORMATS.some((f) => f.id === id)) : [FORMATS[0].id];
         $('format-menu').replaceChildren(...FORMATS.map((f) => el('label', { className: 'batch-format-option' }, [
             el('input', { type: 'checkbox', value: f.id, checked: saved.includes(f.id) }),
             el('span', { textContent: f.label }),
         ])));
         const syncFormatSummary = () => {
             const picked = selectedFormats();
-            $('format-summary').textContent = !picked.length ? 'Pick formats'
+            $('format-summary').textContent = !picked.length ? 'No format'
                 : picked.length === 1 ? picked[0].label : `${picked.length} formats, mixed evenly`;
             $('format').title = picked.map((f) => f.label).join('\n');
         };
         $('format-menu').addEventListener('change', (event) => {
-            // The last ticked format stays ticked: a batch needs one.
-            if (!selectedFormats().length) event.target.checked = true;
+            // Every format can be unticked; Generate asks for one when none is ticked.
             try { localStorage.setItem(FORMAT_KEY, JSON.stringify(selectedFormats().map((f) => f.id))); } catch { /* storage blocked */ }
             // The event bubbles on to the picker, where the CTA field and stock line listen.
             syncFormatSummary();
@@ -1860,6 +2179,8 @@
         $('account').addEventListener('change', () => { try { localStorage.setItem('batch_channel', $('account').value); } catch { /* storage blocked */ } syncControls(); });
         $('generate').addEventListener('click', startBatch);
         $('send').addEventListener('click', sendApproved);
+        try { if (['peak', 'spread'].includes(localStorage.getItem('batch_schedule'))) $('schedule').value = localStorage.getItem('batch_schedule'); } catch { /* storage blocked */ }
+        $('schedule').addEventListener('change', () => { try { localStorage.setItem('batch_schedule', $('schedule').value); } catch { /* storage blocked */ } syncControls(); });
         $('download').addEventListener('click', downloadApproved);
         $('clear').addEventListener('click', clearFinished);
         $('prev').addEventListener('click', () => step(-1));
@@ -1878,19 +2199,23 @@
             event.preventDefault();
         });
         renderAll();
-        $('connection').textContent = 'Loading TikTok accounts…';
+        $('connection').textContent = 'Loading post-bridge accounts…';
         try {
             const result = await api('/publish/channels');
             channels = result.channels || [];
             const status = await api('/publish/status');
-            const count = channels.filter((c) => c.service === 'tiktok').length;
+            const count = (service) => channels.filter((c) => c.service === service).length;
+            const tt = count('tiktok'), ig = count('instagram');
             $('connection').textContent = [
-                count ? `${count} TikTok account${count === 1 ? '' : 's'} connected via post-bridge.` : 'No TikTok accounts connected in post-bridge.',
+                tt || ig ? `Connected via post-bridge: ${tt} TikTok, ${ig} Instagram.` : 'No TikTok or Instagram accounts connected in post-bridge.',
+                ig ? 'Instagram has no drafts: sent posts go live as carousels (max 10 slides).' : '',
                 status.storage ? '' : 'Sending needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in server/.env.',
             ].filter(Boolean).join(' ');
         } catch (error) { $('connection').textContent = `Accounts could not load: ${error.message}`; }
         renderChannels(); syncControls();
         renderVentStock().catch(() => {});
+        // Videos still rendering when the page was closed are followed again.
+        pollVideos();
         if (!currentId) openPost(reviewable().find((p) => p.status === 'ready')?.id || reviewable()[0]?.id);
         // A reload during the delivery check picks it back up.
         // Posts refused before the pause existed still carry TikTok's restriction message.
