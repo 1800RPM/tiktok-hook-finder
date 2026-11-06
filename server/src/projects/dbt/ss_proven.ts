@@ -413,31 +413,169 @@ export const PROVEN_TOPICS: ProvenTopic[] = [
       source: '@heather.xoxo 372K' },
 ];
 
-// The two examples are transcribed from the originals (@sarahealz, @heartbreakhottiee). They teach
-// the slide shape; the topics they are about must not be reused.
-const GOLD = `SHAPE EXAMPLES (real slides from the format's originals, other topics):
-tips slide:
-  headline: "1. send the stupid update"
-  body: "example: \\"just saw a dog wearing rain boots and thought you'd appreciate that information.\\" what it means: anxious people feel loved through little reminders that you're thinking about them when they aren't around."
-quiz slide:
-  headline: "2. they text, \\"i'm gonna take a night to myself.\\""
-  body: "A) your brain instantly starts searching for hidden meaning. B) you feel relieved and enjoy having some distance. C) you trust that needing space doesn't threaten the connection."`;
+// ---- Body templates (2026-11-06, from @heather.xoxo's last 20 posts: research/tiktok/heather_2026-11) ----
+// Vent Now picks ONE body template per post and runs it on every tip. The two flirting posts on
+// "instead of / try" (824K, 320K) and the "what most girls do / what better girlfriends do" post
+// (2.6M) are their best recent ones; our old "example / what it means" on every post was their
+// weakest. Each topic gets the template its original used, or the one that fits its hook.
+export type ProvenTemplate = 'instead_try' | 'girls_vs_better' | 'quote_headline' | 'contrast' | 'odd_rule' | 'example_meaning' | 'punchy' | 'dense' | 'prose';
 
-// One feature per post, drawn in code: left alone the model writes the same journal line on
-// every post, whatever the topic. The part before ": " is a label for the log only; the model
-// took it as a feature name ("the looking back part of dbt-mind"), so the prompt gets just the
-// description.
-const APP_ANGLES = [
-    'the journal: writing the feeling out in dbt-mind before deciding what to do with it',
-    'the AI chat: typing the whole spiral out to dbt-mind before she reacts, so it is out of her head',
-    'the skills library: dbt-mind walking her through one step at a time when her head is blank',
-    'looking back: going back through what set the feeling off in dbt-mind, step by step, so next time she sees it coming',
-    'guided breathing: a short breathing exercise in dbt-mind before she answers or acts',
+// The setups each topic fits, its original's first. Vent Now runs about six different setups
+// across one account (2026-11-06: 20 @heather.xoxo posts), so a post draws one of these and the
+// last two picks sit out: a batch reads like her feed, not like one template on repeat.
+// dense = 8 to 10 short tips packed onto 2 or 3 slides (her 7.5M post); prose = sentence headline
+// plus one plain paragraph.
+const TEMPLATES_BY_ID: Record<string, ProvenTemplate[]> = {
+    crush_over_text: ['instead_try', 'dense'], flirt_not_desperate: ['instead_try'], reassurance_not_needy: ['instead_try', 'example_meaning', 'prose'],
+    stopped_apologizing: ['instead_try', 'punchy', 'dense'],
+    better_girlfriend: ['girls_vs_better'], better_boyfriend: ['girls_vs_better'],
+    boundaries_hurt: ['quote_headline', 'prose', 'dense'], unbothered_boundaries: ['quote_headline', 'prose'], rules_gf_years: ['quote_headline', 'punchy', 'dense'],
+    healthiest_advice: ['quote_headline', 'prose', 'dense'], brutal_advice: ['quote_headline', 'prose'],
+    love_vs_lovebombing: ['contrast'], slow_burn: ['contrast'], asking_too_much: ['contrast'], red_to_green: ['contrast', 'prose'], red_flags_normal: ['contrast', 'dense', 'prose'],
+    love_anxious: ['dense', 'example_meaning'], underrated_love_anxious: ['example_meaning', 'dense'], harsh_reminder_anxious_gf: ['example_meaning', 'prose'],
+    anxious_these_matter: ['dense', 'example_meaning', 'prose'], gf_pulling_away: ['example_meaning', 'prose', 'punchy'], love_avoidant: ['dense', 'prose', 'example_meaning'],
+    pre_date_questions: ['example_meaning', 'dense'],
+    ...Object.fromEntries(['detached_dating', 'almost_broke_up', 'therapist_saved_relationship', 'couple_therapist', 'parents_habits', 'micro_rules',
+        'anxious_attachment_healed', 'bad_day_protocol', 'anxiety_tricks_psychiatrist', 'calm_down_in_public', 'loud_anxiety_rules', 'after_my_spiral',
+        'calmest_girl_habits', 'anxious_mornings', 'good_day_alone', 'alone_feels_good', 'alone_know_yourself']
+        .map((id) => [id, ['odd_rule', 'dense', 'punchy', 'prose'] as ProvenTemplate[]])),
+};
+const DEFAULT_TEMPLATES: ProvenTemplate[] = ['punchy', 'prose', 'dense', 'example_meaning', 'odd_rule'];
+export const provenTemplates = (topic: ProvenTopic): ProvenTemplate[] => TEMPLATES_BY_ID[topic.id] ?? DEFAULT_TEMPLATES;
+// The setups handed out last; a new post avoids the last two when its topic allows another.
+const recentTemplates: ProvenTemplate[] = [];
+export function drawProvenTemplate(topic: ProvenTopic, recent: ProvenTemplate[] = recentTemplates): ProvenTemplate {
+    const allowed = provenTemplates(topic);
+    const fresh = allowed.filter((tpl) => !recent.slice(-2).includes(tpl));
+    const choice = pick(fresh.length ? fresh : allowed);
+    recent.push(choice);
+    if (recent.length > 10) recent.shift();
+    return choice;
+}
+// The two labels of a contrast or girls-vs-better post, in the originals' words.
+const LABELS_BY_ID: Record<string, [string, string]> = {
+    better_girlfriend: ['what most girls do:', 'what better girlfriends do:'],
+    better_boyfriend: ['what most guys do:', 'what better boyfriends do:'],
+    love_vs_lovebombing: ['love:', 'love bombing:'],
+    slow_burn: ['slow burn:', 'situationship:'],
+    asking_too_much: ['too much:', 'bare minimum:'],
+    red_to_green: ['what i thought:', 'what it actually meant:'],
+    red_flags_normal: ['what your brain says:', "what's actually going on:"],
+};
+// Texting topics end on a "before you hit send" slide with the app, like both flirting posts.
+const OUTRO_IDS = new Set(['crush_over_text', 'flirt_not_desperate', 'text_already_sent']);
+
+// The shape of one tip slide per template. Placeholders in <>, never real lines: real example
+// lines get copied into every post.
+const TEMPLATE_SPECS: Record<ProvenTemplate, (labels: [string, string]) => string> = {
+    instead_try: () => `headline: "<number> <the move, 2 to 6 words>"
+body:
+instead of:
+<what most people do, one plain line>
+
+try:
+"<a text she could send>"
+"<another one>"
+or
+"<a third one>"
+
+<one quotable payoff line>`,
+    girls_vs_better: ([a, b]) => `headline: "<number> <the situation, plain, 4 to 10 words, e.g. what he did or what happened>"
+body:
+${a}
+think: "<the anxious thought>"
+think: "<another anxious thought>"
+<what she then does, one line>
+
+${b}
+think: "<the steady thought>"
+say: "<what she says or texts instead>"
+
+⭐ <one quotable maxim>`,
+    quote_headline: () => `headline: "<number> "<the exact sentence she says, 6 to 16 words>""
+body:
+<two or three short lines on why this sentence matters>
+
+<one quotable payoff line>`,
+    contrast: ([a, b]) => `headline: "<number> <the sign, 3 to 8 words>"
+body:
+${a}
+<one or two short lines>
+
+${b}
+<one or two short lines, may include a quoted text>
+
+<one quotable payoff line>`,
+    odd_rule: () => `headline: "<number> <the rule or habit, first person when it fits, 4 to 10 words>"
+body:
+<what she actually does, with one oddly specific real detail: a place, an object, a number of hours>
+<why it works, one or two short lines>
+
+<one quotable payoff line>`,
+    example_meaning: () => `headline: "<number> <the move, 2 to 8 words>"
+body:
+example: <the situation, or a quoted text he could send>
+
+what it means: <one or two short lines>`,
+    punchy: () => `headline: "<number> <a short imperative, 2 to 6 words>"
+body:
+<two to four tiny fragments, each its own sentence, like "plan dates. take initiative.">
+
+<one or two short lines on why>
+
+<one quotable payoff line>`,
+    // Laid out per slide in the STRUCTURE (several tips on one slide), so this is one tip's shape.
+    dense: () => `one tip:
+<number> <the tip, one short plain sentence>
+<one short line: why it matters, or a quoted text>`,
+    prose: () => `headline: "<number> <a full plain sentence, 5 to 12 words, ending with a period>"
+body:
+<one paragraph of 30 to 50 words, no line breaks, no labels: what to do, why, maybe one quoted text>`,
+};
+const TEMPLATE_LABELS: Record<ProvenTemplate, (labels: [string, string]) => RegExp[]> = {
+    instead_try: () => [/^instead of:/im, /^try:/im],
+    girls_vs_better: ([a, b]) => [new RegExp(`^${esc(a)}`, 'im'), new RegExp(`^${esc(b)}`, 'im'), /^say:/im],
+    quote_headline: () => [],
+    contrast: ([a, b]) => [new RegExp(`^${esc(a)}`, 'im'), new RegExp(`^${esc(b)}`, 'im')],
+    odd_rule: () => [],
+    example_meaning: () => [/^example:/im, /what it means:/i],
+    punchy: () => [],
+    dense: () => [],
+    prose: () => [],
+};
+function esc(text: string) { return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+// Real payoff lines from the originals: the voice to aim for, never to reuse.
+const VOICE_LINES = [
+    'the best flirting feels observant.',
+    'calm energy is more attractive than anxious pursuit',
+    'busy is one thing. inconsistency is another.',
+    'security feels like support, not supervision',
 ];
 
-// BPD-typical moments, in plain words. Two of the five tips are built on one each, so a girl
-// with bpd reads "that is exactly me" while the hook stays broad enough for anyone. Drawn in
-// code so a batch does not lean on the same two every time.
+// How a post numbers its tips, one style per post like the originals ("01", "1.", "1)").
+const NUMBER_STYLES = ['1.', '01', '01.', '1)'] as const;
+type NumberStyle = typeof NUMBER_STYLES[number];
+const pad = (i: number) => (i < 10 ? `0${i}` : `${i}`);
+const numberLabel = (style: NumberStyle, i: number) => style === '1.' ? `${i}.` : style === '01' ? pad(i) : style === '01.' ? `${pad(i)}.` : `${i})`;
+// Any of the styles passes the check; the generator then rewrites every prefix to the post's style.
+const numberPattern = (i: number) => new RegExp(`^\\s*0?${i}[.)]?(\\s|$)`);
+
+// One feature per post, drawn in code: left alone the model writes the same journal line on
+// every post. The part before ": " is a label for the log only.
+const APP_ANGLES = [
+    'the journal: she writes out what she actually feels in the dbt-mind journal before she texts him or brings it up',
+    'the AI chat: she types the whole spiral, or the text she wants to send, into the AI chat in dbt-mind first',
+    'the skills library: when her head goes blank she opens the skills in dbt-mind and does the one it walks her through',
+    'looking back: she scrolls back through her dbt-mind entries and sees what set her off last time',
+    'guided breathing: she does a short breathing exercise in dbt-mind before she answers',
+];
+// Who got her onto the app, like the originals ("my therapist recommended", "my boyfriend uses it").
+const APP_VOICES_COUPLE = ['she found it herself', 'her therapist recommended it', 'her boyfriend uses it too', 'her best friend sent it to her'];
+const APP_VOICES_SOLO = ['she found it herself', 'her therapist recommended it', 'her best friend sent it to her'];
+
+// BPD-typical moments, in plain words. Two tips are built on one each, so a girl with bpd reads
+// "that is exactly me" while the hook stays broad.
 const BPD_MOMENTS = [
     'a small change (a late reply, a shorter text, a cancelled plan) feels like proof she is about to be left',
     'one bad moment makes the whole day, or the whole relationship, feel ruined, when an hour ago everything was perfect',
@@ -448,36 +586,60 @@ const BPD_MOMENTS = [
     'after she overreacts the shame hits hard and she apologises over and over',
     'when the person she loves is not around she feels empty, like she does not quite know who she is',
 ];
-// The moments that need no partner. A self topic drew "when you feel empty without him" and
-// "one late reply" into posts about anxiety and apologising; it takes only these.
 const SOLO_MOMENTS = [1, 2, 5, 6].map((i) => BPD_MOMENTS[i]!.replace(', or the whole relationship,', ''));
 
-const APP = `DBT-MIND: the app tip uses ONE real feature, the assigned one below. Like the originals,
-the app line is one plain, casual sentence in passing, never a scene (no time of day, no "when
-everyone is asleep") unless this topic is about nights. Never invent features,
-never mention price, never "download", never "link in bio", never recommend it to the reader.
-The narrator USES it, first person, in passing, and the tip must fit THIS post's topic (a bad-day
-post is not about texting a boyfriend). Write your own sentence; no stock phrasing like "the calm
-version is the one he gets".`;
+const APP = `DBT-MIND: one real feature, the assigned one below. Never invent features (there is no text
+analyzer), never mention price, never "download", never "link in bio", never tell the reader to get it.
+The narrator mentions it in passing, the way a girl adds a note to her own tip.`;
 
-const RULES = `LANGUAGE (this is what makes the format feel like a real girl and not a brand):
-- lowercase, plain, warm. texting rhythm. a 13-year-old understands every word.
+// Everyday nouns, drawn per post. Named examples in the prompt ended up in every post (tacos in
+// 5 of 6 test posts, 2026-11-06), so each post gets its own handful instead.
+const NOUN_BANK = [
+    'a trader joe\'s run', 'his hoodie', 'a sephora haul', 'a 7-eleven slushie', 'a costco hot dog', 'a dentist appointment', 'a spotify blend',
+    'a matcha', 'car karaoke', 'a pottery class', 'a bad dating app bio', 'a nail appointment', 'a reality show finale', 'a tiny succulent',
+    'a chipotle order', 'a farmers market', 'his mom\'s lasagna', 'a 9am lecture', 'a voice memo', 'mario kart', 'a parking ticket',
+    'an uber home', 'the laundromat', 'a sad desk salad', 'a thrift store find', 'a sunday reset', 'a concert ticket', 'a hot girl walk',
+    'a group project', 'a dog at the park', 'a grocery list', 'a bad haircut', 'a road trip playlist', 'a movie night', 'the work slack',
+    'a birthday dinner', 'an airport gate', 'a gym selfie', 'the group chat', 'location sharing', 'a coffee order', 'a target run',
+];
+const nounsFor = () => [...NOUN_BANK].sort(() => Math.random() - 0.5).slice(0, 6);
+
+const rules = (nouns: string[]) => `VOICE (the slides must read like a real 22 year old typed them in the TikTok editor, not like a brand):
+- lowercase, warm, a little cocky and funny. a 13-year-old understands every word.
+- quoted texts are what a confident, funny girl actually sends: short, playful, specific.
+  never a therapist script: no "my brain is", "i'm feeling", "can you reassure me", "i notice that",
+  "it makes sense that", and never explaining your feelings inside a text.
+- real everyday nouns, at least three per post. this post's are: ${nouns.join(', ')}. use some of
+  them (or close ones), not the same food or drink twice in one post. no tacos, iced lattes, pilates
+  or mini golf unless they are in that list.
+- every line is your own words: never copy a phrase from this prompt (the moments, the DBT ideas,
+  the feature description) onto a slide. say it shorter and the way she would.
+- texture, used sparingly: at most 3 words in CAPS in the whole post outside the hook ("HAVE to",
+  "ANYONE"); at most 3 emoji in the whole post, ONLY inside quoted texts, from 😭 🤣 🤍 🥱 🙄 🫶;
+  "lol", "..." and a short aside in brackets are fine. ⭐ only where the template or STAR rule says.
 - NO diagnosis words on any slide: no "bpd", "borderline", "dbt" (the app name "dbt-mind" is the
-  only exception). No skill names either: no "wise mind", "dear man", "check the facts",
-  "opposite action", "radical acceptance", "tipp", "distress tolerance", "validation". The DBT
-  idea goes in plain words: "ask yourself if you know this or just feel it".
+  only exception). No skill names: no "wise mind", "dear man", "check the facts", "opposite action",
+  "radical acceptance", "tipp", "distress tolerance", "validation". The DBT idea goes in plain words.
 - no textbook words: nervous system, dysregulation, cortisol, amygdala, trauma response, attachment wound.
 - no dashes of any kind (no em dash, en dash, " - " or "--"). periods and commas.
-- no emoji, no hashtags inside slides, no "bestie", no CAPS for emphasis inside tips.
-- no invented theatrical precision ("at exactly 2:14am"). small real details.
+- no hashtags inside slides, no "bestie". no invented theatrical precision ("at exactly 2:14am").
 - nothing about self-harm, suicide, medication, hospitals. no cure promises.
 - never villain framing: nobody is toxic, crazy, manipulative or "too much".`;
 
-type Plan = { kind: 'tips' | 'quiz'; count: number; appIndex: number };
+// count = tips in the post; tipSlides = slides that hold them (the same, except a dense post
+// that packs several tips onto one slide); appTip = the tip that carries the app.
+type Plan = {
+    kind: 'tips' | 'quiz'; count: number; tipSlides: number; appTip: number; appIndex: number; total: number;
+    template: ProvenTemplate; labels: [string, string]; star: boolean; outro: boolean; numbers: NumberStyle;
+};
+// Which tips sit on which tip slide in a dense post: as even as possible, the extra ones first.
+export function denseRanges(count: number, tipSlides: number): Array<[number, number]> {
+    const base = Math.floor(count / tipSlides), extra = count % tipSlides;
+    let next = 1;
+    return Array.from({ length: tipSlides }, (_, k) => { const size = base + (k < extra ? 1 : 0); const range: [number, number] = [next, next + size - 1]; next += size; return range; });
+}
 
-// What a hook promises with one word, and what every tip then has to be. The originals keep
-// these promises on every slide ("BIZARRE things my therapist told me": sit on the floor to
-// argue, a silly code word for spiralling).
+// What a hook promises with one word, and what every tip then has to be.
 const PROMISES: Array<{ pattern: RegExp; rule: string }> = [
     { pattern: /\b(bizarre|weird|odd|strange|unhinged)\b/i, rule: 'each tip has one oddly specific concrete detail nobody would guess (an object, a place, a fixed time, a small ritual). A plain nice habit (saying goodnight, having a ritual, listening more) fails: make it strange and specific, or replace it.' },
     { pattern: /\bphysical\b/i, rule: 'each tip is something done with the body, the hands or the room (cold water, a walk, moving the phone to another room). Texting or talking alone is not physical.' },
@@ -488,53 +650,71 @@ const promiseOf = (hook: string) => {
     return found ? { word: hook.match(found.pattern)![0].toLowerCase(), rule: found.rule } : null;
 };
 
-function buildPrompt(topic: ProvenTopic, bracket: string, part: number, plan: Plan, appAngle: string, moments: Array<{ tip: number; moment: string }>): string {
+function buildPrompt(topic: ProvenTopic, bracket: string, part: number, plan: Plan, appAngle: string, appVoice: string, moments: Array<{ tip: number; moment: string }>, nouns: string[] = nounsFor()): string {
     const promise = promiseOf(topic.hook);
     const reader = topic.partner
         ? 'This post is written TO THE PARTNER of a girl who gets anxious in love. She is never a problem to manage; the tips are how to love her well. The narrator is that girl.'
         : 'This post is written to someone like the narrator: a girl who loves hard, overthinks, and is learning to stay steady.';
+    const appText = plan.outro
+        ? `${plan.total}. APP OUTRO (role "cta"). headline: "before you hit send" (add "!!!" or not). body: 35 to 70 words,
+   first person, honest: she overthinks texts too, then what she does in dbt-mind before sending one she
+   is unsure about (the assigned feature), and what it saved her from. casual, a little self-aware,
+   may end with "lol" or ":)". dbt-mind is named once, only here. The tips never mention the app.`
+        : plan.template === 'dense'
+        ? `Tip ${plan.appTip} (on slide ${plan.appIndex + 1}, which gets role "cta") carries the app: its second line says in
+   passing, first person, what she does in dbt-mind (the assigned feature), credited the way she
+   would (${appVoice}), like a girl adding a note. dbt-mind is named once, only there. Never an ad.`
+        : plan.template === 'prose'
+        ? `Tip ${plan.appTip} (slide ${plan.appIndex + 1}, role "cta") is a normal tip, and its paragraph ends with one
+   casual first-person sentence about dbt-mind: who got her onto it (${appVoice}) and what she does
+   in it (the assigned feature), tied to this tip. dbt-mind is named once, only there. Never an ad.`
+        : `Tip ${plan.appTip} (slide ${plan.appIndex + 1}) carries the APP ASIDE, role "cta". The tip itself is a normal tip in
+   the same template, about the topic, not about the app. AFTER its payoff line add one more
+   paragraph: the aside. It starts with "*" (or is wrapped in brackets), first person, 12 to 35
+   words, a casual run-on note: who got her onto it (${appVoice}) and what she does in dbt-mind (the
+   assigned feature), tied to this tip. dbt-mind is named once, only in this aside. It must read
+   like a girl adding a note to her own tip, never like an ad.`;
     const shape = plan.kind === 'tips'
-        ? `STRUCTURE, exactly 6 slides:
+        ? `STRUCTURE, exactly ${plan.total} slides:
 1. HOOK (role "hook"). headline = the assigned hook. body = the assigned bracket. Both are fixed copy.
-2.-6. FIVE TIPS (role "skill"), headlines "1." to "5.": the number, a period, a space, then the
-   tip in 2 to 8 plain words. body: 15 to 40 words. Either
-     example: "a literal sentence or text" then what it means: one plain sentence why it works
-   or two plain sentences with NO labels: what to do, then why it works. Only "example:" and
-   "what it means:" are ever written out as labels.
-   Use the example shape on at least two tips; real quoted sentences are what people screenshot.
-   Five different moves: no two tips use the same action (two walks, cold water twice, the phone
-   put away twice).
-   EVERY TIP IS ONE OF WHAT THE HOOK PROMISES, the app tip included, like in the originals: in a
-   boundaries post every tip is a boundary (with the sentence she says), in a habits post a habit,
-   in a rules post a rule. A calming trick in a boundaries post is off topic.
-   Tip 3 (slide 4) is the APP TIP, role "cta". Same shape and length as the others: the tip is a
-   real move, and doing it in dbt-mind is how the narrator does it. dbt-mind is named once, only
-   on this slide. It must not read like an ad break.
+${plan.template === 'dense'
+        ? `2.-${plan.tipSlides + 1}. ${plan.count} SHORT TIPS packed onto ${plan.tipSlides} slides (role "skill"), the way the originals list them:
+   ${denseRanges(plan.count, plan.tipSlides).map(([a, b], k) => `slide ${k + 2} holds tips ${a} to ${b}`).join(', ')}.
+   headline: "" (empty). body: the tips of that slide, each laid out like this, an empty line ("\\n\\n") between tips:
+${TEMPLATE_SPECS.dense(plan.labels).split('\n').slice(1).map((l) => `     ${l}`).join('\n')}
+   numbers in "1." style. each tip 8 to 30 words. quick, plain, no labels, no payoff lines.`
+        : `2.-${plan.count + 1}. ${plan.count} TIPS (role "skill"), headlines start with "${numberLabel(plan.numbers, 1)}" to "${numberLabel(plan.numbers, plan.count)}" then a space.
+   EVERY tip uses this ONE template, the same labels on every slide:
+${TEMPLATE_SPECS[plan.template](plan.labels).split('\n').map((l) => `     ${l}`).join('\n')}
+   ${plan.template === 'prose' ? 'The body is ONE paragraph with no line breaks.' : 'Line breaks matter: each line of the template is its own line ("\\n" in the JSON string), an empty line ("\\n\\n") between the blocks, exactly as shown. Body 25 to 70 words.'}
+   ${plan.template === 'prose' ? '' : `The payoff line is short and quotable, something people screenshot. It sounds like these
+   (voice only, never reuse them): ${VOICE_LINES.map((l) => `"${l}"`).join(' · ')}`}`}
+   ${plan.star ? '' : 'No ⭐ anywhere in this post.'}
+   ${plan.count} different moves: no two tips use the same action.
+   EVERY TIP IS ONE OF WHAT THE HOOK PROMISES: in a boundaries post every tip is a boundary, in a
+   habits post a habit, in a rules post a rule.
+${appText}
 BPD MOMENTS (what makes a girl with bpd think "that is literally me" and send it on): ${moments.map((m) => `tip ${m.tip} is built on this moment: ${m.moment}`).join('; ')}.
-   ${topic.partner ? 'Written to the partner: the tip names the moment the way he sees it from outside ("when she goes quiet after something small") and says what to do.' : 'The tip names the moment the way she lives it ("when one late reply feels like the end") and says what helps.'}
-   The HEADLINE of each of these two tips names the moment itself, starts with "when", "after"
-   or "if", and stays short like every other headline: at most 9 words after the number (the
-   shape of "5. when she apologises again and again, stay kind"), because most viewers only read
-   the headlines. Never hide the moment in "what it means". Plain words, no
-   diagnosis word. The moment is the SITUATION; the move is still one of what the hook promises
-   (in a boundaries post: the boundary she sets in that moment). Fit the moment to THIS topic's
-   situation (with a crush there is no fight yet, so "after a fight" becomes "after a weird
-   text"). The other two tips stay broad.`
+   ${topic.partner ? 'Written to the partner: the moment is shown the way he sees it from outside ("she goes quiet after something small").' : 'The moment is shown the way she lives it ("one late reply and the whole night is ruined").'}
+   Put the moment in the SITUATION part of the tip (${plan.template === 'girls_vs_better' ? 'the headline situation' : plan.template === 'instead_try' ? 'the "instead of:" line' : plan.template === 'example_meaning' ? 'the "example:" line' : plan.template === 'contrast' ? 'the first label block' : plan.template === 'dense' ? 'the tip sentence' : 'the first body line'}), in plain everyday words, never a diagnosis word.
+   The headline stays short like every other headline. Fit the moment to THIS topic (with a crush
+   there is no fight yet, so "after a fight" becomes "after a weird text"). The other tips stay broad.`
         : `STRUCTURE, exactly 6 slides:
 1. HOOK (role "hook"). headline = the assigned hook. body = the assigned bracket. Both are fixed copy.
 2.-5. FOUR QUESTIONS (role "skill"), headlines "1." to "4.": the number, a period, a space, then an
-   everyday moment in 3 to 12 words. body: exactly four answers "A) ... B) ... C) ... D) ...",
-   each 4 to 12 words, first person, honest, none of them obviously "right".
+   everyday moment in 3 to 12 words. body: four answers, each on its own line ("\\n"):
+   "A) ...", "B) ...", "C) ...", "D) ...", each 4 to 12 words, first person, honest, none obviously "right".
 6. RESULTS (role "cta"). headline: "results". body: "mostly A's: ..." through "mostly D's: ...",
-   one short plain line each, kind to every type. Then ONE first-person sentence where the
-   narrator mentions how she uses dbt-mind with her own type. dbt-mind is named once, only here.`;
+   each on its own line, one short plain line each, kind to every type. Then an empty line and ONE
+   first-person aside starting with "*" on how she uses dbt-mind with her own type (${appVoice}).
+   dbt-mind is named once, only here.`;
     return `You write slide copy for a TikTok slideshow account in the relationships and feelings niche.
 The narrator: a girl in her early 20s with bpd and anxious attachment, in a relationship, who did a
 year of DBT therapy. She never says any of that on a slide. It shows in what she knows.
 
-THE FORMAT: aesthetic photo slideshow, small centered text, 6 slides. The topic is a proven one.
-It works because anyone who has ever been in love gets it in two seconds and sees themselves in it.
-Keep every tip that easy: one idea, everyday words, a moment the viewer has lived.
+THE FORMAT: aesthetic photo slideshow, small centered text typed in TikTok's editor. The topic is a
+proven one. It works because anyone who has ever been in love gets it in two seconds and sees
+themselves in it. Keep every tip that easy: one idea, everyday words, a moment the viewer has lived.
 
 THIS POST'S TOPIC (fixed, do not change it):
 - hook headline: ${topic.hook}${part > 1 ? ` part ${part}` : ''}
@@ -543,26 +723,24 @@ THIS POST'S TOPIC (fixed, do not change it):
 - ${reader}${part > 1 ? `\n- This is part ${part}: earlier parts exist, so every tip must be a NEW move, not a reworded old one.` : ''}
 
 Under the hood, the tips come from DBT: pausing before acting on an urge, asking yourself if you
-know something or only feel it, saying what you need clearly and kindly, calming the body first
-(cold water, breathing out longer than in, a walk), doing the opposite of what the panic wants,
-accepting what you cannot change, keeping a life outside one person. Translate, never name.
+know something or only feel it, saying what you need clearly and kindly, calming the body first,
+doing the opposite of what the panic wants, accepting what you cannot change, keeping a life
+outside one person. Translate, never name.
 
 ${shape}
 ${promise ? `
-THE PROMISE TEST (the hook promises "${promise.word}", so every tip delivers it, the app tip included):
+THE PROMISE TEST (the hook promises "${promise.word}", so every tip delivers it):
 ${promise.rule} Keep the originals' feel: simple, doable today, a little playful. Never exotic.
 ` : ''}
-${GOLD}
-
 ${APP}
-THIS POST'S APP FEATURE: ${appAngle.slice(appAngle.indexOf(": ") + 2)}
+THIS POST'S APP FEATURE: ${appAngle.slice(appAngle.indexOf(': ') + 2)}
 
-${RULES}
+${rules(nouns)}
 
 OUTPUT: valid JSON only, no markdown:
-{"slides": [{"role": "hook"|"skill"|"cta", "headline": "...", "body": "...", "image_query": "..."}, ...6 of them],
+{"slides": [{"role": "hook"|"skill"|"cta", "headline": "...", "body": "...", "image_query": "..."}, ...${plan.total} of them],
  "title": "...", "hashtags": ["#...", 5], "caption": "...", "description": "...", "pinned_comment": "...", "save_trigger": "..."}
-Never put a line break inside a headline or body.
+Headlines are one line. Bodies use "\\n" line breaks exactly as the template shows.
 image_query: a Pinterest search for a bright, soft, airy photo. hook: a candid couple or a girl at
 the beach or golden hour. other slides: pastel sky, sunset over the ocean, calm sea, clouds.
 TITLE: max 8 words, lowercase, like the originals: "retired overthinker", "effort is seriously attractive".
@@ -581,43 +759,82 @@ SAVE_TRIGGER: one sentence on why someone would save or send this.`;
 const DIAGNOSIS = /\b(bpd|borderline|dbt)\b(?!-mind)/i;
 const JARGON = ['chain analysis', 'wise mind', 'dear man', 'check the facts', 'opposite action', 'radical acceptance', 'tipp', 'distress tolerance',
     'validation', 'nervous system', 'dysregulat', 'cortisol', 'amygdala', 'trauma response', 'attachment wound'];
+const THERAPY_SCRIPT = /\b(my brain is|i'?m feeling|can you reassure me|i notice that|it makes sense that)\b/i;
+const EMOJI = /\p{Extended_Pictographic}/gu;
+// Text inside straight or curly double quotes.
+const QUOTED = /"[^"\n]*"|“[^”\n]*”/g;
 
-export function validateProven(candidate: any, previousTexts: string[], plan: Plan, momentTips: number[] = []): string[] {
+const DEFAULT_PLAN: Plan = { kind: 'tips', count: 5, tipSlides: 5, appTip: 3, appIndex: 3, total: 6, template: 'example_meaning', labels: ['', ''], star: false, outro: false, numbers: '1.' };
+
+export function validateProven(candidate: any, previousTexts: string[], planIn: Partial<Plan> & { kind: 'tips' | 'quiz'; count: number; appIndex: number }): string[] {
+    const merged = { ...DEFAULT_PLAN, ...planIn };
+    const tipSlides = planIn.tipSlides ?? merged.count;
+    const plan: Plan = { ...merged, tipSlides, total: planIn.total ?? 1 + tipSlides + (merged.outro || merged.appIndex > tipSlides ? 1 : 0) };
     const failures: string[] = [];
     const slides: any[] = Array.isArray(candidate?.slides) ? candidate.slides : [];
-    if (slides.length !== 6) return [`The post must be exactly 6 slides (got ${slides.length}).`];
-    const text = (slide: any) => `${s(slide?.headline)} ${s(slide?.body)}`;
-    for (let i = 1; i <= plan.count; i++) {
-        const headline = s(slides[i]?.headline), body = s(slides[i]?.body);
-        if (!new RegExp(`^\\s*${i}\\.\\s`).test(headline)) failures.push(`Slide ${i + 1} headline must start with "${i}. " (got "${headline.slice(0, 40)}").`);
-        if (headline.split(/\s+/).length > 13) failures.push(`Slide ${i + 1} headline is too long. Keep it short.`);
+    if (slides.length !== plan.total) return [`The post must be exactly ${plan.total} slides (got ${slides.length}).`];
+    const text = (slide: any) => `${s(slide?.headline)}\n${s(slide?.body)}`;
+    if (plan.template === 'dense') denseRanges(plan.count, plan.tipSlides).forEach(([a, b], k) => {
+        const body = s(slides[k + 1]?.body);
+        const missing = Array.from({ length: b - a + 1 }, (_, j) => a + j).filter((n) => !new RegExp(`(^|\\n)\\s*0?${n}[.)]?\\s`).test(body));
+        if (missing.length) failures.push(`Slide ${k + 2} must hold tips ${a} to ${b}, each starting on its own line with its number (missing ${missing.join(', ')}).`);
         const words = body.split(/\s+/).filter(Boolean).length;
-        if (plan.kind === 'tips' && (words < 10 || words > 48)) failures.push(`Slide ${i + 1} body is ${words} words. Keep it between 15 and 40.`);
-        if (plan.kind === 'quiz' && !/\bA\).*\bB\).*\bC\).*\bD\)/.test(body)) failures.push(`Question ${i} needs four answers "A) ... B) ... C) ... D) ...".`);
+        if (words > 32 * (b - a + 1) + 10) failures.push(`Slide ${k + 2} is ${words} words. Each tip 8 to 30 words.`);
+    });
+    for (let i = 1; i <= (plan.template === 'dense' ? 0 : plan.count); i++) {
+        const headline = s(slides[i]?.headline), body = s(slides[i]?.body);
+        const wanted = plan.kind === 'quiz' ? '1.' : plan.numbers;
+        if (!numberPattern(i).test(headline)) failures.push(`Slide ${i + 1} headline must start with "${numberLabel(wanted, i)} " (got "${headline.slice(0, 40)}").`);
+        const maxHead = plan.template === 'quote_headline' ? 20 : 13;
+        if (headline.split(/\s+/).length > maxHead) failures.push(`Slide ${i + 1} headline is too long. Keep it short.`);
+        if (plan.kind === 'quiz') {
+            if (!/\bA\).*\bB\).*\bC\).*\bD\)/s.test(body)) failures.push(`Question ${i} needs four answers "A) ... B) ... C) ... D) ...".`);
+            continue;
+        }
+        // The app aside is extra text on top of a normal tip, so it does not count towards the length.
+        const tipBody = i === plan.appIndex && plan.template !== 'prose' ? body.split(/\n\s*\n/).filter((p) => !/dbt-mind/i.test(p)).join('\n\n') : body;
+        const words = tipBody.split(/\s+/).filter(Boolean).length;
+        const [low, high] = plan.template === 'prose' ? [25, 58] : [18, 78];
+        if (words < low || words > high) failures.push(`Slide ${i + 1} body is ${words} words. Keep it between ${plan.template === 'prose' ? '30 and 50' : '25 and 70'}.`);
+        if (plan.template !== 'prose' && !/\n/.test(body)) failures.push(`Slide ${i + 1} body has no line breaks. Lay it out line by line like the template.`);
+        const missing = TEMPLATE_LABELS[plan.template](plan.labels).filter((re) => !re.test(body));
+        if (missing.length) failures.push(`Slide ${i + 1} does not follow the template: every tip needs the same labels (${missing.map((re) => re.source.replace(/^\^/, '')).join(', ')}), each at the start of its own line.`);
+        if (plan.template === 'quote_headline' && !/["“]/.test(headline)) failures.push(`Slide ${i + 1} headline must be the sentence she says, in quotes.`);
+        if (plan.star && !/⭐/.test(body)) failures.push(`Slide ${i + 1} needs its payoff line starting with "⭐ ".`);
     }
-    for (const tip of plan.kind === 'tips' ? momentTips : []) {
-        const headline = s(slides[tip]?.headline);
-        if (!/^\s*\d+\.\s*(when|after|if)\b/i.test(headline)) failures.push(`Tip ${tip} is built on a bpd moment: its headline names that moment and starts with "when", "after" or "if" (got "${headline.slice(0, 60)}").`);
-        // 11, not 9: at 9 the model kept landing on 10 and a whole post failed after three tries.
-        else if (headline.split(/\s+/).length - 1 > 11) failures.push(`Tip ${tip} headline is ${headline.split(/\s+/).length - 1} words. Keep it at 11 or fewer, short like the others.`);
-    }
+    if (!plan.star && slides.slice(1).some((slide) => /⭐/.test(text(slide)))) failures.push('No ⭐ anywhere in this post.');
     const app = slides[plan.appIndex];
     if (!/dbt-mind/i.test(text(app))) failures.push(`Slide ${plan.appIndex + 1} must name dbt-mind once, in first person.`);
     if (/dbt-mind/i.test(s(app?.headline))) failures.push('The app goes in the body, never the headline.');
     if (slides.some((slide, i) => i !== plan.appIndex && /dbt-mind/i.test(text(slide)))) failures.push(`dbt-mind is named only on slide ${plan.appIndex + 1}.`);
+    if (plan.kind === 'tips' && !plan.outro && plan.template !== 'dense' && plan.template !== 'prose') {
+        const paras = s(app?.body).split(/\n\s*\n/);
+        const aside = paras[paras.length - 1] || '';
+        if (!/dbt-mind/i.test(aside) || !/^\s*[*(]/.test(aside)) failures.push(`On slide ${plan.appIndex + 1} the app goes in one last paragraph, an aside starting with "*" or in brackets, after the tip's payoff line.`);
+    }
     if (/free|price|download|link in bio|subscription|check it out/i.test(text(app))) failures.push('The app slide reads like an ad (price, download or link talk). Say what she does in it.');
+    if (/text analy[sz]er/i.test(text(app))) failures.push('dbt-mind has no text analyzer. Use the assigned feature.');
     // The caption is where TikTok reads the niche; the slides stay broad.
     if (!/\bbpd\b/i.test(s(candidate?.caption).split('\n')[0] || '')) failures.push("The first caption line must name bpd in passing, in a sentence about this post's topic.");
     if (/every quiet night/i.test(s(candidate?.caption))) failures.push("The caption opener is stock phrasing. Write a first line about this post's topic.");
-    if (/calm version is the one/i.test(text(app))) failures.push('The app line is stock phrasing. Write a fresh sentence that fits this topic.');
-    if (plan.kind === 'quiz' && !/mostly a/i.test(text(slides[5]))) failures.push('The results slide lists "mostly A\'s:" through "mostly D\'s:".');
-    const body = slides.slice(1).map(text).join(' ');
+    if (plan.kind === 'quiz' && !/mostly a/i.test(text(slides[plan.appIndex]))) failures.push('The results slide lists "mostly A\'s:" through "mostly D\'s:".');
+    const body = slides.slice(1).map(text).join('\n');
     const lower = body.toLowerCase();
     if (DIAGNOSIS.test(body)) failures.push('No "bpd", "borderline" or "dbt" on the tip slides. Only the app name dbt-mind.');
     const jargon = JARGON.filter((w) => lower.includes(w));
     if (jargon.length) failures.push(`Say these in plain words instead: ${jargon.join(', ')}.`);
     if (/[—–]|--|\s-\s/.test(body)) failures.push('No dashes anywhere. Use periods and commas.');
-    if (/\b(the move|why it works)\s*:/i.test(body)) failures.push('Drop the "the move:" and "why it works:" labels. Only "example:" and "what it means:" are written out.');
+    if (/\b(the move|why it works)\s*:/i.test(body)) failures.push('Drop the "the move:" and "why it works:" labels.');
+    const scripts = (body.match(QUOTED) || []).filter((q) => THERAPY_SCRIPT.test(q));
+    if (scripts.length) failures.push(`These quoted texts sound like a therapist, not a girl texting: ${scripts.slice(0, 2).join(' ')}. Make them short, playful and real.`);
+    const emoji = (body.match(EMOJI) || []).filter((e) => e !== '⭐');
+    if (emoji.length > 3) failures.push(`${emoji.length} emoji in the post. At most 3, only inside quoted texts.`);
+    const outsideQuotes = body.replace(QUOTED, '');
+    if ((outsideQuotes.match(EMOJI) || []).some((e) => e !== '⭐')) failures.push('Emoji only inside quoted texts.');
+    const caps = (body.match(/\b[A-Z]{2,}\b/g) || []).filter((w) => !/^(A|B|C|D|OK|AI|FT)$/.test(w));
+    if (plan.kind === 'tips' && caps.length > 3) failures.push(`${caps.length} CAPS words. At most 3 in the whole post.`);
+    const reused = VOICE_LINES.filter((l) => lower.includes(l.toLowerCase().replace(/\.$/, '')));
+    if (reused.length) failures.push(`"${reused[0]}" is an example of the voice. Write your own payoff line.`);
     if (previousTexts.length) {
         const used = new Set(previousTexts.map(normalizeSsSlideText));
         const repeats = slides.slice(1).filter((slide) => used.has(normalizeSsSlideText([s(slide?.headline), s(slide?.body)].join('\n\n'))));
@@ -625,6 +842,7 @@ export function validateProven(candidate: any, previousTexts: string[], plan: Pl
     }
     return failures;
 }
+
 
 // How often each topic already ran, read from the hook slides in the slide history.
 export function provenTopicUses(previousTexts: string[]): Map<string, number[]> {
@@ -682,22 +900,42 @@ export function buildProvenHashtags(raw: any): string[] {
     return ['#bpd', second, ...rest.slice(0, 3)];
 }
 
-export async function generateProvenSlideshow(params: { model?: string; topic?: string; previousTexts?: string[]; effort?: 'low' | 'medium' | 'high'; ANTHROPIC_API_KEY: string }) {
-    const model = ['claude-sonnet-5-5', 'claude-fable-5', 'claude-opus-5', 'claude-opus-4-8', 'claude-sonnet-4-6'].includes(params.model || '') ? params.model! : 'claude-sonnet-5-5';
-    const sonnet55 = model === 'claude-sonnet-5-5';
-    const thinks = sonnet55 || model === 'claude-fable-5' || model === 'claude-opus-5';
+// The post's shape: how many tips, on how many slides, and where the app goes. Vent Now runs 5, 7
+// or 10 tips; a dense post packs 8 or 10 onto 2 or 3 slides.
+export function planFor(topic: ProvenTopic, template: ProvenTemplate): Plan {
+    if (topic.kind === 'quiz') return { ...DEFAULT_PLAN, kind: 'quiz', count: 4, tipSlides: 4, appTip: 5, appIndex: 5, total: 6 };
+    const labels = LABELS_BY_ID[topic.id] ?? ['', ''];
+    // Heather used the star on two posts, both of them the better girlfriend / boyfriend guides.
+    const star = template === 'girls_vs_better';
+    if (template === 'dense') {
+        const count = pick([8, 10]), tipSlides = pick([2, 3]);
+        const appTip = 3 + Math.floor(Math.random() * (count - 4));
+        const appIndex = denseRanges(count, tipSlides).findIndex(([a, b]) => appTip >= a && appTip <= b) + 1;
+        return { kind: 'tips', count, tipSlides, appTip, appIndex, total: 1 + tipSlides, template, labels, star, outro: false, numbers: '1.' };
+    }
+    // Prose stays at 5: seven paragraph slides read like homework (test batch, 2026-11-06).
+    const count = ['girls_vs_better', 'instead_try', 'contrast', 'prose'].includes(template) ? 5 : pick([5, 5, 7]);
+    const outro = OUTRO_IDS.has(topic.id);
+    return { kind: 'tips', count, tipSlides: count, appTip: 3, appIndex: outro ? count + 1 : 3, total: 1 + count + (outro ? 1 : 0), template, labels, star, outro, numbers: pick([...NUMBER_STYLES]) };
+}
+
+export async function generateProvenSlideshow(params: { model?: string; topic?: string; template?: ProvenTemplate; previousTexts?: string[]; effort?: 'low' | 'medium' | 'high'; ANTHROPIC_API_KEY: string }) {
+    // Opus 5.5 for this format (user, 2026-11-06): the human voice is the whole point here, so it
+    // ignores the app-wide Sonnet default the client sends.
+    const model = 'claude-opus-5-5';
     const previousTexts = (params.previousTexts || []).filter((t) => typeof t === 'string' && t.trim()).slice(-250);
     const pinned = params.topic && params.topic !== 'random';
     const { topic, part } = pickProvenTopic(previousTexts, params.topic, pinned ? undefined : nextPhotoKind(), pinned ? undefined : recentlyHandedOut());
     if (!pinned) handedOut.set(topic.id, Date.now());
     const bracket = pick(topic.brackets);
     const appAngle = /\bphysical\b/i.test(topic.hook) ? APP_ANGLES.find((a) => a.startsWith('guided breathing'))! : pick(APP_ANGLES);
-    // Two of the four non-app tips (1, 2, 4, 5), each with its own moment.
-    const momentTips = [1, 2, 4, 5].sort(() => Math.random() - 0.5).slice(0, 2).sort();
+    const plan = planFor(topic, topic.kind === 'quiz' ? 'example_meaning' : params.template ?? drawProvenTemplate(topic));
+    // Two of the non-app tips each get a moment.
+    const momentTips = Array.from({ length: plan.count }, (_, i) => i + 1).filter((n) => n !== plan.appTip).sort(() => Math.random() - 0.5).slice(0, 2).sort((a, b) => a - b);
     const moments = [...(provenPhoto(topic) === 'solo' ? SOLO_MOMENTS : BPD_MOMENTS)].sort(() => Math.random() - 0.5).slice(0, 2).map((moment, i) => ({ tip: momentTips[i]!, moment }));
-    const plan: Plan = topic.kind === 'quiz' ? { kind: 'quiz', count: 4, appIndex: 5 } : { kind: 'tips', count: 5, appIndex: 3 };
+    const appVoice = pick(provenPhoto(topic) === 'solo' ? APP_VOICES_SOLO : APP_VOICES_COUPLE);
     const hook = `${topic.hook}${part > 1 ? ` part ${part}` : ''}`;
-    console.log(`[SS Proven] topic: ${topic.id} (tier ${topic.tier}, ${topic.kind}${part > 1 ? `, part ${part}` : ''}) · bracket: ${bracket} · app: ${appAngle.split(":")[0]} · bpd moments in tips ${moments.map((m) => m.tip).join(", ")}`);
+    console.log(`[SS Proven] topic: ${topic.id} (tier ${topic.tier}, ${topic.kind}${part > 1 ? `, part ${part}` : ''}) · bracket: ${bracket} · template: ${plan.template}${plan.star ? ' ⭐' : ''}${plan.outro ? ' + outro' : ''} · app: ${appAngle.split(":")[0]} (${appVoice}) · bpd moments in tips ${moments.map((m) => m.tip).join(", ")}`);
     const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [{
         role: 'user',
         content: `Write the slideshow now.${previousTexts.length ? `\n\nALREADY USED (never repeat any of these slides word for word):\n${previousTexts.slice(-120).map((t) => `- ${t.replace(/\s+/g, ' ').slice(0, 160)}`).join('\n')}` : ''}`,
@@ -708,12 +946,10 @@ export async function generateProvenSlideshow(params: { model?: string; topic?: 
             method: 'POST', signal: AbortSignal.timeout(170000),
             headers: {
                 'x-api-key': params.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json',
-                'anthropic-beta': sonnet55 ? 'server-side-fallback-2026-07-01' : 'server-side-fallback-2026-06-01',
             },
             body: JSON.stringify({
-                model, max_tokens: thinks ? 16000 : 6000, system: buildPrompt(topic, bracket, part, plan, appAngle, moments), messages,
-                ...(params.effort || sonnet55 ? { output_config: { effort: params.effort || 'medium' } } : {}),
-                ...(sonnet55 ? { fallbacks: 'default' } : model === 'claude-fable-5' || model === 'claude-opus-5' ? { fallbacks: [{ model: 'claude-opus-4-8' }] } : {}),
+                model, max_tokens: 16000, system: buildPrompt(topic, bracket, part, plan, appAngle, appVoice, moments), messages,
+                ...(params.effort ? { output_config: { effort: params.effort } } : {}),
             }),
         });
         if (!response.ok) {
@@ -727,7 +963,7 @@ export async function generateProvenSlideshow(params: { model?: string; topic?: 
         const raw = firstTextBlock(data);
         let candidate: any;
         try { candidate = extractJsonObject(raw); } catch { candidate = null; }
-        const failures = candidate ? validateProven(candidate, previousTexts, plan, momentTips) : ['The response was not valid JSON. Return only the JSON object.'];
+        const failures = candidate ? validateProven(candidate, previousTexts, plan) : ['The response was not valid JSON. Return only the JSON object.'];
         if (!failures.length) { parsed = candidate; break; }
         console.warn(`[SS Proven] check failed (attempt ${attempt + 1}):`, failures.join(' | '));
         if (attempt === 2) throw new Error(`Generation failed three times. Last reasons: ${failures.join(' ')}`);
@@ -737,9 +973,12 @@ export async function generateProvenSlideshow(params: { model?: string; topic?: 
     // The hook and bracket are the proven copy; pin both even if the model paraphrased.
     parsed.slides[0].headline = hook;
     parsed.slides[0].body = bracket;
-    const slides = parsed.slides.slice(0, 6).map((slide: any, index: number) => {
-        const headline = s(slide?.headline).replace(/\s*\n\s*/g, ' ');
-        let body = s(slide?.body).replace(/\s*\n\s*/g, ' ');
+    const slides = parsed.slides.slice(0, plan.total).map((slide: any, index: number) => {
+        let headline = s(slide?.headline).replace(/\s*\n\s*/g, ' ');
+        if (plan.kind === 'tips' && plan.template !== 'dense' && index >= 1 && index <= plan.count) headline = headline.replace(numberPattern(index), `${numberLabel(plan.numbers, index)} `).trimEnd();
+        // Bodies keep their line breaks: the stacked short lines are the originals' layout.
+        // At most one empty line in a row; the renderer reads it as a paragraph gap.
+        let body = s(slide?.body).replace(/\r/g, '').split('\n').map((l) => l.trim()).join('\n').replace(/\n{3,}/g, '\n\n');
         // Tip bodies are lowercase. Not the bracket (fixed copy) and not quizzes ("A) ...").
         if (index > 0 && plan.kind === 'tips') body = body.charAt(0).toLowerCase() + body.slice(1);
         const role = index === 0 ? 'hook' : index === plan.appIndex ? 'cta' : 'skill';

@@ -4804,6 +4804,7 @@ function renderSsSlides(slides) {
             imageQuery: slide.image_query || ''
         }
     }));
+    if (ssTabNative()) state.slides.forEach((slide) => { slide.ssTextScale = ssFitTextScale(slide); });
     state.generatedImages = [];
     renderSlidesPreview();
     setCurrentSlideIndex(0);
@@ -5063,6 +5064,19 @@ else initSafeZoneToggles();
 function ssNativeTextBox(slide) {
     const { total, widest } = ssNativeLayout(ssMeasureCtx, slide, 1080, 1);
     return { w: widest / 1080, h: total / 1920 };
+}
+// The text size that fits a slide's block inside the safe zone, in 5% steps, never above 100%.
+// The proven-topics slides got long (Vent Now's dense ones, 2026-11-06) and half ran past the
+// zone at full size; Vent Now types those smaller too.
+// Smaller text also wraps into fewer lines, so it steps down until the block fits instead of
+// dividing once (that left dense slides at half the room they had).
+function ssFitTextScale(slide) {
+    const z = SS_SAFE_ZONE;
+    for (let scale = 1; scale > 0.55; scale = Math.round((scale - 0.05) * 100) / 100) {
+        const { w, h } = ssNativeTextBox({ ...slide, ssTextScale: scale });
+        if (h <= (z.bottom - z.top) * 0.97 && w <= z.right - z.left) return scale;
+    }
+    return 0.55;
 }
 // The closest centre (in %) that keeps the whole block inside the safe zone.
 function ssClampToSafeZone(slide, pos) {
@@ -10812,7 +10826,7 @@ function initEventListeners() {
         if (!slide) return;
         const home = ssTabTextHome(slide, parseInt(overlayEl.dataset.ssOverlay, 10));
         slide.position = { ...home };
-        slide.ssTextScale = 1;
+        slide.ssTextScale = ssTabNative() ? ssFitTextScale(slide) : 1;
         // Back to automatic: the text returns to the calmest spot of its photo.
         delete slide.manualPosition;
         if (slide.image) { ssTabPlaceText(); return; }

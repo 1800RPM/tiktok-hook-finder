@@ -338,7 +338,8 @@
             const hookSlide = s.role === 'hook';
             const imageRef = hookSlide ? { set: hookSet, name: hook } : { set: skySet, name: tipPhotos[i - 1] };
             const position = ssTextHome(s, i, { native: true, hookSet });
-            return { text: String(s.text || ''), position, ssTextScale: 1, ss: { n: s.n || i + 1, role: s.role, skill: s.skill || '' }, imageRef };
+            const slide = { text: String(s.text || ''), ss: { n: s.n || i + 1, role: s.role, skill: s.skill || '' } };
+            return { ...slide, position, ssTextScale: ssFitTextScale(slide), imageRef };
         }));
         Object.assign(p, {
             title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
@@ -1503,7 +1504,7 @@
             event.preventDefault();
         });
         overlay.addEventListener('dblclick', () => {
-            slide.position = { ...ssTextHome(slide, p.slides.indexOf(slide), { native: p.nativeHome, hookSet: p.hookSet }) }; slide.ssTextScale = 1;
+            slide.position = { ...ssTextHome(slide, p.slides.indexOf(slide), { native: p.nativeHome, hookSet: p.hookSet }) }; slide.ssTextScale = p.nativeHome ? ssFitTextScale(slide) : 1;
             // Back to automatic: the text returns to the calmest spot of its photo.
             delete slide.manualPosition;
             placeText(p).then(() => { placeOverlay(overlay, slide); save(); renderReview(); ensurePreviews(p, currentSlide); });
