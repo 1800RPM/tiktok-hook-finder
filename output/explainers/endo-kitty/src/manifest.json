@@ -1,0 +1,810 @@
+{
+ "cats": {
+  "knife": {
+   "file": "assets/cats/knife.webm",
+   "video": true,
+   "w": 370,
+   "h": 592,
+   "dur": 5.0,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "hit": {
+   "file": "assets/cats/hit.webm",
+   "video": true,
+   "w": 718,
+   "h": 972,
+   "dur": 14.166,
+   "audio": "assets/cats/hit_audio.mp3",
+   "audioDur": 14.071,
+   "edges": [
+    "right"
+   ]
+  },
+  "annoyed": {
+   "file": "assets/cats/annoyed.webm",
+   "video": true,
+   "w": 502,
+   "h": 578,
+   "dur": 6.933,
+   "audio": "assets/cats/annoyed_audio.mp3",
+   "audioDur": 6.827,
+   "edges": [
+    "bottom",
+    "right"
+   ]
+  },
+  "dance": {
+   "file": "assets/cats/dance.webm",
+   "video": true,
+   "w": 322,
+   "h": 504,
+   "dur": 14.667,
+   "audio": "assets/cats/dance_audio.mp3",
+   "audioDur": 14.582,
+   "edges": []
+  },
+  "drive": {
+   "file": "assets/cats/drive.webm",
+   "video": true,
+   "w": 720,
+   "h": 794,
+   "dur": 6.233,
+   "audio": "assets/cats/drive_audio.mp3",
+   "audioDur": 6.13,
+   "edges": [
+    "bottom",
+    "left",
+    "right"
+   ]
+  },
+  "done": {
+   "file": "assets/cats/done.webm",
+   "video": true,
+   "w": 288,
+   "h": 382,
+   "dur": 13.0,
+   "audio": "assets/cats/done_audio.mp3",
+   "audioDur": 12.91,
+   "edges": [
+    "left",
+    "right"
+   ]
+  },
+  "baffled": {
+   "file": "assets/cats/baffled.webm",
+   "video": true,
+   "w": 540,
+   "h": 904,
+   "dur": 7.266,
+   "edges": [
+    "bottom",
+    "right"
+   ]
+  },
+  "derp": {
+   "file": "assets/cats/derp.webm",
+   "video": true,
+   "w": 380,
+   "h": 454,
+   "dur": 8.033,
+   "audio": "assets/cats/derp_audio.mp3",
+   "audioDur": 8.127,
+   "edges": [
+    "bottom",
+    "left",
+    "right"
+   ]
+  },
+  "typing": {
+   "file": "assets/cats/typing.webm",
+   "video": true,
+   "w": 552,
+   "h": 464,
+   "dur": 5.8,
+   "audio": "assets/cats/typing_audio.mp3",
+   "audioDur": 5.83,
+   "edges": [
+    "bottom",
+    "left"
+   ]
+  },
+  "glasses": {
+   "file": "assets/cats/glasses.webm",
+   "video": true,
+   "w": 340,
+   "h": 558,
+   "dur": 12.866,
+   "audio": "assets/cats/glasses_audio.mp3",
+   "audioDur": 12.888,
+   "edges": []
+  },
+  "phone": {
+   "file": "assets/cats/phone.webm",
+   "video": true,
+   "w": 566,
+   "h": 856,
+   "dur": 10.266,
+   "audio": "assets/cats/phone_audio.mp3",
+   "audioDur": 10.334,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "confident": {
+   "file": "assets/cats/confident.webm",
+   "video": true,
+   "w": 460,
+   "h": 754,
+   "dur": 10.666,
+   "edges": [
+    "bottom",
+    "left"
+   ]
+  },
+  "curious": {
+   "file": "assets/cats/curious.webm",
+   "video": true,
+   "w": 720,
+   "h": 1278,
+   "dur": 12.166,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "orange_close": {
+   "file": "assets/cats/orange_close.webm",
+   "video": true,
+   "w": 304,
+   "h": 522,
+   "dur": 6.033,
+   "edges": []
+  },
+  "fluffy": {
+   "file": "assets/cats/fluffy.webm",
+   "video": true,
+   "w": 426,
+   "h": 552,
+   "dur": 5.266,
+   "edges": []
+  },
+  "overwhelmed": {
+   "file": "assets/cats/overwhelmed.webm",
+   "video": true,
+   "w": 508,
+   "h": 560,
+   "dur": 7.566,
+   "audio": "assets/cats/overwhelmed_audio.mp3",
+   "audioDur": 7.477,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "alert": {
+   "file": "assets/cats/alert.webm",
+   "video": true,
+   "w": 358,
+   "h": 668,
+   "dur": 6.36,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "kitten": {
+   "file": "assets/cats/kitten.webm",
+   "video": true,
+   "w": 410,
+   "h": 482,
+   "dur": 10.1,
+   "edges": []
+  },
+  "pillow": {
+   "file": "assets/cats/pillow.webm",
+   "video": true,
+   "w": 720,
+   "h": 534,
+   "dur": 5.2,
+   "edges": [
+    "bottom",
+    "left",
+    "right"
+   ]
+  },
+  "sleep": {
+   "file": "assets/cats/sleep.webm",
+   "video": true,
+   "w": 720,
+   "h": 534,
+   "dur": 5.2,
+   "edges": [
+    "bottom",
+    "left",
+    "right"
+   ]
+  },
+  "two": {
+   "file": "assets/cats/two.webm",
+   "video": true,
+   "w": 720,
+   "h": 628,
+   "dur": 11.733,
+   "edges": [
+    "bottom",
+    "left",
+    "right"
+   ]
+  },
+  "huh": {
+   "file": "assets/cats/huh.webm",
+   "video": true,
+   "w": 474,
+   "h": 854,
+   "dur": 6.4,
+   "audio": "assets/cats/huh_audio.mp3",
+   "audioDur": 6.316,
+   "edges": [
+    "bottom",
+    "right"
+   ]
+  },
+  "lost": {
+   "file": "assets/cats/lost.webm",
+   "video": true,
+   "w": 424,
+   "h": 550,
+   "dur": 5.266,
+   "audio": "assets/cats/lost_audio.mp3",
+   "audioDur": 5.272,
+   "edges": []
+  },
+  "chew": {
+   "file": "assets/cats/chew.webm",
+   "video": true,
+   "w": 720,
+   "h": 1278,
+   "dur": 12.166,
+   "audio": "assets/cats/chew_audio.mp3",
+   "audioDur": 12.192,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "hiphop": {
+   "file": "assets/cats/hiphop.webm",
+   "video": true,
+   "w": 412,
+   "h": 482,
+   "dur": 10.1,
+   "audio": "assets/cats/hiphop_audio.mp3",
+   "audioDur": 10.102,
+   "edges": []
+  },
+  "chips": {
+   "file": "assets/cats/chips.webm",
+   "video": true,
+   "w": 464,
+   "h": 444,
+   "dur": 9.12,
+   "audio": "assets/cats/chips_audio.mp3",
+   "audioDur": 9.127,
+   "edges": []
+  },
+  "smile": {
+   "file": "assets/cats/smile.webm",
+   "video": true,
+   "w": 304,
+   "h": 526,
+   "dur": 6.033,
+   "audio": "assets/cats/smile_audio.mp3",
+   "audioDur": 6.062,
+   "edges": []
+  },
+  "suspicious": {
+   "file": "assets/cats/suspicious.webm",
+   "video": true,
+   "w": 462,
+   "h": 756,
+   "dur": 10.666,
+   "audio": "assets/cats/suspicious_audio.mp3",
+   "audioDur": 10.659,
+   "edges": [
+    "bottom",
+    "left"
+   ]
+  },
+  "wakeup": {
+   "file": "assets/cats/wakeup.webm",
+   "video": true,
+   "w": 720,
+   "h": 534,
+   "dur": 5.2,
+   "audio": "assets/cats/wakeup_audio.mp3",
+   "audioDur": 5.226,
+   "edges": [
+    "bottom",
+    "left",
+    "right"
+   ]
+  },
+  "argue": {
+   "file": "assets/cats/argue.webm",
+   "video": true,
+   "w": 720,
+   "h": 630,
+   "dur": 11.733,
+   "audio": "assets/cats/argue_audio.mp3",
+   "audioDur": 11.656,
+   "edges": [
+    "bottom",
+    "left",
+    "right"
+   ]
+  },
+  "meow": {
+   "file": "assets/cats/meow.webm",
+   "video": true,
+   "w": 360,
+   "h": 622,
+   "dur": 6.36,
+   "audio": "assets/cats/meow_audio.mp3",
+   "audioDur": 6.387,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "wet": {
+   "file": "assets/cats/wet.webm",
+   "video": true,
+   "w": 238,
+   "h": 266,
+   "dur": 7.92,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "yell": {
+   "file": "assets/cats/yell.webm",
+   "video": true,
+   "w": 216,
+   "h": 398,
+   "dur": 4.467,
+   "edges": []
+  },
+  "zoned": {
+   "file": "assets/cats/zoned.webm",
+   "video": true,
+   "w": 362,
+   "h": 458,
+   "dur": 4.534,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "nervous": {
+   "file": "assets/cats/nervous.webm",
+   "video": true,
+   "w": 196,
+   "h": 330,
+   "dur": 2.61,
+   "edges": [
+    "bottom",
+    "left"
+   ]
+  },
+  "sad_gif": {
+   "file": "assets/cats/sad_gif.webm",
+   "video": true,
+   "w": 206,
+   "h": 340,
+   "dur": 4.83,
+   "edges": [
+    "bottom",
+    "left",
+    "right"
+   ]
+  },
+  "sideeye": {
+   "file": "assets/cats/sideeye.webm",
+   "video": true,
+   "w": 256,
+   "h": 246,
+   "dur": 4.47,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "wide": {
+   "file": "assets/cats/wide.webm",
+   "video": true,
+   "w": 372,
+   "h": 454,
+   "dur": 7.92,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "benny": {
+   "file": "assets/cats/benny.webm",
+   "video": true,
+   "w": 100,
+   "h": 136,
+   "dur": 2.28,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "grumpy": {
+   "file": "assets/cats/grumpy.png",
+   "video": false,
+   "w": 873,
+   "h": 720,
+   "edges": []
+  },
+  "smudge": {
+   "file": "assets/cats/smudge.png",
+   "video": false,
+   "w": 1023,
+   "h": 1027,
+   "edges": []
+  },
+  "thumbs_cry": {
+   "file": "assets/cats/thumbs_cry.png",
+   "video": false,
+   "w": 466,
+   "h": 411,
+   "edges": []
+  },
+  "cool": {
+   "file": "assets/cats/cool.png",
+   "video": false,
+   "w": 455,
+   "h": 416,
+   "edges": []
+  },
+  "crying": {
+   "file": "assets/cats/crying.png",
+   "video": false,
+   "w": 829,
+   "h": 809,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "plead": {
+   "file": "assets/cats/plead.png",
+   "video": false,
+   "w": 448,
+   "h": 539,
+   "edges": []
+  },
+  "wink": {
+   "file": "assets/cats/wink.png",
+   "video": false,
+   "w": 360,
+   "h": 484,
+   "edges": [
+    "bottom",
+    "left"
+   ]
+  },
+  "frog": {
+   "file": "assets/cats/frog.png",
+   "video": false,
+   "w": 433,
+   "h": 414,
+   "edges": [
+    "bottom",
+    "left"
+   ]
+  },
+  "loading": {
+   "file": "assets/cats/loading.png",
+   "video": false,
+   "w": 386,
+   "h": 468,
+   "edges": []
+  },
+  "milkshake": {
+   "file": "assets/cats/milkshake.png",
+   "video": false,
+   "w": 477,
+   "h": 485,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "woken": {
+   "file": "assets/cats/woken.png",
+   "video": false,
+   "w": 500,
+   "h": 500,
+   "edges": [
+    "bottom",
+    "right"
+   ]
+  },
+  "shock": {
+   "file": "assets/cats/shock.png",
+   "video": false,
+   "w": 800,
+   "h": 548,
+   "edges": [
+    "bottom",
+    "left",
+    "right"
+   ]
+  },
+  "horror": {
+   "file": "assets/cats/horror.png",
+   "video": false,
+   "w": 1124,
+   "h": 823,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "hug": {
+   "file": "assets/cats/hug.png",
+   "video": false,
+   "w": 1091,
+   "h": 835,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "sad": {
+   "file": "assets/cats/sad.png",
+   "video": false,
+   "w": 478,
+   "h": 478,
+   "edges": [
+    "bottom",
+    "right"
+   ]
+  },
+  "smug": {
+   "file": "assets/cats/smug.png",
+   "video": false,
+   "w": 410,
+   "h": 449,
+   "edges": [
+    "bottom",
+    "right"
+   ]
+  },
+  "stunned": {
+   "file": "assets/cats/stunned.png",
+   "video": false,
+   "w": 155,
+   "h": 184,
+   "edges": []
+  },
+  "drenched": {
+   "file": "assets/cats/drenched.png",
+   "video": false,
+   "w": 467,
+   "h": 299,
+   "edges": [
+    "bottom"
+   ]
+  },
+  "beluga": {
+   "file": "assets/cats/beluga.png",
+   "video": false,
+   "w": 898,
+   "h": 883,
+   "edges": []
+  },
+  "eww": {
+   "file": "assets/cats/eww.png",
+   "video": false,
+   "w": 207,
+   "h": 158,
+   "edges": []
+  }
+ },
+ "bg": {
+  "cozy_apartment_1": "assets/bg/cozy_apartment_1.jpg",
+  "cozy_apartment_2": "assets/bg/cozy_apartment_2.jpg",
+  "cozy_apartment_3": "assets/bg/cozy_apartment_3.jpg",
+  "cozy_bedroom_1": "assets/bg/cozy_bedroom_1.jpg",
+  "cozy_bedroom_2": "assets/bg/cozy_bedroom_2.jpg",
+  "cozy_bedroom_3": "assets/bg/cozy_bedroom_3.jpg",
+  "cozy_bedroom_4": "assets/bg/cozy_bedroom_4.jpg",
+  "cozy_bedroom_5": "assets/bg/cozy_bedroom_5.jpg",
+  "cozy_bedroom_6": "assets/bg/cozy_bedroom_6.jpg",
+  "cozy_bedroom_7": "assets/bg/cozy_bedroom_7.jpg",
+  "cozy_bedroom_8": "assets/bg/cozy_bedroom_8.jpg",
+  "cozy_bedroom_9": "assets/bg/cozy_bedroom_9.jpg",
+  "cozy_couch_living_room_1": "assets/bg/cozy_couch_living_room_1.jpg",
+  "cozy_couch_living_room_2": "assets/bg/cozy_couch_living_room_2.jpg",
+  "cozy_couch_living_room_3": "assets/bg/cozy_couch_living_room_3.jpg",
+  "cozy_desk_1": "assets/bg/cozy_desk_1.jpg",
+  "cozy_desk_2": "assets/bg/cozy_desk_2.jpg",
+  "cozy_desk_3": "assets/bg/cozy_desk_3.jpg",
+  "cozy_desk_4": "assets/bg/cozy_desk_4.jpg",
+  "cozy_desk_5": "assets/bg/cozy_desk_5.jpg",
+  "cozy_desk_6": "assets/bg/cozy_desk_6.jpg",
+  "messy_bedroom_1": "assets/bg/messy_bedroom_1.jpg",
+  "messy_bedroom_2": "assets/bg/messy_bedroom_2.jpg",
+  "messy_bedroom_3": "assets/bg/messy_bedroom_3.jpg",
+  "moody_bedroom_1": "assets/bg/moody_bedroom_1.jpg",
+  "moody_bedroom_2": "assets/bg/moody_bedroom_2.jpg",
+  "moody_bedroom_3": "assets/bg/moody_bedroom_3.jpg",
+  "phone_notification_1": "assets/bg/phone_notification_1.jpg",
+  "phone_on_bed_1": "assets/bg/phone_on_bed_1.jpg",
+  "phone_on_bed_2": "assets/bg/phone_on_bed_2.jpg",
+  "phone_on_bed_3": "assets/bg/phone_on_bed_3.jpg",
+  "phone_on_pillow_1": "assets/bg/phone_on_pillow_1.jpg",
+  "rainy_window_bedroom_1": "assets/bg/rainy_window_bedroom_1.jpg",
+  "rainy_window_bedroom_2": "assets/bg/rainy_window_bedroom_2.jpg",
+  "rainy_window_bedroom_3": "assets/bg/rainy_window_bedroom_3.jpg"
+ },
+ "sfx": {
+  "among_us_imposter_infiltration_sound": 3.096,
+  "aww_cute_reaction": 1.959,
+  "bell_ding": 2.743,
+  "cat_meow_1": 1.224,
+  "cat_meow_2": 0.862,
+  "cat_meow_annoyed": 0.96,
+  "cat_meow_cute": 0.888,
+  "cat_meow_slightly_aggressive": 0.862,
+  "funny_boing_sound": 4.624,
+  "imposter_sound": 5.735,
+  "keyboard_typing": 2.064,
+  "notification_sound_boing": 1.855,
+  "oh_no_whispered_funny_voice": 1.104,
+  "pop_sound": 1.968,
+  "soft_bell_ding": 2.064,
+  "thud_sound_effect": 3.109,
+  "whoosh_slide_transition": 0.575,
+  "whoosh_slide_transition_2": 0.575,
+  "wohoo_for_kitty_doesnt_gatekeep": 1.332
+ },
+ "ui": {
+  "app_screen": {
+   "file": "assets/ui/app_screen.png",
+   "w": 828,
+   "h": 1763
+  },
+  "umi_bezeugen": {
+   "file": "assets/ui/umi_bezeugen.png",
+   "w": 512,
+   "h": 512
+  },
+  "umi_halten": {
+   "file": "assets/ui/umi_halten.png",
+   "w": 512,
+   "h": 512
+  },
+  "umi_ruhe": {
+   "file": "assets/ui/umi_ruhe.png",
+   "w": 512,
+   "h": 512
+  },
+  "umi_schlafen": {
+   "file": "assets/ui/umi_schlafen.png",
+   "w": 512,
+   "h": 512
+  },
+  "umi_weiter": {
+   "file": "assets/ui/umi_weiter.png",
+   "w": 512,
+   "h": 512
+  },
+  "umi_zuhoeren": {
+   "file": "assets/ui/umi_zuhoeren.png",
+   "w": 512,
+   "h": 512
+  }
+ },
+ "bg_blur": {
+  "cozy_apartment_1": "assets/bg/cozy_apartment_1_blur.jpg",
+  "cozy_apartment_2": "assets/bg/cozy_apartment_2_blur.jpg",
+  "cozy_apartment_3": "assets/bg/cozy_apartment_3_blur.jpg",
+  "cozy_bedroom_1": "assets/bg/cozy_bedroom_1_blur.jpg",
+  "cozy_bedroom_2": "assets/bg/cozy_bedroom_2_blur.jpg",
+  "cozy_bedroom_3": "assets/bg/cozy_bedroom_3_blur.jpg",
+  "cozy_bedroom_4": "assets/bg/cozy_bedroom_4_blur.jpg",
+  "cozy_bedroom_5": "assets/bg/cozy_bedroom_5_blur.jpg",
+  "cozy_bedroom_6": "assets/bg/cozy_bedroom_6_blur.jpg",
+  "cozy_bedroom_7": "assets/bg/cozy_bedroom_7_blur.jpg",
+  "cozy_bedroom_8": "assets/bg/cozy_bedroom_8_blur.jpg",
+  "cozy_bedroom_9": "assets/bg/cozy_bedroom_9_blur.jpg",
+  "cozy_couch_living_room_1": "assets/bg/cozy_couch_living_room_1_blur.jpg",
+  "cozy_couch_living_room_2": "assets/bg/cozy_couch_living_room_2_blur.jpg",
+  "cozy_couch_living_room_3": "assets/bg/cozy_couch_living_room_3_blur.jpg",
+  "cozy_desk_1": "assets/bg/cozy_desk_1_blur.jpg",
+  "cozy_desk_2": "assets/bg/cozy_desk_2_blur.jpg",
+  "cozy_desk_3": "assets/bg/cozy_desk_3_blur.jpg",
+  "cozy_desk_4": "assets/bg/cozy_desk_4_blur.jpg",
+  "cozy_desk_5": "assets/bg/cozy_desk_5_blur.jpg",
+  "cozy_desk_6": "assets/bg/cozy_desk_6_blur.jpg",
+  "messy_bedroom_1": "assets/bg/messy_bedroom_1_blur.jpg",
+  "messy_bedroom_2": "assets/bg/messy_bedroom_2_blur.jpg",
+  "messy_bedroom_3": "assets/bg/messy_bedroom_3_blur.jpg",
+  "moody_bedroom_1": "assets/bg/moody_bedroom_1_blur.jpg",
+  "moody_bedroom_2": "assets/bg/moody_bedroom_2_blur.jpg",
+  "moody_bedroom_3": "assets/bg/moody_bedroom_3_blur.jpg",
+  "phone_notification_1": "assets/bg/phone_notification_1_blur.jpg",
+  "phone_on_bed_1": "assets/bg/phone_on_bed_1_blur.jpg",
+  "phone_on_bed_2": "assets/bg/phone_on_bed_2_blur.jpg",
+  "phone_on_bed_3": "assets/bg/phone_on_bed_3_blur.jpg",
+  "phone_on_pillow_1": "assets/bg/phone_on_pillow_1_blur.jpg",
+  "rainy_window_bedroom_1": "assets/bg/rainy_window_bedroom_1_blur.jpg",
+  "rainy_window_bedroom_2": "assets/bg/rainy_window_bedroom_2_blur.jpg",
+  "rainy_window_bedroom_3": "assets/bg/rainy_window_bedroom_3_blur.jpg"
+ },
+ "emoji": {
+  "sparkles": "assets/ui/emoji/sparkles.png",
+  "dizzy": "assets/ui/emoji/dizzy.png",
+  "right_anger_bubble": "assets/ui/emoji/right_anger_bubble.png",
+  "two_hearts": "assets/ui/emoji/two_hearts.png",
+  "heart_with_ribbon": "assets/ui/emoji/heart_with_ribbon.png",
+  "glowing_star": "assets/ui/emoji/glowing_star.png",
+  "hot_beverage": "assets/ui/emoji/hot_beverage.png",
+  "bed": "assets/ui/emoji/bed.png",
+  "low_battery": "assets/ui/emoji/low_battery.png",
+  "battery": "assets/ui/emoji/battery.png",
+  "alarm_clock": "assets/ui/emoji/alarm_clock.png",
+  "spiral_calendar": "assets/ui/emoji/spiral_calendar.png",
+  "memo": "assets/ui/emoji/memo.png",
+  "light_bulb": "assets/ui/emoji/light_bulb.png",
+  "thought_balloon": "assets/ui/emoji/thought_balloon.png",
+  "speech_balloon": "assets/ui/emoji/speech_balloon.png",
+  "party_popper": "assets/ui/emoji/party_popper.png",
+  "crescent_moon": "assets/ui/emoji/crescent_moon.png",
+  "cloud_with_rain": "assets/ui/emoji/cloud_with_rain.png",
+  "teddy_bear": "assets/ui/emoji/teddy_bear.png",
+  "wilted_flower": "assets/ui/emoji/wilted_flower.png",
+  "hourglass_not_done": "assets/ui/emoji/hourglass_not_done.png",
+  "bathtub": "assets/ui/emoji/bathtub.png",
+  "couch_and_lamp": "assets/ui/emoji/couch_and_lamp.png",
+  "socks": "assets/ui/emoji/socks.png",
+  "mobile_phone": "assets/ui/emoji/mobile_phone.png",
+  "cookie": "assets/ui/emoji/cookie.png",
+  "chocolate_bar": "assets/ui/emoji/chocolate_bar.png",
+  "ice_cream": "assets/ui/emoji/ice_cream.png",
+  "t-shirt": "assets/ui/emoji/t-shirt.png",
+  "adhesive_bandage": "assets/ui/emoji/adhesive_bandage.png",
+  "backpack": "assets/ui/emoji/backpack.png",
+  "battery_full": "assets/ui/emoji/battery_full.png",
+  "bottle_with_popping_cork": "assets/ui/emoji/bottle_with_popping_cork.png",
+  "check_mark_button": "assets/ui/emoji/check_mark_button.png",
+  "clipboard": "assets/ui/emoji/clipboard.png",
+  "cross_mark": "assets/ui/emoji/cross_mark.png",
+  "drop_of_blood": "assets/ui/emoji/drop_of_blood.png",
+  "exploding_head": "assets/ui/emoji/exploding_head.png",
+  "face_holding_back_tears": "assets/ui/emoji/face_holding_back_tears.png",
+  "face_with_rolling_eyes": "assets/ui/emoji/face_with_rolling_eyes.png",
+  "face_with_spiral_eyes": "assets/ui/emoji/face_with_spiral_eyes.png",
+  "fire": "assets/ui/emoji/fire.png",
+  "flexed_biceps": "assets/ui/emoji/flexed_biceps.png",
+  "grimacing_face": "assets/ui/emoji/grimacing_face.png",
+  "handbag": "assets/ui/emoji/handbag.png",
+  "hot_springs": "assets/ui/emoji/hot_springs.png",
+  "hourglass_done": "assets/ui/emoji/hourglass_done.png",
+  "jeans": "assets/ui/emoji/jeans.png",
+  "melting_face": "assets/ui/emoji/melting_face.png",
+  "microbe": "assets/ui/emoji/microbe.png",
+  "pizza": "assets/ui/emoji/pizza.png",
+  "pleading_face": "assets/ui/emoji/pleading_face.png",
+  "raising_hands": "assets/ui/emoji/raising_hands.png",
+  "red_heart": "assets/ui/emoji/red_heart.png",
+  "relieved_face": "assets/ui/emoji/relieved_face.png",
+  "roll_of_paper": "assets/ui/emoji/roll_of_paper.png",
+  "shorts": "assets/ui/emoji/shorts.png",
+  "sleeping_face": "assets/ui/emoji/sleeping_face.png",
+  "smiling_face_with_hearts": "assets/ui/emoji/smiling_face_with_hearts.png",
+  "smiling_face_with_tear": "assets/ui/emoji/smiling_face_with_tear.png",
+  "speaking_head": "assets/ui/emoji/speaking_head.png",
+  "stethoscope": "assets/ui/emoji/stethoscope.png",
+  "thermometer": "assets/ui/emoji/thermometer.png",
+  "thumbs_up": "assets/ui/emoji/thumbs_up.png",
+  "toilet": "assets/ui/emoji/toilet.png",
+  "warning": "assets/ui/emoji/warning.png",
+  "womans_clothes": "assets/ui/emoji/womans_clothes.png",
+  "zzz": "assets/ui/emoji/zzz.png"
+ }
+}

@@ -1,0 +1,262 @@
+{
+  "_doc": "Kittie reaction assets. src: file in the Assets folder (webm = already cut out, mp4 = green screen keyed by prep.py, gif = transparent gif, png = still). audio: the green-screen mp4 whose own sound may play quietly under the voice (framework part 19). mood: what the model reads to pick the cat.",
+  "knife": {
+    "src": "black_cat_holding_knife.webm",
+    "audio": "cat_doing_its_nails.mp4",
+    "mood": "black cat holding a blade, irritable, stabbing pain"
+  },
+  "hit": {
+    "src": "cat_being_hit_by_other_cat.webm",
+    "audio": "cat_being_hit_by_other_cat.mp4",
+    "mood": "gets slapped by another cat, pain out of nowhere"
+  },
+  "annoyed": {
+    "src": "cat_being_talked_to_by_other_cat_looking_annoyed.webm",
+    "audio": "cat_being_talked_to_by_other_cat_looking_annoyed.mp4",
+    "mood": "someone talks at her, annoyed, unwanted advice"
+  },
+  "dance": {
+    "src": "cat_dancing_funny.webm",
+    "audio": "cat_dancing_funny.mp4",
+    "mood": "dancing, a good day, relief, celebration"
+  },
+  "drive": {
+    "src": "cat_driving_car_confident.webm",
+    "audio": "cat_driving_car.mp4",
+    "mood": "driving, on her way, determined, still showing up"
+  },
+  "done": {
+    "src": "cat_in_super_chill_position_looking_slightly_high_funny.webm",
+    "audio": "cat_in super_chill_position_looking_slightly_high_funny.mp4",
+    "mood": "slumped, completely drained, done"
+  },
+  "baffled": {
+    "src": "cat_looking_absolutely_baffled.webm",
+    "audio": "cat_looking_absolutely_baffled.mp4",
+    "mood": "baffled, cannot believe what she just heard"
+  },
+  "derp": {
+    "src": "cat_looking_slightly_retarded_in_funny_way.webm",
+    "audio": "cat_looking_slightly_retarded_in_funny_way.mp4",
+    "mood": "dazed, brain fog, not all there"
+  },
+  "typing": {
+    "src": "cat_typing_on_computer.webm",
+    "audio": "cat_sitting_at_desk_typing_on_PC.mp4",
+    "mood": "at the computer, work, writing notes"
+  },
+  "glasses": {
+    "src": "cat_with_glasses_on.webm",
+    "audio": "cat_with_glasses_on.mp4",
+    "mood": "glasses, explaining, smart fact"
+  },
+  "phone": {
+    "src": "cat_with_phone_in_hands_shaky_screen_screaming_at_phone.webm",
+    "audio": "cat_with_phone_in_hands_shaky_screen_screaming_at_phone.mp4",
+    "mood": "screams at her phone, stress, messages, googling symptoms"
+  },
+  "confident": {
+    "src": "confident_cat_expression.webm",
+    "mood": "confident, calm, proud"
+  },
+  "curious": {
+    "src": "curious_cat_green_screen.webm",
+    "mood": "curious, listening, wondering"
+  },
+  "orange_close": {
+    "src": "curious_orange_cat_closeup.webm",
+    "mood": "close-up, looks right at you, attentive"
+  },
+  "fluffy": {
+    "src": "fluffy_white_cat_standing.webm",
+    "mood": "chubby white cat standing, neutral, a bit lost"
+  },
+  "overwhelmed": {
+    "src": "kitten_overwhelmed_paws_on_head.webm",
+    "audio": "baby_cat_holding_paws_at_head.mp4",
+    "mood": "paws on head, overwhelmed, too much"
+  },
+  "alert": {
+    "src": "orange_cat_sitting_alert.webm",
+    "mood": "sitting alert, waiting, bracing"
+  },
+  "kitten": {
+    "src": "playful_kitten_standing.webm",
+    "mood": "tiny kitten, small, vulnerable"
+  },
+  "pillow": {
+    "src": "relaxed_cat_on_pillow.webm",
+    "mute": true,
+    "mood": "lying on a pillow, resting, calm"
+  },
+  "sleep": {
+    "src": "sleeping_cat_on_pillow.webm",
+    "mood": "asleep, exhaustion, nap"
+  },
+  "two": {
+    "src": "two_cats_face_to_face.webm",
+    "mood": "two cats face to face, talking, partner or friend"
+  },
+  "huh": {
+    "src": "1.mp4",
+    "audio": "1.mp4",
+    "mood": "tabby goes 'huh?', confused shock"
+  },
+  "lost": {
+    "src": "cat_about_to_throw_up.mp4",
+    "audio": "cat_about_to_throw_up.mp4",
+    "mood": "white cat about to be sick, nauseous, bloated"
+  },
+  "chew": {
+    "src": "cat_chewing_food_sweet.mp4",
+    "audio": "cat_chewing_food_sweet.mp4",
+    "mood": "chewing happily, snack, comfort food"
+  },
+  "hiphop": {
+    "src": "cat_dancing_hiphop.mp4",
+    "audio": "cat_dancing_hiphop.mp4",
+    "mood": "kitten dancing, playful spike, celebration"
+  },
+  "chips": {
+    "src": "cat_eating_chips.mp4",
+    "audio": "cat_eating_chips.mp4",
+    "mood": "eating chips, cravings"
+  },
+  "smile": {
+    "src": "cat_looking_happy_and_smiling.mp4",
+    "audio": "cat_looking_happy_and_smiling.mp4",
+    "mood": "happy and smiling, relieved, warm"
+  },
+  "suspicious": {
+    "src": "cat_looking_suspicious.mp4",
+    "audio": "cat_looking_suspicious.mp4",
+    "mood": "side-eye, suspicious, not buying it"
+  },
+  "wakeup": {
+    "src": "cat_sleeps_then_gets_waked_up.mp4",
+    "audio": "cat_sleeps_then_gets_waked_up.mp4",
+    "mood": "sleeping then jolted awake, pain wakes her up at night"
+  },
+  "argue": {
+    "src": "cat_talks_slightly aggressive_to_other_cat.mp4",
+    "audio": "cat_talks_slightly aggressive_to_other_cat.mp4",
+    "mood": "two cats, one talks back sharply, standing up for herself"
+  },
+  "meow": {
+    "src": "cat_turns_head_meows_silently.mp4",
+    "audio": "cat_turns_head_meows_silently.mp4",
+    "mood": "turns head and meows silently, trying to say something"
+  },
+  "wet": {
+    "src": "cat-after-bath.gif",
+    "mood": "soaking wet, miserable"
+  },
+  "yell": {
+    "src": "cat-chewing.gif",
+    "mood": "white cat yelling, loud reaction"
+  },
+  "zoned": {
+    "src": "cat-listening.gif",
+    "mood": "black cat staring blankly, zoned out, numb"
+  },
+  "nervous": {
+    "src": "cat-nervous.gif",
+    "mood": "nervous side-glance, anxious"
+  },
+  "sad_gif": {
+    "src": "cat-sad.gif",
+    "mood": "sad, small, hurt"
+  },
+  "sideeye": {
+    "src": "cat-suspicious-look.gif",
+    "mood": "orange side-eye, unconvinced"
+  },
+  "wide": {
+    "src": "cat-wide-eyes.gif",
+    "mood": "huge wide eyes, shocked alarm"
+  },
+  "benny": {
+    "src": "cat-with-huh-expression.gif",
+    "mood": "chubby cat, blank 'huh?' face"
+  },
+  "grumpy": {
+    "src": "cat-confused.png",
+    "mood": "grumpy, unimpressed"
+  },
+  "smudge": {
+    "src": "Cat-Meme-Featuring.png",
+    "mood": "confused and offended, 'what?'"
+  },
+  "thumbs_cry": {
+    "src": "cat-meme-smug.png",
+    "mood": "crying but thumbs up, pretending to be fine"
+  },
+  "cool": {
+    "src": "cat-sunglasses.png",
+    "mood": "sunglasses, cool, unbothered"
+  },
+  "crying": {
+    "src": "cat-suprised.png",
+    "mood": "teary eyes, about to cry"
+  },
+  "plead": {
+    "src": "cat_standing_view_super_close_looking_into_camera_from_the_top.png",
+    "mood": "looks up pleading, please"
+  },
+  "wink": {
+    "src": "cat_tongue_out_and_winking.png",
+    "mood": "winks, cheeky, playful"
+  },
+  "frog": {
+    "src": "cat_with_akermit_hat_funny.png",
+    "mood": "frog hat, cosy, silly"
+  },
+  "loading": {
+    "src": "cat_with_loading_circle_on_forehead.png",
+    "mood": "loading circle, processing, brain fog"
+  },
+  "milkshake": {
+    "src": "depressed_looking_cat_with_milkshake_in_hand.png",
+    "mood": "sad with a milkshake, comfort"
+  },
+  "woken": {
+    "src": "disturbed_looking_cat_like_freshly_woken_up.png",
+    "mood": "freshly woken up, wrecked"
+  },
+  "shock": {
+    "src": "Funny Ginger.png",
+    "mood": "shocked, mouth open"
+  },
+  "horror": {
+    "src": "grumpy.png",
+    "mood": "horrified, wide eyes"
+  },
+  "hug": {
+    "src": "Hilarious-Cat.png",
+    "mood": "arms open, wants a hug"
+  },
+  "sad": {
+    "src": "Sad-Cat-Meme-Transparent-Free-PNG.png",
+    "mood": "sad, hurt"
+  },
+  "smug": {
+    "src": "sad.png",
+    "mood": "eyes closed, content"
+  },
+  "stunned": {
+    "src": "straight-face-removebg-preview.png",
+    "mood": "stunned, serious, staring"
+  },
+  "drenched": {
+    "src": "super_wet_looking_cat_annoyed.png",
+    "mood": "wet and annoyed, everything is awful"
+  },
+  "beluga": {
+    "src": "thumbs-up-cat.png",
+    "mood": "thumbs up, okay, warm support"
+  },
+  "eww": {
+    "src": "eww-cat.jpg",
+    "mood": "disgusted, 'eww'"
+  }
+}

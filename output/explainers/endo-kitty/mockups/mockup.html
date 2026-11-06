@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+  /* Kittie look v7 mockups, after the cat explainer study (research/tiktok/cat_explainer_design):
+     white stage, black handwritten captions with ONE red word, hand-drawn bubbles, red arrows and numbers,
+     a recurring Kittie, flat cards with a thin ink outline instead of shadows. */
+  @font-face { font-family: 'Kalam'; src: url('../assets/fonts/Kalam-Bold.ttf'); font-weight: 700; }
+  @font-face { font-family: 'Kalam'; src: url('../assets/fonts/Kalam-Regular.ttf'); font-weight: 400; }
+  @font-face { font-family: 'Brush'; src: url('../assets/fonts/CaveatBrush-Regular.ttf'); }
+  @font-face { font-family: 'Hand'; src: url('../assets/fonts/PatrickHand-Regular.ttf'); }
+  :root { --ink: #1B1A19; --red: #E0352B; --paper: #FFFFFF; --line: #1B1A19; }
+  html, body { margin: 0; background: #ddd; }
+  .frame { position: relative; width: 1080px; height: 1920px; background: var(--paper); overflow: hidden; margin-bottom: 40px; }
+  /* captions: calm, handwritten, ink, the line's key word in red */
+  .cap { position: absolute; left: 90px; right: 90px; top: 300px; text-align: center; font: 700 70px/1.14 'Kalam', cursive; color: var(--ink); letter-spacing: -0.5px; }
+  .cap em { font-style: normal; color: var(--red); }
+  .title { position: absolute; left: 80px; right: 80px; top: 330px; text-align: center; font: 112px/1.0 'Brush', cursive; color: var(--ink); }
+  .title em { font-style: normal; color: var(--red); }
+  .sub { position: absolute; left: 0; right: 0; top: 590px; text-align: center; font: 700 52px/1.2 'Kalam'; color: var(--ink); }
+  .by { position: absolute; left: 0; right: 0; top: 668px; text-align: center; font: 400 40px/1 'Kalam'; color: #6E6A64; letter-spacing: .5px; }
+  .cat { position: absolute; object-fit: contain; }
+  .bow { position: absolute; width: 92px; transform: rotate(-14deg); }
+  /* hand-drawn bits */
+  svg.doodle { position: absolute; overflow: visible; }
+  .bubble { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; font: 50px/1.15 'Hand', cursive; color: var(--ink); }
+  .bubble svg { position: absolute; inset: 0; overflow: visible; }
+  .bubble span { position: relative; padding: 0 34px; }
+  .num { position: absolute; left: 0; right: 0; top: 470px; text-align: center; font: 300px/1 'Brush'; color: var(--red); }
+  .point { position: absolute; left: 110px; right: 110px; top: 800px; text-align: center; font: 700 64px/1.16 'Kalam'; color: var(--ink); }
+  .card { position: absolute; border: 4px solid var(--line); border-radius: 34px; background: #fff; overflow: hidden; }
+  .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .note { position: absolute; font: 700 48px/1 'Kalam'; color: var(--red); transform: rotate(-6deg); }
+  .tag { position: absolute; left: 50%; top: 255px; transform: translateX(-50%); font: 400 36px/1 'Kalam'; color: #6E6A64; }
+</style>
+</head>
+<body>
+
+<!-- 1. hook: handwritten title, "Kittie erklärt's dir" under it, Kittie with her bow, a red arrow to the belly -->
+<div class="frame" id="f1">
+  <div class="title">Jeans zu <em>eng</em> wegen Endo-Bauch?</div>
+  <div class="sub">Drei Dinge, die helfen</div>
+  <div class="by">Kittie erklärt's dir</div>
+  <img class="cat" src="../assets/cats/kittie_main.png" style="left:230px;top:1180px;width:640px">
+  <img class="bow" src="../assets/ui/emoji/ribbon.png" style="left:318px;top:1172px">
+  <svg class="doodle" style="left:760px;top:1300px" width="260" height="300" viewBox="0 0 260 300">
+    <path d="M210 20 C 240 110, 180 200, 70 236" fill="none" stroke="#E0352B" stroke-width="10" stroke-linecap="round"/>
+    <path d="M100 206 L 64 238 L 108 256" fill="none" stroke="#E0352B" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="note" style="left:800px;top:1225px">abends</div>
+</div>
+
+<!-- 2. a point: big red number, the point in one line, a meme still in a flat outlined card, a red note -->
+<div class="frame" id="f2">
+  <div class="cap" style="top:300px">Erstens: Pack eine Hose mit <em>weichem Bund</em> ein.</div>
+  <div class="num">1</div>
+  <div class="point">Wechseln, bevor es drückt.</div>
+  <div class="card" style="left:250px;top:1020px;width:580px;height:620px;transform:rotate(-2deg)"><img src="../assets/cats/smile_poster.png" style="object-fit:contain;background:#fff"></div>
+  <div class="note" style="left:640px;top:1660px">so viel besser</div>
+  <svg class="doodle" style="left:560px;top:1610px" width="120" height="90" viewBox="0 0 120 90">
+    <path d="M110 70 C 80 80, 40 60, 22 18" fill="none" stroke="#E0352B" stroke-width="8" stroke-linecap="round"/>
+    <path d="M12 44 L 20 14 L 48 26" fill="none" stroke="#E0352B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</div>
+
+<!-- 3. dialogue: Kittie says the sentence in a hand-drawn speech bubble, the other cat thinks in a cloud -->
+<div class="frame" id="f3">
+  <div class="cap">Sag es kurz und <em>ohne</em> Entschuldigung.</div>
+  <div class="bubble" style="left:80px;top:640px;width:660px;height:250px;font-size:46px">
+    <svg viewBox="0 0 560 250" preserveAspectRatio="none"><path d="M60 22 C 180 6, 420 8, 512 26 C 556 36, 558 150, 520 186 C 470 214, 330 212, 250 208 L 196 248 L 196 206 C 110 204, 34 196, 18 160 C 2 112, 8 34, 60 22 Z" fill="#fff" stroke="#1B1A19" stroke-width="6" stroke-linejoin="round"/></svg>
+    <span>„Mein Bauch ist heute dick. Ich zieh mir was Bequemes an.“</span>
+  </div>
+  <img class="cat" src="../assets/cats/kittie_main.png" style="left:60px;top:1320px;width:520px">
+  <img class="bow" src="../assets/ui/emoji/ribbon.png" style="left:132px;top:1314px;width:80px">
+  <div class="bubble" style="left:640px;top:980px;width:330px;height:190px">
+    <svg viewBox="0 0 330 190" preserveAspectRatio="none"><path d="M70 40 C 80 6, 150 4, 168 30 C 190 2, 270 8, 276 46 C 326 54, 330 122, 288 136 C 284 172, 214 182, 196 160 C 170 188, 96 182, 90 150 C 36 152, 14 102, 44 80 C 26 60, 44 38, 70 40 Z" fill="#fff" stroke="#1B1A19" stroke-width="6" stroke-linejoin="round"/><circle cx="120" cy="178" r="12" fill="#fff" stroke="#1B1A19" stroke-width="5"/><circle cx="96" cy="210" r="7" fill="#fff" stroke="#1B1A19" stroke-width="4"/></svg>
+    <span>„okay, fair.“</span>
+  </div>
+  <img class="cat" src="../assets/cats/suspicious_poster.png" style="left:620px;top:1250px;width:400px">
+</div>
+
+</body>
+</html>

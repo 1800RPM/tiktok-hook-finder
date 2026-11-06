@@ -53,3 +53,5 @@ data/*.db
 
 # Starter-pack cutouts of library photos (rebuilt on demand).
 /server/cache/
+# Endumi Kittie render jobs and example videos (large, regenerable)
+/output/endo-kitty/

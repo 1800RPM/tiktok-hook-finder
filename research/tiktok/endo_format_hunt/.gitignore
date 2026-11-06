@@ -1,0 +1,8 @@
+# downloads and bulk data; REPORT.md and the scripts are the record
+covers/
+kitty/
+picks/
+sheets/
+raw_*.json
+cand.json
+t*.json

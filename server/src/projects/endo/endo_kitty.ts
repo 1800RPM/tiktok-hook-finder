@@ -44,14 +44,16 @@ async function callScript(model: string, system: string, messages: Array<{ role:
 const readJson = (f: string) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {});
 const CATALOG: Record<string, { mood: string; audio?: string; mute?: boolean }> = Object.fromEntries(Object.entries(readJson(path.join(TEMPLATE, "src/cats.json"))).filter(([k]) => !k.startsWith("_"))) as any;
 const MANIFEST = readJson(path.join(TEMPLATE, "src/manifest.json")) as { cats?: Record<string, { audio?: string }>; bg?: Record<string, string>; sfx?: Record<string, number> };
-const CAT_IDS = Object.keys(MANIFEST.cats || {});
-const AUDIO_CATS = CAT_IDS.filter((id) => MANIFEST.cats![id].audio);
+// "kittie" is the recurring main character (the chubby white cat with her bow), added by the build
+const CAT_IDS = [...Object.keys(MANIFEST.cats || {}), "kittie"];
+const AUDIO_CATS = CAT_IDS.filter((id) => MANIFEST.cats![id]?.audio);
 const BG_IDS = Object.keys(MANIFEST.bg || {});
 const SFX_USE: Record<string, string> = {
     pop_sound: "a short visual pop", funny_boing_sound: "a playful overreaction", notification_sound_boing: "a message or alert moment",
     soft_bell_ding: "a small insight or reset", bell_ding: "a clear insight", keyboard_typing: "chat, typing, notes",
     aww_cute_reaction: "only when the picture is truly cute", oh_no_whispered_funny_voice: "only a real comedy 'oh no' beat",
-    thud_sound_effect: "something drops, a heavy moment", cat_meow_cute: "a cute cat moment, rare", cat_meow_annoyed: "an annoyed cat moment, rare",
+    // thud_sound_effect left out on purpose: it sounds like thunder (user, 2026-11-06)
+    cat_meow_cute: "a cute cat moment, rare", cat_meow_annoyed: "an annoyed cat moment, rare",
 };
 const SFX_IDS = Object.keys(SFX_USE).filter((id) => MANIFEST.sfx?.[id]);
 
@@ -63,7 +65,7 @@ export const SIGNAL = "Kittie erklärt's dir.";
 const ROLES = ["hook", "signal", "setup", "escalation", "turn", "payoff", "punch"] as const;
 // ElevenLabs v3/v4 audio tags that change how a line is spoken (documented ones only)
 const DELIVERIES = ["sarcastic", "excited", "whispers", "sighs", "laughs", "curious", "mischievously", "exhales", "snorts"];
-const UI_TYPES = ["chat", "clock", "meter", "split", "bubbles", "impact", "note", "list", "emoji", "umi", "app"] as const;
+const UI_TYPES = ["say", "think", "number", "arrow", "chat", "clock", "meter", "split", "bubbles", "impact", "note", "list", "emoji", "umi", "app"] as const;
 // every 3D sticker in the template (Fluent emoji, MIT): prep.py lists them in the manifest
 const EMOJI: string[] = Object.keys((MANIFEST as any).emoji || {});
 
@@ -365,22 +367,32 @@ ${lines.map((l, i) => `${i + 1}: ${l}`).join("\n")}
 PER LINE:
 - "role": "hook" (line 1), "signal" (line 2), "setup", "escalation" (the alarm, fastest cuts), "turn" (line
   ${appLine + 1}, the Endumi App line), "payoff" (after the turn, calmer, longer holds) or "punch" (the last line).
-- "cat": a reaction whose mood carries the line (hook: surprised or alarmed; setup: freeze, side-eye;
+- "cat": "kittie" is the MAIN CHARACTER (a chubby white cat with a pink bow) and is on 30-45% of the lines,
+  always on line 1, on the lines that state the points and on the last line; meme cats are her reactions and
+  the other people in the story. Otherwise a reaction whose mood carries the line (hook: surprised or alarmed; setup: freeze, side-eye;
   escalation: big eyes, overwhelmed; turn: confident; payoff: calmer, relieved; punch: warm, strong). Never
   the same cat on two neighbouring lines. Cats (id: mood):
-${CAT_IDS.map((id) => `  - ${id}: ${CATALOG[id]?.mood || ""}${MANIFEST.cats![id].audio ? " [has own sound]" : ""}`).join("\n")}
+${CAT_IDS.map((id) => `  - ${id}: ${CATALOG[id]?.mood || ""}${MANIFEST.cats![id]?.audio ? " [has own sound]" : ""}`).join("\n")}
 - "bg": keep one background for a few lines as a scene, change it with the scene. Ids: ${BG_IDS.join(", ")}.
 - "pos": "center" (default), "high" or "low".
 - "move": "cut", "slide" (messages, new facts, side reactions), "lift" (calm info), "zoom" (punchline),
   "whip" (fast scene change, at most 3). Every moving transition gets a whoosh, so use them generously:
   25-40% of the lines slide, plus lifts and zooms where they fit; cuts stay the backbone.
+- "key": the ONE word of the line that is coloured red in the caption (the word that carries the line), on
+  60-90% of the lines; must be a word of the line, never "Kittie".
 - "ui" (30-55% of lines, at least 5 different types, only when it shows the spoken thought; line ${appLine + 1}
   MUST be {"type":"app"}, which shows the Endumi app on a phone with the App Store sticker):
+  {"type":"say","text":"max 10 words"} (a hand-drawn speech bubble from the line's cat: what she says),
+  {"type":"think","text":"max 8 words"} (a thought bubble: what the cat thinks),
+  {"type":"number","n":1,"text":"the point in max 8 words"} (a big red point number; use it on the line that
+    announces each of the three points, n = 1, 2, 3),
+  {"type":"arrow","text":"1-2 words"} (a red hand-drawn arrow onto the cat with a short red note, e.g. "abends"),
   {"type":"chat","out":"her message","in":"reply"} (omit "in" for typing dots),
   {"type":"clock","label":"2-3 words"}, {"type":"meter","label":"1-2 words","from":0-100,"to":0-100},
   {"type":"split","left":"1-2 words","right":"1-2 words"}, {"type":"bubbles","words":["2-4 short phrases"]},
   {"type":"impact","word":"1-3 words"}, {"type":"note","text":"max 6 words"},
-  {"type":"list","title":"2-3 words","items":["2-4 items"],"done":N}, {"type":"emoji","items":["1-3 ids"]}
+  {"type":"list","title":"2-3 words","items":["2-4 items"],"done":N}, {"type":"emoji","items":["1-2 ids"]} (rarely, only when the sticker means something, never as decoration
+  and never on line 1)
   (ids: ${EMOJI.join(", ")}), {"type":"umi","pose":"halten|ruhe|schlafen|weiter|zuhoeren|bezeugen"} (Umi,
   Endumi's hot water bottle mascot), {"type":"app"} (only on line ${appLine + 1}).
   Never more than two plain lines in a row (plain = no ui and no insert).
@@ -397,7 +409,7 @@ ${CAT_IDS.map((id) => `  - ${id}: ${CATALOG[id]?.mood || ""}${MANIFEST.cats![id]
   (sarcastic for a quoted "Du siehst doch gut aus", whispers for a secret or the true number, sighs for being
   tired, excited for the turn, mischievously for a cheeky line, laughs for a funny beat); null otherwise.
 
-Return ONLY JSON: { "beats": [ { "role": "...", "cat": "...", "bg": "...", "pos": "center", "move": "cut", "ui": null, "insert": null, "sfx": null, "native": false, "punch": null, "red": null, "delivery": null } ] }`;
+Return ONLY JSON: { "beats": [ { "role": "...", "cat": "...", "bg": "...", "pos": "center", "move": "cut", "ui": null, "insert": null, "sfx": null, "native": false, "punch": null, "red": null, "key": null, "delivery": null } ] }`;
 }
 
 type Beat = { text: string; role: typeof ROLES[number]; cat: string; bg: string; pos?: string; move?: string; ui?: any; insert?: string | null; sfx?: string | null; native?: boolean; punch?: string | null; red?: string | null; delivery?: string | null };
@@ -409,7 +421,7 @@ function validatePlan(v: any, lines: string[], appLine: number): Beat[] {
     const f: string[] = [];
     const plan: any[] = Array.isArray(v?.beats) ? v.beats : [];
     if (plan.length !== lines.length) f.push(`Plan exactly ${lines.length} entries, one per line (you planned ${plan.length}).`);
-    let plain = 0, maxPlain = 0, sfx = 0, natives = 0, punches = 0, uiBeats = 0, whips = 0, slides = 0, deliveries = 0;
+    let plain = 0, maxPlain = 0, sfx = 0, natives = 0, punches = 0, uiBeats = 0, whips = 0, slides = 0, deliveries = 0, kitties = 0;
     const uiTypes = new Set<string>();
     plan.forEach((b, i) => {
         const n = i + 1;
@@ -430,6 +442,11 @@ function validatePlan(v: any, lines: string[], appLine: number): Beat[] {
         plain = !b.ui && !b.insert ? plain + 1 : 0; maxPlain = Math.max(maxPlain, plain);
         if (b.sfx) { sfx++; if (!SFX_IDS.includes(b.sfx)) f.push(`Line ${n}: unknown sfx "${b.sfx}".`); if (i === 0 || i === lines.length - 1) f.push(`Line ${n}: no sfx here.`); if (i && plan[i - 1].sfx === b.sfx) f.push(`Line ${n}: the sfx "${b.sfx}" repeats the neighbouring line.`); }
         if (b.move === "slide") slides++;
+        if (b.key && !(lines[i] || "").split(/\s+/).some((w) => norm(w) === norm(b.key))) f.push(`Line ${n}: key word "${b.key}" is not in the line.`);
+        if (b.cat === "kittie") kitties++;
+        if (b.ui && ["say", "think"].includes(b.ui.type) && (!b.ui.text || words(String(b.ui.text)) > 12)) f.push(`Line ${n}: a bubble needs a text of at most 10 words.`);
+        if (b.ui?.type === "number" && (![1, 2, 3].includes(Number(b.ui.n)) || !b.ui.text)) f.push(`Line ${n}: a number needs n 1-3 and a text.`);
+        if (b.ui?.type === "emoji" && i === 0) f.push("No emoji on line 1.");
         if (b.delivery) { deliveries++; if (!DELIVERIES.includes(b.delivery)) f.push(`Line ${n}: unknown delivery "${b.delivery}".`); }
         if (b.native) { natives++; if (!AUDIO_CATS.includes(b.cat)) f.push(`Line ${n}: "${b.cat}" has no own sound.`); if (b.sfx) f.push(`Line ${n}: native and sfx together.`); }
         if (b.punch) { punches++; if (!(lines[i] || "").split(/\s+/).some((w) => norm(w) === norm(b.punch))) f.push(`Line ${n}: punch word "${b.punch}" is not in the line.`); }
@@ -443,6 +460,7 @@ function validatePlan(v: any, lines: string[], appLine: number): Beat[] {
     if (uiTypes.size < 5) f.push(`Only ${uiTypes.size} ui types. Use at least 5 different ones.`);
     if (whips > 3) f.push(`${whips} whips. At most 3.`);
     if (sfx < lines.length * 0.27 || sfx > lines.length * 0.45) f.push(`${sfx} sfx lines of ${lines.length}. Put a fitting sfx on 30 to 40%.`);
+    if (kitties < lines.length * 0.25) f.push(`Kittie is on ${kitties} lines. Put her on 30-45% (line 1, the point lines, the last line).`);
     if (deliveries < lines.length * 0.3) f.push(`Only ${deliveries} lines have a delivery. Give 35 to 50% a delivery so the voice is not flat.`);
     if (slides < lines.length * 0.22) f.push(`Only ${slides} slides. Slide 25 to 40% of the lines.`);
     if (natives > 3) f.push(`${natives} native lines. At most 3.`);
@@ -454,6 +472,7 @@ function validatePlan(v: any, lines: string[], appLine: number): Beat[] {
         move: ["slide", "lift", "zoom", "whip"].includes(b.move || "") ? b.move : "cut",
         ui: b.ui || null, insert: b.insert || null, sfx: b.sfx || null, native: !!b.native, punch: b.punch || null, red: i === 0 ? b.red : null,
         delivery: DELIVERIES.includes(b.delivery) ? b.delivery : null,
+        key: b.key && (lines[i] || "").split(/\s+/).some((w) => norm(w) === norm(b.key)) ? b.key : null,
     }));
 }
 
@@ -544,7 +563,7 @@ export function startKittyRender(input: { script: any }): { id: string } {
     const id = `${stamp}-${slug(script.title)}-${Math.random().toString(36).slice(2, 6)}`;
     const job: KittyJob = { id, title: script.title, dir: path.join(KITTY_OUT, id), createdAt: new Date().toISOString(), status: "queued", progress: "Waiting for the renderer…", caption: script.caption, hashtags: script.hashtags };
     mkdirSync(job.dir, { recursive: true });
-    writeFileSync(path.join(job.dir, "approved_script.json"), JSON.stringify({ ...script, ...voiceSettings(), theme: process.env.KITTY_THEME || "white" }, null, 2));
+    writeFileSync(path.join(job.dir, "approved_script.json"), JSON.stringify({ ...script, ...voiceSettings(), theme: process.env.KITTY_THEME || "clean" }, null, 2));
     jobs.set(id, job);
     queue = queue.then(() => renderJob(job)).catch((e) => {
         job.status = "failed";

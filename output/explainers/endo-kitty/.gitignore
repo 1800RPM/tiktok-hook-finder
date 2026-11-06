@@ -1,0 +1,10 @@
+# regenerated from the shared Assets folder by src/prep.py, src/clean.py and src/stickers.py
+assets/cats/*
+!assets/cats/kittie_main.png
+assets/bg/
+assets/sfx/
+assets/ui/emoji/
+prep.log
+build/
+mockups/*.png
+mockups/*.jpg
