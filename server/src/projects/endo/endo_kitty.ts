@@ -97,7 +97,10 @@ const FACTS_BLOCK = `FACTS (the ONLY medical statements allowed, phrase them sim
 // concrete, practical points she can use and pass on (the user: everyday topics people see themselves in,
 // with value worth sharing). Kittie and the jokes wrap the points; they never replace them. Lanes rotate
 // through a no-repeat bag; "share" is who would get it sent (internal, never said).
-type Lane = { id: string; moment: string; value: string; share: string };
+// v9 (2026-11-09): basics lanes ("kind: basics") answer the plain questions people search for ("Wie erkennt
+// man Endometriose?", "Was sind Symptome?"); the user: those get good clicks. Their three points come from
+// FACTS only, and Kittie's scene is where the question comes up.
+type Lane = { id: string; moment: string; value: string; share: string; kind?: "basics" };
 export const KITTY_LANES: Lane[] = [
     { id: "buero_tag_eins", moment: "day one of the period and a full day at the office", value: "three things that get her through the workday", share: "the work bestie" },
     { id: "jeans", moment: "the jeans fit in the morning and do not close by the evening (endobelly)", value: "three things that help on endobelly days", share: "the friend who knows that feeling" },
@@ -114,12 +117,20 @@ export const KITTY_LANES: Lane[] = [
     { id: "date", moment: "a date on a bad endo day", value: "three ways to handle it without the date getting weird", share: "the best friend who hears every date story" },
     { id: "arzt_vergessen", moment: "sitting at the gyn and forgetting everything she wanted to say", value: "three things to note before the appointment", share: "the friend still waiting for answers" },
     { id: "kalender", moment: "the fun plan lands exactly on her bad days", value: "three ways to plan around endo days", share: "the friend who plans with her" },
+    { kind: "basics", id: "erkennen", moment: "Wie erkennt man Endometriose?", value: "three signs worth taking seriously (pain that stops the day, pain at sex or on the toilet, pain outside the period)", share: "the friend who calls her cramps normal" },
+    { kind: "basics", id: "symptome", moment: "Was sind Symptome bei Endometriose?", value: "three symptoms many do not link to endo (toilet pain and gut trouble, back pain outside the period, exhaustion and nausea)", share: "the friend with 'just a sensitive stomach'" },
+    { kind: "basics", id: "was_ist", moment: "Was ist Endometriose eigentlich?", value: "three facts that explain it simply (tissue outside the uterus, it bleeds with the cycle but cannot drain, about one in ten women)", share: "the mum, partner or friend who never understood it" },
+    { kind: "basics", id: "regel_oder_endo", moment: "Normale Regelschmerzen oder Endo?", value: "three differences (it stops the day, it also hurts outside the period, sex or the toilet hurt too) and when to get it checked", share: "the friend who lies on the bathroom floor every month" },
+    { kind: "basics", id: "diagnose", moment: "Wie wird Endometriose festgestellt?", value: "the three steps (a long talk about the symptoms, a palpation and ultrasound, often a laparoscopy to be sure)", share: "the friend who is scared of the appointment" },
+    { kind: "basics", id: "warum_so_lange", moment: "Warum dauert die Endo-Diagnose so lange?", value: "three reasons (mixed up with normal period pain, the symptoms differ so much, pain strength says nothing about how much endo there is)", share: "the friend still waiting for a diagnosis" },
+    { kind: "basics", id: "mythen", moment: "Drei Endo-Mythen, die nicht stimmen", value: "three myths and the truth (just period pain, strong pain means a lot of endo, no pain means no endo)", share: "the person who said 'ist doch nur Periode'" },
 ];
 const nextLane = drawBag(KITTY_LANES);
 
 export type KittyTopic = { lane: string; hook: string; promise: string; points: string[]; story: string; turn: string; punch: string };
 
 function topicPrompt(lane: Lane, avoid: string[]) {
+    if (lane.kind === "basics") return basicsPrompt(lane, avoid);
     return `You plan ONE topic for a German TikTok video on Endumi's account (an endometriosis app). The character is
 Kittie, a cat with endo. The video starts from an everyday endo moment that every woman with endo instantly
 recognises as her own life, and then gives three concrete, practical things she can use today and pass on.
@@ -148,6 +159,40 @@ Write:
 
 ${FACTS_BLOCK}
 
+Never medication, hormones, the pill, supplements, diets, surgery or treatment. Doctors are never villains.
+${avoid.length ? `\nHOOKS ALREADY USED (write something clearly different):\n${avoid.map((h) => `- ${h}`).join("\n")}\n` : ""}
+Return ONLY JSON: { "hook": "...", "promise": "...", "points": ["...", "...", "..."], "story": "...", "turn": "...", "punch": "..." }`;
+}
+
+// a plain question people search for, answered with three facts from the list
+function basicsPrompt(lane: Lane, avoid: string[]) {
+    return `You plan ONE topic for a German TikTok video on Endumi's account (an endometriosis app). The character is
+Kittie, a cat with endo. This is a BASICS video: it answers a plain question many women type into Google or
+TikTok, simply and correctly, so she understands it in one watch and sends it to someone who needs it.
+
+THE QUESTION: ${lane.moment}
+THE ANSWER IN THREE POINTS: ${lane.value}
+WHO GETS IT SENT (internal, never said): ${lane.share}
+
+Write:
+- "hook": line 1, German, 4 to 10 words. It is the plain question or its answer promise, in the words people
+  search with, and contains "Endo" or "Endometriose". Shapes: "Wie erkennt man Endometriose? Drei Zeichen",
+  "Endo-Symptome, die kaum jemand kennt", "Regelschmerzen oder Endo? Drei Unterschiede". Clear beats clever.
+  No poetic hooks, no clickbait, no fear.
+- "promise": what she knows after the video, one plain sentence.
+- "points": exactly 3 points, each one short, simple sentence that says a fact from the FACTS list in
+  everyday German (no new medical claims, no numbers that are not in the list).
+- "story": the small, funny Kittie scene where the question comes up (one or two sentences): Kittie on the
+  bathroom floor, a friend says "das ist doch normal", Kittie googling at night, Kittie in the waiting room.
+- "turn": how Kittie using the Endumi App fits one of the points (writing her pain days down so the doctor
+  sees the pattern, preparing the appointment with her questions sorted, "Mein Muster" with her cycles),
+  one sentence.
+- "punch": the idea for the last line: funny, lands the answer, and loops back into the hook. If it fits,
+  it carries "Wenn Regelschmerzen den Alltag lahmlegen, lohnt es sich, das ärztlich abklären zu lassen."
+
+${FACTS_BLOCK}
+
+Never self-diagnosis ("du hast Endo, wenn..."): say "kann ein Zeichen sein" and "ärztlich abklären lassen".
 Never medication, hormones, the pill, supplements, diets, surgery or treatment. Doctors are never villains.
 ${avoid.length ? `\nHOOKS ALREADY USED (write something clearly different):\n${avoid.map((h) => `- ${h}`).join("\n")}\n` : ""}
 Return ONLY JSON: { "hook": "...", "promise": "...", "points": ["...", "...", "..."], "story": "...", "turn": "...", "punch": "..." }`;
@@ -334,17 +379,25 @@ function validateReview(v: any): KittyReview {
     if (!r.learned) throw new Error('"learned" is missing.');
     return r;
 }
+// basics videos answer a plain question: value is whether she could now explain it, not whether the list is complete
+const BASICS_REVIEW = `This is a BASICS video that answers the plain question in line 1. Rate "value" by how well it answers
+that question so you could explain it to a friend (10 = clear, correct, three things you will remember). Three
+clear points are enough: do not mark it down because other symptoms or facts are missing. "seen" is how much
+you recognise yourself in the signs or the scene.
+
+`;
 const reviewPasses = (r: KittyReview) => r.seen >= 8 && r.clarity >= 8 && r.value >= 8 && r.points.length >= 3 && r.facts_ok;
 
 // topic -> script -> cold review; a script that fails the review is rewritten with the reviewer's notes (2 rounds)
 export async function writeKittyScript(topic: KittyTopic, params: { model?: string; ANTHROPIC_API_KEY: string }): Promise<ScriptDraft & { review: KittyReview }> {
     const model = pickModel(params.model), key = params.ANTHROPIC_API_KEY;
-    const brief = `TOPIC (the hook, line 1): ${topic.hook}\nWhat the viewer learns: ${topic.promise}\nTHE THREE POINTS (say each one clearly):\n${topic.points.map((p, i) => `${i + 1}. ${p}`).join("\n")}\nKittie's story around them: ${topic.story}\nThe Endumi App line: ${topic.turn}\nIdea for the punch: ${topic.punch}\n\nWrite the script now.`;
+    const basics = KITTY_LANES.find((l) => l.id === topic.lane)?.kind === "basics";
+    const brief = `TOPIC (the hook, line 1): ${topic.hook}\nWhat the viewer learns: ${topic.promise}\nTHE THREE POINTS (say each one clearly):\n${topic.points.map((p, i) => `${i + 1}. ${p}`).join("\n")}\nKittie's story around them: ${topic.story}\nThe Endumi App line: ${topic.turn}\nIdea for the punch: ${topic.punch}\n${basics ?"\nThis is a BASICS video: it answers a plain question. The three points are facts from the FACTS list, said simply and announced clearly; the everyday scene only frames them. Signs and symptoms are \"kann ein Zeichen sein\", never a diagnosis.\n" : ""}\nWrite the script now.`;
     const messages: Array<{ role: "user" | "assistant"; content: string }> = [{ role: "user", content: brief }];
     let draft: ScriptDraft | null = null, review: KittyReview | null = null;
     for (let round = 0; round < 3; round++) {
         draft = await askJson("Endo kittie · script", model, SCRIPT_PROMPT, messages, key, (v) => validateScript(v, topic), true);
-        review = await askJson("Endo kittie · review", model, REVIEW_PROMPT, `SCRIPT:\n${draft.lines.join("\n")}`, key, validateReview);
+        review = await askJson("Endo kittie · review", model, REVIEW_PROMPT, `${basics ? BASICS_REVIEW : ""}SCRIPT:\n${draft.lines.join("\n")}`, key, validateReview);
         console.log(`[Kittie] review round ${round + 1}: seen ${review.seen}, clarity ${review.clarity}, value ${review.value}, points ${review.points.length}, facts ${review.facts_ok ? "ok" : "NOT ok"}`);
         if (reviewPasses(review)) break;
         if (round === 2) throw new Error(`The script did not pass the learned test: ${review.problems.join(" ") || review.learned}`);
