@@ -408,7 +408,30 @@ export async function writeKittyScript(topic: KittyTopic, params: { model?: stri
 }
 
 // ---- Visual plan: one picture per line ----
-function planPrompt(lines: string[], appLine: number) {
+// v10 (2026-11-09): the plans kept picking the same few cats (glasses, confident, curious, smile, typing on
+// most videos; the user wants far more variety). Each video now gets its own pool: the cats least used in
+// the last renders first, shuffled, so the model only sees ~24 of them and every video looks different.
+// Inside a video a meme cat appears at most twice.
+const POOL_SIZE = 24;
+function recentCatUse(jobs = 6): Map<string, number> {
+    const use = new Map<string, number>();
+    if (!existsSync(KITTY_OUT)) return use;
+    for (const d of readdirSync(KITTY_OUT).sort().slice(-jobs)) {
+        const f = path.join(KITTY_OUT, d, "approved_script.json");
+        if (!existsSync(f)) continue;
+        try {
+            for (const b of JSON.parse(readFileSync(f, "utf8")).beats || []) for (const c of [b.cat, b.insert]) if (c) use.set(c, (use.get(c) || 0) + 1);
+        } catch { /* a broken job file only skips its counts */ }
+    }
+    return use;
+}
+function catPool(): string[] {
+    const use = recentCatUse();
+    const memes = CAT_IDS.filter((id) => id !== "kittie").map((id) => ({ id, w: (use.get(id) || 0) + Math.random() * 1.5 }));
+    return ["kittie", ...memes.sort((a, b) => a.w - b.w).slice(0, POOL_SIZE).map((c) => c.id)];
+}
+
+function planPrompt(lines: string[], appLine: number, pool: string[] = CAT_IDS) {
     return `You plan the pictures and sounds for a German Kittie explainer video (TikTok, vertical fastcut). The script
 is final: plan ONE entry per line, in order. Kittie (a cat with endo) is the emotional actor, played by meme
 cat reactions; backgrounds, UI elements and sounds make each spoken thought visible. Hard cuts are the
@@ -425,7 +448,9 @@ PER LINE:
   the other people in the story. Otherwise a reaction whose mood carries the line (hook: surprised or alarmed; setup: freeze, side-eye;
   escalation: big eyes, overwhelmed; turn: confident; payoff: calmer, relieved; punch: warm, strong). Never
   the same cat on two neighbouring lines. Cats (id: mood):
-${CAT_IDS.map((id) => `  - ${id}: ${CATALOG[id]?.mood || ""}${MANIFEST.cats![id]?.audio ? " [has own sound]" : ""}`).join("\n")}
+  Use many DIFFERENT cats: each meme cat at most twice in the whole video, and spread them across the list
+  below instead of going back to the same favourites.
+${pool.map((id) => `  - ${id}: ${CATALOG[id]?.mood || ""}${MANIFEST.cats![id]?.audio ? " [has own sound]" : ""}`).join("\n")}
 - "bg": keep one background for a few lines as a scene, change it with the scene. Ids: ${BG_IDS.join(", ")}.
 - "pos": "center" (default), "high" or "low".
 - "move": "cut", "slide" (messages, new facts, side reactions), "lift" (calm info), "zoom" (punchline),
@@ -470,7 +495,7 @@ export type KittyScript = { topic: KittyTopic; title: string; cta: "native"; bea
 const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
 const norm = (s: string) => s.toLowerCase().replace(/[^\wäöüß]/g, "");
 
-function validatePlan(v: any, lines: string[], appLine: number): Beat[] {
+function validatePlan(v: any, lines: string[], appLine: number, pool: string[] = CAT_IDS): Beat[] {
     const f: string[] = [];
     const plan: any[] = Array.isArray(v?.beats) ? v.beats : [];
     if (plan.length !== lines.length) f.push(`Plan exactly ${lines.length} entries, one per line (you planned ${plan.length}).`);
@@ -479,7 +504,7 @@ function validatePlan(v: any, lines: string[], appLine: number): Beat[] {
     plan.forEach((b, i) => {
         const n = i + 1;
         if (!ROLES.includes(b.role)) f.push(`Line ${n}: unknown role "${b.role}".`);
-        if (!CAT_IDS.includes(b.cat)) f.push(`Line ${n}: unknown cat "${b.cat}".`);
+        if (!pool.includes(b.cat)) f.push(`Line ${n}: "${b.cat}" is not in this video's cat list.`);
         if (i && b.cat === plan[i - 1].cat) f.push(`Line ${n}: the cat "${b.cat}" repeats the neighbouring line.`);
         if (!BG_IDS.includes(b.bg)) f.push(`Line ${n}: unknown bg "${b.bg}".`);
         if (b.move && !["cut", "slide", "lift", "zoom", "whip"].includes(b.move)) f.push(`Line ${n}: unknown move "${b.move}".`);
@@ -491,7 +516,7 @@ function validatePlan(v: any, lines: string[], appLine: number): Beat[] {
             if (b.ui.type === "list" && (!Array.isArray(b.ui.items) || b.ui.items.length < 2 || b.ui.items.length > 4)) f.push(`Line ${n}: a list has 2 to 4 items.`);
             uiBeats++; uiTypes.add(b.ui.type);
         }
-        if (b.insert && !CAT_IDS.includes(b.insert)) f.push(`Line ${n}: unknown insert "${b.insert}".`);
+        if (b.insert && !pool.includes(b.insert)) f.push(`Line ${n}: insert "${b.insert}" is not in this video's cat list.`);
         plain = !b.ui && !b.insert ? plain + 1 : 0; maxPlain = Math.max(maxPlain, plain);
         if (b.sfx) { sfx++; if (!SFX_IDS.includes(b.sfx)) f.push(`Line ${n}: unknown sfx "${b.sfx}".`); if (i === 0 || i === lines.length - 1) f.push(`Line ${n}: no sfx here.`); if (i && plan[i - 1].sfx === b.sfx) f.push(`Line ${n}: the sfx "${b.sfx}" repeats the neighbouring line.`); }
         if (b.move === "slide") slides++;
@@ -504,6 +529,10 @@ function validatePlan(v: any, lines: string[], appLine: number): Beat[] {
         if (b.native) { natives++; if (!AUDIO_CATS.includes(b.cat)) f.push(`Line ${n}: "${b.cat}" has no own sound.`); if (b.sfx) f.push(`Line ${n}: native and sfx together.`); }
         if (b.punch) { punches++; if (!(lines[i] || "").split(/\s+/).some((w) => norm(w) === norm(b.punch))) f.push(`Line ${n}: punch word "${b.punch}" is not in the line.`); }
     });
+    const catUse = new Map<string, number>();
+    for (const b of plan) for (const c of [b.cat, b.insert]) if (c && c !== "kittie") catUse.set(c, (catUse.get(c) || 0) + 1);
+    const overused = [...catUse].filter(([, k]) => k > 2).map(([c, k]) => `${c} (${k}x)`);
+    if (overused.length) f.push(`Too many repeats: ${overused.join(", ")}. Each meme cat at most twice; pick other cats from the list.`);
     if (plan[appLine]?.ui?.type !== "app") f.push(`Line ${appLine + 1} must have ui {"type":"app"}.`);
     const last = plan[lines.length - 1];
     if (last?.ui && last.ui.type !== "impact") f.push("The punch line (the last line) has no ui except an optional impact: Kittie is big and warm there.");
@@ -536,7 +565,8 @@ export async function generateKitty(params: { topic?: KittyTopic; lane?: string;
     console.log(`[Kittie] lane: ${topic.lane} · hook: ${topic.hook}`);
     // topic -> script -> cold "what did you learn" review (rewrites until the value lands)
     const draft = await writeKittyScript(topic, { model, ANTHROPIC_API_KEY: key });
-    const beats = await askJson("Endo kittie · plan", model, planPrompt(draft.lines, draft.appLine), "Plan the video now.", key, (v) => validatePlan(v, draft.lines, draft.appLine), true);
+    const pool = catPool();
+    const beats = await askJson("Endo kittie · plan", model, planPrompt(draft.lines, draft.appLine, pool), "Plan the video now.", key, (v) => validatePlan(v, draft.lines, draft.appLine, pool), true);
     return { topic, title: draft.title, cta: "native", beats, caption: draft.caption, hashtags: draft.hashtags };
 }
 
@@ -544,7 +574,8 @@ export async function generateKitty(params: { topic?: KittyTopic; lane?: string;
 export async function replanKitty(script: KittyScript, params: { model?: string; ANTHROPIC_API_KEY: string }): Promise<KittyScript> {
     const lines = script.beats.map((b) => b.text);
     const appLine = script.beats.findIndex((b) => /endumi app/i.test(b.text));
-    const beats = await askJson("Endo kittie · plan", pickModel(params.model), planPrompt(lines, appLine), "Plan the video now.", params.ANTHROPIC_API_KEY, (v) => validatePlan(v, lines, appLine), true);
+    const pool = catPool();
+    const beats = await askJson("Endo kittie · plan", pickModel(params.model), planPrompt(lines, appLine, pool), "Plan the video now.", params.ANTHROPIC_API_KEY, (v) => validatePlan(v, lines, appLine, pool), true);
     return { ...script, beats };
 }
 
