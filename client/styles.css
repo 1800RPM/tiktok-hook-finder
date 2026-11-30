@@ -227,10 +227,21 @@ body[data-service="quiz"] #floating-download-btn { display: none !important; }
 .batch-format-option:hover { background: var(--bg-tertiary); }
 .batch-format-option input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; accent-color: var(--accent-cyan); }
 .batch-setup [hidden] { display: none; }
+/* Couple story: the user's real moments, one per line, under the setup row. */
+.batch-story-notes { display: flex; flex-direction: column; gap: 6px; max-width: 760px; margin: 12px 0 4px; }
+.batch-story-notes[hidden] { display: none; }
+.batch-story-notes textarea:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 1px; }
+.batch-story-notes .batch-hint { margin: 0; }
+/* Couple story slides are 9:16; the text frame and guides need a positioned stage. */
+.batch-pack-stage.is-story { position: relative; }
 /* Meme formats add the App CTA choice as one more column (wide screens only; narrow ones wrap). */
 @media (min-width: 1101px) {
     .batch-setup:has(#batch-cta-field:not([hidden])) { grid-template-columns: 1.3fr 1.4fr .5fr .7fr 1.2fr auto; }
+    .batch-setup:has(#batch-part-field:not([hidden])) { grid-template-columns: 1.3fr 1.4fr .5fr .7fr .6fr auto; }
+    .batch-setup:has(#batch-cta-field:not([hidden])):has(#batch-part-field:not([hidden])) { grid-template-columns: 1.2fr 1.3fr .5fr .7fr 1.1fr .6fr auto; }
 }
+/* "Start at part" is a number field in the select look, without the select's arrow. */
+#batch-part-start { background-image: none; padding-right: 14px; cursor: text; }
 .batch-review-nav .btn, .batch-sidebar-head .btn { width: auto; flex: 0 0 auto; }
 .batch-workspace .btn:disabled { opacity: .45; cursor: not-allowed; }
 .batch-connection { min-height: 1.2em; margin: 0 0 18px; }
@@ -304,6 +315,21 @@ body[data-service="quiz"] #floating-download-btn { display: none !important; }
 .batch-pack-stage { width: 100%; max-width: 380px; aspect-ratio: 9 / 16; border-radius: var(--radius-md); overflow: hidden; background: #171a21; }
 .batch-pack-stage > img, .batch-pack-stage > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
 .batch-pack-stage.is-draggable { touch-action: none; user-select: none; }
+/* Unhinged BPD tips slides are square, like the @softfocus.help originals. */
+.batch-pack-stage.is-square { aspect-ratio: 1 / 1; position: relative; }
+/* A square photo post shows letterboxed in TikTok's 9:16 frame: SS_SAFE_ZONE mapped onto the square. */
+body.show-safe-zone .batch-pack-stage.is-square::after {
+    content: ''; position: absolute; top: 3.8%; bottom: 7.4%; left: 10%; right: 20%;
+    border: 1.5px dashed rgba(255, 255, 255, .9); outline: 1px dashed rgba(0, 0, 0, .55); outline-offset: 1px;
+    border-radius: 4px; pointer-events: none; z-index: 5;
+}
+.batch-guide { position: absolute; z-index: 5; pointer-events: none; background: rgba(255, 255, 255, .35); }
+.batch-guide.is-v { left: calc(50% - 0.5px); top: 0; bottom: 0; width: 1px; }
+.batch-guide.is-h { top: calc(50% - 0.5px); left: 0; right: 0; height: 1px; }
+.batch-guide.is-on { background: #ff2d87; box-shadow: 0 0 0 1px rgba(255, 45, 135, .35); }
+.batch-text-frame { position: absolute; z-index: 6; border: 1px dashed rgba(255, 255, 255, .7); border-radius: 3px; pointer-events: none; }
+.batch-text-frame[hidden] { display: none; }
+.batch-text-handle { position: absolute; right: -7px; bottom: -7px; width: 12px; height: 12px; background: #fff; border: 2px solid #111; border-radius: 2px; cursor: nwse-resize; pointer-events: auto; touch-action: none; }
 .batch-video { display: block; width: 100%; max-width: 380px; aspect-ratio: 9 / 16; border-radius: var(--radius-md); background: #171a21; object-fit: contain; }
 .batch-pack-stage.is-over-sticker { cursor: grab; }
 .batch-pack-stage.is-dragging { cursor: grabbing; }
@@ -3565,3 +3591,6 @@ body[data-service="endo"] #floating-download-btn { display: none !important; }
 #endo-art-label-panel { margin: 16px 0; }
 #endo-art-label-description { font-size: .85rem; line-height: 1.5; margin: 10px 0; }
 
+
+.batch-failed { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.batch-failed-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }

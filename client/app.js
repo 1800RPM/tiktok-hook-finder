@@ -5078,9 +5078,13 @@ function ssFitTextScale(slide) {
     }
     return 0.55;
 }
-// The closest centre (in %) that keeps the whole block inside the safe zone.
-function ssClampToSafeZone(slide, pos) {
-    const { w, h } = ssNativeTextBox(slide), z = SS_SAFE_ZONE;
+// The safe zone only guides automatic placement; a text the user dragged may leave it and
+// only has to stay inside the frame.
+const SS_FRAME_ZONE = { top: 0, bottom: 1, left: 0, right: 1 };
+const ssPlacementZone = (slide) => (slide?.manualPosition ? SS_FRAME_ZONE : SS_SAFE_ZONE);
+// The closest centre (in %) that keeps the whole block inside the zone (TikTok's safe zone by default).
+function ssClampToSafeZone(slide, pos, z = SS_SAFE_ZONE) {
+    const { w, h } = ssNativeTextBox(slide);
     const fit = (value, low, high) => (low > high ? (low + high) / 2 : Math.max(low, Math.min(high, value)));
     return {
         x: fit((pos?.x ?? 50) / 100, z.left + w / 2, z.right - w / 2) * 100,
@@ -5141,8 +5145,8 @@ async function ssSmartTextPosition(slide, src, hookSet) {
 
 function drawSsNativeText(ctx, slide, textStyle, width, height, exportScale) {
     const { blocks, gaps, total } = ssNativeLayout(ctx, slide, width, exportScale);
-    // Whatever position the slide carries, the export never leaves TikTok's safe zone.
-    const safe = ssClampToSafeZone(slide, slide.position);
+    // Automatic positions stay in TikTok's safe zone; a dragged text only stays inside the frame.
+    const safe = ssClampToSafeZone(slide, slide.position, ssPlacementZone(slide));
     const centerX = (safe.x / 100) * width;
     let y = (safe.y / 100) * height - total / 2;
     ctx.textAlign = 'center';
@@ -5308,6 +5312,15 @@ async function ssFetchImageAsDataUrl(setId, name) {
     });
 }
 
+// A background theme for one post, drawn by folder size so every photo has the same chance:
+// with equal odds the 49 green fields came up as often as the 72 pink skies.
+function pickSsStepSet() {
+    const sets = state.ssStepPhotoSets || [];
+    const total = sets.reduce((sum, s) => sum + (s.count || 1), 0);
+    let roll = Math.random() * total;
+    return sets.find((s) => (roll -= s.count || 1) < 0) || sets[sets.length - 1];
+}
+
 async function loadSsLibrarySets() {
     if (!elements.ssLibrarySelect) return;
     try {
@@ -5319,7 +5332,11 @@ async function loadSsLibrarySets() {
             elements.ssLibrarySelect.innerHTML = '<option value="">No photo folders found</option>';
             return;
         }
-        const stepSets = sets.filter(s => /(?:^|[\\/])(pink|green)$/i.test(s.id));
+        // One folder per theme, the biggest: an old "Story Telling/Images/Pink" (24 photos from
+        // June) also ends in "pink" and took a third of all posts, so new skies barely showed.
+        const stepSets = ['pink', 'green']
+            .map((theme) => sets.filter(s => new RegExp(`(?:^|[\\\\/])${theme}$`, 'i').test(s.id)).sort((a, b) => b.count - a.count)[0])
+            .filter(Boolean);
         state.ssStepPhotoSets = stepSets;
         const options = stepSets
             .map(s => `<option value="${escapeHtml(s.id)}">${/^.*[\\/]pink$/i.test(s.id) ? 'Pink skies' : 'Green fields'} (${s.count})</option>`)
@@ -5355,8 +5372,7 @@ async function loadSsLibrarySets() {
 async function loadSsLibraryImages() {
     let setId = elements.ssLibrarySelect?.value;
     if (setId === '__random-pink-green__') {
-        const choices = state.ssStepPhotoSets || [];
-        setId = choices[Math.floor(Math.random() * choices.length)]?.id || '';
+        setId = pickSsStepSet()?.id || '';
     }
     if (!setId || !elements.ssLibraryGrid) return;
     elements.ssLibraryGrid.innerHTML = '<div class="ss-hint">Loading photos…</div>';
@@ -5438,8 +5454,7 @@ function ssPhotoTargetIndices() {
 async function ssFillRandomPhotos() {
     let setId = elements.ssLibrarySelect?.value || state.ssLibrarySet;
     if (setId === '__random-pink-green__') {
-        const choices = state.ssStepPhotoSets || [];
-        setId = choices[Math.floor(Math.random() * choices.length)]?.id || '';
+        setId = pickSsStepSet()?.id || '';
     }
     let pool = setId === state.ssLibrarySet ? (state.ssLibraryImages || []) : [];
     const targets = ssPhotoTargetIndices();
@@ -9680,7 +9695,9 @@ function applySsProfile(profile) {
         if (elements.ssFormatSelect.selectedOptions[0]?.hidden) {
             let saved = 'current';
             try { saved = localStorage.getItem('ss_format_dbt') || 'current'; } catch { /* storage blocked */ }
-            elements.ssFormatSelect.value = endo ? 'endo_hacks' : saved;
+            // A saved format whose option was removed (e.g. the DBT listicle) falls back to Current.
+            const known = [...elements.ssFormatSelect.options].some((o) => o.value === saved && !o.hidden);
+            elements.ssFormatSelect.value = endo ? 'endo_hacks' : known ? saved : 'current';
         }
         syncSsFormatChoice();
     }
@@ -10805,10 +10822,10 @@ function initEventListeners() {
             if (moved) {
                 state.isDragging = true;
                 setTimeout(() => { state.isDragging = false; }, 0);
-                // A dragged text stays where it was put, inside TikTok's safe zone.
+                // A dragged text stays where it was put, even outside TikTok's safe zone.
                 slide.manualPosition = true;
                 if (getTextOverlayStyleSettings().fontFamily === SS_NATIVE_FONT) {
-                    slide.position = ssClampToSafeZone(slide, slide.position);
+                    slide.position = ssClampToSafeZone(slide, slide.position, SS_FRAME_ZONE);
                     overlayEl.style.left = `${slide.position.x}%`;
                     overlayEl.style.top = `${slide.position.y}%`;
                 }

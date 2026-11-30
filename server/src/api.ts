@@ -24,6 +24,9 @@ import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
 import { generateProvenSlideshow, PROVEN_TOPICS } from "./projects/dbt/ss_proven";
 import { generateHealingSlideshow } from "./projects/dbt/ss_healing";
+import { generateUnhingedTips } from "./projects/dbt/unhinged_tips";
+import { generateCoupleStory } from "./projects/dbt/couple_story";
+import { generateWeirdHacks } from "./projects/dbt/weird_hacks";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
 import { createInstagramPost, createTikTokDraft, getDraftStatus, listPublishAccounts, listScheduledTimes, curatedInstagramAudio, publishingStatus, searchInstagramAudio, uploadSlideImage, uploadVideoFile } from "./publish";
@@ -3001,7 +3004,7 @@ Output ONLY the JSON object.No markdown, no explanation.`
         else if (cleanPath === '/usage' && method === 'GET') {
             return sendJSON(usageSummary());
         }
-        // Batch publishing: post-bridge accounts, slide uploads to Supabase Storage, TikTok drafts.
+        // Batch publishing: AdaptlyPost accounts, slide uploads to Supabase Storage, TikTok drafts.
         else if (cleanPath === '/publish/status' && method === 'GET') {
             return sendJSON(publishingStatus());
         }
@@ -3020,12 +3023,12 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 return sendJSON({ url: await uploadSlideImage(imagePath, await req.arrayBuffer(), contentType) });
             } catch (error: any) { console.error('[Publish] upload:', error); return sendJSON({ error: error.message || 'Upload failed.' }, 500); }
         }
-        // POST /publish/upload-video {type: 'groupchat'|'quiz', id, path} -> {url}: a rendered MP4 to Storage.
+        // POST /publish/upload-video {type: 'groupchat'|'quiz'|'kitty', id, path} -> {url}: a rendered MP4 to Storage.
         else if (cleanPath === '/publish/upload-video' && method === 'POST') {
             try {
                 const body: any = await req.json();
                 const id = typeof body?.id === 'string' ? body.id : '';
-                const file = body?.type === 'quiz' ? quizVideoFile(id) : body?.type === 'groupchat' ? chatVideoFile(id) : null;
+                const file = body?.type === 'quiz' ? quizVideoFile(id) : body?.type === 'groupchat' ? chatVideoFile(id) : body?.type === 'kitty' ? kittyVideoFile(id) : null;
                 if (!file) return sendJSON({ error: 'That video is not rendered (yet).' }, 404);
                 return sendJSON({ url: await uploadVideoFile(String(body.path || ''), file) });
             } catch (error: any) { console.error('[Publish] video upload:', error); return sendJSON({ error: error.message || 'Upload failed.' }, 500); }
@@ -3507,6 +3510,44 @@ Output ONLY the JSON object.No markdown, no explanation.`
                         previousTexts: Array.isArray(body?.previousTexts) ? body.previousTexts : undefined,
                         gynTips: Array.isArray(body?.gynTips) ? body.gynTips.filter((t: unknown) => typeof t === 'string' && t.length <= 400) : undefined,
                         cta: endoCtaMode(body?.cta),
+                        effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
+                // Unhinged BPD Tips Pt N (the @softfocus.help look): five tips, photos come from the browser.
+                if (body?.format === 'unhinged') {
+                    return sendJSON(await generateUnhingedTips({
+                        model,
+                        part: Number(body?.part) || 1,
+                        app: body?.app !== false,
+                        previousTips: Array.isArray(body?.previousTips) ? body.previousTips.filter((t: unknown) => typeof t === 'string' && t.length <= 300).slice(-150) : undefined,
+                        effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
+                // Weird hacks from my therapist (the format of the old account's top posts): photos come from the browser.
+                if (body?.format === 'weird_hacks') {
+                    return sendJSON(await generateWeirdHacks({
+                        model,
+                        topicIndex: Number(body?.topicIndex) || 0,
+                        photos: Array.isArray(body?.photos) ? body.photos : [],
+                        previousLines: Array.isArray(body?.previousLines) ? body.previousLines.filter((t: unknown) => typeof t === 'string').slice(-90) : [],
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
+                // Couple story (the user's own viral post as a format): her point of view, real couple photos from the browser.
+                if (body?.format === 'story') {
+                    const texts = (list: unknown, max: number) => (Array.isArray(list) ? list.filter((t: unknown) => typeof t === 'string' && t.length <= 300).slice(-max) : undefined);
+                    return sendJSON(await generateCoupleStory({
+                        model,
+                        mode: body?.mode,
+                        themeIndex: Number(body?.themeIndex) || 0,
+                        featureIndex: Number(body?.featureIndex) || 0,
+                        part: Number(body?.part) || 1,
+                        notes: texts(body?.notes, 4),
+                        language: body?.language,
+                        previousHooks: texts(body?.previousHooks, 60),
+                        previousLines: texts(body?.previousLines, 120),
                         effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));

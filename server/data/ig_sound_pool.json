@@ -1,179 +1,250 @@
 {
-  "note": "Instagram reel sounds for DBT-Mind Quiz and Group Chat videos: quirky deadpan (pizzicato, elevator music, sneaky/curious cat, silly plucks), the same feel as the TikTok bpd-cat meme pool. Chosen 2026-11-06 over the earlier Lovelee-style romantic list, which did not fit our deadpan videos. Picked by title and style, not listened to.",
+  "note": "Instagram reel sounds for the Quiz and Group Chat videos, since 2026-11-06: the bpd cat-meme sounds from meme_sound_pool.json (vetted ones first), as Instagram original sounds, because Meta's licensed music catalogue has none of them and its own library sounded like stock music to the user. Each upload was checked for speech with Parakeet; uploads with someone talking over the music were dropped. \"meme\" names the TikTok sound it stands for. Removed 2026-11-06 as not good: Landed In Brooklyn, Pennies From Heaven, La Lecon Particuliere, Lil Boo Thang, Dragostea din tei, Che La Luna. Wanted: more like Mii Channel, Toby Fox Shop, KK Bossa (cozy video-game shop and menu music). Added 15 cozy video-game shop and menu tracks (Wii Shop, Animal Crossing, Tomodachi Life, Club Penguin, Sims buy mode...) after a Parakeet speech check; they and the three favourites lead the list (\"game\": true).",
   "sounds": [
     {
-      "id": "2351293848433768",
-      "title": "Quirky Bossa (Instrumental)",
-      "artist": "Scott Dugdale",
-      "duration": 97
+      "id": "1411701060179509",
+      "title": "Mii Channel Music",
+      "artist": "no._.borders",
+      "duration": 55,
+      "type": "original_sound",
+      "meme": "Mii Channel (Nintendo Wii) | The OneUps",
+      "game": true
     },
     {
-      "id": "2109617139987223",
-      "title": "Pizzicato Peaches",
-      "artist": "Afterlight",
-      "duration": 65
+      "id": "1520992425246222",
+      "title": "Toby Fox - Shop",
+      "artist": "gullsco",
+      "duration": 44,
+      "type": "original_sound",
+      "meme": "Shop | Toby Fox",
+      "game": true
     },
     {
-      "id": "8856427164403238",
-      "title": "Fail Fiesta",
-      "artist": "Giulio Cercato",
-      "duration": 109
+      "id": "28480798221547371",
+      "title": "KK Bossa - Noah Faulkner",
+      "artist": "calamiteatime",
+      "duration": 33,
+      "type": "original_sound",
+      "meme": "KK Bossa (from “Animal Crossing”) | Noah Faulkner",
+      "game": true
     },
     {
-      "id": "910205228806001",
-      "title": "Quirky Adventure",
-      "artist": "Sequels",
-      "duration": 55
+      "id": "3773706309539479",
+      "title": "Wii Shop Channel Theme",
+      "artist": "christian.cho",
+      "duration": 128,
+      "type": "original_sound",
+      "meme": "Wii Shop Channel | Nintendo",
+      "game": true
     },
     {
-      "id": "2968302943524578",
-      "title": "Quirky Worky",
-      "artist": "Neon Avenue",
-      "duration": 63
+      "id": "1488429585769637",
+      "title": "Contains: Wii Sports Theme (Nintendo Wii)",
+      "artist": "cafe.at.provincial.ballarat",
+      "duration": 58,
+      "type": "original_sound",
+      "meme": "Wii Sports Theme | Nintendo",
+      "game": true
     },
     {
-      "id": "648450976333891",
-      "title": "Elevator Romance",
-      "artist": "Global Genius",
-      "duration": 144
+      "id": "546839578254731",
+      "title": "wii photo channel 🌐",
+      "artist": "2.chijou",
+      "duration": 26,
+      "type": "original_sound",
+      "meme": "Wii Photo Channel | Nintendo",
+      "game": true
     },
     {
-      "id": "1062952709568875",
-      "title": "Curious Cat",
-      "artist": "Jim Hustwit",
-      "duration": 61
+      "id": "29826308703636212",
+      "title": "Wi-Fi Menu - Mario Kart Wii",
+      "artist": "nintendomusic_",
+      "duration": 157,
+      "type": "original_sound",
+      "meme": "Wi-Fi Menu | Mario Kart Wii",
+      "game": true
     },
     {
-      "id": "1540826030450846",
-      "title": "Curious Mind",
-      "artist": "LAVLO",
-      "duration": 57
+      "id": "570714275810713",
+      "title": "City Hall - Tomodachi Life",
+      "artist": "justasillyhare",
+      "duration": 152,
+      "type": "original_sound",
+      "meme": "City Hall | Tomodachi Life",
+      "game": true
     },
     {
-      "id": "1977874879324757",
-      "title": "Puppet Picnic",
-      "artist": "Global Genius",
-      "duration": 134
+      "id": "26015486908116353",
+      "title": "Bubblegum kk",
+      "artist": "spira.line",
+      "duration": 55,
+      "type": "original_sound",
+      "meme": "Bubblegum K.K. | Animal Crossing",
+      "game": true
     },
     {
-      "id": "375041336265506",
-      "title": "Fizzle Dizzle",
-      "artist": "Global Genius",
-      "duration": 163
+      "id": "25843986631892624",
+      "title": "k.k. cruisin' • k.k. slider ♡",
+      "artist": "babeblades",
+      "duration": 97,
+      "type": "original_sound",
+      "meme": "K.K. Cruisin' | Animal Crossing",
+      "game": true
     },
     {
-      "id": "375766756358507",
-      "title": "Muzak",
-      "artist": "Underskore Productions",
-      "duration": 167
+      "id": "823943579077720",
+      "title": "5pm - city folk Animal Crossing",
+      "artist": "sinceriajewelry",
+      "duration": 48,
+      "type": "original_sound",
+      "meme": "5 PM | Animal Crossing: City Folk",
+      "game": true
     },
     {
-      "id": "788683364666256",
-      "title": "The Heiress Is Waiting",
-      "artist": "Scott Dugdale",
-      "duration": 64
+      "id": "34789186394030563",
+      "title": "12 PM ☆ Animal Crossing Population: Growing!",
+      "artist": "mr.resetti.2001",
+      "duration": 64,
+      "type": "original_sound",
+      "meme": "12 PM | Animal Crossing",
+      "game": true
     },
     {
-      "id": "647192229088697",
-      "title": "Waiting Room",
-      "artist": "Sleeping Lion",
-      "duration": 167
+      "id": "3436148776519809",
+      "title": "Able Sisters - Animal Crossing",
+      "artist": "mouseyy_editzz",
+      "duration": 76,
+      "type": "original_sound",
+      "meme": "Able Sisters | Animal Crossing",
+      "game": true
     },
     {
-      "id": "4539853446248281",
-      "title": "Waiting Out The Clock",
-      "artist": "Bloom",
-      "duration": 64
+      "id": "7319956398017630",
+      "title": "Snowdin Undertale",
+      "artist": "b0nnie3ngels",
+      "duration": 67,
+      "type": "original_sound",
+      "meme": "Snowdin Town | Undertale",
+      "game": true
     },
     {
-      "id": "1281015777437566",
-      "title": "It's A Mystery",
-      "artist": "Neon Avenue",
-      "duration": 61
+      "id": "2256907774751503",
+      "title": "Club Penguin Pizza Parlor",
+      "artist": "whisperingthyme",
+      "duration": 101,
+      "type": "original_sound",
+      "meme": "Pizza Parlor | Club Penguin",
+      "game": true
     },
     {
-      "id": "911393795355607",
-      "title": "Havana Pizzicato",
-      "artist": "Afterlight",
-      "duration": 64
+      "id": "1177767734208230",
+      "title": "The Sims Buy Mode",
+      "artist": "papebandung",
+      "duration": 62,
+      "type": "original_sound",
+      "meme": "Buy Mode | The Sims",
+      "game": true
     },
     {
-      "id": "731286145573092",
-      "title": "Cats Of Instagram",
-      "artist": "Ecklectic Music",
-      "duration": 130
+      "id": "33137046639276370",
+      "title": "Staff roll - Kirby’s Return to Dream Land 3",
+      "artist": "safedollarstudios",
+      "duration": 77,
+      "type": "original_sound",
+      "meme": "Staff Roll | Kirby's Dream Land",
+      "game": true
     },
     {
-      "id": "1058517463708057",
-      "title": "Cup Of Fun",
-      "artist": "Jim Hustwit",
-      "duration": 70
+      "id": "518437364360766",
+      "title": "Controls - Luigi’s Mansion",
+      "artist": "justasillyhare",
+      "duration": 77,
+      "type": "original_sound",
+      "meme": "Controls | Luigi's Mansion",
+      "game": true
     },
     {
-      "id": "1108169820016207",
-      "title": "Goof Town",
-      "artist": "Global Genius",
-      "duration": 123
+      "id": "2567693810241858",
+      "title": "‘This Is the Life’ – Amy Macdonald",
+      "artist": "jukeboxjohnmusic",
+      "duration": 25,
+      "type": "original_sound",
+      "meme": "This Is The Life - Sped Up Version | Amy Macdonald & Speed Radio",
+      "vetted": true
     },
     {
-      "id": "3640939852736179",
-      "title": "Silly Plucks",
-      "artist": "Magnetic Sirens",
-      "duration": 63
+      "id": "10022951424495111",
+      "title": "Yoshi’s Island",
+      "artist": "turtlesintime617",
+      "duration": 90,
+      "type": "original_sound",
+      "meme": "Yoshi's Island | 3000m",
+      "vetted": true
     },
     {
-      "id": "321349299885697",
-      "title": "Clown Car Confusion",
-      "artist": "Global Genius",
-      "duration": 159
+      "id": "28150103914615112",
+      "title": "May contain Elevator Spaghetti Jorjiana",
+      "artist": "benzelbmore",
+      "duration": 45,
+      "type": "original_sound",
+      "meme": "Elevator Spaghetti | Jorjiana",
+      "vetted": true
     },
     {
-      "id": "825950132760678",
-      "title": "Sneaky Cat",
-      "artist": "Charlie Peacock",
-      "duration": 146
+      "id": "968605918342981",
+      "title": "frolic directed by curb your enthusiasm",
+      "artist": "nglokhin_benjamin_composer",
+      "duration": 113,
+      "type": "original_sound",
+      "meme": "Frolic (Theme from \"Curb Your Enthusiasm\" TV Show) | Luciano Michelini"
     },
     {
-      "id": "2351497798255315",
-      "title": "I'm Totally NOT A Spy!",
-      "artist": "Dren McDonald",
-      "duration": 169
+      "id": "25729025613454468",
+      "title": "Bibio - lovers' carvings",
+      "artist": "arabica.journal",
+      "duration": 37,
+      "type": "original_sound",
+      "meme": "lovers’ carvings | Bibio"
     },
     {
-      "id": "2516930292068208",
-      "title": "Mystery Box",
-      "artist": "Fellow Travelers",
-      "duration": 64
+      "id": "2046920666137937",
+      "title": "Henry Mancini • Lujon",
+      "artist": "mikeshothoney",
+      "duration": 66,
+      "type": "original_sound",
+      "meme": "Lujon | Henry Mancini"
     },
     {
-      "id": "1539871877444327",
-      "title": "Bag Of Tricks",
-      "artist": "Dana Point",
-      "duration": 59
+      "id": "1380499865948536",
+      "title": "Living With My Parents",
+      "artist": "bamcomedyuk",
+      "duration": 72,
+      "type": "original_sound",
+      "meme": "Living with My Parents | BAM! Comedy"
     },
     {
-      "id": "1408878557155167",
-      "title": "Lounge Lizard",
-      "artist": "Otis McDonald",
-      "duration": 122
+      "id": "28337478842603591",
+      "title": "Easy Lovers - Piero Piccioni",
+      "artist": "despair_sauced_up",
+      "duration": 158,
+      "type": "original_sound",
+      "meme": "Easy Lovers | Piero Piccioni"
     },
     {
-      "id": "752395444364050",
-      "title": "Mouse In A Kitchen (Instrumental)",
-      "artist": "Company Money",
-      "duration": 178
+      "id": "223833174143319",
+      "title": "Love Letter - Cavendish Music",
+      "artist": "morel_ady",
+      "duration": 58,
+      "type": "original_sound",
+      "meme": "Love Letter | Cavendish Music"
     },
     {
-      "id": "2624612204499546",
-      "title": "Clumsy (Loop)",
-      "artist": "SooK",
-      "duration": 69
-    },
-    {
-      "id": "1433042528097707",
-      "title": "Main Character",
-      "artist": "stereogully",
-      "duration": 117
+      "id": "1318944705568589",
+      "title": "Day-O (The Banana Boat Song)",
+      "artist": "theartofcostumepod",
+      "duration": 90,
+      "type": "original_sound",
+      "meme": "Day-O The Banana Boat Song (From \"Beetlejuice\") | Geek Music"
     }
   ]
 }

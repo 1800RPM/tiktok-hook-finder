@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TikTok Slide Creator</title>
-    <link rel="stylesheet" href="styles.css?v=20261028b">
+    <link rel="stylesheet" href="styles.css?v=20261110a">
 </head>
 
 <body data-service="dbt">
@@ -23,12 +23,10 @@
                 <button class="service-btn service-btn-ss" data-service="ss" data-ss-profile="dbt">Slideshows</button>
                 <button class="service-btn service-btn-ss" data-service="ss" data-ss-profile="endo">Endo Slideshows</button>
                 <button class="service-btn" data-service="meme">Meme Slides</button>
-                <button class="service-btn" data-service="bfrb">BFRB Memes</button>
                 <button class="service-btn" data-service="endo">Endo Memes</button>
                 <button class="service-btn service-btn-ts" data-service="the_script" hidden>The Script</button>
                 <button class="service-btn" data-service="batch">Batch → TikTok</button>
                 <button class="service-btn" data-service="shorts">Shorts</button>
-                <button class="service-btn" data-service="groupchat">Group Chat</button>
                 <button class="service-btn" data-service="quiz">Quiz</button>
                 <button class="service-btn service-btn-stickman" data-service="stickman">Stickman</button>
             </div>
@@ -38,7 +36,7 @@
             <div id="panel-batch" class="service-panel">
                 <section class="panel-section batch-workspace">
                     <h2>Batch → TikTok</h2>
-                    <p class="section-hint">Generate several posts for one account, review them one by one, then send the approved ones through post-bridge straight into the account's TikTok drafts. Photo folders come from the Slideshows tab.</p>
+                    <p class="section-hint">Generate several posts for one account, review them one by one, then send the approved ones through AdaptlyPost straight into the account's TikTok drafts. Photo folders come from the Slideshows tab.</p>
                     <div class="batch-setup">
                         <label>TikTok account<select id="batch-account" class="select-input"><option value="">Loading…</option></select></label>
                         <div class="batch-format-field">
@@ -51,10 +49,16 @@
                         <label>Posts<select id="batch-count" class="select-input"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>16</option><option>24</option></select></label>
                         <label>Language<select id="batch-language" class="select-input"><option value="en">English</option><option value="de">German</option></select></label>
                         <label id="batch-cta-field" hidden>App CTA<select id="batch-cta" class="select-input"><option value="mixed">Mixed, random per post</option><option value="slide">App slide at the end</option><option value="native">Native mention in a point</option><option value="none">No CTA</option></select></label>
+                        <label id="batch-part-field" hidden>Start at part<input id="batch-part-start" type="number" min="1" max="999" step="1" inputmode="numeric" class="select-input" placeholder="auto"></label>
                         <button id="batch-generate" type="button" class="btn btn-primary">Generate batch</button>
                     </div>
                     <p id="batch-connection" class="section-hint batch-connection" aria-live="polite"></p>
                     <p id="batch-stock" class="section-hint batch-connection" aria-live="polite" hidden></p>
+                    <div id="batch-story-field" class="batch-story-notes" hidden>
+                        <label for="batch-story-notes">Real details from the waiting time (for the waitlist post)</label>
+                        <textarea id="batch-story-notes" class="batch-story-input" rows="4" spellcheck="false" placeholder="One per line, in your own words, German is fine. For example: the clinic said they would call in 8 months and she kept the letter on the fridge"></textarea>
+                        <p id="batch-story-status" class="batch-hint" aria-live="polite"></p>
+                    </div>
 
                     <div class="batch-layout">
                         <aside class="batch-sidebar" aria-label="Posts in this batch">
@@ -68,7 +72,7 @@
                                 <option value="spread">Spread: 1 per hour, max 5 a day</option>
                             </select></label>
                             <button id="batch-send" type="button" class="btn btn-success full-width" disabled>Send as drafts</button>
-                            <button id="batch-download" type="button" class="btn btn-secondary full-width" disabled hidden>Download for TokPortal (.zip)</button>
+                            <button id="batch-download" type="button" class="btn btn-secondary full-width" disabled>Download (.zip)</button>
                         </aside>
 
                         <section class="batch-review" aria-label="Review">
@@ -1662,7 +1666,6 @@ Slide 3: App Placement..." style="height: 120px;"></textarea>
                                 <option value="current" selected>Current · 6 slides / 5 things</option>
                                 <option value="meme">Everyday &middot; meme-slide topics, UGC voice</option>
                                 <option value="simple">Simple · "N things I didn't know were BPD symptoms"</option>
-                                <option value="dbt">DBT · "N things I learned in DBT"</option>
                                 <option value="proven">Proven topics · Vent Now playbook, relationship topics</option>
                                 <option value="hacks">Weird hacks · therapist hacks + app bridge</option>
                                 <option value="family_hacks">Weird hacks · from my mum, dad or aunt (a therapist)</option>
@@ -2347,12 +2350,14 @@ INSIDE: ..."></textarea>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="app.js?v=20261014e"></script>
+    <script src="app.js?v=20261109a"></script>
     <script src="meme-canvas.js?v=20261005b"></script>
     <script src="meme-slides.js?v=20261008b"></script>
     <script src="starter-pack.js?v=20261015f"></script>
     <script src="explain-cards.js?v=20261105a"></script>
-    <script src="batch.js?v=20261105a"></script>
+    <script src="unhinged-tips.js?v=20261109g"></script>
+    <script src="story-slides.js?v=20261111f"></script>
+    <script src="batch.js?v=20261120v"></script>
     <script src="bfrb-slides.js?v=20261014a"></script>
     <script src="endo-slides.js?v=20261008a"></script>
     <script src="shorts.js?v=20261028b"></script>

@@ -1,7 +1,7 @@
 // Batch tab: generate N posts for one TikTok account, review them one by one, and send the
-// approved ones through post-bridge straight into TikTok's drafts. Both formats render in the
+// approved ones through AdaptlyPost straight into TikTok's drafts. Both formats render in the
 // browser (fonts, canvas and the photo library already live here), so the server only uploads
-// PNGs and calls post-bridge.
+// PNGs and calls AdaptlyPost.
 //
 // Slideshow posts reuse the Slideshows tab: its generator endpoint, its photo folders (the
 // hook folder chosen there, pink/green step themes) and renderSsSlideToCanvas. Meme posts
@@ -14,31 +14,39 @@
     // use for single posts. Sonnet 5.5 costs about 40% of Opus 5 per post.
     const BATCH_MODEL = 'claude-sonnet-5-5';
     const FORMATS = [
+        // The user's own viral post as a format: real couple photos, her story, client/story-slides.js.
+        // "did": what waiting for therapy was like, then what he did about it (the aww post). "app": a series, one
+        // feature of the app per post.
+        { id: 'story:did', label: 'Couple story · The waitlist (aww)', kind: 'story', story: 'did' },
+        { id: 'story:year', label: 'Couple story · The waitlist, month by month', kind: 'story', story: 'year' },
+        { id: 'story:app', label: 'Couple story · Inside the app he built me (series)', kind: 'story', story: 'app' },
         { id: 'ss:proven', label: 'Slideshow · Proven topics (Vent Now look)', kind: 'ss', format: 'proven', vent: true },
         { id: 'ss:healing', label: 'Slideshow · Healing POV (Upwell look)', kind: 'ss', format: 'healing', healing: true },
+        // "Unhinged BPD Tips Pt N" in the @softfocus.help look, client/unhinged-tips.js.
+        // cta: the App CTA choice decides per post whether one tip carries DBT-Mind ("none" = no app).
+        { id: 'unhinged', label: 'Slideshow · Unhinged BPD tips (cat memes)', kind: 'unhinged', cta: true },
+        // The format of the old account @lifewithbpd479 (580k, 297k plays), on the couple story renderer.
+        { id: 'story:hack', label: 'Slideshow · Weird hacks from my therapist (classic)', kind: 'story', story: 'hack' },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
         { id: 'ss:family_hacks', label: 'Slideshow · Weird hacks from mum, dad or aunt', kind: 'ss', format: 'family_hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
         { id: 'ss:simple', label: 'Slideshow · Simple listicle', kind: 'ss', format: 'simple' },
-        { id: 'ss:dbt', label: 'Slideshow · DBT listicle', kind: 'ss', format: 'dbt' },
         { id: 'ss:meme', label: 'Slideshow · Everyday', kind: 'ss', format: 'meme' },
         { id: 'ss:endo_hacks', label: 'Endo Slideshow · Endo-Hacks (DE)', kind: 'ss', format: 'endo_hacks', profile: 'endo', cta: true },
         // Text cards in the @fieflow look ("So erklärst du Endometriose ..."), client/explain-cards.js.
         { id: 'cards:endo', label: 'Endo Slideshow · Endo erklären, Textkarten (DE)', kind: 'cards', cta: true, niche: 'endo' },
         { id: 'meme', label: 'Meme Slides · bpd cat', kind: 'meme', tab: 'dbtMemeSlides' },
-        { id: 'meme:bfrb', label: 'Meme Slides · BFRB Ally', kind: 'meme', tab: 'bfrbMemeSlides' },
         { id: 'pack', label: 'Starter pack · bpd girls (women)', kind: 'pack', cta: true },
         { id: 'pack:endo', label: 'Endo Starter Pack · Endo-Girls (DE)', kind: 'pack', cta: true, niche: 'endo' },
-        // Videos from the Group Chat and Quiz tabs: written here, rendered by the server
-        // (HyperFrames, one at a time), reviewed as the finished MP4. English only.
-        { id: 'video:groupchat', label: 'Video · Group chat (bpd cats)', kind: 'video', video: 'groupchat' },
+        // Videos from the Quiz tab: written here, rendered by the server (HyperFrames, one at a
+        // time), reviewed as the finished MP4. English only.
         { id: 'video:quiz', label: 'Video · Quiz (bpd edition)', kind: 'video', video: 'quiz' },
         // German voice + meme cats in the @kittyexplainings format (output/explainers/endo-kitty).
         // "App slide" counts as the native Endumi beat: a video has no app slide.
-        { id: 'video:kitty', label: 'Endo Video · Endo erklärt mit Katzen (DE, Stimme)', kind: 'video', video: 'kitty', cta: true, niche: 'endo' },
+        { id: 'video:kitty', label: 'Endo Video · Endo erklärt mit Katzen (DE, Stimme)', kind: 'video', video: 'kitty', niche: 'endo' }, // no CTA choice: the script always has its one Endumi App line
     ];
     const STATUS_LABEL = { queued: 'Queued', generating: 'Writing', ready: 'To review', failed: 'Failed', approved: 'Approved', rejected: 'Rejected', sending: 'Sending', sent: 'Sent as draft', downloaded: 'Downloaded' };
-    // A pseudo account: its posts never go to post-bridge. Approved ones download as a .zip
+    // A pseudo account: its posts never go to AdaptlyPost. Approved ones download as a .zip
     // (slides plus title and caption) to upload to TokPortal by hand.
     const TOKPORTAL = 'tokportal';
     const isDownloadOnly = (p) => p.channelId === TOKPORTAL;
@@ -58,7 +66,7 @@
         try {
             const list = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
             // A reload mid-generation leaves posts that will never finish.
-            // A post caught mid-send may already have reached post-bridge, so it comes back with a
+            // A post caught mid-send may already have reached AdaptlyPost, so it comes back with a
             // warning to check the inbox first rather than silently re-queued for a second copy.
             return Array.isArray(list) ? list.map((p) => (['queued', 'generating', 'sending'].includes(p.status) ? { ...p, status: p.status === 'sending' ? 'approved' : 'failed', error: p.status === 'sending' ? 'Interrupted while sending. Check the TikTok inbox before sending it again.' : 'Interrupted by a page reload.' } : p)) : [];
         } catch { return []; }
@@ -71,7 +79,7 @@
     const post = (id) => posts.find((p) => p.id === id);
     const reviewable = () => posts.filter((p) => ['ready', 'approved', 'rejected', 'sent', 'downloaded', 'failed'].includes(p.status));
     const channelName = (id) => (id === TOKPORTAL ? 'TokPortal' : channels.find((c) => c.id === id)?.name || 'Unknown account');
-    // post-bridge accounts the Batch tab can send to: TikTok (drafts) and Instagram (posts live).
+    // AdaptlyPost accounts the Batch tab can send to: TikTok (drafts) and Instagram (posts live).
     const PLATFORM_LABEL = { tiktok: 'TikTok', instagram: 'Instagram' };
     const sendable = () => channels.filter((c) => PLATFORM_LABEL[c.service])
         .sort((a, b) => a.service.localeCompare(b.service) || a.name.localeCompare(b.name));
@@ -315,7 +323,7 @@
         const hooks = await folderImages(hookSet).catch(() => []);
         if (!hooks.length) throw new Error(`The folder "${hookSet}" is empty. Add photos from Pinterest.`);
         await ensureSsLibrary();
-        const skySet = state.ssStepPhotoSets[Math.floor(Math.random() * state.ssStepPhotoSets.length)].id;
+        const skySet = pickSsStepSet().id;
         const horizons = await folderImages(skySet);
         if (!horizons.length) throw new Error('No background photos found for the tip slides.');
         // Every tip slide gets its own photo. The originals repeat a photo on two or three slides
@@ -488,7 +496,7 @@
         saveSsSimpleHistory(slides, profile);
         batchTexts.push(...slides.map((s) => String(s.text || '')));
         // One pink or green theme per post, like the Slideshows tab, and the hook folder chosen there.
-        const stepSet = state.ssStepPhotoSets[Math.floor(Math.random() * state.ssStepPhotoSets.length)].id;
+        const stepSet = pickSsStepSet().id;
         const steps = shuffle(await folderImages(stepSet));
         if (!steps.length) throw new Error('The step photo folder is empty.');
         // The profile's default hook folder ("Hook images" for DBT, the saved one for Endo), not
@@ -647,6 +655,329 @@
             theme: data.theme || '', slides: explainCards.buildSlides(data),
         });
     }
+    // "Unhinged BPD Tips Pt N": the parts count up per account and the tips of earlier parts go
+    // along so the model never repeats one. Two workers run at once, so parts and tips of this
+    // batch count straight away.
+    const UNHINGED_PART_KEY = 'unhinged_part', UNHINGED_TIPS_KEY = 'unhinged_tips';
+    const readMap = (key) => { try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { return {}; } };
+    const writeMap = (key, map) => { try { localStorage.setItem(key, JSON.stringify(map)); } catch { /* storage blocked */ } };
+    // The series belongs to the account, not to the publisher's id for it: the move from
+    // post-bridge to AdaptlyPost gave every account a new id and the parts started again at Pt1.
+    // So the counter is keyed by platform and account name; an entry under the id still counts.
+    const seriesKey = (channelId) => {
+        const c = channels.find((x) => x.id === channelId);
+        return c?.name ? `${c.service}:${String(c.name).toLowerCase()}` : channelId;
+    };
+    const seriesValue = (map, channelId) => map[seriesKey(channelId)] ?? map[channelId];
+    // The highest "PtN" on the cover of any unhinged post of this account still in the list, so a
+    // part number typed in by hand counts too.
+    const listedPart = (channelId) => Math.max(0, ...posts
+        .filter((x) => x.kind === 'unhinged' && x.channelId && seriesKey(x.channelId) === seriesKey(channelId))
+        .map((x) => Number(String(x.slides?.[0]?.headline || '').match(/pt\s*(\d+)/i)?.[1]) || 0));
+    // One photo per tip slide plus the outro: the hand-filled meme folder when it has enough,
+    // otherwise a library cat over a blurred room photo.
+    async function unhingedPhotos(channelId, count) {
+        const memes = await folderImages(unhingedTips.MEME_SET).catch(() => []);
+        if (memes.length >= count) return pickFresh(channelId, unhingedTips.MEME_SET, memes, count).map((name) => ({ set: unhingedTips.MEME_SET, name }));
+        const [cats, bgs] = await Promise.all([unhingedTips.catPool(), folderImages(unhingedTips.BG_SET).catch(() => [])]);
+        if (!cats.length) throw new Error('No cats in the meme library.');
+        return shuffle(cats).slice(0, count).map((cat, i) => ({
+            cat: cat.src, catId: cat.id,
+            ...(bgs.length ? { bg: { set: unhingedTips.BG_SET, name: bgs[Math.floor(Math.random() * bgs.length)] } } : {}),
+            dx: Math.round((Math.random() - 0.5) * 80), zoom: 1 + Math.random() * 0.15, i,
+        }));
+    }
+    // Hook images go round in order: every image once, then from the start again. The counter
+    // moves on the moment one is taken, so two workers never get the same image.
+    const UNHINGED_HOOK_KEY = 'unhinged_hook_next';
+    async function nextUnhingedHook(channelId) {
+        const names = (await folderImages(unhingedTips.HOOK_SET).catch(() => [])).slice().sort();
+        if (!names.length) return null;
+        const next = readMap(UNHINGED_HOOK_KEY);
+        const index = (Number(next[channelId]) || 0) % names.length;
+        next[channelId] = index + 1; writeMap(UNHINGED_HOOK_KEY, next);
+        return { set: unhingedTips.HOOK_SET, name: names[index] };
+    }
+    // Stores the highest part still in the list, so it survives "Clear sent and rejected" too.
+    function syncUnhingedParts() {
+        const parts = readMap(UNHINGED_PART_KEY);
+        let changed = false;
+        for (const id of new Set(posts.filter((x) => x.kind === 'unhinged' && x.channelId).map((x) => x.channelId))) {
+            const listed = listedPart(id), key = seriesKey(id);
+            if (listed > (Number(seriesValue(parts, id)) || 0)) { parts[key] = listed; changed = true; }
+        }
+        if (changed) writeMap(UNHINGED_PART_KEY, parts);
+    }
+    // "Start at part" shows only when unhinged tips are in the batch. Empty means: carry on from
+    // the account's counter, whose next part the placeholder names.
+    function syncPartField() {
+        const show = selectedFormats().some((f) => f.kind === 'unhinged');
+        $('part-field').hidden = !show;
+        const channelId = $('account').value;
+        if (!show || !channelId) { $('part-start').placeholder = 'auto'; return; }
+        const next = Math.max(Number(seriesValue(readMap(UNHINGED_PART_KEY), channelId)) || 0, listedPart(channelId)) + 1;
+        $('part-start').placeholder = `auto: ${next}`;
+    }
+    async function generateUnhinged(p, batchTopics) {
+        batchTopics.unhinged ||= {};
+        const batch = (batchTopics.unhinged[p.channelId] ||= { parts: 0, tips: [] });
+        // The stored part is read once per batch: it is written after every post, so reading it
+        // again and adding this batch's count on top would skip numbers.
+        batch.base ??= Math.max(Number(seriesValue(readMap(UNHINGED_PART_KEY), p.channelId)) || 0, listedPart(p.channelId));
+        // A part typed into "Start at part" is set on the post before it is generated.
+        const part = p.part || batch.base + (++batch.parts);
+        const previousTips = [...new Set([...(seriesValue(readMap(UNHINGED_TIPS_KEY), p.channelId) || []), ...batch.tips])].slice(-150);
+        const data = await api('/generate-ss-slideshow', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            // Any CTA mode but "none" means the app tip; this format has no app slide.
+            body: JSON.stringify({ format: 'unhinged', model: BATCH_MODEL, part, previousTips, app: (p.cta || 'native') !== 'none' }),
+        });
+        if (!Array.isArray(data.tips) || data.tips.length !== 5) throw new Error('The generator did not return 5 tips.');
+        batch.tips.push(...data.tips.map((t) => t.text));
+        const key = seriesKey(p.channelId);
+        const parts = readMap(UNHINGED_PART_KEY); parts[key] = Math.max(Number(seriesValue(parts, p.channelId)) || 0, data.part); writeMap(UNHINGED_PART_KEY, parts);
+        const tips = readMap(UNHINGED_TIPS_KEY); tips[key] = [...(seriesValue(tips, p.channelId) || []), ...data.tips.map((t) => t.text)].slice(-150); writeMap(UNHINGED_TIPS_KEY, tips);
+        const [photos, cover] = await Promise.all([unhingedPhotos(p.channelId, data.tips.length + 1), nextUnhingedHook(p.channelId)]);
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            part: data.part, slides: unhingedTips.buildSlides(data, photos, cover),
+        });
+    }
+    async function newUnhingedPhoto(p, slide) {
+        const inUse = new Set(p.slides.map((s) => s.photo?.name || s.photo?.catId).filter(Boolean));
+        for (let i = 0; i < 6; i++) {
+            const [photo] = await unhingedPhotos(p.channelId, 1);
+            if (!inUse.has(photo.name || photo.catId) || i === 5) { slide.photo = photo; return; }
+        }
+    }
+    const unhingedPng = (slide, type = 'image/png') => unhingedTips.render(slide).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), type)));
+    // "Couple story" (server/src/projects/dbt/couple_story.ts). Two formats:
+    // "did": a list of things he does, on a theme that moves on with every post. The user's own
+    //        notes (real things he does, one per line in the Batch form) are the list items, up to
+    //        four per post and each once per account; the model fills in what is missing.
+    // "app": a series, one feature of the app per post, parts counting up per account.
+    // Hooks and lines of earlier posts go along so nothing repeats.
+    const STORY_NOTES_KEY = 'story_moments', STORY_USED_KEY = 'story_moments_used', STORY_THEME_KEY = 'story_theme_next', STORY_FEATURE_KEY = 'story_feature_next', STORY_PART_KEY = 'story_part', STORY_HOOKS_KEY = 'story_hooks', STORY_LINES_KEY = 'story_lines';
+    const storyNotes = () => { try { return (localStorage.getItem(STORY_NOTES_KEY) || '').split('\n').map((l) => l.trim()).filter((l) => l.length >= 8); } catch { return []; } };
+    const storyNotesLeft = (channelId) => { const used = new Set(readMap(STORY_USED_KEY)[channelId] || []); return storyNotes().filter((n) => !used.has(n)); };
+    // The least recently used photo of the kind a slide asks for, not yet on this post. The hook
+    // has its own use log, so the first photo of a post goes through every couple photo in turn.
+    // Couple photos come from storySlides.SET, the photos of the phone with the app from APP_SET.
+    function pickStoryPhoto(channelId, lib, kind, taken) {
+        const used = useLog()[channelId] || {};
+        const set = kind === 'app' ? storySlides.APP_SET : storySlides.SET;
+        const logSet = kind === 'hook' ? `${set}#hook` : set;
+        const tiers = kind === 'app' ? [lib.apps] : storySlides.candidates(lib.photos, kind === 'hook' ? 'couple' : kind);
+        // A post with more slides than photos repeats one rather than leaving a slide empty.
+        for (const pool of [...tiers.map((t) => t.filter((n) => !taken.has(n))), ...tiers]) {
+            if (!pool.length) continue;
+            const [name] = shuffle(pool).sort((a, b) => (used[`${logSet}|${a}`] || 0) - (used[`${logSet}|${b}`] || 0));
+            taken.add(name);
+            markUsed(channelId, set, [name]);
+            if (kind === 'hook') markUsed(channelId, logSet, [name]);
+            return { set, name, ...(kind === 'app' ? {} : storySlides.freshCrop()) };
+        }
+        return null;
+    }
+    // Both folders, read fresh at the start of a batch so photos added since then are in the draw.
+    async function storyLibrary(fresh = false) {
+        if (fresh) [storySlides.SET, storySlides.APP_SET].forEach((set) => listCache.delete(set));
+        const [photos, apps] = await Promise.all([folderImages(storySlides.SET).catch(() => []), folderImages(storySlides.APP_SET).catch(() => [])]);
+        return { photos, apps: apps.filter((n) => storySlides.tagOf(n) === 'app') };
+    }
+    // The next value of a per-account counter; the first one starts at a random spot.
+    function nextStoryIndex(key, channelId, start = () => Math.floor(Math.random() * 12)) {
+        const map = readMap(key);
+        const value = Number.isInteger(map[channelId]) ? map[channelId] : start();
+        map[channelId] = value + 1; writeMap(key, map);
+        return value;
+    }
+    async function generateStory(p, batchTopics) {
+        const mode = FORMATS.find((f) => f.id === p.formatId)?.story || p.storyMode || 'did';
+        if (mode === 'hack') return generateHack(p, batchTopics);
+        const lib = await storyLibrary(!batchTopics.story);
+        if (!lib.photos.length) throw new Error(`No photos in "${storySlides.SET}".`);
+        if (!lib.apps.length) throw new Error(`No app photo in "${storySlides.APP_SET}" (a file named app_...).`);
+        batchTopics.story ||= {};
+        const batch = (batchTopics.story[p.channelId] ||= { notes: [], hooks: [], lines: [] });
+        const notes = mode !== 'app' ? storyNotesLeft(p.channelId).filter((n) => !batch.notes.includes(n)).slice(0, 4) : [];
+        batch.notes.push(...notes);
+        // Counters move on the moment they are read, so two workers never get the same theme or part.
+        const themeIndex = mode !== 'app' ? nextStoryIndex(STORY_THEME_KEY, p.channelId) : 0;
+        const featureIndex = mode === 'app' ? nextStoryIndex(STORY_FEATURE_KEY, p.channelId, () => 0) : 0;
+        const part = mode === 'app' ? nextStoryIndex(STORY_PART_KEY, p.channelId, () => 1) : 1;
+        const previousHooks = [...new Set([...(readMap(STORY_HOOKS_KEY)[p.channelId] || []), ...batch.hooks])].slice(-60);
+        const previousLines = [...new Set([...(readMap(STORY_LINES_KEY)[p.channelId] || []), ...batch.lines])].slice(-120);
+        let data;
+        try {
+            data = await api('/generate-ss-slideshow', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ format: 'story', mode, model: BATCH_MODEL, language: p.language, notes, themeIndex, featureIndex, part, previousHooks, previousLines }),
+            });
+        } catch (error) { batch.notes = batch.notes.filter((n) => !notes.includes(n)); throw error; }
+        if (!data.hook || !Array.isArray(data.slides) || data.slides.length < 4 || !data.app) throw new Error('The generator returned no story.');
+        // The app line of a "did" post is the same fact every time, so it is not a line to avoid.
+        const lines = data.slides.map((x) => x.text).slice(0, mode === 'did' ? -1 : undefined);
+        batch.hooks.push(data.hook); batch.lines.push(...lines);
+        const hooks = readMap(STORY_HOOKS_KEY); hooks[p.channelId] = [...(hooks[p.channelId] || []), data.hook].slice(-60); writeMap(STORY_HOOKS_KEY, hooks);
+        const all = readMap(STORY_LINES_KEY); all[p.channelId] = [...(all[p.channelId] || []), ...lines].slice(-120); writeMap(STORY_LINES_KEY, all);
+        if (notes.length) { const used = readMap(STORY_USED_KEY); used[p.channelId] = [...(used[p.channelId] || []), ...notes].slice(-300); writeMap(STORY_USED_KEY, used); syncStoryNotes(); }
+        const taken = new Set();
+        const photos = ['hook', ...data.slides.map((x) => x.photo), 'app'].map((kind) => pickStoryPhoto(p.channelId, lib, kind, taken));
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            storyMode: mode, part: mode === 'app' ? data.part : undefined,
+            storySource: mode === 'app' ? { feature: data.feature || '' } : { theme: data.theme || '', notes },
+            slides: storySlides.buildSlides(data, photos),
+        });
+    }
+    // "Weird hacks from my therapist" (server/src/projects/dbt/weird_hacks.ts): hook, five hacks, the
+    // app as hack 6, on the couple story renderer. Hook photos from HACK_HOOK_SET, every other photo
+    // from HACK_SET and its subfolders; a hack may ask for a subfolder by name ("sunset").
+    // A dark layer over the photos of slides 2 to 7 keeps the white text readable; how dark is set
+    // in the review (Photos) and kept as the default for new posts.
+    const HACK_TOPIC_KEY = 'hack_topic_next', HACK_LINES_KEY = 'hack_lines', HACK_DIM_KEY = 'hack_dim';
+    const hackDim = () => { try { const v = localStorage.getItem(HACK_DIM_KEY); return v === null || !Number.isFinite(Number(v)) ? 0.35 : Math.max(0, Math.min(0.9, Number(v))); } catch { return 0.35; } };
+    async function hackLibrary(fresh = false) {
+        const root = storySlides.HACK_SET, hook = storySlides.HACK_HOOK_SET, cta = storySlides.HACK_CTA_SET;
+        const subs = ((await api('/image-library')).sets || []).map((s) => String(s.id).replace(/\\/g, '/')).filter((id) => id.startsWith(`${root}/`));
+        if (fresh) [root, hook, cta, ...subs].forEach((set) => listCache.delete(set));
+        const lists = await Promise.all([hook, cta, root, ...subs].map((set) => folderImages(set).catch(() => [])));
+        const folders = [{ set: root, kind: 'any', names: lists[2] }, ...subs.map((set, i) => ({ set, kind: set.slice(root.length + 1), names: lists[i + 3] }))];
+        // The app hack (last slide) takes its photo from the CTA folder; an empty one falls back to the slide photos.
+        return { hooks: lists[0], ctas: lists[1], folders: folders.filter((f) => f.names.length) };
+    }
+    // The least recently used photo of a folder for this account that is not on the post yet.
+    function pickHackPhoto(channelId, set, names, taken) {
+        const used = useLog()[channelId] || {};
+        const free = names.filter((n) => !taken.has(`${set}|${n}`));
+        const [name] = shuffle(free.length ? free : names).sort((a, b) => (used[`${set}|${a}`] || 0) - (used[`${set}|${b}`] || 0));
+        if (!name) return null;
+        taken.add(`${set}|${name}`); markUsed(channelId, set, [name]);
+        return { set, name, ...storySlides.freshCrop() };
+    }
+    async function generateHack(p, batchTopics) {
+        const lib = await hackLibrary(!batchTopics.hack);
+        if (!lib.hooks.length) throw new Error(`No hook photos in "${storySlides.HACK_HOOK_SET}".`);
+        if (!lib.folders.length) throw new Error(`No slide photos in "${storySlides.HACK_SET}".`);
+        const batch = (batchTopics.hack ||= { lines: [] });
+        // The counter moves on the moment it is read, so two workers never get the same topic.
+        const topicIndex = nextStoryIndex(HACK_TOPIC_KEY, p.channelId, () => Math.floor(Math.random() * 20));
+        const previousLines = [...new Set([...(readMap(HACK_LINES_KEY)[p.channelId] || []), ...batch.lines])].slice(-90);
+        const data = await api('/generate-ss-slideshow', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ format: 'weird_hacks', model: BATCH_MODEL, topicIndex, photos: lib.folders.map((f) => f.kind).filter((k) => k !== 'any'), previousLines }),
+        });
+        if (!data.hook || !Array.isArray(data.slides) || data.slides.length !== 5 || !data.app) throw new Error('The generator returned no hacks.');
+        // The bonus line goes into the history too, so its wording does not come back either.
+        const titles = [...data.slides.map((x) => x.title || x.text), String(data.app || '').split('\n')[0]].filter(Boolean);
+        batch.lines.push(...titles);
+        const all = readMap(HACK_LINES_KEY); all[p.channelId] = [...(all[p.channelId] || []), ...titles].slice(-90); writeMap(HACK_LINES_KEY, all);
+        const taken = new Set();
+        // The subfolder a hack asks for while it has an unused photo, otherwise the main folder.
+        const slidePhoto = (kind) => {
+            const folder = lib.folders.find((f) => f.kind === kind && f.names.some((n) => !taken.has(`${f.set}|${n}`))) || lib.folders.find((f) => f.kind === 'any') || lib.folders[0];
+            return pickHackPhoto(p.channelId, folder.set, folder.names, taken);
+        };
+        const photos = [pickHackPhoto(p.channelId, storySlides.HACK_HOOK_SET, lib.hooks, taken), ...data.slides.map((x) => slidePhoto(x.photo)),
+            lib.ctas.length ? pickHackPhoto(p.channelId, storySlides.HACK_CTA_SET, lib.ctas, taken) : slidePhoto('any')];
+        if (!lib.ctas.length) p.warning = `The folder "${storySlides.HACK_CTA_SET}" is empty, so the app hack has a normal slide photo. Add photos there.`;
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            storyMode: 'hack', storySource: { topic: data.topic || '' }, dim: hackDim(),
+            slides: storySlides.buildHackSlides(data, photos, hackDim()),
+        });
+    }
+    // Any photo of the format's folders for the slide on screen: a folder list and its thumbnails.
+    function storyPhotoPicker(p, slide, locked) {
+        const wrap = el('div', { className: 'batch-hook-picker' });
+        const select = el('select', { className: 'select-input' });
+        const grid = el('div', { className: 'ss-library-grid batch-hook-grid' });
+        async function fill() {
+            const set = select.value, names = await folderImages(set);
+            grid.replaceChildren(...names.map((name) => {
+                const button = el('button', { type: 'button', className: `ss-library-thumb-wrap${slide.photo?.set === set && slide.photo?.name === name ? ' is-selected' : ''}`, title: 'Use this photo on this slide' });
+                button.disabled = locked;
+                button.append(el('img', { className: 'ss-library-thumb', loading: 'lazy', src: ssLibraryFileUrl(set, name), alt: `Photo ${name}` }));
+                button.addEventListener('click', () => {
+                    slide.photo = { set, name, ...storySlides.freshCrop() };
+                    markUsed(p.channelId, set, [name]);
+                    save(); renderStage(); ensurePreviews(p, currentSlide);
+                    grid.querySelectorAll('.is-selected').forEach((b) => b.classList.remove('is-selected'));
+                    button.classList.add('is-selected');
+                });
+                return button;
+            }));
+            if (!names.length) grid.append(el('p', { className: 'batch-hint', textContent: 'No photos in this folder.' }));
+        }
+        const folders = p.storyMode === 'hack'
+            ? hackLibrary().then((lib) => [storySlides.HACK_HOOK_SET, storySlides.HACK_CTA_SET, ...lib.folders.map((f) => f.set)])
+            : Promise.resolve([storySlides.SET, storySlides.APP_SET]);
+        folders.then((ids) => {
+            select.append(...ids.map((id) => new Option(id.split('/').slice(-2).join(' / '), id)));
+            select.value = ids.includes(slide.photo?.set) ? slide.photo.set : ids[0] || '';
+            if (select.value) return fill();
+        }).catch(() => grid.append(el('p', { className: 'batch-hint', textContent: 'The photo folders could not load.' })));
+        select.disabled = locked;
+        select.addEventListener('change', () => fill().catch(() => {}));
+        wrap.append(el('label', { className: 'batch-field' }, [el('span', { textContent: 'Pick a photo from' }), select]), grid);
+        return wrap;
+    }
+    // How dark the layer over the photo is. "All" moves every slide but the hook and becomes the
+    // default for new weird hack posts; without it only the slide on screen changes.
+    function storyDimControl(p, slide, locked) {
+        // One value for the whole post (the user, 2026-11-11): moving it changes every photo but the hook at once.
+        const current = Number(p.dim ?? p.slides.find((x) => x.role !== 'hook')?.dim) || 0;
+        const range = el('input', { type: 'range', min: '0', max: '90', step: '5', value: String(Math.round(current * 100)) });
+        const value = el('span', { className: 'batch-range-value', textContent: `${range.value}%` });
+        let timer = null;
+        const apply = () => {
+            const dim = Number(range.value) / 100;
+            value.textContent = `${range.value}%`;
+            p.slides.forEach((x) => { if (x.role !== 'hook') x.dim = dim; });
+            p.dim = dim;
+            renderStage();
+            // The small previews of all slides follow while the slider moves.
+            clearTimeout(timer);
+            timer = setTimeout(async () => { for (let i = 0; i < p.slides.length; i++) if (p.slides[i].role !== 'hook') await ensurePreviews(p, i); }, 120);
+        };
+        range.addEventListener('input', apply);
+        range.addEventListener('change', () => {
+            apply(); save();
+            if (p.storyMode === 'hack') { try { localStorage.setItem(HACK_DIM_KEY, String(Number(range.value) / 100)); } catch { /* storage blocked */ } }
+        });
+        range.disabled = locked;
+        return el('div', {}, [
+            el('label', { className: 'batch-field batch-range' }, [el('span', { textContent: 'Dark layer over all photos after the hook' }), el('div', {}, [range, value])]),
+        ]);
+    }
+    async function newStoryPhoto(p, slide) {
+        if (p.storyMode === 'hack') {
+            const set = slide.photo?.set || (slide.role === 'hook' ? storySlides.HACK_HOOK_SET : slide.role === 'cta' ? storySlides.HACK_CTA_SET : storySlides.HACK_SET);
+            const photo = pickHackPhoto(p.channelId, set, await folderImages(set), new Set(p.slides.map((x) => (x.photo ? `${x.photo.set}|${x.photo.name}` : ''))));
+            if (!photo) throw new Error(`"${set}" has no photo`);
+            slide.photo = photo;
+            return;
+        }
+        const lib = await storyLibrary();
+        const taken = new Set(p.slides.map((x) => x.photo?.name).filter(Boolean));
+        const kind = slide.role === 'hook' ? 'hook' : slide.role === 'cta' ? 'app' : slide.wish || 'couple';
+        const photo = pickStoryPhoto(p.channelId, lib, kind, taken);
+        if (!photo) throw new Error(`"${kind === 'app' ? storySlides.APP_SET : storySlides.SET}" has no fitting photo`);
+        slide.photo = photo;
+    }
+    // The line under the notes field: how many of the user's real items are still unused.
+    function syncStoryNotes() {
+        const field = $('story-field'); if (!field) return;
+        const show = selectedFormats().some((f) => f.story === 'did' || f.story === 'year');
+        field.hidden = !show;
+        if (!show) return;
+        const left = storyNotesLeft($('account').value).length, all = storyNotes().length;
+        $('story-status').textContent = all
+            ? `${left} of ${all} not posted yet on this account. A post takes up to 4 and builds them in.`
+            : 'Nothing here yet: the model fills in small details of the waiting. Real ones make true posts.';
+    }
+    const storyPng = (slide, type = 'image/png') => storySlides.render(slide).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), type)));
     const cardsPng = (slide, type = 'image/png') => explainCards.render(slide).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), type)));
 
     // Group Chat and Quiz videos: the same endpoints as their own tabs. The worker is free again
@@ -748,8 +1079,14 @@
         if (!channelId) return notify('Pick an account first.', 'error');
         if (!formats.length) return notify('Tick at least one format.', 'error');
         running = true; syncControls();
-        // Photos added since the last batch should be in the draw.
+        // Photos added since the last batch should be in the draw, without reloading the page:
+        // the folder lists and the theme folders' sizes are read fresh for every run.
         if (formats.some((f) => f.kind === 'pack')) listCache.delete(starterPack.WOMEN_SET);
+        [...(state.ssStepPhotoSets || []).map((s) => s.id), VENT.couples, VENT.solo].forEach((set) => listCache.delete(set));
+        try {
+            const sizes = new Map(((await api('/image-library')).sets || []).map((s) => [s.id, s.count]));
+            (state.ssStepPhotoSets || []).forEach((s) => { if (sizes.has(s.id)) s.count = sizes.get(s.id); });
+        } catch { /* keep the sizes from page load */ }
         const dealt = dealFormats(formats, count);
         // CTA modes are dealt over the posts that have the choice, so "Mixed" stays even there.
         const ctas = ctaModes(dealt.filter(hasCtaChoice).length);
@@ -764,32 +1101,67 @@
                 channelId, language, status: 'queued', createdAt: Date.now(), slides: [],
             };
         });
+        // "Start at part": the unhinged posts of this batch get that part and the ones after it, in
+        // list order. The counter is set to the last of them, so the next batch carries on from
+        // there even when it was higher before. The field empties again: it is for one batch.
+        const start = Math.round(Number($('part-start').value));
+        const unhinged = fresh.filter((p) => p.kind === 'unhinged');
+        if (!$('part-field').hidden && start >= 1 && start <= 999 && unhinged.length) {
+            unhinged.forEach((p, i) => { p.part = start + i; });
+            const parts = readMap(UNHINGED_PART_KEY); parts[seriesKey(channelId)] = start + unhinged.length - 1; delete parts[channelId]; writeMap(UNHINGED_PART_KEY, parts);
+            $('part-start').value = ''; syncPartField();
+        }
         posts = [...posts, ...fresh]; save(); renderAll();
-        const batchTexts = [], batchTopics = [];
-        let cursor = 0;
-        // Two at a time: fast enough for 10 posts, and each one still sees the texts and topics
-        // of the posts finished before it, so the batch does not repeat itself.
-        const worker = async () => {
-            while (cursor < fresh.length) {
-                const p = fresh[cursor++];
-                p.status = 'generating'; save(); renderAll();
-                try {
-                    if (p.kind === 'ss') await generateSs(p, FORMATS.find((f) => f.id === p.formatId), language, batchTexts);
-                    else if (p.kind === 'pack') await generatePack(p, batchTopics);
-                    else if (p.kind === 'cards') await generateCards(p, batchTopics);
-                    else if (p.kind === 'video') await generateVideo(p, batchTopics);
-                    else await generateMeme(p, language, batchTopics);
-                    p.status = 'ready';
-                } catch (error) { p.status = 'failed'; p.error = error.message || 'Generation failed.'; }
-                save(); renderAll();
-            }
-        };
-        await Promise.all([worker(), worker()]);
+        await generatePosts(fresh);
         running = false; syncControls();
         const done = fresh.filter((p) => p.status === 'ready').length;
         notify(`${done} of ${count} posts ready to review.`, done ? 'success' : 'error');
         renderVentStock().catch(() => {});
         if (!currentId || !post(currentId)) openPost(fresh.find((p) => p.status === 'ready')?.id);
+    }
+
+    // Two at a time: fast enough for 10 posts, and each one still sees the texts and topics of the
+    // posts finished before it, so the batch does not repeat itself.
+    async function generatePosts(list) {
+        const batchTexts = [], batchTopics = [];
+        let cursor = 0;
+        const worker = async () => {
+            while (cursor < list.length) {
+                const p = list[cursor++];
+                p.status = 'generating'; delete p.error; save(); renderAll();
+                try {
+                    if (p.kind === 'ss') await generateSs(p, FORMATS.find((f) => f.id === p.formatId), p.language, batchTexts);
+                    else if (p.kind === 'pack') await generatePack(p, batchTopics);
+                    else if (p.kind === 'cards') await generateCards(p, batchTopics);
+                    else if (p.kind === 'unhinged') await generateUnhinged(p, batchTopics);
+                    else if (p.kind === 'story') await generateStory(p, batchTopics);
+                    else if (p.kind === 'video') await generateVideo(p, batchTopics);
+                    else await generateMeme(p, p.language, batchTopics);
+                    p.status = 'ready';
+                } catch (error) {
+                    p.status = 'failed';
+                    // a fetch that never got an answer: the API server was down or restarting
+                    p.error = /failed to fetch|networkerror|load failed/i.test(error?.message || '')
+                        ? 'The API server did not answer (it restarted or is down). Try again once it is up.'
+                        : error.message || 'Generation failed.';
+                }
+                save(); renderAll();
+            }
+        };
+        await Promise.all([worker(), worker()]);
+    }
+
+    // A failed post is written again from scratch with its own format, account and language.
+    async function retryFailed(list) {
+        if (running || !list.length) return;
+        running = true; syncControls();
+        list.forEach((p) => { p.slides = []; delete p.video; p.status = 'queued'; });
+        save(); renderAll();
+        await generatePosts(list);
+        running = false; syncControls();
+        const done = list.filter((p) => p.status === 'ready').length;
+        notify(`${done} of ${list.length} posts ready to review.`, done ? 'success' : 'error');
+        if (list.some((p) => p.id === currentId)) openPost(currentId);
     }
 
     // ---- Rendering ----------------------------------------------------------------------------
@@ -849,6 +1221,8 @@
         if (p.kind === 'ss') return renderSsSlide(p, p.slides[index]);
         if (p.kind === 'pack') return (await starterPack.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         if (p.kind === 'cards') return (await explainCards.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
+        if (p.kind === 'unhinged') return (await unhingedTips.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
+        if (p.kind === 'story') return (await storySlides.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         const blob = await withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(index); });
         return URL.createObjectURL(blob);
     }
@@ -1144,7 +1518,7 @@
     // re-enabled it), and each extra click started a second loop over the same posts: five posts
     // went out fifteen times, and TikTok answered the flood with 429s.
     let sendRun = null;
-    // Uploads to post-bridge are spaced a little so image hosting and the API are not hammered.
+    // Uploads to AdaptlyPost are spaced a little so image hosting and the API are not hammered.
     const SEND_GAP_MS = 12000;
 
     // TikTok caps API uploads per account per day (drafts count, and so does every other app
@@ -1152,7 +1526,7 @@
     // (2026-10-06 to 10-09): about 6 drafts a day got through, the 7th and 8th were refused as
     // "temporarily restricted" every day. So a batch reaches each account spread out: one post
     // per hour, at most 5 in any 24 hours (one below the measured limit, since manual uploads
-    // count too). Any number simply runs further ahead; post-bridge holds each post until its time.
+    // count too). Any number simply runs further ahead; AdaptlyPost holds each post until its time.
     const DAILY_CAP = 5;
     const SLOT_GAP_MS = 60 * 60 * 1000;
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1177,7 +1551,7 @@
     }
     // "1 per day at US peak": every post gets its own New York calendar day at 7 pm Eastern (4 pm
     // Pacific), the US evening peak, plus 0 to 20 random minutes so the posts are not on the dot.
-    // A day that already holds a post for the account (this browser's record or post-bridge's
+    // A day that already holds a post for the account (this browser's record or AdaptlyPost's
     // bookings) is skipped, so a second batch continues after the first one.
     const PEAK_TZ = 'America/New_York', PEAK_HOUR = 19;
     const zoneParts = (t) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: PEAK_TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
@@ -1200,7 +1574,7 @@
         throw new Error('No free day found in the next two years.');
     }
     const scheduleMode = () => ($('schedule')?.value === 'spread' ? 'spread' : 'peak');
-    // Taken slots = this browser's record plus what post-bridge already has booked for the account.
+    // Taken slots = this browser's record plus what AdaptlyPost already has booked for the account.
     async function planSlots(queue) {
         const taken = new Map(), scheduled = [];
         for (const p of queue) {
@@ -1239,7 +1613,7 @@
                 sendRun.done = n + 1; syncControls();
             }
             const later = sentNow.filter((p) => p.delivery === 'scheduled');
-            notify(`${sentNow.length} of ${scheduled.length} posts sent to post-bridge${later.length ? `, ${later.length} of them scheduled from ${when(Math.min(...later.map((p) => p.scheduledFor)))} to ${when(Math.max(...later.map((p) => p.scheduledFor)))} (${scheduleMode() === 'peak' ? 'one a day at 7 pm New York time per account' : `one per hour, at most ${DAILY_CAP} a day per account`})` : ''}.`, sentNow.length ? 'success' : 'error');
+            notify(`${sentNow.length} of ${scheduled.length} posts sent to AdaptlyPost${later.length ? `, ${later.length} of them scheduled from ${when(Math.min(...later.map((p) => p.scheduledFor)))} to ${when(Math.max(...later.map((p) => p.scheduledFor)))} (${scheduleMode() === 'peak' ? 'one a day at 7 pm New York time per account' : `one per hour, at most ${DAILY_CAP} a day per account`})` : ''}.`, sentNow.length ? 'success' : 'error');
             verifyDelivery(sentNow.filter((p) => p.delivery === 'checking'));
         } finally { sendRun = null; syncControls(); }
     }
@@ -1268,8 +1642,8 @@
                     urls.push(url);
                 }
                 for (let i = 0; !isVideo && i < p.slides.length; i++) {
-                    const blob = await slidePng(p, i);
-                    const { url } = await api(`/publish/upload?path=${encodeURIComponent(`${folder}/slide-${i + 1}.png`)}`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: blob });
+                    const blob = await slideJpeg(p, i);
+                    const { url } = await api(`/publish/upload?path=${encodeURIComponent(`${folder}/slide-${i + 1}.jpg`)}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
                     urls.push(url);
                 }
                 // The title travels in its own TikTok field, so the caption is description + tags,
@@ -1296,18 +1670,37 @@
     const slidePng = (p, i) => (p.kind === 'ss'
         ? renderSsSlide(p, p.slides[i], 'image/png')
         : p.kind === 'cards' ? cardsPng(p.slides[i])
+        : p.kind === 'unhinged' ? unhingedPng(p.slides[i])
+        : p.kind === 'story' ? storyPng(p.slides[i])
         : p.kind === 'pack'
             ? starterPack.render(p.slides[i]).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png')))
             : withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(i); }));
+    // TikTok photo posts take only JPEG or WebP, so 2.5 MB PNGs left the conversion to
+    // AdaptlyPost/TikTok, and drafts sometimes arrived with black or missing slides
+    // (2026-11-09; the PNGs in Storage were all complete). A flat JPEG on white is about 5x
+    // smaller and is what TikTok and Instagram want anyway. TokPortal zips keep the PNG.
+    async function slideJpeg(p, i) {
+        const bitmap = await createImageBitmap(await slidePng(p, i));
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width; canvas.height = bitmap.height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0); bitmap.close();
+        return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('JPEG export failed'))), 'image/jpeg', 0.92));
+    }
     const captionText = (p, withSound) => [p.description, (p.hashtags || []).join(' '), withSound ? soundLine(p.sound) : ''].filter(Boolean).join('\n\n');
 
-    // TokPortal posts: one .zip with a folder per approved post (slide PNGs, title, caption,
-    // sound). The posts are marked downloaded; approving one again downloads it again.
+    // One .zip with a folder per post (slide PNGs or the video, title, caption, sound), for any
+    // account. TokPortal posts are marked downloaded (approving one again downloads it again).
+    // Posts for a real account stay approved, so they can still be scheduled after the download;
+    // ones already sent or scheduled are included once until they have been downloaded
+    // (2026-11-09: the user wants to schedule a post and also keep the files).
     let downloadRun = null;
+    const downloadQueue = () => posts.filter((p) => p.status === 'approved' || (['sent', 'sending'].includes(p.status) && !p.downloadedAt && !isDownloadOnly(p)));
     async function downloadApproved() {
         if (downloadRun) return;
-        const queue = posts.filter((p) => p.status === 'approved' && isDownloadOnly(p));
-        if (!queue.length) return notify('Approve at least one TokPortal post first.', 'error');
+        const queue = downloadQueue();
+        if (!queue.length) return notify('Approve at least one post first.', 'error');
         if (typeof JSZip !== 'function') return notify('The zip library did not load. Reload the page.', 'error');
         downloadRun = { done: 0, total: queue.length };
         syncControls();
@@ -1334,16 +1727,20 @@
                 downloadRun.done = n + 1; syncControls();
             }
             if (!done.length) return notify('No post could be rendered for download.', 'error');
-            const link = el('a', { href: URL.createObjectURL(await zip.generateAsync({ type: 'blob' })), download: `tokportal-${stamp}.zip` });
+            const link = el('a', { href: URL.createObjectURL(await zip.generateAsync({ type: 'blob' })), download: `${done.every(isDownloadOnly) ? 'tokportal' : 'posts'}-${stamp}.zip` });
             document.body.append(link); link.click(); link.remove();
             setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-            for (const p of done) { p.status = 'downloaded'; p.downloadedAt = Date.now(); delete p.error; }
-            notify(`${done.length} of ${queue.length} posts downloaded for TokPortal.`, done.length === queue.length ? 'success' : 'error');
+            for (const p of done) {
+                if (isDownloadOnly(p)) p.status = 'downloaded';
+                p.downloadedAt = Date.now(); delete p.error;
+            }
+            const kept = done.filter((p) => p.status === 'approved').length;
+            notify(`${done.length} of ${queue.length} posts downloaded.${kept ? ` ${kept} stay approved, so you can still schedule them.` : ''}`, done.length === queue.length ? 'success' : 'error');
         } catch (error) { notify(`Download failed: ${error.message}`, 'error'); }
         finally { downloadRun = null; save(); renderAll(); }
     }
 
-    // post-bridge hands the draft to TikTok in the background (about 40 s). A post TikTok refuses
+    // AdaptlyPost hands the draft to TikTok in the background (about 40 s). A post TikTok refuses
     // goes back to "approved" with the reason, so it can simply be sent again.
     async function verifyDelivery(list) {
         const pending = new Set(list.filter((p) => p.draftId));
@@ -1377,6 +1774,7 @@
 
     function clearFinished() {
         const before = posts.length;
+        syncUnhingedParts();
         posts.filter((p) => ['rejected', 'failed'].includes(p.status)).forEach(releaseHook);
         posts = posts.filter((p) => !['sent', 'downloaded', 'rejected', 'failed'].includes(p.status));
         for (const id of [...previews.keys()]) if (!post(id)) previews.delete(id);
@@ -1392,7 +1790,7 @@
         return node;
     }
     function syncControls() {
-        // TokPortal needs no post-bridge account, so generating always works.
+        // TokPortal needs no AdaptlyPost account, so generating always works.
         $('generate').disabled = running;
         $('generate').textContent = running ? 'Generating…' : 'Generate batch';
         const approved = posts.filter((p) => p.status === 'approved' && !isDownloadOnly(p)).length;
@@ -1402,12 +1800,12 @@
             : scheduleMode() === 'peak'
                 ? (approved ? `Schedule ${approved} · 1 a day, US peak` : 'Schedule · 1 a day, US peak')
                 : (approved ? `Send ${approved} as drafts` : 'Send as drafts');
-        const toDownload = posts.filter((p) => p.status === 'approved' && isDownloadOnly(p)).length;
-        $('download').hidden = !posts.some(isDownloadOnly) && $('account').value !== TOKPORTAL;
+        const toDownload = downloadQueue().length;
+        $('download').hidden = false;
         $('download').disabled = Boolean(downloadRun) || !toDownload || running;
         $('download').textContent = downloadRun
             ? `Rendering ${Math.min(downloadRun.done + 1, downloadRun.total)} of ${downloadRun.total}…`
-            : toDownload ? `Download ${toDownload} for TokPortal (.zip)` : 'Download for TokPortal (.zip)';
+            : toDownload ? `Download ${toDownload} (.zip)` : 'Download (.zip)';
     }
     function renderQueue() {
         const counts = posts.reduce((acc, p) => ({ ...acc, [p.status]: (acc[p.status] || 0) + 1 }), {});
@@ -1493,9 +1891,10 @@
             };
             const end = () => {
                 overlay.removeEventListener('pointermove', move);
-                // A dragged text stays where it was put (inside the safe zone for native text).
+                // A dragged text stays where it was put, even outside the safe zone (the outline is
+                // only a guide); native text just has to stay inside the frame.
                 slide.manualPosition = true;
-                if (styleOf(p).fontFamily === SS_NATIVE_FONT) { slide.position = ssClampToSafeZone(slide, slide.position); placeOverlay(overlay, slide); }
+                if (styleOf(p).fontFamily === SS_NATIVE_FONT) { slide.position = ssClampToSafeZone(slide, slide.position, SS_FRAME_ZONE); placeOverlay(overlay, slide); }
                 save(); ensurePreviews(p, currentSlide);
             };
             overlay.addEventListener('pointermove', move);
@@ -1523,40 +1922,95 @@
         placeOverlay(overlay, slide);
     }
 
-    // The starter pack stage: drag any sticker (woman, object, phone, Pantone, note) to move it.
-    // The move is stored as an offset on the slide, so exports and later renders keep it.
+    // A finished-render stage where parts of the slide can be dragged: the starter pack's
+    // stickers (woman, object, phone, Pantone, note) or an unhinged slide's text block. The move
+    // is stored as an offset on the slide, so exports and later renders keep it.
     let dragging = false;
-    function packStage(p, index, url) {
-        const slide = p.slides[index];
-        const box = el('div', { className: 'batch-pack-stage' }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
-        if (['sent', 'sending'].includes(p.status)) return box;
-        box.classList.add('is-draggable');
-        box.title = 'Drag a sticker to move it';
+    const DRAG_KINDS = {
         // In the layout's design coordinates: the collage is drawn scaled into the visible band,
         // and the stickers' spots and drag offsets live in those coordinates.
+        pack: { render: (s) => starterPack.render(s), at: (s, x, y) => starterPack.stickerAt(s, x, y), toPoint: (x, y) => starterPack.toDesign(x, y), title: 'Drag a sticker to move it' },
+        unhinged: { render: (s) => unhingedTips.render(s), at: (s, x, y) => unhingedTips.textAt(s, x, y), toPoint: (x, y) => ({ x, y }), title: 'Drag the text to move it, the corner square to resize it', className: ' is-square', box: (s) => unhingedTips.textBox(s), width: unhingedTips.TEXT_W, homeX: unhingedTips.HOME_X },
+        // 9:16, so the text frame's vertical percentages run over 1920, not 1080.
+        story: { render: (s) => storySlides.render(s), at: (s, x, y) => storySlides.textAt(s, x, y), toPoint: (x, y) => ({ x, y }), title: 'Drag the text to move it, the corner square to resize it', className: ' is-story', box: (s) => storySlides.textBox(s), height: 1920, width: 760 },
+    };
+    function packStage(p, index, url) {
+        const slide = p.slides[index];
+        const kind = DRAG_KINDS[p.kind] || DRAG_KINDS.pack;
+        const box = el('div', { className: `batch-pack-stage${kind.className || ''}` }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
+        if (['sent', 'sending'].includes(p.status)) return box;
+        box.classList.add('is-draggable');
+        box.title = kind.title;
         const point = (e) => {
             const r = box.firstElementChild.getBoundingClientRect(), k = 1080 / r.width;
-            return starterPack.toDesign((e.clientX - r.left) * k, (e.clientY - r.top) * k);
+            return kind.toPoint((e.clientX - r.left) * k, (e.clientY - r.top) * k);
         };
+        // A text box (unhinged) gets a dashed outline and a corner square: dragging the square
+        // sideways changes the wrap width, up or down the text size.
+        const frame = kind.box ? el('div', { className: 'batch-text-frame' }, [el('div', { className: 'batch-text-handle', title: 'Drag: sideways = wider/narrower, down/up = bigger/smaller' })]) : null;
+        const placeFrame = () => {
+            const b = frame && kind.box(slide);
+            if (!b) { if (frame) frame.hidden = true; return; }
+            frame.hidden = false;
+            const pct = (v) => `${(v / 1080) * 100}%`;
+            const right = Math.max(b.x1, b.wrapRight || b.x1);
+            const pctY = (v) => `${(v / (kind.height || 1080)) * 100}%`;
+            Object.assign(frame.style, { left: pct(2 * (b.x0 + b.x1) / 2 - right), top: pctY(b.y0), width: pct(2 * (right - (b.x0 + b.x1) / 2)), height: pctY(b.y1 - b.y0) });
+        };
+        // Centre guides: a vertical and a horizontal line through the slide's middle. A dragged text
+        // block snaps to them when its centre comes within SNAP px, and the line lights up.
+        const SNAP = 18;
+        const guides = frame ? [el('div', { className: 'batch-guide is-v' }), el('div', { className: 'batch-guide is-h' })] : [];
+        // Unhinged text is centred in the safe zone, so its vertical guide sits there too.
+        if (frame && kind.homeX) guides[0].style.left = `calc(${(kind.homeX / 1080) * 100}% - 0.5px)`;
+        const extras = () => (frame ? [...guides, frame] : []);
+        const show = (node) => { box.replaceChildren(node, ...extras()); placeFrame(); };
+        box.append(...extras());
+        // The unhinged hit test and frame need one render of this slide in this browser session.
+        if (p.kind === 'unhinged') unhingedTips.render(slide).then(placeFrame).catch(() => {});
+        if (p.kind === 'story') storySlides.render(slide).then(placeFrame).catch(() => {});
         let drag = null;
         const draw = async () => {
             if (drag.busy) { drag.pending = true; return; }
             drag.busy = true;
-            try { const canvas = await starterPack.render(slide); box.replaceChildren(canvas); } catch { /* keep the last frame */ }
+            try { show(await kind.render(slide)); } catch { /* keep the last frame */ }
             drag.busy = false;
             if (drag.pending && dragging) { drag.pending = false; draw(); }
         };
         box.addEventListener('pointermove', (e) => {
-            if (!drag) { const { x, y } = point(e); box.classList.toggle('is-over-sticker', Boolean(starterPack.stickerAt(slide, x, y))); return; }
+            if (!drag) { const { x, y } = point(e); box.classList.toggle('is-over-sticker', Boolean(kind.at(slide, x, y))); return; }
             const { x, y } = point(e);
             drag.moved ||= Math.hypot(x - drag.start.x, y - drag.start.y) > 4;
             if (!drag.moved) return;
-            slide.offsets = { ...slide.offsets, [drag.key]: { dx: Math.round(drag.base.dx + x - drag.start.x), dy: Math.round(drag.base.dy + y - drag.start.y) } };
+            if (drag.resize) {
+                // Width grows on both sides of the centre, so twice the sideways move.
+                slide.textSize = {
+                    width: Math.round(Math.max(240, Math.min(1060, drag.base.width + 2 * (x - drag.start.x)))),
+                    scale: Math.round(Math.max(0.4, Math.min(2.5, drag.base.scale * (1 + (y - drag.start.y) / Math.max(120, drag.base.height)))) * 100) / 100,
+                };
+            } else {
+                let dx = Math.round(drag.base.dx + x - drag.start.x), dy = Math.round(drag.base.dy + y - drag.start.y);
+                // Offset 0 is dead centre (unhinged slides), so snapping is a pull towards 0.
+                if (frame) {
+                    if (Math.abs(dx) < SNAP) dx = 0;
+                    if (Math.abs(dy) < SNAP) dy = 0;
+                    guides[0].classList.toggle('is-on', dx === 0); guides[1].classList.toggle('is-on', dy === 0);
+                }
+                slide.offsets = { ...slide.offsets, [drag.key]: { dx, dy } };
+            }
             draw();
+        });
+        frame?.firstElementChild.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault(); e.stopPropagation();
+            box.setPointerCapture(e.pointerId);
+            dragging = true; box.classList.add('is-dragging');
+            const b = kind.box(slide) || { y0: 0, y1: 200 };
+            drag = { resize: true, start: point(e), base: { width: kind.width || 640, scale: 1, ...slide.textSize, height: b.y1 - b.y0 }, moved: false, busy: false, pending: false };
         });
         box.addEventListener('pointerdown', (e) => {
             const start = point(e);
-            const key = starterPack.stickerAt(slide, start.x, start.y);
+            const key = kind.at(slide, start.x, start.y);
             if (!key || e.button !== 0) return;
             e.preventDefault();
             box.setPointerCapture(e.pointerId);
@@ -1567,6 +2021,7 @@
             if (!drag) return;
             const moved = drag.moved;
             drag = null; dragging = false; box.classList.remove('is-dragging');
+            guides.forEach((g) => g.classList.remove('is-on'));
             if (!moved) return;
             // The live frame stays up until the new preview is ready, so nothing jumps back.
             save();
@@ -1596,7 +2051,16 @@
         }
         if (!p || !p.slides?.length) {
             stageKey = '';
-            stage.replaceChildren(el('p', { className: 'batch-empty', textContent: p?.status === 'failed' ? `This post failed: ${p.error}` : 'Select a post on the left to review it.' }));
+            if (p?.status === 'failed') {
+                // write the failed post again, or every failed post at once
+                const failed = posts.filter((x) => x.status === 'failed');
+                const buttons = [el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Try again', disabled: running, onclick: () => retryFailed([p]) })];
+                if (failed.length > 1) buttons.push(el('button', { type: 'button', className: 'btn btn-secondary', textContent: `Try all ${failed.length} failed again`, disabled: running, onclick: () => retryFailed(failed) }));
+                stage.replaceChildren(el('div', { className: 'batch-failed' }, [
+                    el('p', { className: 'batch-empty', textContent: `This post failed: ${p.error}` }),
+                    el('div', { className: 'batch-failed-actions' }, buttons),
+                ]));
+            } else stage.replaceChildren(el('p', { className: 'batch-empty', textContent: 'Select a post on the left to review it.' }));
             strip.replaceChildren();
             return;
         }
@@ -1609,6 +2073,11 @@
             stage.replaceChildren(url
                 ? el('div', { className: 'batch-pack-stage' }, [el('img', { src: url, alt: `Slide ${currentSlide + 1}` })])
                 : el('p', { className: 'batch-empty', textContent: 'Rendering…' }));
+        }
+        else if (p.kind === 'unhinged' || p.kind === 'story') {
+            // A finished render; the text is edited in the panel and dragged right on the slide.
+            stageKey = '';
+            if (!dragging) stage.replaceChildren(url ? packStage(p, currentSlide, url) : el('p', { className: 'batch-empty', textContent: 'Rendering…' }));
         }
         else if (p.kind === 'pack') {
             // A starter pack slide is a finished render; text and pictures are edited in the
@@ -1652,7 +2121,7 @@
         details.append(summary, el('div', { className: 'batch-acc-body' }, children.filter(Boolean)));
         return details;
     }
-    const ROLE_LABEL = { question: 'Question', answer: 'Answer', hook: 'Hook', cta: 'App', point: 'Tip', skill: 'Tip', type: 'Type', app: 'App type', photo: 'Photo' };
+    const ROLE_LABEL = { question: 'Question', answer: 'Answer', hook: 'Hook', cta: 'App', point: 'Tip', skill: 'Tip', type: 'Type', app: 'App type', photo: 'Photo', cover: 'Cover', tip: 'Tip', outro: 'Outro', story: 'Story' };
     const COLOR_NAME = { '#141414': 'black', '#000000': 'black', '#ffffff': 'white', '#fdfea9': 'yellow', '#eff0b2': 'yellow' };
     const folderLabel = (set) => String(set || '').split(/[\\/]/).pop() || 'photos';
 
@@ -1744,6 +2213,22 @@
                 slide.colors = all[(at + 1) % all.length]; save(); scheduleRerender(p, currentSlide);
             });
             textBody.push(colours);
+        } else if (p.kind === 'unhinged') {
+            const changed = () => { save(); scheduleRerender(p, currentSlide); };
+            textBody.push(field(slide.role === 'cover' ? 'Cover text' : slide.role === 'outro' ? 'Outro text' : `Tip${slide.weird ? ' (the bizarre one)' : ''}${slide.app ? ' (app tip)' : ''}`, slide.headline, (v) => { slide.headline = v; changed(); }, slide.role === 'tip' ? 4 : 2));
+            if (slide.role !== 'cover') textBody.push(field('Small line underneath (optional)', slide.small, (v) => { slide.small = v; changed(); }, 1));
+        } else if (p.kind === 'story') {
+            const changed = () => { save(); scheduleRerender(p, currentSlide); };
+            const hack = p.storyMode === 'hack';
+            textBody.push(field(slide.role === 'hook' ? 'Hook' : slide.role === 'cta' ? (hack ? 'App hack' : 'App slide') : hack ? 'Hack (blank line between the hack and its reason)' : 'Story', slide.headline, (v) => { slide.headline = v; changed(); }, hack ? 6 : slide.role === 'hook' ? 2 : 3));
+            if (hack) textBody.push(el('p', { className: 'batch-hint', textContent: slide.role === 'hook' ? `Topic: ${p.storySource?.topic || 'none'}. Drag the text to move it, the corner square to resize it.` : 'Check that the hack is something you would stand behind, and that the app hack says only what the app does.' }));
+            // What this post was written from, so the user can check every line is true for them.
+            else if (slide.role === 'hook') {
+                const src = p.storySource || {};
+                textBody.push(el('p', { className: 'batch-hint', textContent: src.feature
+                    ? `Part ${p.part || 1} of the series, about ${src.feature}. Check that the app really does what the slides say.`
+                    : `Theme: ${src.theme || 'none'}. ${src.notes?.length ? `${src.notes.length} of your real details are in it; check the other lines.` : 'Details of the waiting are filled in by the model: change what was not like that for you two.'}` }));
+            }
         } else if (p.kind === 'pack') {
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
             if (slide.role === 'hook') {
@@ -1779,6 +2264,44 @@
                 photoBody.push(el('label', { className: 'batch-field' }, [el('span', { textContent: 'Photo theme for slides 2 onwards' }), theme]));
             }
             photoMeta = role === 'hook' || p.healing ? folderLabel(slide.imageRef?.set) : (/pink$/i.test(p.stepSet || '') ? 'Pink skies' : /green$/i.test(p.stepSet || '') ? 'Green fields' : folderLabel(p.stepSet));
+        } else if (p.kind === 'unhinged') {
+            if (slide.role !== 'cover') {
+                const button = el('button', { type: 'button', className: 'btn btn-secondary', textContent: 'New cat photo' });
+                button.disabled = locked;
+                button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try { await newUnhingedPhoto(p, slide); save(); scheduleRerender(p, currentSlide); renderAll(); }
+                    catch (error) { notify(`No new photo: ${error.message}`, 'error'); button.disabled = false; }
+                });
+                photoBody.push(button, el('p', { className: 'batch-hint', textContent: slide.photo?.set ? `From "${unhingedTips.MEME_SET}".` : `Stand-in: a library cat on a room photo. Put full cat meme photos into "${unhingedTips.MEME_SET}" to use real ones.` }));
+            }
+            if (slide.role === 'cover') {
+                const button = el('button', { type: 'button', className: 'btn btn-secondary', textContent: 'Next hook image' });
+                button.disabled = locked;
+                button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try { const cover = await nextUnhingedHook(p.channelId); if (!cover) throw new Error(`"${unhingedTips.HOOK_SET}" is empty`); slide.photo = cover; save(); scheduleRerender(p, currentSlide); renderAll(); }
+                    catch (error) { notify(`No hook image: ${error.message}`, 'error'); button.disabled = false; }
+                });
+                photoBody.push(button, el('p', { className: 'batch-hint', textContent: `Hook images from "${unhingedTips.HOOK_SET}" go round in order.` }));
+            }
+            photoMeta = slide.role === 'cover' ? (slide.photo?.set ? 'Hook image' : 'Emoji cover') : slide.photo?.set ? 'Meme photo' : 'Stand-in cat';
+        } else if (p.kind === 'story') {
+            const act = (label, run) => {
+                const button = el('button', { type: 'button', className: 'btn btn-secondary', textContent: label });
+                button.disabled = locked;
+                button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try { await run(); save(); scheduleRerender(p, currentSlide); renderAll(); }
+                    catch (error) { notify(`No new photo: ${error.message}`, 'error'); button.disabled = false; }
+                });
+                return button;
+            };
+            photoBody.push(act('New photo', () => newStoryPhoto(p, slide)));
+            if (slide.role !== 'cta') photoBody.push(act('New crop', () => { slide.photo = { ...slide.photo, ...storySlides.freshCrop() }; }));
+            photoBody.push(el('p', { className: 'batch-hint', textContent: `From "${slide.photo?.set || storySlides.SET}", least used first. Add photos to that folder and they join the next batch.` }));
+            photoBody.push(storyPhotoPicker(p, slide, locked), storyDimControl(p, slide, locked));
+            photoMeta = p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';
@@ -1922,7 +2445,7 @@
             more.disabled = true;
             try {
                 const query = new URLSearchParams({ count: '3' });
-                if (p.kind === 'meme') query.set('flow', 'meme');
+                if (p.kind === 'meme' || p.kind === 'unhinged') query.set('flow', 'meme');
                 // Starter packs run on catchy pop hooks, not the meme or Vent Now sounds.
                 if (p.kind === 'pack') query.set('flow', 'pack');
                 const exclude = (soundShown.get(p.id) || []).map((s) => s.id).join(',');
@@ -1940,12 +2463,12 @@
         return wrap;
     }
 
-    // Instagram reels take a real track: post-bridge searches the catalogue Meta clears for apps
+    // Instagram reels take a real track: AdaptlyPost searches the catalogue Meta clears for apps
     // on this account (trending when the search is empty), and the chosen audio_id goes with the
     // post, so Instagram lays the track under the silent video itself. Kept apart from p.sound
     // (the TikTok caption line), so moving a post between accounts keeps both picks.
     const igSearchCache = new Map();   // "account|type|query" -> tracks
-    // Default view: the curated quirky deadpan list (server/data/ig_sound_pool.json). Typing a
+    // Default view: the curated cat-meme sounds (server/data/ig_sound_pool.json). Typing a
     // search switches to Meta's music search; "Trending" is that search left empty.
     let igSearch = { query: '', type: 'curated' };
     function playPreview(id, url, button) {
@@ -1966,7 +2489,7 @@
         const input = el('input', { type: 'search', className: 'prompt-textarea', placeholder: 'Search songs or artists', value: igSearch.query });
         input.setAttribute('aria-label', 'Search Instagram sounds');
         const type = el('select', { className: 'select-input' });
-        type.append(new Option('Quirky deadpan picks', 'curated'), new Option('Music (empty = trending)', 'music'), new Option('Original sounds', 'original_sound'));
+        type.append(new Option('Cat-meme sounds', 'curated'), new Option('Music (empty = trending)', 'music'), new Option('Original sounds', 'original_sound'));
         type.value = igSearch.type;
         const go = el('button', { type: 'button', className: 'btn ss-btn-quiet btn-sm', textContent: 'Search' });
         [input, type, go].forEach((c) => { c.disabled = locked; });
@@ -1986,8 +2509,9 @@
                 save(); render();
             };
             item.append(play, el('div', { className: 'ss-sound-main' }, [
-                el('div', { className: 'ss-sound-title', textContent: track.title }),
-                el('div', { className: 'ss-sound-meta', textContent: [track.artist, track.duration ? `${track.duration}s` : ''].filter(Boolean).join(' · ') }),
+                // a cat-meme sound shows the song it is; the Instagram upload it comes from goes under it
+                el('div', { className: 'ss-sound-title', textContent: track.meme ? track.meme.replace(' | ', ' · ') : track.title }),
+                el('div', { className: 'ss-sound-meta', textContent: [track.meme ? `IG original sound by ${track.artist}` : track.artist, track.duration ? `${track.duration}s` : ''].filter(Boolean).join(' · ') }),
             ]), el('span', { className: 'ss-sound-check', textContent: selected ? '✓' : '' }));
             item.addEventListener('click', pick);
             item.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(); } });
@@ -2009,7 +2533,7 @@
             if (igSearch.type === 'curated') input.value = '';
             const key = `${p.channelId}|${igSearch.type}|${igSearch.query}`;
             go.disabled = true; delete status.dataset.error;
-            status.textContent = igSearch.type === 'curated' ? 'Loading the quirky deadpan picks… (about 6 s the first time)'
+            status.textContent = igSearch.type === 'curated' ? 'Loading the cat-meme sounds… (about 8 s the first time)'
                 : igSearch.query ? `Searching "${igSearch.query}"…` : 'Loading trending sounds…';
             try {
                 if (!igSearchCache.has(key)) {
@@ -2087,7 +2611,7 @@
         } catch (error) { notify(error.message, 'error'); }
     }
     // A post's account can change until it is sent, e.g. posts made for TokPortal that should go
-    // to a post-bridge account after all. Its hook photo moves to the new account's 40-post
+    // to a AdaptlyPost account after all. Its hook photo moves to the new account's 40-post
     // history and use log, so neither account sees it come back too soon.
     const accountChoices = () => [
         ...sendable().map((c) => [c.id, accountLabel(c)]),
@@ -2133,8 +2657,8 @@
         const previous = select.value || localStorage.getItem('batch_channel') || '';
         const accounts = sendable();
         select.replaceChildren(
-            ...accounts.map((c) => new Option(`${accountLabel(c)}${c.needsReconnect ? ' (reconnect in post-bridge)' : ''}`, c.id)),
-            new Option('TokPortal (download only, no post-bridge)', TOKPORTAL));
+            ...accounts.map((c) => new Option(`${accountLabel(c)}${c.needsReconnect ? ' (reconnect in AdaptlyPost)' : ''}`, c.id)),
+            new Option('TokPortal (download only, no AdaptlyPost)', TOKPORTAL));
         if (previous === TOKPORTAL || accounts.some((c) => c.id === previous)) select.value = previous;
     }
     function renderAll() { renderQueue(); renderReview(); syncControls(); }
@@ -2174,9 +2698,18 @@
         try { const savedCta = localStorage.getItem('batch_cta'); if (['mixed', 'slide', 'native', 'none'].includes(savedCta)) $('cta').value = savedCta; } catch { /* storage blocked */ }
         $('cta').addEventListener('change', () => { try { localStorage.setItem('batch_cta', $('cta').value); } catch { /* storage blocked */ } });
         $('format').addEventListener('change', syncCtaField);
+        $('format').addEventListener('change', syncPartField);
+        $('account').addEventListener('change', syncPartField);
+        syncPartField();
         $('format').addEventListener('change', () => { renderVentStock().catch(() => {}); });
         $('account').addEventListener('change', () => { renderVentStock().catch(() => {}); });
         syncCtaField();
+        // Couple story: the user's real moments, one per line, kept in this browser.
+        try { $('story-notes').value = localStorage.getItem(STORY_NOTES_KEY) || ''; } catch { /* storage blocked */ }
+        $('story-notes').addEventListener('input', () => { try { localStorage.setItem(STORY_NOTES_KEY, $('story-notes').value); } catch { /* storage blocked */ } syncStoryNotes(); });
+        $('format').addEventListener('change', syncStoryNotes);
+        $('account').addEventListener('change', syncStoryNotes);
+        syncStoryNotes();
         $('account').addEventListener('change', () => { try { localStorage.setItem('batch_channel', $('account').value); } catch { /* storage blocked */ } syncControls(); });
         $('generate').addEventListener('click', startBatch);
         $('send').addEventListener('click', sendApproved);
@@ -2200,7 +2733,7 @@
             event.preventDefault();
         });
         renderAll();
-        $('connection').textContent = 'Loading post-bridge accounts…';
+        $('connection').textContent = 'Loading AdaptlyPost accounts…';
         try {
             const result = await api('/publish/channels');
             channels = result.channels || [];
@@ -2208,12 +2741,13 @@
             const count = (service) => channels.filter((c) => c.service === service).length;
             const tt = count('tiktok'), ig = count('instagram');
             $('connection').textContent = [
-                tt || ig ? `Connected via post-bridge: ${tt} TikTok, ${ig} Instagram.` : 'No TikTok or Instagram accounts connected in post-bridge.',
+                tt || ig ? `Connected via AdaptlyPost: ${tt} TikTok, ${ig} Instagram.` : 'No TikTok or Instagram accounts connected in AdaptlyPost.',
                 ig ? 'Instagram has no drafts: sent posts go live as carousels (max 10 slides).' : '',
                 status.storage ? '' : 'Sending needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in server/.env.',
             ].filter(Boolean).join(' ');
         } catch (error) { $('connection').textContent = `Accounts could not load: ${error.message}`; }
-        renderChannels(); syncControls();
+        renderChannels(); syncControls(); syncPartField();
+        syncUnhingedParts();
         renderVentStock().catch(() => {});
         // Videos still rendering when the page was closed are followed again.
         pollVideos();

@@ -8,6 +8,7 @@ import path from "path";
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, copyFileSync, symlinkSync, rmSync } from "fs";
 import { callClaude, parseJson, run } from "./groupchat";
 import { storeZip } from "./shorts";
+import { drawBag } from "../../common/draw_bag";
 
 const SERVER_ROOT = path.resolve(import.meta.dir, "..", "..", "..");
 const TEMPLATE = process.env.GROUPCHAT_TEMPLATE || path.resolve(SERVER_ROOT, "..", "output", "explainers", "bpd-chat");
@@ -30,17 +31,67 @@ type Angle = {
     n: 2 | 3 | 4; mode: "send" | "comment"; who: string; brief: string; caption: string;
     max: number; lie?: boolean; fixed?: string[];
 };
+
+// The 5 moments of a video come from these areas, one moment per area, each drawn from a no-repeat
+// bag. A short list in the prompt alone made Claude pick "crying at an ad", "reread it 40 times" and
+// "new hair" in almost every part (user feedback 2026-11-06: "always the same answers").
+const MOMENTS: Record<string, string[]> = {
+    "feelings at full volume": [
+        "happy-crying at a friend's good news", "tearing up because a cashier was kind", "a dog video ruining her for 10 minutes",
+        "one sunny morning fixing the whole week", "laughing so hard it turns into crying", "a song in a shop changing her whole mood",
+        "crying at the end of a kids' movie", "a compliment from a stranger carrying her all day",
+    ],
+    "reading tone": [
+        "a one-letter \"k\" in the group chat", "checking a voice note for its tone", "a short email from her boss",
+        "replaying how she said bye at a party", "rereading her own sent text for an hour", "a friend's reply without an emoji",
+        "\"can you call me later?\" with no context",
+    ],
+    "a favourite person": [
+        "saving their voice notes for bad days", "knowing their coffee order by heart", "a playlist made only for them",
+        "telling them every tiny thing that happened today", "their good morning text setting the day", "screenshotting their funny texts",
+    ],
+    "changing self": [
+        "a new nail colour meaning a new personality", "rearranging the whole room at midnight", "deciding overnight to be a running girl",
+        "a new signature scent after a hard week", "changing every app icon to a new aesthetic", "a whole new wardrobe colour after one sad day",
+    ],
+    "big impulses": [
+        "signing up for pottery at 1am", "a train ticket for tomorrow morning", "dyeing her hair in the bathroom at night",
+        "buying three journals for one new hobby", "adopting five plants in one shop visit", "planning a whole trip in one evening",
+    ],
+    "after big feelings": [
+        "needing a dark room after a birthday party", "a silent car ride after a big day", "a nap after one phone call",
+        "a weighted blanket after socialising", "a whole reset day after a hard talk", "lying on the floor after a long week",
+    ],
+    "DBT tools that help": [
+        "holding an ice cube when it gets too much", "the 5-4-3-2-1 senses check", "naming the emotion out loud",
+        "a walk outside when she wants to hide (opposite action)", "slow paced breathing", "checking the facts before she replies",
+        "a pros and cons list for a big urge", "her self-soothe box", "fast stairs or jumping jacks to bring a feeling down",
+    ],
+    "love done big": [
+        "remembering a friend's allergy at every dinner", "a four-page birthday letter", "a scrapbook of every ticket",
+        "celebrating their small wins like a holiday", "a surprise care package when they're sick", "remembering the date they met",
+    ],
+};
+const AREAS = Object.keys(MOMENTS);
+const areaBag = drawBag(AREAS);
+const momentBags = Object.fromEntries(AREAS.map((k) => [k, drawBag(MOMENTS[k]!)]));
+// five different areas, each with its next unused moment
+export function drawMoments(): string[] {
+    const picked: string[] = [];
+    while (picked.length < 5) picked.push(areaBag(AREAS.map((_, i) => i).filter((i) => !picked.includes(AREAS[i]!))));
+    return picked.map((k) => `${momentBags[k]!()} (${k})`);
+}
 export const QUIZ_ANGLES: Record<string, Angle> = {
     pick: {
         label: "Boyfriend has to pick", hook: "your boyfriend has to pick: bpd edition", sub: (pt) => `pt ${pt} · no skipping`, chip: (i) => `he picks · ${i}/5`,
         n: 2, mode: "send", who: "her boyfriend", max: 30,
-        brief: `5 cards, each a choice he has to make between two things that would both be lovely for her, written as "x or y?" ("when i spiral: hold me or make me laugh?", "after a long day: quiet car ride or my favourite takeout?"). The question is at most 50 characters; the two answers repeat its two options in 1-4 words each. Both options are kind; the fun is that he has to pick.`,
+        brief: `5 cards, each a choice he has to make between two things that would both be lovely for her, written as "x or y?" (shape: "<the moment>: <option> or <option>?"). The question is at most 50 characters; the two answers repeat its two options in 1-4 words each. Both options are kind; the fun is that he has to pick.`,
         caption: `tells her to send it to him, e.g. "send it to him and make him pick. no skipping"`,
     },
     bf: {
         label: "Boyfriend quiz", hook: "can your boyfriend pass this bpd quiz?", sub: (pt) => `pt ${pt} · he needs 4/5`, chip: (i) => `bf quiz · ${i}/5`,
         n: 4, mode: "send", who: "her boyfriend", max: 36,
-        brief: `5 questions she writes to her boyfriend, first person ("i say...", "when i go quiet..."). Each has 4 answers (A-D): one sweet right one, one deadpan funny one, two plausible. Do not mark a right answer.`,
+        brief: `5 questions she writes to her boyfriend, first person (shapes: "i say...", "when i..."). Each has 4 answers (A-D): one sweet right one, one deadpan funny one, two plausible. Do not mark a right answer.`,
         caption: `tells her to send it to him, e.g. "send it to him and make him answer like 1C 2B"`,
     },
     one: {
@@ -52,19 +103,19 @@ export const QUIZ_ANGLES: Record<string, Angle> = {
     bestie: {
         label: "Bestie quiz", hook: "how well does your bestie know your bpd brain?", sub: (pt) => `pt ${pt} · she needs 4/5`, chip: (i) => `bestie quiz · ${i}/5`,
         n: 4, mode: "send", who: "her best friend", max: 36,
-        brief: `5 questions she writes to her best friend about her day-to-day brain, friend-group funny ("what do i do after a long social day?", "my go-to after a hard therapy session?"). Each has 4 answers (A-D): one right-feeling, one deadpan funny, two plausible.`,
+        brief: `5 questions she writes to her best friend about her day-to-day brain, friend-group funny (shape: "what do i do when <the moment>?"). Each has 4 answers (A-D): one right-feeling, one deadpan funny, two plausible.`,
         caption: `tells her to send it to her bestie, e.g. "send it to your bestie. she needs 4/5"`,
     },
     thisorthat: {
         label: "This or that", hook: "this or that: bpd edition", sub: (pt) => `pt ${pt} · no "both" allowed`, chip: (i) => `this or that · ${i}/5`,
         n: 2, mode: "comment", who: "", max: 30,
-        brief: `5 cards, each "x or y?" between two real, relatable ways she handles a moment ("rehearse the text 40 times or send it and run?", "replay the convo all night or all week?", "cold shower reset or cry in the car?"). The question is at most 56 characters; the two answers repeat its options in 1-4 words each. Self-aware and funny, never self-mocking.`,
+        brief: `5 cards, each "x or y?" between two real, relatable ways she handles a bpd moment from the BPD LIFE list (shape: "<option> or <option>?"). The question is at most 56 characters; the two answers repeat its options in 1-4 words each. Self-aware and funny, never self-mocking.`,
         caption: `asks for answers in the comments, e.g. "no 'both' allowed. comment yours like 1 this 2 that"`,
     },
     likely: {
         label: "Who's more likely", hook: "who's more likely: me or my bestie?", sub: (pt) => `pt ${pt} · bpd edition`, chip: (i) => `who's more likely · ${i}/5`,
         n: 2, mode: "comment", who: "", max: 30, fixed: ["me", "my bestie"],
-        brief: `5 cards, each a question that starts "who's more likely to" and ends with a small, real, funny habit ("who's more likely to cry at a dog video then deny it?", "who's more likely to replay a convo all night?"). At most 60 characters. The answers are always "me" and "my bestie" (the server adds them; send them anyway).`,
+        brief: `5 cards, each a question that starts "who's more likely to" and ends with a small, real, funny bpd moment from the BPD LIFE list (shape: "who's more likely to <the moment>?"). At most 60 characters. The answers are always "me" and "my bestie" (the server adds them; send them anyway).`,
         caption: `asks for answers in the comments, e.g. "comment yours like 1 me 2 her"`,
     },
     truths: {
@@ -81,7 +132,7 @@ export type QuizScript = {
     questions: QuizQuestion[]; end: { line: string; faces: [Face, Face] }; caption: string; hashtags: string[];
 };
 
-type QuizLog = Record<string, { parts: number; questions: string[] }>;
+type QuizLog = Record<string, { parts: number; questions: string[]; answers?: string[] }>;
 function readLog(): QuizLog {
     try { return JSON.parse(readFileSync(QUIZ_LOG, "utf8")); } catch { return {}; }
 }
@@ -96,8 +147,21 @@ const PROMPT = (angle: string) => {
 THE VIDEO (the hook card and card labels are fixed, you write the rest)
 - Hook card: "${a.hook}"
 - ${a.brief}
+- BPD TEST: every question (and every answer set) is about living with bpd, so someone with bpd reads it and thinks "this is so me" in two seconds. A question that would fit any generic friend or couple quiz (humming to store music, buying gifts early, sunsets, falling asleep in movies) fails. 
+- THE 5 MOMENTS: the user message gives the 5 moments for this video, one per card, in order. Build each card on its moment, in your own words. Do not swap in a moment from the BPD LIFE list or an earlier part.
+- FRESH ANSWERS: the answers fit their exact moment and name concrete things (a place, an object, an action), not stock reactions. No answer repeats across the 5 cards, "hug" at most once in the whole quiz, and none of the answers listed as used before.
 - She is self-aware and warm, never the punchline. A quiz someone else answers tests how well they know and care for her, never how much they "put up with" her.
 - End card: one line of at most 46 characters that calls back to a moment from THIS quiz and ends with DBT-Mind (for example "for the 0 to 100 days, there's DBT-Mind", "for the 3-hour replays: DBT-Mind"). Never "more skills", the quiz does not teach skills.
+
+BPD LIFE (background on the kind of moments, never copy these examples)
+- feelings at full volume: crying at ads, songs or kind strangers, going from fine to sobbing and back in an hour, one good moment making the whole day
+- reading tone: rereading a text 40 times, finding 3 hidden meanings in "ok.", replaying one conversation for days
+- a favourite person: one person whose reply can make or break the day, planning the day around a text
+- changing self: new hair, new aesthetic, new hobby or a whole new playlist personality after one hard day
+- big impulses: 2am online carts, booking something on a whim, quitting a hobby the week after buying the gear
+- after big feelings: needing a nap or a dark room after one social plan, a full reset after a hard talk
+- DBT tools that help: ice water on the face, naming the emotion, checking the facts before replying, a "wise mind" pause, a coping playlist
+- love done big: remembering tiny details about people, loving hard, over-the-top gifts and notes
 
 GUARDRAILS (they override any joke)
 - No "bpd gf" trope jokes: no jealousy, phone checking, threats, tests of loyalty, "crazy", splitting on the partner, fear of being left. No hyperbole about feelings.
@@ -154,6 +218,12 @@ export function validateQuiz(value: any, angle: string, part: number): QuizScrip
         }
         return out;
     });
+    if (!a.lie && !a.fixed) {
+        const all = questions.flatMap((x: QuizQuestion) => x.a.map((s) => s.toLowerCase()));
+        const dup = all.find((s: string, i: number) => all.indexOf(s) !== i);
+        if (dup) throw new Error(`The answer "${dup}" appears twice; every card needs its own answers.`);
+        if (all.filter((s: string) => /\bhug/.test(s)).length > 1) throw new Error('"hug" is in more than one answer; keep it to one card and make the others concrete.');
+    }
     const line = noDash(clean(value.end?.line), "The end line");
     if (!/DBT-Mind/.test(line)) throw new Error('The end line must name "DBT-Mind".');
     if (line.length > 52) throw new Error(`The end line has ${line.length} characters; keep it at most 46.`);
@@ -175,11 +245,16 @@ export async function generateQuiz(params: { angle?: string; notes?: string; mod
     const angle = QUIZ_ANGLES[params.angle || ""] ? params.angle! : Object.keys(QUIZ_ANGLES)[Math.floor(Math.random() * Object.keys(QUIZ_ANGLES).length)];
     const log = readLog();
     const part = (log[angle]?.parts || 0) + 1;
-    const recent = (log[angle]?.questions || []).slice(-40);
+    // this angle's last parts plus the newest of the others, so a batch of quizzes doesn't echo itself
+    const recent = [...new Set([...(log[angle]?.questions || []).slice(-40), ...Object.entries(log).filter(([k]) => k !== angle).flatMap(([, v]) => v.questions.slice(-6))])];
+    const usedAnswers = [...new Set(Object.values(log).flatMap((v) => (v.answers || []).slice(-40)))];
+    const moments = drawMoments();
     const notes = clean(params.notes).slice(0, 1000);
     const messages: Array<{ role: "user" | "assistant"; content: string }> = [{ role: "user", content: [
         `Write ${QUIZ_ANGLES[angle].label.toLowerCase()} part ${part}.`,
+        `The 5 moments, one per card in this order:\n${moments.map((m, i) => `${i + 1}. ${m}`).join("\n")}`,
         notes ? `Direction: ${notes}` : "",
+        usedAnswers.length && !QUIZ_ANGLES[angle].lie && !QUIZ_ANGLES[angle].fixed ? `Answers used before, do not reuse them: ${usedAnswers.join(", ")}` : "",
         recent.length ? `Earlier parts already used these, do not repeat or closely echo them:\n${recent.map((q) => `- ${q}`).join("\n")}` : "",
     ].filter(Boolean).join("\n\n") }];
     const system = PROMPT(angle);
@@ -251,9 +326,10 @@ export function startQuizRender(input: { quiz: any }): { id: string } {
     writeFileSync(path.join(job.dir, "quiz.json"), JSON.stringify(templateQuiz(quiz), null, 2));
     // a rendered part counts: the next quiz of this angle is the next part and avoids these questions
     const log = readLog();
-    const entry = log[angle] || { parts: 0, questions: [] };
+    const entry = log[angle] || { parts: 0, questions: [], answers: [] };
     entry.parts = Math.max(entry.parts, quiz.part);
     entry.questions = [...entry.questions, ...quiz.questions.map((x) => (QUIZ_ANGLES[angle].lie ? x.a.join(" / ") : x.q))].slice(-200);
+    if (!QUIZ_ANGLES[angle].lie && !QUIZ_ANGLES[angle].fixed) entry.answers = [...(entry.answers || []), ...quiz.questions.flatMap((x) => x.a.map((s) => s.toLowerCase()))].slice(-120);
     writeFileSync(QUIZ_LOG, JSON.stringify({ ...log, [angle]: entry }, null, 1));
     jobs.set(id, job);
     queue = queue.then(() => renderJob(job)).catch((e) => {

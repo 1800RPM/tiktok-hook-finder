@@ -28,7 +28,10 @@ interface OpenAIRequestTrace {
     processingMs: string | null;
 }
 
-export const OPENAI_IMAGE_MODEL = "gpt-image-2";
+// 2.6 comes in two variants (2026-11-10): "sunburst" (23 to 36 s per 864x1536 edit in our test) and
+// "flare" (9 s). Both returned phone-photo realism with four reference photos; there is no plain
+// "gpt-image-2.6" id.
+export const OPENAI_IMAGE_MODEL = "gpt-image-2.6-sunburst";
 const OPENAI_API_BASE = "https://api.openai.com/v1";
 const DEFAULT_OUTPUT_FORMAT = "png";
 type OutputFormat = "png" | "jpeg" | "webp";
