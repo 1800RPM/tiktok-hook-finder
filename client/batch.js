@@ -1930,7 +1930,7 @@
         // In the layout's design coordinates: the collage is drawn scaled into the visible band,
         // and the stickers' spots and drag offsets live in those coordinates.
         pack: { render: (s) => starterPack.render(s), at: (s, x, y) => starterPack.stickerAt(s, x, y), toPoint: (x, y) => starterPack.toDesign(x, y), title: 'Drag a sticker to move it' },
-        unhinged: { render: (s) => unhingedTips.render(s), at: (s, x, y) => unhingedTips.textAt(s, x, y), toPoint: (x, y) => ({ x, y }), title: 'Drag the text to move it, the corner square to resize it', className: ' is-square', box: (s) => unhingedTips.textBox(s), width: unhingedTips.TEXT_W, homeX: unhingedTips.HOME_X },
+        unhinged: { render: (s) => unhingedTips.render(s), at: (s, x, y) => unhingedTips.textAt(s, x, y), toPoint: (x, y) => ({ x, y }), title: 'Drag the text to move it, the corner square to resize it', className: ' is-square', box: (s) => unhingedTips.textBox(s), width: unhingedTips.TEXT_W, scale: unhingedTips.TEXT_SCALE, homeX: unhingedTips.HOME_X },
         // 9:16, so the text frame's vertical percentages run over 1920, not 1080.
         story: { render: (s) => storySlides.render(s), at: (s, x, y) => storySlides.textAt(s, x, y), toPoint: (x, y) => ({ x, y }), title: 'Drag the text to move it, the corner square to resize it', className: ' is-story', box: (s) => storySlides.textBox(s), height: 1920, width: 760 },
     };
@@ -2006,7 +2006,7 @@
             box.setPointerCapture(e.pointerId);
             dragging = true; box.classList.add('is-dragging');
             const b = kind.box(slide) || { y0: 0, y1: 200 };
-            drag = { resize: true, start: point(e), base: { width: kind.width || 640, scale: 1, ...slide.textSize, height: b.y1 - b.y0 }, moved: false, busy: false, pending: false };
+            drag = { resize: true, start: point(e), base: { width: kind.width || 640, scale: kind.scale || 1, ...slide.textSize, height: b.y1 - b.y0 }, moved: false, busy: false, pending: false };
         });
         box.addEventListener('pointerdown', (e) => {
             const start = point(e);

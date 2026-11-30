@@ -10,7 +10,8 @@
     const W = 1080, H = 1080;
     // TikTok's safe zone on a square post runs from 10% to 80% of the width (SS_SAFE_ZONE).
     const SAFE_L = W * 0.1, SAFE_R = W * 0.8;
-    const HOME_X = (SAFE_L + SAFE_R) / 2, TEXT_W = Math.round(SAFE_R - SAFE_L - 16);
+    // Default box: pulled in a little from the safe zone lines, with slightly smaller text.
+    const HOME_X = (SAFE_L + SAFE_R) / 2, TEXT_W = Math.round(SAFE_R - SAFE_L - 76), TEXT_SCALE = 0.88;
     const MEME_SET = 'Unhinged Tips/Cat memes';
     const HOOK_SET = 'Unhinged Tips/Slide 1 Images';
     const BG_SET = 'Cat Explainer Videos/Assets/Background Images';
@@ -153,7 +154,7 @@
         // Default: stretched across TikTok's safe zone on a square post (10% to 80% of the width),
         // so the block is centred in that zone (HOME_X), not on the slide.
         const tw = Math.max(240, Math.min(1060, slide.textSize?.width || TEXT_W));
-        const k = Math.max(0.4, Math.min(2.5, slide.textSize?.scale || 1));
+        const k = Math.max(0.4, Math.min(2.5, slide.textSize?.scale || TEXT_SCALE));
         // A text block dragged in the Batch stage moves as one: headline and small line together.
         const off = slide.offsets?.text || { dx: 0, dy: 0 };
         const cx = HOME_X + (off.dx || 0);
@@ -198,5 +199,5 @@
 
     const textBox = (slide) => textBoxes.get(slide) || null;
 
-    window.unhingedTips = { render, textAt, textBox, buildSlides, catPool, MEME_SET, HOOK_SET, BG_SET, TEXT_W, HOME_X };
+    window.unhingedTips = { render, textAt, textBox, buildSlides, catPool, MEME_SET, HOOK_SET, BG_SET, TEXT_W, TEXT_SCALE, HOME_X };
 })();
