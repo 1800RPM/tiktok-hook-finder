@@ -730,7 +730,8 @@
         const data = await api('/generate-ss-slideshow', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             // Any CTA mode but "none" means the app tip; this format has no app slide.
-            body: JSON.stringify({ format: 'unhinged', model: BATCH_MODEL, part, previousTips, app: (p.cta || 'native') !== 'none' }),
+            // account: the server keeps this account's moments, moves and tricks so nothing repeats.
+            body: JSON.stringify({ format: 'unhinged', model: BATCH_MODEL, part, previousTips, account: seriesKey(p.channelId), app: (p.cta || 'native') !== 'none' }),
         });
         if (!Array.isArray(data.tips) || data.tips.length !== 5) throw new Error('The generator did not return 5 tips.');
         batch.tips.push(...data.tips.map((t) => t.text));

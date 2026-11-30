@@ -3521,6 +3521,7 @@ Output ONLY the JSON object.No markdown, no explanation.`
                         part: Number(body?.part) || 1,
                         app: body?.app !== false,
                         previousTips: Array.isArray(body?.previousTips) ? body.previousTips.filter((t: unknown) => typeof t === 'string' && t.length <= 300).slice(-150) : undefined,
+                        account: typeof body?.account === 'string' ? body.account : undefined,
                         effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));
