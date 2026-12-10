@@ -72,3 +72,4 @@ data/*.db
 /server/output/
 /server/nul
 /server/_*.mjs
+/deploy/deploy.log

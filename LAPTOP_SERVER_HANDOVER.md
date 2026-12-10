@@ -28,3 +28,25 @@ Done = the URL loads after the Cloudflare login, the app's API calls work, and e
    Laptop power settings: never sleep on AC, lid close = do nothing.
 6. Tell the user to stop the tunnel on the main PC (two connectors on one tunnel would split traffic between both machines).
 7. Test: `curl -s -o NUL -w "%{http_code}" https://tiktok.timo-mail.me/` must be 302 (Access login); `curl localhost:3000/api/formats` must answer from the API (401 without key is fine). Reboot once and test again.
+
+## Auto-deploy from GitHub (added 2026-12-10, second handover)
+Changes are made on the main PC, pushed to `master`, and this laptop pulls them every 5 minutes.
+Live state the server writes is no longer in git (see `.gitignore`): `server/data/hooks.db`,
+`*_recent_topics.json`, `*_sound_pool.json`, `*_history.json`, `trends_snapshot.json`, `research/tiktok/outlier_finder/`.
+This laptop now holds the only current copy of these files. Never delete them.
+
+1. One-time sync. The clone + zip overlay is behind `origin/master`, and the new commit untracks the live files,
+   so a plain pull would DELETE them. Do it in this order:
+   - Copy `server\data` and `research\tiktok\outlier_finder` to a backup folder (e.g. `C:\apps\backup-2026-12-10`).
+   - `git fetch origin; git checkout -f master; git reset --hard origin/master`
+   - Copy the backup back over `server\data` and `research\tiktok\outlier_finder` (overwrite).
+   - `git status` must show no modified tracked files (only untracked ones). If tracked files show as modified,
+     report which ones to the user instead of committing on the laptop.
+2. API autostart: change the API task to run with watch mode, `bun --watch src/api.ts` with working folder `server`,
+   so pulled API code restarts it by itself. The client task stays as is (it serves files fresh).
+3. New Scheduled Task "TikTok auto-deploy": every 5 minutes, at startup too, run
+   `powershell -NoProfile -ExecutionPolicy Bypass -File C:\apps\tiktok-hook-finder\deploy\pull-deploy.ps1`
+   as the same user as the other tasks, whether logged on or not. It logs to `deploy\deploy.log`.
+4. Test: run the task once by hand, check `deploy\deploy.log`, then `curl localhost:3000/api/formats` (401 is fine)
+   and open https://tiktok.timo-mail.me.
+Never commit or edit code on the laptop: local edits to tracked files make the pull fail (logged as "pull FAILED").
