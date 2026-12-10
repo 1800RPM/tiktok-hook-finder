@@ -61,6 +61,8 @@ function resolveApiBase() {
             return storedOverride;
         }
         if (fromStorage) localStorage.removeItem('TIKTOK_API_BASE');
+        // Self-hosted through the Cloudflare tunnel: the client server proxies /api to :3001.
+        if (window.location.hostname === 'tiktok.timo-mail.me') return `${window.location.origin}/api`;
         return PRODUCTION_API_BASE;
     }
 

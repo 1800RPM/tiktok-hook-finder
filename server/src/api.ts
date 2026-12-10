@@ -24,11 +24,14 @@ import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
 import { generateProvenSlideshow, PROVEN_TOPICS } from "./projects/dbt/ss_proven";
 import { generateHealingSlideshow } from "./projects/dbt/ss_healing";
-import { generateUnhingedTips } from "./projects/dbt/unhinged_tips";
+import { generateUnhingedTips, generateUnhingedMath } from "./projects/dbt/unhinged_tips";
 import { generateCoupleStory } from "./projects/dbt/couple_story";
 import { generateWeirdHacks } from "./projects/dbt/weird_hacks";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
+import { handleStudioRoute } from "./projects/dbt/ugc_studio";
+import { handleRenderRoute } from "./projects/dbt/ugc_render";
+import { handleImageRoute } from "./projects/dbt/nano_banana";
 import { createInstagramPost, createTikTokDraft, getDraftStatus, listPublishAccounts, listScheduledTimes, curatedInstagramAudio, publishingStatus, searchInstagramAudio, uploadSlideImage, uploadVideoFile } from "./publish";
 import { generateSsBatch, SS_FORMATS } from "./projects/dbt/ss_batch";
 import type { SsFormatId } from "./projects/dbt/ss_batch";
@@ -38,6 +41,57 @@ import { ART_STYLES } from "./projects/dbt/art_styles";
 
 const SERVER_ROOT = path.resolve(import.meta.dir, "..");
 const PROJECT_ROOT = path.resolve(SERVER_ROOT, "..");
+
+// ---- TikTok outlier finder (research/tiktok/outlier_finder) ----
+const OUTLIER_DIR = path.join(PROJECT_ROOT, "research", "tiktok", "outlier_finder");
+let outlierScan: { running: boolean; startedAt: string | null; log: string; error: string | null } = { running: false, startedAt: null, log: "", error: null };
+
+async function readFormatsOverview(list: "faceless" | "ugc" = "faceless") {
+    const fsp = await import("node:fs/promises");
+    const readText = (p: string) => fsp.readFile(p, "utf8").catch(() => "");
+    const top5Md = await readText(path.join(OUTLIER_DIR, list === "ugc" ? "TOP5_UGC.md" : "TOP5.md"));
+    // Parse the "## Ranking" table and the "Dropped:" line out of TOP5.md.
+    const rankingPart = top5Md.split(/^## Ranking/m)[1]?.split(/^## /m)[0] || "";
+    const updated = rankingPart.match(/updated (\d{4}-\d{2}-\d{2})/)?.[1] || null;
+    const linkOf = (cell: string) => cell.match(/\[([^\]]+)\]\(([^)]+)\)/);
+    const top5 = rankingPart.split("\n").filter((l) => /^\|\s*\d+\s*\|/.test(l)).map((l) => {
+        const c = l.split("|").slice(1, -1).map((s) => s.trim());
+        const link = linkOf(c[6] || "");
+        return { rank: Number(c[0]), format: c[1], score: Number(c[2]) || 0, fit: c[3], shareRate: c[4], ratio: c[5],
+            creator: link?.[1] || c[6], url: link?.[2] || null, status: c[7] || "" };
+    });
+    const dropped = rankingPart.match(/^Dropped:(.*)$/m)?.[1]?.trim() || null;
+    const caveat = rankingPart.match(/^Caveat[^:]*:(.*)$/m)?.[1]?.trim() || null;
+    const runs = (await fsp.readdir(path.join(OUTLIER_DIR, "runs")).catch(() => [] as string[])).filter((d) => (list === "ugc" ? /^\d{4}-\d{2}-\d{2}-ugc$/ : /^\d{4}-\d{2}-\d{2}$/).test(d)).sort();
+    const lastRun = runs.at(-1) || null;
+    let outliers: any[] = [];
+    if (lastRun) {
+        try { outliers = JSON.parse(await readText(path.join(OUTLIER_DIR, "runs", lastRun, "outliers.json")) || "[]"); } catch { outliers = []; }
+    }
+    let poolSize = 0;
+    try { poolSize = Object.keys(JSON.parse(await readText(path.join(OUTLIER_DIR, list === "ugc" ? "creators_ugc.json" : "creators.json")) || "{}")).length; } catch { poolSize = 0; }
+    // UGC filming guides: "## Rules for every format" + one "## #N ..." section per ranked format.
+    const guides: Record<string, string> = {};
+    if (list === "ugc") {
+        const guideMd = (await readText(path.join(OUTLIER_DIR, "UGC_GUIDES.md"))).replace(/\r\n/g, "\n");
+        for (const part of guideMd.split(/^## /m).slice(1)) {
+            const title = part.split("\n")[0].trim();
+            const body = part.slice(part.indexOf("\n") + 1).replace(/\n---\s*$/, "").trim();
+            const rank = title.match(/^#(\d+)/)?.[1];
+            if (rank) guides[rank] = body;
+            else if (/^Rules/i.test(title)) guides.rules = body;
+        }
+    }
+    return {
+        updated, top5, dropped, caveat, lastRun, runs, poolSize, guides,
+        outliers: outliers.map((o) => ({ handle: o.handle, url: o.url, desc: o.desc, plays: o.plays, followers: o.followers, ratio: o.ratio,
+            shareRate: o.shareRate, saveRate: o.saveRate, photo: o.photo, slides: o.slides, created: o.created, isNew: o.isNew, appMention: !!o.appMention, median: o.median ?? null, voice: o.voice || null }))
+            .filter((o) => list !== "ugc" || o.appMention)
+            // UGC: what can be filmed without speaking comes first (silent, then borrowed voice, then talking)
+            .sort((a, b) => list !== "ugc" ? 0 : (["silent", "borrowed"].includes(b.voice) ? 1 : 0) - (["silent", "borrowed"].includes(a.voice) ? 1 : 0)),
+        scan: outlierScan,
+    };
+}
 const DATA_DIR = path.join(SERVER_ROOT, "data");
 
 const ANCHORS_DIR = path.join(DATA_DIR, "anchors");
@@ -550,11 +604,12 @@ let ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 let OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 let KIMI_API_KEY = process.env.KIMI_API_KEY;
 let SCRAPE_CREATORS_API_KEY = process.env.SCRAPE_CREATORS_API_KEY;
+let GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 let API_KEYS_RAW = process.env.API_KEYS;
 let KIMI_API_BASE = process.env.KIMI_API_BASE || "https://api.kimi.com/coding/v1";
 let KIMI_DEFAULT_MODEL = process.env.KIMI_MODEL || "k3";
 
-if (!ANTHROPIC_API_KEY || !OPENAI_API_KEY || !KIMI_API_KEY || !API_KEYS_RAW || !SCRAPE_CREATORS_API_KEY) {
+if (!ANTHROPIC_API_KEY || !OPENAI_API_KEY || !KIMI_API_KEY || !API_KEYS_RAW || !SCRAPE_CREATORS_API_KEY || !GEMINI_API_KEY) {
     console.log("Ã¢Å¡Â Ã¯Â¸Â Keys not found in process.env, attempting manual load...");
     async function loadEnv(pathStr: string) {
         try {
@@ -568,6 +623,8 @@ if (!ANTHROPIC_API_KEY || !OPENAI_API_KEY || !KIMI_API_KEY || !API_KEYS_RAW || !
             const kimiModelMatch = envText.match(/KIMI_MODEL=(.*)/);
             const apiKeysMatch = envText.match(/API_KEYS=(.*)/);
             const scrapeMatch = envText.match(/SCRAPE_CREATORS_API_KEY=(.*)/);
+            const geminiMatch = envText.match(/GEMINI_API_KEY=(.*)/);
+            if (geminiMatch && geminiMatch[1] && !GEMINI_API_KEY) GEMINI_API_KEY = geminiMatch[1].trim();
 
             if (anthropicMatch && anthropicMatch[1]) ANTHROPIC_API_KEY = anthropicMatch[1].trim();
             if (openaiMatch && openaiMatch[1]) OPENAI_API_KEY = openaiMatch[1].trim();
@@ -790,8 +847,32 @@ const server = Bun.serve({
         }
         console.log(`[Router] ${method} ${url.pathname} -> Cleaned Path: ${cleanPath}`);
 
+        // UGC Studio (research/tiktok/outlier_finder/studio): render/upload first, then playbook, variants, posts, media
+        if (cleanPath.startsWith("/studio/")) {
+            const studioResp = (await handleImageRoute(req, cleanPath, method, url, { sendJSON, OUTLIER_DIR, GEMINI_API_KEY }))
+                ?? (await handleRenderRoute(req, cleanPath, method, url, { sendJSON, corsHeaders, OUTLIER_DIR, PROJECT_ROOT }))
+                ?? (await handleStudioRoute(req, cleanPath, method, url, { sendJSON, corsHeaders, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY, OUTLIER_DIR }));
+            if (studioResp) return studioResp;
+        }
+        // GET /formats - TikTok outlier finder: top-5 format leaderboard + latest weekly scan
+        if (cleanPath === "/formats" && method === "GET") {
+            return sendJSON(await readFormatsOverview(url.searchParams.get("list") === "ugc" ? "ugc" : "faceless"));
+        }
+        // POST /formats/scan - run the outlier finder now (~90 ScrapeCreators credits)
+        else if (cleanPath === "/formats/scan" && method === "POST") {
+            if (outlierScan.running) return sendJSON({ ok: false, error: "A scan is already running" }, 409);
+            outlierScan = { running: true, startedAt: new Date().toISOString(), log: "", error: null };
+            const scanArgs = url.searchParams.get("list") === "ugc" ? ["--mode", "ugc", "--min-plays", "20000", "--days", "90"] : [];
+            const proc = Bun.spawn(["node", path.join(OUTLIER_DIR, "outliers.mjs"), ...scanArgs], { cwd: OUTLIER_DIR, stdout: "pipe", stderr: "pipe" });
+            (async () => {
+                const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+                const code = await proc.exited;
+                outlierScan = { ...outlierScan, running: false, log: out.trim(), error: code === 0 ? null : (err.trim() || `exit ${code}`).slice(-600) };
+            })();
+            return sendJSON({ ok: true });
+        }
         // GET /dbt/topics - list supported DBT topic names for fixed selection
-        if (cleanPath === "/dbt/topics" && method === "GET") {
+        else if (cleanPath === "/dbt/topics" && method === "GET") {
             return sendJSON({ topics: getDbtTopics() });
         }
         // POST /dbt/jobs - create async DBT-Mind post generation job
@@ -3517,6 +3598,18 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 // Unhinged BPD Tips Pt N (the @softfocus.help look): five tips, photos come from the browser.
                 if (body?.format === 'unhinged') {
                     return sendJSON(await generateUnhingedTips({
+                        model,
+                        part: Number(body?.part) || 1,
+                        app: body?.app !== false,
+                        previousTips: Array.isArray(body?.previousTips) ? body.previousTips.filter((t: unknown) => typeof t === 'string' && t.length <= 300).slice(-150) : undefined,
+                        account: typeof body?.account === 'string' ? body.account : undefined,
+                        effort: ['low', 'medium', 'high'].includes(body?.effort) ? body.effort : undefined,
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
+                // Unhinged BPD Math Pt N: seven equations (moment + trick = result), photos come from the browser.
+                if (body?.format === 'unhinged_math') {
+                    return sendJSON(await generateUnhingedMath({
                         model,
                         part: Number(body?.part) || 1,
                         app: body?.app !== false,

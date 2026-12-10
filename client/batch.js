@@ -25,6 +25,12 @@
         // "Unhinged BPD Tips Pt N" in the @softfocus.help look, client/unhinged-tips.js.
         // cta: the App CTA choice decides per post whether one tip carries DBT-Mind ("none" = no app).
         { id: 'unhinged', label: 'Slideshow · Unhinged BPD tips (cat memes)', kind: 'unhinged', cta: true },
+        // "Unhinged BPD Math Pt N": six meme equations after the cover (7 slides) (moment + trick = result), client/unhinged-math.js.
+        // Runs on the unhinged post kind with its own part counter, hook images and photo folder.
+        { id: 'unhinged:math', label: 'Slideshow · Unhinged BPD math (meme equations)', kind: 'unhinged', variant: 'math', cta: true },
+        // "BPD tips but make it unhinged pt. N" (2026-12-04): the same tips on white 9:16 slides, font-sandwich cover
+        // with a cut-out cursed face, one reacting meme photo per tip. client/unhinged-clean.js.
+        { id: 'unhinged:clean', label: 'Slideshow · BPD tips but make it unhinged (white)', kind: 'unhinged', variant: 'clean', cta: true },
         // The format of the old account @lifewithbpd479 (580k, 297k plays), on the couple story renderer.
         { id: 'story:hack', label: 'Slideshow · Weird hacks from my therapist (classic)', kind: 'story', story: 'hack' },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
@@ -659,6 +665,15 @@
     // along so the model never repeats one. Two workers run at once, so parts and tips of this
     // batch count straight away.
     const UNHINGED_PART_KEY = 'unhinged_part', UNHINGED_TIPS_KEY = 'unhinged_tips';
+    // Unhinged BPD Math is a series of its own: own part counter, own hook images, own text memory.
+    const isMath = (x) => x?.variant === 'math';
+    // "BPD tips but make it unhinged" (variant 'clean', client/unhinged-clean.js) is a third series with its
+    // own part counter; it takes its covers from the Math hook folder. Series: '' tips, 'math', 'clean'.
+    const isClean = (x) => x?.variant === 'clean';
+    const SERIES = ['', 'math', 'clean'];
+    const seriesOf = (x) => x?.variant || '';
+    const serName = (s) => (s === true ? 'math' : s || '');
+    const partKey = (s) => ({ math: 'unhinged_math_part', clean: 'unhinged_clean_part' })[serName(s)] || UNHINGED_PART_KEY;
     const readMap = (key) => { try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { return {}; } };
     const writeMap = (key, map) => { try { localStorage.setItem(key, JSON.stringify(map)); } catch { /* storage blocked */ } };
     // The series belongs to the account, not to the publisher's id for it: the move from
@@ -671,9 +686,9 @@
     const seriesValue = (map, channelId) => map[seriesKey(channelId)] ?? map[channelId];
     // The highest "PtN" on the cover of any unhinged post of this account still in the list, so a
     // part number typed in by hand counts too.
-    const listedPart = (channelId) => Math.max(0, ...posts
-        .filter((x) => x.kind === 'unhinged' && x.channelId && seriesKey(x.channelId) === seriesKey(channelId))
-        .map((x) => Number(String(x.slides?.[0]?.headline || '').match(/pt\s*(\d+)/i)?.[1]) || 0));
+    const listedPart = (channelId, series = '') => Math.max(0, ...posts
+        .filter((x) => x.kind === 'unhinged' && seriesOf(x) === serName(series) && x.channelId && seriesKey(x.channelId) === seriesKey(channelId))
+        .map((x) => Number(String(x.slides?.[0]?.headline || '').match(/pt\.?\s*(\d+)/i)?.[1]) || 0));
     // One photo per tip slide plus the outro: the hand-filled meme folder when it has enough,
     // otherwise a library cat over a blurred room photo.
     async function unhingedPhotos(channelId, count) {
@@ -690,23 +705,26 @@
     // Hook images go round in order: every image once, then from the start again. The counter
     // moves on the moment one is taken, so two workers never get the same image.
     const UNHINGED_HOOK_KEY = 'unhinged_hook_next';
-    async function nextUnhingedHook(channelId) {
-        const names = (await folderImages(unhingedTips.HOOK_SET).catch(() => [])).slice().sort();
+    async function nextUnhingedHook(channelId, math = false) {
+        const set = math ? unhingedMath.HOOK_SET : unhingedTips.HOOK_SET, key = math ? 'unhinged_math_hook_next' : UNHINGED_HOOK_KEY;
+        const names = (await folderImages(set).catch(() => [])).slice().sort();
         if (!names.length) return null;
-        const next = readMap(UNHINGED_HOOK_KEY);
+        const next = readMap(key);
         const index = (Number(next[channelId]) || 0) % names.length;
-        next[channelId] = index + 1; writeMap(UNHINGED_HOOK_KEY, next);
-        return { set: unhingedTips.HOOK_SET, name: names[index] };
+        next[channelId] = index + 1; writeMap(key, next);
+        return { set, name: names[index] };
     }
     // Stores the highest part still in the list, so it survives "Clear sent and rejected" too.
     function syncUnhingedParts() {
-        const parts = readMap(UNHINGED_PART_KEY);
-        let changed = false;
-        for (const id of new Set(posts.filter((x) => x.kind === 'unhinged' && x.channelId).map((x) => x.channelId))) {
-            const listed = listedPart(id), key = seriesKey(id);
-            if (listed > (Number(seriesValue(parts, id)) || 0)) { parts[key] = listed; changed = true; }
+        for (const series of SERIES) {
+            const parts = readMap(partKey(series));
+            let changed = false;
+            for (const id of new Set(posts.filter((x) => x.kind === 'unhinged' && seriesOf(x) === series && x.channelId).map((x) => x.channelId))) {
+                const listed = listedPart(id, series), key = seriesKey(id);
+                if (listed > (Number(seriesValue(parts, id)) || 0)) { parts[key] = listed; changed = true; }
+            }
+            if (changed) writeMap(partKey(series), parts);
         }
-        if (changed) writeMap(UNHINGED_PART_KEY, parts);
     }
     // "Start at part" shows only when unhinged tips are in the batch. Empty means: carry on from
     // the account's counter, whose next part the placeholder names.
@@ -715,10 +733,14 @@
         $('part-field').hidden = !show;
         const channelId = $('account').value;
         if (!show || !channelId) { $('part-start').placeholder = 'auto'; return; }
-        const next = Math.max(Number(seriesValue(readMap(UNHINGED_PART_KEY), channelId)) || 0, listedPart(channelId)) + 1;
+        const picked = selectedFormats().filter((f) => f.kind === 'unhinged');
+        const series = picked.some((f) => !f.variant) ? '' : picked[0]?.variant || '';
+        const next = Math.max(Number(seriesValue(readMap(partKey(series)), channelId)) || 0, listedPart(channelId, series)) + 1;
         $('part-start').placeholder = `auto: ${next}`;
     }
     async function generateUnhinged(p, batchTopics) {
+        if (isMath(p)) return generateUnhingedMath(p, batchTopics);
+        if (isClean(p)) return generateUnhingedClean(p, batchTopics);
         batchTopics.unhinged ||= {};
         const batch = (batchTopics.unhinged[p.channelId] ||= { parts: 0, tips: [] });
         // The stored part is read once per batch: it is written after every post, so reading it
@@ -744,7 +766,88 @@
             part: data.part, slides: unhingedTips.buildSlides(data, photos, cover),
         });
     }
+    // Unhinged BPD Math: three photos per equation from the hand-filled meme folder, matched to the
+    // spot by file name (unhingedMath.poolsFor), never twice in one post, the least used first.
+    async function mathPhotos(channelId, count) {
+        const names = await folderImages(unhingedMath.MEME_SET).catch(() => []);
+        if (names.length < 3) throw new Error(`Put meme photos into "${unhingedMath.MEME_SET}" first.`);
+        const pools = unhingedMath.poolsFor(names), used = new Set();
+        const take = (k) => {
+            const free = pools[k].filter((n) => !used.has(n));
+            const [name] = pickFresh(channelId, unhingedMath.MEME_SET, free.length ? free : pools[k], 1);
+            used.add(name);
+            return { set: unhingedMath.MEME_SET, name };
+        };
+        return Array.from({ length: count }, () => ({ a: take('a'), b: take('b'), c: take('c') }));
+    }
+    async function newMathPhoto(p, slide, k) {
+        const names = await folderImages(unhingedMath.MEME_SET);
+        const inUse = new Set(p.slides.flatMap((x) => Object.values(x.photos || {}).map((ph) => ph?.name)).filter(Boolean));
+        const pool = unhingedMath.poolsFor(names)[k], free = pool.filter((n) => !inUse.has(n));
+        const [name] = pickFresh(p.channelId, unhingedMath.MEME_SET, free.length ? free : pool, 1);
+        slide.photos = { ...(slide.photos || {}), [k]: { set: unhingedMath.MEME_SET, name } };
+    }
+    async function generateUnhingedMath(p, batchTopics) {
+        batchTopics.unhingedMath ||= {};
+        const batch = (batchTopics.unhingedMath[p.channelId] ||= { parts: 0, texts: [] });
+        batch.base ??= Math.max(Number(seriesValue(readMap(partKey(true)), p.channelId)) || 0, listedPart(p.channelId, true));
+        const part = p.part || batch.base + (++batch.parts);
+        const TEXTS_KEY = 'unhinged_math_texts';
+        const previousTips = [...new Set([...(seriesValue(readMap(TEXTS_KEY), p.channelId) || []), ...batch.texts])].slice(-150);
+        const data = await api('/generate-ss-slideshow', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            // The server shares this account's moments and tricks with the tips, so neither repeats the other.
+            body: JSON.stringify({ format: 'unhinged_math', model: BATCH_MODEL, part, previousTips, account: seriesKey(p.channelId), app: (p.cta || 'native') !== 'none' }),
+        });
+        if (!Array.isArray(data.equations) || data.equations.length !== 6) throw new Error('The generator did not return 6 equations.');
+        const texts = data.equations.map((e) => `${e.problem} + ${e.trick} = ${e.result}`);
+        batch.texts.push(...texts);
+        const key = seriesKey(p.channelId);
+        const parts = readMap(partKey(true)); parts[key] = Math.max(Number(seriesValue(parts, p.channelId)) || 0, data.part); writeMap(partKey(true), parts);
+        const store = readMap(TEXTS_KEY); store[key] = [...(seriesValue(store, p.channelId) || []), ...texts].slice(-150); writeMap(TEXTS_KEY, store);
+        const [photos, cover] = await Promise.all([mathPhotos(p.channelId, data.equations.length), nextUnhingedHook(p.channelId, true)]);
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            part: data.part, slides: unhingedMath.buildSlides(data, photos, cover),
+        });
+    }
+    // "BPD tips but make it unhinged": the Unhinged tips generator, drawn on white slides (client/unhinged-clean.js)
+    // with one reacting meme photo per tip from the Math meme folder, never twice in one post.
+    async function cleanPhotos(channelId, count, inUse = new Set()) {
+        const names = await folderImages(unhingedMath.MEME_SET).catch(() => []);
+        if (!names.length) throw new Error(`Put meme photos into "${unhingedMath.MEME_SET}" first.`);
+        const free = names.filter((n) => !inUse.has(n));
+        return pickFresh(channelId, unhingedMath.MEME_SET, free.length >= count ? free : names, count).map((name) => ({ set: unhingedMath.MEME_SET, name }));
+    }
+    async function generateUnhingedClean(p, batchTopics) {
+        batchTopics.unhingedClean ||= {};
+        const batch = (batchTopics.unhingedClean[p.channelId] ||= { parts: 0, tips: [] });
+        batch.base ??= Math.max(Number(seriesValue(readMap(partKey('clean')), p.channelId)) || 0, listedPart(p.channelId, 'clean'));
+        const part = p.part || batch.base + (++batch.parts);
+        const TIPS_KEY = 'unhinged_clean_tips';
+        const previousTips = [...new Set([...(seriesValue(readMap(TIPS_KEY), p.channelId) || []), ...(seriesValue(readMap(UNHINGED_TIPS_KEY), p.channelId) || []), ...batch.tips])].slice(-150);
+        const data = await api('/generate-ss-slideshow', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            // Same generator as Unhinged tips: the server keeps the account's tricks, so the two series never repeat each other.
+            body: JSON.stringify({ format: 'unhinged', model: BATCH_MODEL, part, previousTips, account: seriesKey(p.channelId), app: (p.cta || 'native') !== 'none' }),
+        });
+        if (!Array.isArray(data.tips) || data.tips.length !== 5) throw new Error('The generator did not return 5 tips.');
+        batch.tips.push(...data.tips.map((t) => t.text));
+        const key = seriesKey(p.channelId);
+        const parts = readMap(partKey('clean')); parts[key] = Math.max(Number(seriesValue(parts, p.channelId)) || 0, data.part); writeMap(partKey('clean'), parts);
+        const store = readMap(TIPS_KEY); store[key] = [...(seriesValue(store, p.channelId) || []), ...data.tips.map((t) => t.text)].slice(-150); writeMap(TIPS_KEY, store);
+        const [photos, cover] = await Promise.all([cleanPhotos(p.channelId, data.tips.length), nextUnhingedHook(p.channelId, true)]);
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            part: data.part, slides: unhingedClean.buildSlides(data, photos, cover),
+        });
+    }
     async function newUnhingedPhoto(p, slide) {
+        if (isClean(p)) {
+            const inUse = new Set(p.slides.map((s) => s.photo?.name).filter(Boolean));
+            [slide.photo] = await cleanPhotos(p.channelId, 1, inUse);
+            return;
+        }
         const inUse = new Set(p.slides.map((s) => s.photo?.name || s.photo?.catId).filter(Boolean));
         for (let i = 0; i < 6; i++) {
             const [photo] = await unhingedPhotos(p.channelId, 1);
@@ -1098,6 +1201,7 @@
                 id: crypto.randomUUID(), kind: formatDef.kind, formatId: formatDef.id,
                 ...(cta ? { cta } : {}),
                 ...(formatDef.tab ? { memeTab: formatDef.tab } : {}),
+                ...(formatDef.variant ? { variant: formatDef.variant } : {}),
                 formatLabel: cta ? `${formatDef.label} · ${CTA_LABEL[cta]}` : formatDef.label,
                 channelId, language, status: 'queued', createdAt: Date.now(), slides: [],
             };
@@ -1108,8 +1212,12 @@
         const start = Math.round(Number($('part-start').value));
         const unhinged = fresh.filter((p) => p.kind === 'unhinged');
         if (!$('part-field').hidden && start >= 1 && start <= 999 && unhinged.length) {
-            unhinged.forEach((p, i) => { p.part = start + i; });
-            const parts = readMap(UNHINGED_PART_KEY); parts[seriesKey(channelId)] = start + unhinged.length - 1; delete parts[channelId]; writeMap(UNHINGED_PART_KEY, parts);
+            for (const series of SERIES) {
+                const list = unhinged.filter((p) => seriesOf(p) === series);
+                if (!list.length) continue;
+                list.forEach((p, i) => { p.part = start + i; });
+                const parts = readMap(partKey(series)); parts[seriesKey(channelId)] = start + list.length - 1; delete parts[channelId]; writeMap(partKey(series), parts);
+            }
             $('part-start').value = ''; syncPartField();
         }
         posts = [...posts, ...fresh]; save(); renderAll();
@@ -1937,6 +2045,8 @@
     };
     function packStage(p, index, url) {
         const slide = p.slides[index];
+        // White "but make it unhinged" slides are 9:16 and have nothing to drag: text is edited in the panel.
+        if (isClean(p)) return el('div', { className: 'batch-pack-stage is-story' }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
         const kind = DRAG_KINDS[p.kind] || DRAG_KINDS.pack;
         const box = el('div', { className: `batch-pack-stage${kind.className || ''}` }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
         if (['sent', 'sending'].includes(p.status)) return box;
@@ -2216,8 +2326,21 @@
             textBody.push(colours);
         } else if (p.kind === 'unhinged') {
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
-            textBody.push(field(slide.role === 'cover' ? 'Cover text' : slide.role === 'outro' ? 'Outro text' : `Tip${slide.weird ? ' (the bizarre one)' : ''}${slide.app ? ' (app tip)' : ''}`, slide.headline, (v) => { slide.headline = v; changed(); }, slide.role === 'tip' ? 4 : 2));
-            if (slide.role !== 'cover') textBody.push(field('Small line underneath (optional)', slide.small, (v) => { slide.small = v; changed(); }, 1));
+            if (slide.role === 'clean_tip') {
+                textBody.push(field(`Headline (the trick)${slide.app ? ' (app tip)' : ''}`, slide.headline, (v) => { slide.headline = v; changed(); }, 2),
+                    field('Script line under it (optional)', slide.small, (v) => { slide.small = v; changed(); }, 1),
+                    field('Tip text', slide.body, (v) => { slide.body = v; changed(); }, 4));
+            } else if (slide.role === 'clean_cover') {
+                textBody.push(field('Part', String(slide.part || ''), (v) => { slide.part = Number(v) || slide.part; slide.headline = `bpd tips but make it unhinged pt. ${slide.part}`; changed(); }, 1));
+            } else if (slide.role === 'equation') {
+                textBody.push(field('Moment', slide.problem, (v) => { slide.problem = v; changed(); }, 2),
+                    field(`Trick, in green${slide.app ? ' (app trick)' : ''}`, slide.trick, (v) => { slide.trick = v; changed(); }, 2),
+                    field('Result', slide.result, (v) => { slide.result = v; changed(); }, 1),
+                    el('p', { className: 'batch-hint', textContent: 'Each label should stay within 3 lines on the slide.' }));
+            } else {
+                textBody.push(field(slide.role === 'cover' ? 'Cover text' : slide.role === 'outro' ? 'Outro text' : `Tip${slide.weird ? ' (the bizarre one)' : ''}${slide.app ? ' (app tip)' : ''}`, slide.headline, (v) => { slide.headline = v; changed(); }, slide.role === 'tip' ? 4 : 2));
+                if (slide.role !== 'cover') textBody.push(field('Small line underneath (optional)', slide.small, (v) => { slide.small = v; changed(); }, 1));
+            }
         } else if (p.kind === 'story') {
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
             const hack = p.storyMode === 'hack';
@@ -2266,7 +2389,19 @@
             }
             photoMeta = role === 'hook' || p.healing ? folderLabel(slide.imageRef?.set) : (/pink$/i.test(p.stepSet || '') ? 'Pink skies' : /green$/i.test(p.stepSet || '') ? 'Green fields' : folderLabel(p.stepSet));
         } else if (p.kind === 'unhinged') {
-            if (slide.role !== 'cover') {
+            if (slide.role === 'equation') {
+                [['a', 'New moment photo'], ['b', 'New trick photo'], ['c', 'New result photo']].forEach(([k, text]) => {
+                    const button = el('button', { type: 'button', className: 'btn btn-secondary', textContent: text });
+                    button.disabled = locked;
+                    button.addEventListener('click', async () => {
+                        button.disabled = true;
+                        try { await newMathPhoto(p, slide, k); save(); scheduleRerender(p, currentSlide); renderAll(); }
+                        catch (error) { notify(`No new photo: ${error.message}`, 'error'); button.disabled = false; }
+                    });
+                    photoBody.push(button);
+                });
+                photoBody.push(el('p', { className: 'batch-hint', textContent: `From "${unhingedMath.MEME_SET}". The file name decides the spot: sad faces for the moment, silly ones for the trick, sleepy or happy ones for the result.` }));
+            } else if (slide.role !== 'cover' && slide.role !== 'clean_cover') {
                 const button = el('button', { type: 'button', className: 'btn btn-secondary', textContent: 'New cat photo' });
                 button.disabled = locked;
                 button.addEventListener('click', async () => {
@@ -2274,19 +2409,20 @@
                     try { await newUnhingedPhoto(p, slide); save(); scheduleRerender(p, currentSlide); renderAll(); }
                     catch (error) { notify(`No new photo: ${error.message}`, 'error'); button.disabled = false; }
                 });
-                photoBody.push(button, el('p', { className: 'batch-hint', textContent: slide.photo?.set ? `From "${unhingedTips.MEME_SET}".` : `Stand-in: a library cat on a room photo. Put full cat meme photos into "${unhingedTips.MEME_SET}" to use real ones.` }));
+                photoBody.push(button, el('p', { className: 'batch-hint', textContent: slide.photo?.set ? `From "${slide.photo.set}".` : `Stand-in: a library cat on a room photo. Put full cat meme photos into "${unhingedTips.MEME_SET}" to use real ones.` }));
             }
-            if (slide.role === 'cover') {
+            if (slide.role === 'cover' || slide.role === 'clean_cover') {
+                const hookMath = isMath(p) || isClean(p);
                 const button = el('button', { type: 'button', className: 'btn btn-secondary', textContent: 'Next hook image' });
                 button.disabled = locked;
                 button.addEventListener('click', async () => {
                     button.disabled = true;
-                    try { const cover = await nextUnhingedHook(p.channelId); if (!cover) throw new Error(`"${unhingedTips.HOOK_SET}" is empty`); slide.photo = cover; save(); scheduleRerender(p, currentSlide); renderAll(); }
+                    try { const cover = await nextUnhingedHook(p.channelId, hookMath); if (!cover) throw new Error(`"${(hookMath ? unhingedMath : unhingedTips).HOOK_SET}" is empty`); slide.photo = cover; save(); scheduleRerender(p, currentSlide); renderAll(); }
                     catch (error) { notify(`No hook image: ${error.message}`, 'error'); button.disabled = false; }
                 });
-                photoBody.push(button, el('p', { className: 'batch-hint', textContent: `Hook images from "${unhingedTips.HOOK_SET}" go round in order.` }));
+                photoBody.push(button, el('p', { className: 'batch-hint', textContent: `Hook images from "${(hookMath ? unhingedMath : unhingedTips).HOOK_SET}" go round in order${isClean(p) ? ', cut out by the server' : ''}.` }));
             }
-            photoMeta = slide.role === 'cover' ? (slide.photo?.set ? 'Hook image' : 'Emoji cover') : slide.photo?.set ? 'Meme photo' : 'Stand-in cat';
+            photoMeta = slide.role === 'clean_cover' ? 'Hook image (cut out)' : slide.role === 'cover' ? (slide.photo?.set ? 'Hook image' : 'Emoji cover') : slide.role === 'equation' ? 'Meme photos' : slide.photo?.set ? 'Meme photo' : 'Stand-in cat';
         } else if (p.kind === 'story') {
             const act = (label, run) => {
                 const button = el('button', { type: 'button', className: 'btn btn-secondary', textContent: label });

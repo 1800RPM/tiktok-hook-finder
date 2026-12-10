@@ -146,6 +146,10 @@
     // Where each slide's text block sat in its last render, for the stage's hit test.
     const textBoxes = new WeakMap();
     async function render(slide) {
+        // Unhinged BPD Math shares this cover; its equation slides have their own renderer.
+        if (slide.role === 'equation') return window.unhingedMath.render(slide);
+        // "BPD tips but make it unhinged" (white 9:16 slides) has its own renderer too.
+        if (String(slide.role).startsWith('clean_')) return window.unhingedClean.render(slide);
         await document.fonts?.load?.(`600 56px "TikTok Native"`).catch(() => {});
         const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
         const ctx = canvas.getContext('2d');

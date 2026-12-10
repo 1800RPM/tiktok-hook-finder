@@ -55,3 +55,20 @@ data/*.db
 /server/cache/
 # Endumi Kittie render jobs and example videos (large, regenerable)
 /output/endo-kitty/
+
+# Live state written by the running server (lives on the server laptop, never in git,
+# so `git pull` there never clashes with it).
+/server/data/hooks.db
+/server/data/*_recent_topics.json
+/server/data/*_sound_pool.json
+/server/data/*_history.json
+/server/data/trends_snapshot.json
+/research/tiktok/outlier_finder/
+# Scratch
+/.codex_tmp/
+/.codex-remote-attachments/
+/output/
+/server/tmp/
+/server/output/
+/server/nul
+/server/_*.mjs

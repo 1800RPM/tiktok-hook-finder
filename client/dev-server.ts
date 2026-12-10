@@ -7,7 +7,8 @@ import { watch, readdirSync, statSync } from "fs";
 import path from "path";
 
 const ROOT = import.meta.dir;
-const PORT = 3000;
+const PORT = parseInt(process.env.PORT || "3000", 10);
+const API_PORT = parseInt(process.env.API_PORT || "3001", 10);
 const sockets = new Set<any>();
 
 // A forced reload throws away whatever the user was in the middle of: the slide they had
@@ -87,6 +88,30 @@ Bun.serve({
         if (url.pathname === "/__livereload") {
             if (server.upgrade(req)) return undefined as any;
             return new Response("websocket only", { status: 400 });
+        }
+
+        // Same-origin API for the tunnel (tiktok.timo-mail.me): /api/* goes to the API on :3001,
+        // so one Cloudflare Access login covers app and API, with no CORS.
+        if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+            const target = `http://127.0.0.1:${API_PORT}${url.pathname.slice(4) || "/"}${url.search}`;
+            const headers = new Headers(req.headers);
+            headers.delete("host");
+            try {
+                const upstream = await fetch(target, {
+                    method: req.method,
+                    headers,
+                    body: req.method === "GET" || req.method === "HEAD" ? undefined : req.body,
+                    redirect: "manual",
+                    // @ts-ignore Bun supports streaming request bodies
+                    duplex: "half",
+                });
+                const out = new Headers(upstream.headers);
+                out.delete("content-encoding");
+                out.delete("content-length");
+                return new Response(upstream.body, { status: upstream.status, headers: out });
+            } catch (err) {
+                return new Response(JSON.stringify({ error: `API on :${API_PORT} not reachable` }), { status: 502, headers: { "Content-Type": "application/json" } });
+            }
         }
 
         let filePath = path.normalize(path.join(ROOT, decodeURIComponent(url.pathname)));

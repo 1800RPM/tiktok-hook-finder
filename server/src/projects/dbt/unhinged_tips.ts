@@ -90,9 +90,9 @@ function leastUsed(ids: string[], used: string[], n: number): string[] {
     return ids.map((id) => ({ id, c: count(id), r: Math.random() })).sort((a, b) => a.c - b.c || a.r - b.r).slice(0, n).map((x) => x.id);
 }
 export type UnhingedPlan = { situations: string[]; families: string[]; takenTricks: Record<string, string[]>; allTricks: string[] };
-export function planPart(history: HistoryTip[], pending: string[] = []): UnhingedPlan {
-    const situations = leastUsed(Object.keys(SITUATIONS), [...history.map((t) => t.situation), ...pending], 5);
-    const families = leastUsed(Object.keys(FAMILIES), [...history.map((t) => t.family), ...pending], 5);
+export function planPart(history: HistoryTip[], pending: string[] = [], n = 5): UnhingedPlan {
+    const situations = leastUsed(Object.keys(SITUATIONS), [...history.map((t) => t.situation), ...pending], n);
+    const families = leastUsed(Object.keys(FAMILIES), [...history.map((t) => t.family), ...pending], n);
     const takenTricks: Record<string, string[]> = {};
     for (const f of families) takenTricks[f] = [...new Set(history.filter((t) => t.family === f && t.trick).map((t) => t.trick))].slice(-30);
     return { situations, families, takenTricks, allTricks: history.map((t) => t.trick).filter(Boolean) };
@@ -295,4 +295,171 @@ async function generateWithPlan(params: { previousTips?: string[]; model?: strin
         description: s(parsed.description),
         hashtags: buildProvenHashtags(parsed.hashtags),
     };
+}
+
+// "Unhinged BPD Math Pt N" (2026-12-03), the second Unhinged format: a strange Pinterest face on the
+// cover, then six white slides (7 slides max per post, user 2026-12-03), each one equation of three meme photos: the moment + the trick = the
+// result (client/unhinged-math.js). It shares this account's history with the tips, so the two formats
+// never repeat a moment's trick. The user tuned the copy over nine rounds: cosy, sensible or cute
+// tricks read as "haha yea"; invented problems felt too far from bpd; diagnosis words felt like
+// stigma. What felt right: an Unhinged tip cut into three labels, so the trick is an odd move with an
+// object and the result is the deadpan reason it works.
+export type UnhingedEquation = { problem: string; trick: string; result: string; app: boolean; situation?: string; family?: string };
+const MATH_COUNT = 6;
+const STIGMA = /\b(bpd|borderline|abandon\w*|splitting|shame spiral|trigger\w*|manipulat\w*|toxic|crazy|psycho\w*|unstable|clingy|obsess\w*)\b/i;
+export const equationText = (e: { problem: string; trick: string; result: string }) => `${e.problem} + ${e.trick} = ${e.result}`;
+
+function buildMathPrompt(part: number, previous: string[], app: boolean, plan: UnhingedPlan): string {
+    const tricks = [...new Set(plan.allTricks)].slice(-250);
+    return `You write part ${part} of a TikTok photo carousel series called "Unhinged BPD Math". You're 22, diagnosed with bpd a year ago, eight months into DBT, and you post the weird little things that actually get you through.
+
+THE FORMAT: a cover with a strange meme face that says "Unhinged BPD Math Pt${part}", then six white slides. Each slide is one equation made of three meme photos with a short label under each: the moment + the trick = the result. The trick label is green. It is an Unhinged BPD Tip cut into three labels.
+
+THE THREE LABELS, all lowercase, no full stop, no emoji, no dashes, no brackets:
+- "problem": the bpd moment as she feels it, 3 to 8 words, max 40 characters. An urge or a feeling inside her ("want to check their page again", "the mean voice says you're a failure", "suddenly hate someone you loved this morning"), said to "you" or with no pronoun, never "i" or "my". Never something she does to other people, never a diagnosis word (bpd, abandonment, splitting, shame spiral, trigger), never a label that makes her look dangerous or too much.
+- "trick": the move, 3 to 9 words, max 50 characters, starting with a verb. An odd, concrete physical move with an everyday object, her body, a spot at home or her phone. Free, doable in a few minutes. It sounds a bit absurd and it still works for a real reason (distance from the thought, a hurdle before the impulse, the thought sounds ridiculous, her body or her spot changes). Never a sensible or cosy coping tip, never a cute idea that is only funny: someone reads it and thinks "lol I'm actually trying this tonight".
+- "result": the deadpan reason it works, 2 to 8 words, max 36 characters, the punchline. It names the mechanism dryly, never a motivational line ("nobody believes a banana", "unwrapping it? too much effort", "impossible to stay furious in cat").
+
+SHAPE ONLY, these were posted already and are never used again:
+- want to check their online status + only allowed to check it standing on one leg = wobbled. forgot what you wanted to see
+- the mean voice says you're a failure + repeat it into a banana like a phone = nobody believes a banana
+- urge to send a really long text + write it on toilet paper first = it tears at word 40. so does the urge
+
+BANNED tricks, because every account already posts them, in any wording:
+${STANDARD_TIPS.map((t) => `- ${t}`).join('\n')}
+
+SAFETY: every trick is safe, legal and kind. Nothing that hurts her body, nothing with food restriction, alcohol, drugs or pills, nothing that hurts, tricks or tracks another person. The person with bpd is never the punchline.
+
+THE SEVEN EQUATIONS:
+- use each of these six moments exactly once (write the id into "situation"):
+${plan.situations.map((id) => `  - ${id}: ${SITUATIONS[id]}`).join('\n')}
+- and each of these six kinds of move exactly once (write the id into "family"); pair them however fits best:
+${plan.families.map((id) => `  - ${id}: ${FAMILIES[id]}${plan.takenTricks[id]?.length ? `. Already used in this kind, so pick a clearly different trick: ${plan.takenTricks[id]!.join('; ')}` : ''}`).join('\n')}
+- order: the funniest, most bizarre equation first
+${app
+        ? '- exactly one equation has the DBT-Mind app inside the trick, as something odd she does with it ("hat on, read a DBT-Mind skill like the news"), never the first equation, no ad words (download, best app, link in bio, game changer, try it). Mark it "app": true; no other label names an app'
+        : '- this part has no app in it: no label names an app. Every equation has "app": false'}
+
+THE POST TEXT:
+- description: one short lowercase line in the same deadpan voice that goes under the post, may end with one emoji, max 16 words, no hashtags
+- title: max 6 words, lowercase
+- hashtags: 5 tags, lowercase${previous.length ? `\n\nPOSTED IN EARLIER PARTS (tips and equations). Do not repeat any of their ideas, not even in new words:\n${previous.slice(-60).map((t) => `- ${t}`).join('\n')}` : ''}${tricks.length ? `\n\nTRICKS ALREADY USED. None of these again, not in new words, not with a new object or a new role:\n${tricks.map((t) => `- ${t}`).join('\n')}` : ''}
+
+Return ONLY this JSON:
+{"equations": [{"problem": "...", "trick": "...", "result": "...", "app": false, "situation": "...", "family": "..."}, ...six in total], "description": "...", "title": "...", "hashtags": ["#...", "#...", "#...", "#...", "#..."]}`;
+}
+
+export function validateMath(candidate: any, previous: string[] = [], withApp = true, plan?: UnhingedPlan): string[] {
+    const failures: string[] = [];
+    const eqs = Array.isArray(candidate?.equations) ? candidate.equations : [];
+    if (eqs.length !== MATH_COUNT) return [`Return exactly ${MATH_COUNT} equations.`];
+    if (plan) {
+        const sits = eqs.map((e: any) => s(e?.situation)), fams = eqs.map((e: any) => s(e?.family));
+        const missingS = plan.situations.filter((id) => !sits.includes(id)), missingF = plan.families.filter((id) => !fams.includes(id));
+        if (missingS.length) failures.push(`Use every planned moment once; missing: ${missingS.join(', ')}.`);
+        if (missingF.length) failures.push(`Use every planned kind of move once; missing: ${missingF.join(', ')}.`);
+    }
+    const taken = plan ? [...new Set(plan.allTricks)] : [];
+    const seen = new Set(previous.map(norm));
+    const limit = (n: number, key: string, v: string, w: [number, number], max: number) => {
+        if (words(v) < w[0] || words(v) > w[1]) failures.push(`Equation ${n}'s ${key} has ${words(v)} words; keep it between ${w[0]} and ${w[1]}.`);
+        if (v.length > max) failures.push(`Equation ${n}'s ${key} has ${v.length} characters; keep it to ${max}.`);
+    };
+    eqs.forEach((e: any, i: number) => {
+        const n = i + 1, problem = s(e?.problem), trick = s(e?.trick), result = s(e?.result), all = `${problem} ${trick} ${result}`;
+        if (!problem || !trick || !result) { failures.push(`Equation ${n} needs problem, trick and result.`); return; }
+        limit(n, 'problem', problem, [3, 8], 40);
+        limit(n, 'trick', trick.replace(/dbt-?mind/i, 'app'), [3, 9], 50);
+        limit(n, 'result', result, [2, 8], 36);
+        if (/[–—()]/.test(all)) failures.push(`Equation ${n} uses a dash or brackets; rewrite without them.`);
+        if (/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(all)) failures.push(`Equation ${n} has an emoji; labels have none.`);
+        if (/\b(i|i'm|im|my|me)\b/i.test(problem)) failures.push(`Equation ${n}'s problem says "i" or "my"; write it to "you" or with no pronoun.`);
+        const stigma = problem.match(STIGMA);
+        if (stigma) failures.push(`Equation ${n}'s problem uses "${stigma[0]}"; say the moment as she feels it, without diagnosis or stigma words.`);
+        const banned = all.match(BANNED);
+        if (banned) failures.push(`Equation ${n} is a standard tip ("${banned[0]}"). Replace it with an unexpected move nobody posts.`);
+        const unsafe = all.match(UNSAFE);
+        if (unsafe) failures.push(`Equation ${n} is not safe ("${unsafe[0]}"). Replace it.`);
+        if (!e?.app && /dbt-?mind/i.test(all)) failures.push(withApp ? `Equation ${n} names DBT-Mind but is not the app equation.` : `Equation ${n} names DBT-Mind; this part has no app in it.`);
+        const same = taken.find((t) => norm(t) === norm(trick) || overlap(t, trick) >= 0.67);
+        if (same) failures.push(`Equation ${n}'s trick "${trick}" was already used ("${same}"). Find a clearly different move.`);
+        const text = equationText({ problem, trick, result });
+        if (seen.has(norm(text))) failures.push(`Equation ${n} was already posted.`);
+    });
+    const app = eqs.filter((e: any) => e?.app);
+    if (!withApp) { if (app.length) failures.push('This part has no app equation; set "app": false everywhere.'); }
+    else if (app.length !== 1) failures.push('Exactly one equation must be the app equation ("app": true).');
+    else {
+        if (eqs.indexOf(app[0]) === 0) failures.push('The app equation must not be the first one.');
+        if ((s(app[0].trick).match(/dbt-?mind/gi) || []).length !== 1) failures.push('The app equation names "DBT-Mind" exactly once, in the trick.');
+        if (AD_VOICE.test(equationText(app[0]))) failures.push('The app equation sounds like an ad; make it an odd thing she does with the app.');
+    }
+    if (!s(candidate?.description)) failures.push('description is missing.');
+    return failures;
+}
+
+export async function generateUnhingedMath(params: { part?: number; previousTips?: string[]; account?: string; app?: boolean; model?: string; effort?: 'low' | 'medium' | 'high'; ANTHROPIC_API_KEY: string }) {
+    const withApp = params.app !== false;
+    const part = Math.max(1, Math.min(999, Math.round(Number(params.part) || 1)));
+    const account = (params.account || '').trim().slice(0, 120) || 'default';
+    const history = readHistory()[account] || [];
+    const pending = reserved.get(account) || [];
+    const plan = planPart(history, pending, MATH_COUNT);
+    const mine = [...plan.situations, ...plan.families];
+    reserved.set(account, [...pending, ...mine]);
+    try {
+        const previous = [...new Set([...history.map((t) => t.text), ...(params.previousTips || [])].filter((t) => typeof t === 'string' && t.trim()).map((t) => t.trim().slice(0, 300)))].slice(-300);
+        const model = ['claude-sonnet-5-5', 'claude-fable-5', 'claude-opus-5', 'claude-opus-4-8', 'claude-sonnet-4-6'].includes(params.model || '') ? params.model! : 'claude-sonnet-5-5';
+        const sonnet55 = model === 'claude-sonnet-5-5';
+        const thinks = sonnet55 || model === 'claude-fable-5' || model === 'claude-opus-5';
+        const system = buildMathPrompt(part, previous, withApp, plan);
+        const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [{ role: 'user', content: `Write part ${part} now.` }];
+        let parsed: any = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const response = await fetch('https://api.anthropic.com/v1/messages', {
+                method: 'POST', signal: AbortSignal.timeout(170000),
+                headers: {
+                    'x-api-key': params.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json',
+                    'anthropic-beta': sonnet55 ? 'server-side-fallback-2026-07-01' : 'server-side-fallback-2026-06-01',
+                },
+                body: JSON.stringify({
+                    model, max_tokens: thinks ? 16000 : 3000, system, messages,
+                    ...(params.effort || sonnet55 ? { output_config: { effort: params.effort || 'medium' } } : {}),
+                    ...(sonnet55 ? { fallbacks: 'default' } : model === 'claude-fable-5' || model === 'claude-opus-5' ? { fallbacks: [{ model: 'claude-opus-4-8' }] } : {}),
+                }),
+            });
+            if (!response.ok) {
+                const err = await response.text();
+                if (response.status === 529 || err.includes('overloaded')) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; }
+                throw new Error(`Anthropic API error ${response.status}`);
+            }
+            const data = await response.json() as any;
+            logClaudeUsage('Slideshows · unhinged math', data, attempt);
+            if (data.stop_reason === 'refusal') throw new Error('Anthropic declined this request. Try again.');
+            const raw = firstTextBlock(data);
+            let candidate: any;
+            try { candidate = extractJsonObject(raw); } catch { candidate = null; }
+            const failures = candidate ? validateMath(candidate, previous, withApp, plan) : ['The response was not valid JSON. Return only the JSON object.'];
+            if (!failures.length) { parsed = candidate; break; }
+            console.warn(`[Unhinged math] check failed (attempt ${attempt + 1}):`, failures.join(' | '));
+            if (attempt === 2) throw new Error(`Generation failed three times. Last reasons: ${failures.join(' ')}`);
+            messages.push({ role: 'assistant', content: raw || '(empty)' }, { role: 'user', content: `Fix every issue and return the full JSON again:\n${failures.map((f) => `- ${f}`).join('\n')}` });
+        }
+        if (!parsed) throw new Error('Generation failed.');
+        const clean = (v: unknown) => s(v).replace(/\.$/, '').toLowerCase().replace(/dbt-?mind/g, 'DBT-Mind');
+        const equations: UnhingedEquation[] = parsed.equations.map((e: any) => ({ problem: clean(e.problem), trick: clean(e.trick), result: clean(e.result), app: Boolean(e.app), situation: s(e.situation), family: s(e.family) }));
+        const at = new Date().toISOString();
+        saveHistory(account, equations.map((e) => ({ text: equationText(e), situation: e.situation || '', family: e.family || '', trick: e.trick, part, at })));
+        console.log(`[Unhinged math] pt${part}: ${equations.map((e) => e.trick).join(' | ')}`);
+        return {
+            part, equations,
+            title: s(parsed.title).toLowerCase().slice(0, 60) || `unhinged bpd math pt${part}`,
+            description: s(parsed.description),
+            hashtags: buildProvenHashtags(parsed.hashtags),
+        };
+    } finally {
+        const left = [...(reserved.get(account) || [])];
+        for (const id of mine) { const at = left.indexOf(id); if (at >= 0) left.splice(at, 1); }
+        reserved.set(account, left);
+    }
 }
