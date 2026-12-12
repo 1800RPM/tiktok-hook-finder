@@ -37,6 +37,7 @@ const F = {
     health: (d: Deps) => path.join(sysDir(d), 'health.json'),
     spend: (d: Deps) => path.join(sysDir(d), 'spend.jsonl'),
     jobs: (d: Deps) => path.join(sysDir(d), 'jobs.json'),
+    pool: (d: Deps) => path.join(sysDir(d), 'scout_pool.json'),
 };
 const readJSON = async <T>(p: string, fb: T): Promise<T> => { try { return JSON.parse(await readFile(p, 'utf8')); } catch { return fb; } };
 async function writeJSON(p: string, data: any) { await mkdir(path.dirname(p), { recursive: true }); await writeFile(p + '.tmp', JSON.stringify(data, null, 1)); await rename(p + '.tmp', p); }
@@ -51,6 +52,13 @@ export const DEFAULT_ACCOUNTS = {
     settings: {
         monthlyUsd: 60, monthlyCredits: 400, timezone: 'America/New_York', maxPerDay: 5,
         scoutEveryDays: 7, minLift: 3, minPlays: 20000, maxAgeDays: 60, extraScoutHandles: [] as string[],
+        // Discovery: ScrapeCreators top search (1 credit each, returns photo posts with saves; Monid's free search
+        // returns videos only, tested 2026-12-12). New authors are checked against their own latest posts for free.
+        // Test 2026-12-12: plain phrases return almost only videos; "slideshow" in the query brings photo posts.
+        searchQueries: ['bpd slideshow', 'mental health slideshow', 'things nobody tells you slideshow', 'healing slideshow', 'therapy slideshow',
+            'self love slideshow', 'anxiety slideshow', 'overthinking slideshow', 'best friend slideshow', 'relationship advice slideshow',
+            'self care slideshow', 'emotional regulation slideshow', 'attachment style slideshow', 'psychology facts slideshow', 'send this to your best friend'] as string[],
+        maxNewAuthors: 40,
         jobsHost: 'DESKTOP-A5BEBUD', // the 24/7 server laptop; other machines never run the timed jobs
     },
     accounts: [
@@ -133,7 +141,7 @@ function liftOf(hist: Record<string, HistPost>, p: HistPost) {
 // An account's latest 10 posts, normalised. Monid's free list first (views, shares, no saves, no slide count;
 // 50 calls/hour, 200/day shared), ScrapeCreators (1 credit, with saves) when Monid is missing or refuses.
 type ListPost = { id: string; desc: string; created: number; plays: number; shares: number; saves: number | null; carousel: boolean; slides: number | null };
-export async function accountPosts(d: Deps, handle: string): Promise<{ posts: ListPost[]; credit: number }> {
+export async function accountPosts(d: Deps, handle: string, freeOnly = false): Promise<{ posts: ListPost[]; credit: number }> {
     if (monidKey()) {
         try {
             const o = await monidRun('sft', '/free/tiktok/videos', { handle });
@@ -141,6 +149,7 @@ export async function accountPosts(d: Deps, handle: string): Promise<{ posts: Li
             return { credit: 0, posts: vids.map((v) => ({ id: String(v.id), desc: String(v.text || ''), created: Date.parse(v.postedAt) / 1000 || 0, plays: +v.views || 0, shares: +v.shares || 0, saves: null, carousel: /\/photo\//.test(String(v.url || '')), slides: null })) };
         } catch (e) { if (/404/.test((e as Error).message)) return { credit: 0, posts: [] }; console.warn('[system] monid list', handle, (e as Error).message); }
     }
+    if (freeOnly) throw new Error('free list unavailable');
     const items = await profilePage(d, handle);
     return { credit: 1, posts: items.map((it) => ({ id: String(it.aweme_id), desc: String(it.desc || ''), created: +it.create_time || 0, plays: +it.statistics?.play_count || 0, shares: +it.statistics?.share_count || 0, saves: +it.statistics?.collect_count || 0, carousel: !!it.image_post_info?.images?.length, slides: it.image_post_info?.images?.length || null })) };
 }
@@ -206,16 +215,75 @@ async function addIdea(d: Deps, post: FetchedPost, lift: any, source: string, ac
     return idea;
 }
 
+async function searchTop(d: Deps, q: string) {
+    if (!d.SCRAPE_CREATORS_API_KEY) throw err('SCRAPE_CREATORS_API_KEY is not set', 500);
+    const r = await fetch(`https://api.scrapecreators.com/v1/tiktok/search/top?query=${encodeURIComponent(q)}`, { headers: { 'x-api-key': d.SCRAPE_CREATORS_API_KEY }, signal: AbortSignal.timeout(45000) });
+    const j: any = await r.json().catch(() => ({}));
+    return ((j.items || j.aweme_list || []) as any[]).map((x) => x.aweme_info || x).filter((v) => v.content_type === 'multi_photo' || v.image_post_info).map((v) => ({
+        id: String(v.aweme_id || v.id), handle: String(v.author?.unique_id || ''), plays: +v.statistics?.play_count || 0, shares: +v.statistics?.share_count || 0,
+        // create_time is a unix number in some answers and an ISO string in others
+        saves: +v.statistics?.collect_count || 0, created: typeof v.create_time === 'number' ? v.create_time : (Date.parse(v.create_time) / 1000 || 0) })).filter((v) => v.id && v.handle);
+}
+// Niche medians (research timelines, 1,282 carousels) for authors with too few carousels for their own baseline.
+const NICHE_SHARE = 0.005, NICHE_SAVE = 0.01;
+
+// Step 1 of the scan: keyword search finds carousels from any account. Each new author's latest posts (free list)
+// give the baseline; authors with a hit join the pool, so the scanned account list keeps growing.
+export async function discover(d: Deps, settings: any, hist: Record<string, Record<string, HistPost>>, known: Set<string>, pool: Set<string>, fetched: Set<string>) {
+    const now = Date.now() / 1000;
+    const found = new Map<string, any>();
+    let credits = 0;
+    for (const q of settings.searchQueries || []) {
+        try { for (const v of await searchTop(d, q)) if (!found.has(v.id)) found.set(v.id, { ...v, q }); } catch (e) { console.warn('[system] search', q, (e as Error).message); }
+        credits++;
+    }
+    const fresh = [...found.values()].filter((v) => { const age = (now - v.created) / 86400; return age >= 3 && age <= settings.maxAgeDays && v.plays >= settings.minPlays && !known.has(v.id); });
+    // Photo posts are rare in search (~1 recent hit per 2 searches), so the bigger win is new carousel accounts:
+    // any author with a photo post of 10k+ plays in 120 days is checked, and joins the weekly pool when at least
+    // 5 of their latest 10 posts are carousels.
+    const scouted = [...found.values()].filter((v) => (now - v.created) / 86400 <= 120 && v.plays >= 10000);
+    const authors = [...new Set([...fresh, ...scouted].map((v) => v.handle))].filter((h) => !pool.has(h)).slice(0, settings.maxNewAuthors || 40);
+    let joined = 0;
+    for (const h of authors) {
+        try {
+            const r = await accountPosts(d, h, true);
+            fetched.add(h);
+            hist[h] ||= {};
+            const cars = r.posts.filter((it) => it.carousel);
+            for (const it of cars) hist[h][it.id] = { id: it.id, plays: it.plays, shares: it.shares, saves: it.saves ?? hist[h][it.id]?.saves ?? null, created: it.created, carousel: true };
+            if (cars.length >= 5 && !pool.has(h)) { pool.add(h); joined++; }
+        } catch { /* free limit reached: judge this author on niche medians */ }
+    }
+    const hits: { handle: string; it: any; lift: any }[] = [];
+    for (const v of fresh) {
+        hist[v.handle] ||= {};
+        const hp: HistPost = { id: v.id, plays: v.plays, shares: v.shares, saves: v.saves, created: v.created, carousel: true };
+        hist[v.handle][v.id] = hp;
+        const lift = liftOf(hist[v.handle], hp) || { shares: rate(hp, 'shares') / NICHE_SHARE, saves: rate(hp, 'saves') / NICHE_SAVE, views: null, niche: true };
+        if (Math.max(lift.shares || 0, lift.saves || 0) < settings.minLift) continue;
+        hits.push({ handle: v.handle, it: { aweme_id: v.id }, lift: { ...lift, via: `search: ${v.q}` } });
+        pool.add(v.handle);
+    }
+    return { hits, credits, searched: found.size, authors: authors.length, joined };
+}
+
 export async function runScout(d: Deps) {
     const { settings, accounts } = await loadAccounts(d);
     const hist = await loadHist(d);
-    const handles = [...new Set([...Object.keys(hist), ...(settings.extraScoutHandles || [])])].slice(0, 60);
-    await checkBudget(d, 1.5, 15); // the account lists are free through Monid; credits only for the top hits
+    const seedPool = await readJSON<string[]>(F.pool(d), []);
+    const pool = new Set<string>([...(seedPool.length ? seedPool : Object.keys(hist)), ...(settings.extraScoutHandles || [])]);
+    await checkBudget(d, 1.5, (settings.searchQueries || []).length + 15);
+    const knownIds = new Set<string>(((await readJSON<any>(F.ideas(d), { ideas: [] })).ideas || []).map((x: any) => x.id));
+    const fetched = new Set<string>(); // lists already read in this scan (the free list allows 50 calls an hour)
+    const disc = await discover(d, settings, hist, knownIds, pool, fetched);
+    const handles = [...pool].slice(0, 80);
     const known = new Set(((await readJSON<any>(F.ideas(d), { ideas: [] })).ideas || []).map((x: any) => x.id));
     const now = Date.now() / 1000;
-    const hits: { handle: string; it: any; lift: any }[] = [];
-    let credits = 0;
+    const hits: { handle: string; it: any; lift: any }[] = [...disc.hits];
+    for (const hh of hits) known.add(hh.it.aweme_id);
+    let credits = disc.credits;
     for (const h of handles) {
+        if (fetched.has(h)) continue;
         let items: ListPost[] = [];
         try { const r = await accountPosts(d, h); items = r.posts; credits += r.credit; } catch { continue; }
         hist[h] ||= {};
@@ -232,6 +300,7 @@ export async function runScout(d: Deps) {
         }
     }
     await writeJSON(F.hist(d), hist);
+    await writeJSON(F.pool(d), [...pool]);
     hits.sort((a, b) => Math.max(b.lift.shares || 0, b.lift.saves || 0) - Math.max(a.lift.shares || 0, a.lift.saves || 0));
     let added = 0;
     for (const hit of hits.slice(0, 15)) {
@@ -240,9 +309,9 @@ export async function runScout(d: Deps) {
             await addIdea(d, post, hit.lift, 'weekly', accounts); added++;
         } catch (e) { console.warn('[system] scout idea failed', hit.it.aweme_id, (e as Error).message); }
     }
-    await logSpend(d, 'scout-scan', 0, credits, `${handles.length} accounts, ${hits.length} hits`);
+    await logSpend(d, 'scout-scan', 0, credits, `${disc.searched} search results, ${disc.authors} new authors (${disc.joined} joined the pool), ${handles.length} pool accounts, ${hits.length} hits`);
     await setJob(d, 'scout');
-    return { scanned: handles.length, hits: hits.length, added, credits };
+    return { searched: disc.searched, newAuthors: disc.authors, joinedPool: disc.joined, scanned: handles.length, pool: pool.size, hits: hits.length, added, credits };
 }
 
 export async function scoutLink(d: Deps, url: string) {
