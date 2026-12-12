@@ -91,7 +91,7 @@
         const sb = busy.scout, lb = busy.link;
         return `<header class="us-sy-head"><h3>Slideshows worth cloning</h3><p>Posts that beat their own account's usual by 3× or more. ${esc(scan)}; the server laptop scans every ${st.settings.scoutEveryDays} days.</p></header>
             <div class="us-sy-find">
-                <button type="button" class="us-btn" data-sy-scout${sb ? ' disabled' : ''}>${icon('refresh')}<span>${sb ? esc(sb) : 'Find new now · <span class="us-num">~60 credits</span>'}</span></button>
+                <button type="button" class="us-btn" data-sy-scout${sb ? ' disabled' : ''}>${icon('refresh')}<span>${sb ? esc(sb) : 'Find new now · <span class="us-num">free + ~15 credits</span>'}</span></button>
                 <form class="us-sy-link" data-sy-link><input class="us-input" type="url" name="url" placeholder="Or paste a TikTok slideshow link" required${lb ? ' disabled' : ''}><button class="us-btn" type="submit"${lb ? ' disabled' : ''}>${lb ? esc(lb) : 'Check it'}</button></form>
             </div>
             ${cards ? `<ul class="us-sy-grid">${cards}</ul>` : `<div class="us-empty"><h3>No ideas yet</h3><p>Press “Find new now” or paste a link.</p></div>`}`;
@@ -173,7 +173,7 @@
                     ${r.posts.length ? `<ul class="us-sy-list">${r.posts.map((p) => `<li class="us-sy-rrow"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.hook || p.url)}</a><span class="us-num">${p.stats ? `${k(p.stats.plays)} plays · ${k(p.stats.shares)} shares${p.stats.saves != null ? ` · ${k(p.stats.saves)} saves` : ''}` : 'waiting'}</span><span class="us-sy-score is-${esc(p.band || 'usual')}">${esc(BAND[p.band] || '')}</span>${p.itemId ? `<button type="button" class="us-link" data-sy-more="${esc(p.itemId)}">More like this</button>` : ''}</li>`).join('')}</ul>` : '<p class="us-sy-why">No live posts found yet.</p>'}
                 </section>`;
             }).join('')}
-            <button type="button" class="us-btn" data-sy-results${busy.results ? ' disabled' : ''}>${icon('refresh')}<span>${busy.results ? esc(busy.results) : 'Check accounts now · <span class="us-num">2 credits</span>'}</span></button>`;
+            <button type="button" class="us-btn" data-sy-results${busy.results ? ' disabled' : ''}>${icon('refresh')}<span>${busy.results ? esc(busy.results) : 'Check accounts now · <span class="us-num">free</span>'}</span></button>`;
     }
 
     function accountsView() {

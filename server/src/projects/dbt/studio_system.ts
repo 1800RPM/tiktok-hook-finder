@@ -21,6 +21,7 @@ import { logClaudeUsage } from '../../claude_usage';
 import { fetchPost, remixPost, loadRemixes, type RemixAccount, type FetchedPost } from './remix';
 import { relativeFor, addLoopEntry, FEATS } from './post_scorer';
 import { generateUgcPhoto } from './ugc_photo';
+import { monidRun, monidKey } from '../../monid';
 import { listPublishAccounts, createTikTokDraft, getDraftStatus, listScheduledTimes, uploadSlideImage } from '../../publish';
 
 type Deps = { sendJSON: (data: any, status?: number) => Response; OUTLIER_DIR: string; ANTHROPIC_API_KEY?: string; SCRAPE_CREATORS_API_KEY?: string; GEMINI_API_KEY?: string };
@@ -110,7 +111,7 @@ async function claudeJSON(d: Deps, content: any[], tag: string, maxTokens = 4000
 
 // ---------------------------------------------------------------- scout
 // History per handle (posts seen with stats), seeded from the research timelines, so lift has a real baseline.
-type HistPost = { id: string; plays: number; shares: number; saves: number; created: number; carousel: boolean };
+type HistPost = { id: string; plays: number; shares: number; saves: number | null; created: number; carousel: boolean };
 async function loadHist(d: Deps): Promise<Record<string, Record<string, HistPost>>> {
     const h = await readJSON<Record<string, Record<string, HistPost>>>(F.hist(d), {});
     if (Object.keys(h).length) return h;
@@ -121,12 +122,27 @@ async function loadHist(d: Deps): Promise<Record<string, Record<string, HistPost
     }
     return h;
 }
-const rate = (p: HistPost, k: 'shares' | 'saves') => (p.plays ? p[k] / p.plays : NaN);
+const rate = (p: HistPost, k: 'shares' | 'saves') => (p.plays && p[k] != null ? (p[k] as number) / p.plays : NaN);
 function liftOf(hist: Record<string, HistPost>, p: HistPost) {
     const others = Object.values(hist).filter((x) => x.id !== p.id && x.plays > 0);
     if (others.length < 6) return null;
     const ms = median(others.map((x) => rate(x, 'shares'))), mv = median(others.map((x) => rate(x, 'saves')));
     return { shares: ms > 0 ? rate(p, 'shares') / ms : null, saves: mv > 0 ? rate(p, 'saves') / mv : null, views: p.plays / (median(others.map((x) => x.plays)) || 1) };
+}
+
+// An account's latest 10 posts, normalised. Monid's free list first (views, shares, no saves, no slide count;
+// 50 calls/hour, 200/day shared), ScrapeCreators (1 credit, with saves) when Monid is missing or refuses.
+type ListPost = { id: string; desc: string; created: number; plays: number; shares: number; saves: number | null; carousel: boolean; slides: number | null };
+export async function accountPosts(d: Deps, handle: string): Promise<{ posts: ListPost[]; credit: number }> {
+    if (monidKey()) {
+        try {
+            const o = await monidRun('sft', '/free/tiktok/videos', { handle });
+            const vids: any[] = o?.videos || [];
+            return { credit: 0, posts: vids.map((v) => ({ id: String(v.id), desc: String(v.text || ''), created: Date.parse(v.postedAt) / 1000 || 0, plays: +v.views || 0, shares: +v.shares || 0, saves: null, carousel: /\/photo\//.test(String(v.url || '')), slides: null })) };
+        } catch (e) { if (/404/.test((e as Error).message)) return { credit: 0, posts: [] }; console.warn('[system] monid list', handle, (e as Error).message); }
+    }
+    const items = await profilePage(d, handle);
+    return { credit: 1, posts: items.map((it) => ({ id: String(it.aweme_id), desc: String(it.desc || ''), created: +it.create_time || 0, plays: +it.statistics?.play_count || 0, shares: +it.statistics?.share_count || 0, saves: +it.statistics?.collect_count || 0, carousel: !!it.image_post_info?.images?.length, slides: it.image_post_info?.images?.length || null })) };
 }
 
 async function profilePage(d: Deps, handle: string) {
@@ -194,25 +210,25 @@ export async function runScout(d: Deps) {
     const { settings, accounts } = await loadAccounts(d);
     const hist = await loadHist(d);
     const handles = [...new Set([...Object.keys(hist), ...(settings.extraScoutHandles || [])])].slice(0, 60);
-    await checkBudget(d, 1.5, handles.length + 15);
+    await checkBudget(d, 1.5, 15); // the account lists are free through Monid; credits only for the top hits
     const known = new Set(((await readJSON<any>(F.ideas(d), { ideas: [] })).ideas || []).map((x: any) => x.id));
     const now = Date.now() / 1000;
     const hits: { handle: string; it: any; lift: any }[] = [];
     let credits = 0;
     for (const h of handles) {
-        let items: any[] = [];
-        try { items = await profilePage(d, h); credits++; } catch { continue; }
+        let items: ListPost[] = [];
+        try { const r = await accountPosts(d, h); items = r.posts; credits += r.credit; } catch { continue; }
         hist[h] ||= {};
         for (const it of items) {
-            if (!it.image_post_info?.images?.length) continue;
-            const s = it.statistics || {};
-            const hp: HistPost = { id: String(it.aweme_id), plays: +s.play_count || 0, shares: +s.share_count || 0, saves: +s.collect_count || 0, created: +it.create_time || 0, carousel: true };
+            if (!it.carousel) continue;
+            // Monid has no saves: keep the saves an earlier scan (or the research timeline) stored for this post.
+            const hp: HistPost = { id: it.id, plays: it.plays, shares: it.shares, saves: it.saves ?? hist[h][it.id]?.saves ?? null, created: it.created, carousel: true };
             hist[h][hp.id] = hp;
             const age = (now - hp.created) / 86400;
             if (age < 3 || age > settings.maxAgeDays || hp.plays < settings.minPlays || known.has(hp.id)) continue;
             const lift = liftOf(hist[h], hp);
             if (!lift || Math.max(lift.shares || 0, lift.saves || 0) < settings.minLift) continue;
-            hits.push({ handle: h, it, lift });
+            hits.push({ handle: h, it: { aweme_id: it.id }, lift });
         }
     }
     await writeJSON(F.hist(d), hist);
@@ -454,13 +470,12 @@ export async function runResults(d: Deps) {
     }
     for (const acc of accounts) {
         if (!acc.handle) continue;
-        let items: any[] = [];
-        try { items = await profilePage(d, acc.handle.replace(/^@/, '')); credits++; } catch { continue; }
-        const posts = items.map((it) => ({ id: String(it.aweme_id), desc: String(it.desc || ''), created: +it.create_time || 0, plays: +it.statistics?.play_count || 0, shares: +it.statistics?.share_count || 0, saves: +it.statistics?.collect_count || 0, carousel: !!it.image_post_info, slides: it.image_post_info?.images?.length || 0 }));
-        // Link our drafts to the live posts: caption start, or slide count within 3 days of the slot.
+        let posts: ListPost[] = [];
+        try { const r = await accountPosts(d, acc.handle.replace(/^@/, '')); posts = r.posts; credits += r.credit; } catch { continue; }
+        // Link our drafts to the live posts: caption start, or slide count (when known) within 3 days of the slot.
         for (const e of q.items.filter((x: any) => x.account === acc.id && !x.tiktokUrl && x.scheduledAt && Date.parse(x.scheduledAt) < Date.now())) {
             const t0 = Date.parse(e.scheduledAt) / 1000;
-            const hit = posts.find((p) => p.carousel && p.created >= t0 - 3600 && p.created <= t0 + 3 * 86400 && ((e.captionKey && norm(p.desc).startsWith(norm(e.captionKey).slice(0, 25))) || p.slides === e.slideCount));
+            const hit = posts.find((p) => p.carousel && p.created >= t0 - 3600 && p.created <= t0 + 3 * 86400 && ((e.captionKey && norm(p.desc).startsWith(norm(e.captionKey).slice(0, 25))) || (p.slides != null && p.slides === e.slideCount)));
             if (!hit) continue;
             e.tiktokUrl = `https://www.tiktok.com/@${acc.handle.replace(/^@/, '')}/photo/${hit.id}`;
             e.status = 'live'; e.postedAt = new Date(hit.created * 1000).toISOString();
