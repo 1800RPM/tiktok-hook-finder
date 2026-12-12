@@ -3,22 +3,35 @@
 //   node append.mjs <results.json> [<results2.json> ...]
 // Each file is one search_posts answer ({ total, offset, returned, posts }). The script keeps a compact row per post
 // in carousels.jsonl (no duplicates), moves the cursor in state.json, then commits and pushes ONLY this folder to
-// master from a detached worktree, so the main checkout and its branch stay untouched. The server laptop pulls master
-// every 5 minutes; studio_system.ts reads carousels.jsonl in the weekly scout.
-// --no-push: write the files only.
-import { readFileSync, writeFileSync, existsSync, appendFileSync, mkdirSync, cpSync } from 'fs';
+// master. All of it happens in a detached worktree next to the repo (<repo>_ugcf_push) that starts from origin/master,
+// so the main checkout is never edited: on the server laptop that checkout is master itself and pulls every 5 minutes
+// (pull-deploy.ps1 stops on local edits). The pull then brings the new library in; studio_system.ts reads it weekly.
+// --no-push: write into this folder instead, no git.
+import { readFileSync, writeFileSync, existsSync, appendFileSync, mkdirSync } from 'fs';
 import { execFileSync } from 'child_process';
 import path from 'path';
 
-const DIR = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'));
-const REPO = path.resolve(DIR, '../../../..');
-const WT = path.resolve(REPO, '..', 'Tiktok_Hook_Finder_ugcf_push');
-const LIB = path.join(DIR, 'carousels.jsonl');
-const STATE = path.join(DIR, 'state.json');
+const SELF = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'));
+const REPO = path.resolve(SELF, '../../../..');
+const REL = path.relative(REPO, SELF);
+const WT = `${REPO}_ugcf_push`;
 const args = process.argv.slice(2);
 const noPush = args.includes('--no-push');
-const files = args.filter((a) => !a.startsWith('--'));
+const files = args.filter((a) => !a.startsWith('--')).map((f) => path.resolve(f));
 if (!files.length) { console.error('usage: node append.mjs <results.json> ... [--no-push]'); process.exit(1); }
+
+const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
+let DIR = SELF;
+if (!noPush) {
+    git(REPO, 'fetch', '-q', 'origin', 'master');
+    if (!existsSync(WT)) git(REPO, 'worktree', 'add', '-q', '--detach', WT, 'origin/master');
+    git(WT, 'fetch', '-q', 'origin', 'master');
+    git(WT, 'checkout', '-q', '-f', '--detach', 'origin/master');
+    DIR = path.join(WT, REL);
+    mkdirSync(DIR, { recursive: true });
+}
+const LIB = path.join(DIR, 'carousels.jsonl');
+const STATE = path.join(DIR, 'state.json');
 
 const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : { query: { type: 'carousel', brand_type: 'app', sort: 'saves' }, offset: 0, total: null, imported: 0, days: [] };
 const have = new Set(existsSync(LIB) ? readFileSync(LIB, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).id) : []);
@@ -45,14 +58,8 @@ writeFileSync(STATE, JSON.stringify(state, null, 1) + '\n');
 console.log(`added ${added}, library ${have.size}, next offset ${state.offset} of ${state.total}`);
 if (noPush || !added) process.exit(0);
 
-// Push this folder only: a detached worktree on origin/master, copy the two files in, commit, push.
-const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
-git(REPO, 'fetch', '-q', 'origin', 'master');
-if (!existsSync(WT)) git(REPO, 'worktree', 'add', '-q', '--detach', WT, 'origin/master');
-git(WT, 'checkout', '-q', '--detach', 'origin/master');
-const rel = path.relative(REPO, DIR);
-mkdirSync(path.join(WT, rel), { recursive: true });
-for (const f of ['carousels.jsonl', 'state.json', 'append.mjs']) cpSync(path.join(DIR, f), path.join(WT, rel, f));
+// Commit and push this folder only, from the worktree.
+const rel = REL;
 git(WT, 'add', '--', rel);
 if (!git(WT, 'status', '--porcelain', '--', rel)) { console.log('nothing to push'); process.exit(0); }
 git(WT, 'commit', '-q', '-m', `ugcformats library: +${added} carousels (${have.size} total)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, '--', rel);
