@@ -724,6 +724,22 @@ a.us-proof-item:active { transform: scale(0.98); }
 .us-sc-link { display: flex; gap: 8px; }
 .us-sc-link .us-input { flex: 1; min-width: 0; }
 @media (max-width: 640px) { .us-sc-link { flex-direction: column; } }
+/* remix (top5.js remixSec, gateBox) */
+.us-rx { margin-top: 28px; display: grid; gap: 12px; }
+.us-rx-head h3 { margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
+.us-rx-head p { margin: 4px 0 0; max-width: 62ch; font-size: 0.82rem; line-height: 1.5; color: var(--us-text-2); }
+.us-rx-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.us-rx-form .us-input { flex: 1 1 280px; min-width: 0; }
+.us-rx-form .us-seg { margin-top: 0; }
+.us-rx-gate { font-weight: 500; }
+.us-rx-gate.is-above { color: var(--us-good); }
+.us-rx-gate.is-below { color: var(--us-bad); }
+.us-rx-gatebox { margin-top: 12px; padding: 12px 14px; border-radius: var(--us-r-in); background: var(--us-surface-2); border: 1px solid var(--us-line); display: grid; gap: 8px; justify-items: start; }
+.us-rx-gatebox.is-above { border-color: var(--us-accent-line); }
+.us-rx-gatebox.is-below { border-color: var(--us-bad); }
+.us-rx-gatebox p { margin: 0; font-size: 0.8rem; color: var(--us-text-2); }
+.us-rx-gatebox strong { color: var(--us-text); font-weight: 600; }
+@media (max-width: 640px) { .us-rx-form { flex-direction: column; align-items: stretch; } }
 .us-ss-err { margin: 0; display: flex; gap: 5px; align-items: flex-start; font-size: 0.72rem; line-height: 1.35; color: var(--us-bad); overflow-wrap: anywhere; }
 .us-ss-err .us-ico { width: 13px; height: 13px; flex-shrink: 0; margin-top: 1px; }
 

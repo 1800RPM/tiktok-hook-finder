@@ -109,6 +109,19 @@ Same 437 posts and features; checked against views, save rate and comment rate.
   - Once 10 posts have day-7 stats, the panel shows how often the band was right on our account.
   - Those rows are the data for retraining `scorer_model.json` on our own posts.
 
+**P6. Remix (built 2026-12-12).** It turns a winning carousel into our own recipe. Find it under Studio → Top 5 slideshows → **Your remixes**.
+- **How to use it:** paste a TikTok slideshow link and pick the goal. One remix costs about 1 credit plus $0.08–0.15 and takes about 40 s.
+- **What happens:**
+  1. Sonnet reads up to 6 original slides.
+  2. It names the structure (format, slide roles, hook shape).
+  3. It writes our DBT version in the recipe format, following the voice rules and `studio/APP_FACTS.md`.
+  4. The 3 hooks go through the scorer gate (compare mode).
+  5. If the goal comes out "Below" or a red flag stays, it rewrites, up to 2 times. The winning hook goes first.
+- **Where it's saved:** `studio/remixes.json`. Each remix has all the recipe tools: images, scorer and loop.
+- **Pick what to remix:** posts that beat their own account's usual, not just big accounts. Love/relationship notes are the best bet. The timeline data lists them by lift.
+- **First test:** @theangerbook "if you love your best friend, send this to her" (1.16M plays, 7.35 % shares). It became "for the friend who stayed on my hardest day, send this." and passed the gate in round 1 (shares Above). Cost $0.077.
+- **Code:** `server/src/projects/dbt/remix.ts`, plus `remixSec` and `gateBox` in `client/studio/top5.js`.
+
 **What follows for every post:**
 1. **Pick the goal first.** For shares, write a send-to-someone or relationship note to one person, emotional or wholesome. For saves, write a tips list. Don't expect both from one post.
 2. **Write the hook to one person**: "for the friend who…", "send this to your person". The BPD feeling sits with the sender, never as a stigma punchline.

@@ -72,6 +72,64 @@
     </div>`;
     const head = () => `<header class="us-t5-head"><h2>${isSS() ? 'Top 5 slideshows' : 'Top 5 to film'}</h2><p>Pick one, follow the recipe, post it.</p>${switcher()}</header>`;
 
+    // ---------- remix: a winning carousel -> our recipe, gated by the scorer (server: remix.ts) ----------
+    const rx = { busy: false, error: null, goal: 'shares' };
+    const GATE_WORD = { above: 'Above your usual', usual: 'About your usual', below: 'Below your usual' };
+    function remixSec(remixes) {
+        const form = `<form class="us-rx-form" data-remix-form>
+            <input class="us-input" type="url" name="url" placeholder="Paste a TikTok slideshow link that went viral" aria-label="TikTok slideshow link" required${rx.busy ? ' disabled' : ''}>
+            <div class="us-seg" role="radiogroup" aria-label="Goal of the remix">${[['shares', 'Shares'], ['saves', 'Saves'], ['views', 'Views']].map(([v, l]) => `<button type="button" class="us-seg-btn${rx.goal === v ? ' is-on' : ''}" role="radio" aria-checked="${rx.goal === v}" data-rx-goal="${v}">${l}</button>`).join('')}</div>
+            <button type="submit" class="us-btn us-btn-primary"${rx.busy ? ' disabled' : ''}>${icon(rx.busy ? 'refresh' : 'sparkle')}<span>${rx.busy ? 'Remixing… about 40 s' : 'Remix'} · <span class="us-num">~$0.10</span></span></button>
+        </form>`;
+        const err = rx.error ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(rx.error)}</span></p>` : '';
+        const rows = remixes.map((it) => {
+            const g = it.gate || {};
+            return `<li><button type="button" class="us-t5-row" data-open="${esc(it.id)}">
+                <span class="us-t5-rank us-num">R</span>
+                ${cover(it.original?.cover, `Cover of the original behind ${it.name}`, 'us-t5-cover')}
+                <span class="us-t5-body">
+                    <span class="us-t5-name">${esc(it.name)}</span>
+                    <span class="us-t5-why">${esc(it.recipe?.textOnScreen?.options?.[0] || '')}</span>
+                    <span class="us-t5-facts"><span>from ${esc(it.original?.handle || '')}</span><span><strong class="us-num">${k(it.original?.plays || 0)}</strong> plays</span><span class="us-rx-gate is-${esc(g.band || 'usual')}">${esc(it.goal)}: ${esc(GATE_WORD[g.band] || '–')}</span></span>
+                </span>
+                <span></span>
+                ${icon('chevron', 'us-t5-go')}
+            </button></li>`;
+        }).join('');
+        return `<section class="us-rx" aria-labelledby="us-rx-h">
+            <header class="us-rx-head"><h3 id="us-rx-h">Your remixes</h3><p>Paste a slideshow that beat its account's usual. Claude keeps the structure, writes our DBT version and the scorer checks the hooks, with up to 2 rewrites.</p></header>
+            ${form}${err}
+            ${rows ? `<ol class="us-t5-list">${rows}</ol>` : ''}
+        </section>`;
+    }
+    async function runRemix(url) {
+        if (rx.busy) return;
+        rx.busy = true; rx.error = null; render();
+        try {
+            const j = await S.api('/studio/remix', { method: 'POST', body: { url, goal: rx.goal } });
+            rx.busy = false;
+            await S.state.refresh('top5s');
+            if (S.refreshCosts) S.refreshCosts();
+            S.go('top5', params({ id: j.item.id }));
+        } catch (err) { rx.busy = false; rx.error = err.message || 'Remix failed'; render(); }
+    }
+    async function deleteRemix(id) {
+        try { await S.api(`/studio/remix/${encodeURIComponent(id)}`, { method: 'DELETE' }); await S.state.refresh('top5s'); S.go('top5', params()); }
+        catch (err) { alertErr = err.message; render(); }
+    }
+    let alertErr = null;
+    function gateBox(it) {
+        const g = it.gate; if (!g) return '';
+        const rounds = (g.rounds || []).length;
+        return `<div class="us-rx-gatebox is-${esc(g.band)}">
+            <p><strong>Scorer gate: ${esc(GATE_WORD[g.band] || g.band)} for ${esc(it.goal)}</strong> · ${rounds} round${rounds === 1 ? '' : 's'} · ${g.pass ? 'passed' : 'did not pass, check the flags'} · ${money(it.costUsd)}</p>
+            ${g.reason ? `<p class="us-sc-sub">${esc(g.reason)}</p>` : ''}
+            ${(g.flags || []).length ? `<ul class="us-sc-flags">${g.flags.map((f) => `<li class="is-${f.level}">${icon(f.level === 'bad' ? 'x' : 'sparkle')}<span>${esc(f.text)}</span></li>`).join('')}</ul>` : ''}
+            ${alertErr ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(alertErr)}</span></p>` : ''}
+            <button type="button" class="us-btn us-btn-ghost us-btn-sm" data-rx-delete="${esc(it.id)}">${icon('x')}<span>Delete remix</span></button>
+        </div>`;
+    }
+
     function listView() {
         const st = S.state, dk = dataKey(), err = st.errors[dk], list = items();
         const head_ = head();
@@ -88,7 +146,8 @@
         }
         const t = st[dk] || {};
         const meta = [t.updatedAt ? `Updated ${esc(String(t.updatedAt).slice(0, 10))}` : '', t.source ? `from ${esc(t.source)}` : ''].filter(Boolean).join(' ');
-        return `${head_}<ol class="us-t5-list">${list.slice(0, 5).map(row).join('')}</ol>${meta ? `<p class="us-t5-meta us-num">${meta}</p>` : ''}`;
+        const top = list.filter((it) => !it.remix);
+        return `${head_}<ol class="us-t5-list">${top.slice(0, 5).map(row).join('')}</ol>${meta ? `<p class="us-t5-meta us-num">${meta}</p>` : ''}${isSS() ? remixSec(list.filter((it) => it.remix)) : ''}`;
     }
 
     // ---------- recipe view ----------
@@ -703,8 +762,8 @@
         return `<div class="us-rc" data-item="${esc(it.id)}">
             <button type="button" class="us-back us-rc-back" data-home>${icon('back')}<span>${isSS() ? 'Top 5 slideshows' : 'Top 5'}</span></button>
             <header class="us-rc-head">
-                <span class="us-rc-rank us-num">#${esc(it.rank)}</span>
-                <div><h2>${esc(it.name)}</h2>${it.why ? `<p>${esc(it.why)}</p>` : ''}</div>
+                <span class="us-rc-rank us-num">${it.remix ? 'R' : `#${esc(it.rank)}`}</span>
+                <div><h2>${esc(it.name)}</h2>${it.why ? `<p>${esc(it.why)}</p>` : ''}${it.remix ? gateBox(it) : ''}</div>
             </header>
             <div class="us-rc-grid">
                 <aside class="us-rc-aside">${watch}</aside>
@@ -738,6 +797,10 @@
     // ---------- events ----------
     function onClick(e) {
         const t = e.target;
+        const rg = t.closest('[data-rx-goal]');
+        if (rg) { rx.goal = rg.dataset.rxGoal; render(); return; }
+        const rd = t.closest('[data-rx-delete]');
+        if (rd) { if (confirm('Delete this remix? The recipe is removed from the list.')) deleteRemix(rd.dataset.rxDelete); return; }
         const open = t.closest('[data-open]');
         if (open) { S.go('top5', params({ id: open.dataset.open })); return; }
         if (t.closest('[data-home]')) { S.go('top5', params()); return; }
@@ -834,6 +897,8 @@
             el.addEventListener('click', onClick);
             el.addEventListener('change', onChange);
             el.addEventListener('submit', (e) => {
+                const rf = e.target.closest('[data-remix-form]');
+                if (rf) { e.preventDefault(); const u = rf.querySelector('input[name="url"]').value.trim(); if (u) runRemix(u); return; }
                 const f = e.target.closest('[data-link-form]'); if (!f) return;
                 e.preventDefault();
                 const it = byId(openId), u = f.querySelector('input[name="url"]').value.trim();

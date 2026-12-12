@@ -3,6 +3,7 @@
 // linter for the hard content rules, a post tracker fed by ScrapeCreators, and a media route with
 // Range support. /studio/upload and /studio/render belong to the render module (we return null).
 import { freeTikTokVideo } from '../../monid';
+import { loadRemixes } from './remix';
 import path from 'path';
 import { promises as fsp } from 'fs';
 import { logClaudeUsage } from '../../claude_usage';
@@ -587,7 +588,8 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
     try {
         if (cleanPath === '/studio/top5' && method === 'GET') {
             const t = await readJson<any>(path.join(studioDir(deps), url.searchParams.get('kind') === 'slideshow' ? 'top5_slideshows.json' : 'top5.json'), { updatedAt: null, source: null, items: [] });
-            return sendJSON({ updatedAt: t.updatedAt || null, source: t.source || null, items: Array.isArray(t.items) ? t.items : [] });
+            const remixes = url.searchParams.get('kind') === 'slideshow' ? await loadRemixes(deps.OUTLIER_DIR) : [];
+            return sendJSON({ updatedAt: t.updatedAt || null, source: t.source || null, items: [...(Array.isArray(t.items) ? t.items : []), ...remixes] });
         }
         if (cleanPath === '/studio/formats' && method === 'GET') {
             const f = await loadFormats(deps);

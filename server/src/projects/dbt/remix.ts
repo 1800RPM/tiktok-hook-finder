@@ -1,0 +1,202 @@
+// Remix: turn a winning TikTok photo carousel into our own DBT-Mind Studio recipe, gated by the pre-post scorer.
+// 1. ScrapeCreators (1 credit) fetches the post: caption, stats, slide images (up to 6, HEIC skipped).
+// 2. Sonnet 5.5 reads the slides, names the structure (format, slide roles, hook shape) and writes our version as a
+//    recipe in the top5_slideshows.json item shape, following the voice rules and studio/APP_FACTS.md.
+// 3. Gate: the 3 hooks go through compareDrafts (relative model + Claude pick). If the goal comes out "below" or a
+//    red flag stays, Sonnet rewrites once more with that feedback (max 2 rewrite rounds).
+// 4. The recipe is saved to studio/remixes.json and shows under "Your remixes" in Studio -> Top 5 slideshows.
+// Routes:
+//   POST   /studio/remix          { url, goal: shares|saves|views }   ~1 credit + ~$0.05-0.15
+//   DELETE /studio/remix/<id>
+// Remixes are merged into GET /studio/top5?kind=slideshow by ugc_studio.ts (loadRemixes).
+import path from 'path';
+import { mkdir, readFile, writeFile } from 'fs/promises';
+import { logClaudeUsage } from '../../claude_usage';
+import { compareDrafts } from './post_scorer';
+
+type Deps = { sendJSON: (data: any, status?: number) => Response; OUTLIER_DIR: string; ANTHROPIC_API_KEY?: string; SCRAPE_CREATORS_API_KEY?: string };
+
+const MODEL = 'claude-sonnet-5-5';
+const MAX_REWRITES = 2;
+const studioDir = (d: Deps) => path.join(d.OUTLIER_DIR, 'studio');
+const remixFile = (d: Deps) => path.join(studioDir(d), 'remixes.json');
+
+export async function loadRemixes(outlierDir: string): Promise<any[]> {
+    try { const j = JSON.parse(await readFile(path.join(outlierDir, 'studio', 'remixes.json'), 'utf8')); return Array.isArray(j.items) ? j.items : []; } catch { return []; }
+}
+async function saveRemixes(d: Deps, items: any[]) {
+    await mkdir(studioDir(d), { recursive: true });
+    await writeFile(remixFile(d), JSON.stringify({ updatedAt: new Date().toISOString(), items }, null, 1));
+}
+
+// --- 1. fetch the post ---
+const sniff = (b: Buffer) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : null);
+async function fetchPost(d: Deps, url: string) {
+    if (!d.SCRAPE_CREATORS_API_KEY) throw Object.assign(new Error('SCRAPE_CREATORS_API_KEY is not set'), { status: 500 });
+    const r = await fetch(`https://api.scrapecreators.com/v2/tiktok/video?url=${encodeURIComponent(url)}`, { headers: { 'x-api-key': d.SCRAPE_CREATORS_API_KEY }, signal: AbortSignal.timeout(45000) });
+    if (!r.ok) throw Object.assign(new Error(`ScrapeCreators error ${r.status}`), { status: 502 });
+    const a: any = (await r.json() as any)?.aweme_detail;
+    if (!a) throw Object.assign(new Error('No post found at this URL'), { status: 404 });
+    const imgs: any[] = a.image_post_info?.images || [];
+    if (!imgs.length) throw Object.assign(new Error('This is a video, not a photo carousel. Remix works on slideshows.'), { status: 400 });
+    const slides: { mime: string; buf: Buffer }[] = [];
+    for (const img of imgs.slice(0, 6)) {
+        for (const u of (img.display_image?.url_list || []) as string[]) {
+            try {
+                const res = await fetch(u, { signal: AbortSignal.timeout(20000) });
+                if (!res.ok) continue;
+                const buf = Buffer.from(await res.arrayBuffer());
+                const mime = sniff(buf);
+                if (mime && buf.length < 4_500_000) { slides.push({ mime, buf }); break; }
+            } catch { /* try the next url */ }
+        }
+    }
+    const s = a.statistics || {};
+    return {
+        id: String(a.aweme_id), handle: String(a.author?.unique_id || ''), followers: Number(a.author?.follower_count) || null, desc: String(a.desc || ''),
+        url: `https://www.tiktok.com/@${a.author?.unique_id}/photo/${a.aweme_id}`, slideCount: imgs.length,
+        plays: Number(s.play_count) || 0, shares: Number(s.share_count) || 0, saves: Number(s.collect_count) || 0, comments: Number(s.comment_count) || 0, slides,
+    };
+}
+
+// --- 2. write our version ---
+const VOICE = `Voice rules (hard):
+- lowercase TikTok voice, short lines, slide 1 hook under 12 words; no app name, no emojis in the hook
+- never a BPD behaviour as a punchline ("texting panic", "rage", "i ruin everything"); the BPD feeling sits with the person, not as stigma
+- no fake discovery ("i found this app", "my friend showed me"): the founder built dbt-mind, say "i built this one" if the app is named
+- the app appears at most once, as one slide that looks like the others (or a native mention), never on slide 1, never in the hook
+- no promises to cure or fix; only claims that match the app facts below
+- performance rules from our data: aimed at one specific person ("for the friend who…", "send this to your person") shares ~3x more than plain "you"; love/relationship notes are the top share format; tips lists earn saves, not shares; ad feel kills shares; 1-6 slides for share posts`;
+
+const recipeSchema = `Return ONLY one JSON object:
+{"analysis": {"format": "...", "structure": "slide roles in order, e.g. hook / 5 tips / question", "hookShape": "the pattern of the original hook", "whyItWorks": "one sentence"},
+ "item": {"name": "short name of our version", "why": "one sentence: what the original proves and why our version should work",
+   "recipe": {"filmMinutes": number, "lengthSec": number of slides,
+     "youNeed": ["..."], "steps": [{"text": "..."}],
+     "textOnScreen": {"options": ["hook A", "hook B", "hook C"], "when": "Slide 1 only; ...", "style": "how the text looks, matching the original's look"},
+     "slides": [{"n": 1, "text": "slide 1 text = hook A", "image": "what the photo/graphic shows"}, {"n": 2, "text": "...", "image": "...", "app": true only for the one app slide}],
+     "sound": {"search": ["...", "..."], "why": "..."},
+     "caption": "...", "hashtags": ["#..."], "pinnedComment": "...",
+     "beforePosting": ["check 1", "check 2", "More options > Content disclosure > Your brand is switched on"]}}}
+Keep the original's structure, slide count (max 8), pacing and look, but every line is new and about DBT skills / big emotions. The 3 hook options must differ in shape, not just wording.`;
+
+async function claude(d: Deps, content: any[]) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': d.ANTHROPIC_API_KEY!, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: MODEL, max_tokens: 10000, messages: [{ role: 'user', content }] }),
+        signal: AbortSignal.timeout(180000),
+    });
+    const j: any = await r.json();
+    if (!r.ok) throw Object.assign(new Error(j?.error?.message || `Claude error ${r.status}`), { status: 502 });
+    logClaudeUsage('studio-remix', j);
+    const txt = String(j.content?.find((c: any) => c.type === 'text')?.text || '');
+    let out: any;
+    try { out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch { throw Object.assign(new Error('Remix returned no readable recipe. Try again.'), { status: 502 }); }
+    return { out, usd: ((Number(j.usage?.input_tokens) || 0) * 3 + (Number(j.usage?.output_tokens) || 0) * 15) / 1e6 };
+}
+
+const cleanItem = (it: any) => {
+    const r = it?.recipe || {};
+    const slides = (Array.isArray(r.slides) ? r.slides : []).slice(0, 8).map((s: any, i: number) => ({ n: i + 1, text: String(s?.text || ''), image: String(s?.image || ''), ...(s?.app ? { app: true } : {}) }));
+    const options = (r.textOnScreen?.options || []).map(String).filter(Boolean).slice(0, 3);
+    if (slides.length < 2 || options.length < 2) throw Object.assign(new Error('Remix returned an incomplete recipe. Try again.'), { status: 502 });
+    if (slides[0].app) delete slides[0].app; // the app is never slide 1
+    slides[0].text = options[0];
+    return { name: String(it.name || 'Remix'), why: String(it.why || ''), recipe: { ...r, slides, textOnScreen: { ...(r.textOnScreen || {}), options } } };
+};
+
+// --- 3. gate ---
+async function gate(d: Deps, id: string, item: any, goal: string) {
+    const opts: string[] = item.recipe.textOnScreen.options;
+    const base = item.recipe.slides;
+    const variants = opts.map((h, i) => ({ label: String.fromCharCode(65 + i), slides: base.map((s: any, k: number) => (k === 0 ? { ...s, text: h } : s)) }));
+    const c = await compareDrafts(d as any, { itemId: id, goal, variants, caption: item.recipe.caption || '' });
+    const best = c.variants.find((v: any) => v.label === (c.agree ? c.modelPick : c.judgePick || c.modelPick)) || c.variants[0];
+    const band = best.relative?.[goal]?.band || 'usual';
+    const bad = (best.flags || []).filter((f: any) => f.level === 'bad');
+    return { pass: band !== 'below' && !bad.length, bestIndex: c.variants.indexOf(best), band, flags: best.flags || [], reason: c.reason, agree: c.agree, relative: best.relative, costUsd: c.costUsd };
+}
+
+export async function remixPost(d: Deps, body: any) {
+    if (!d.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is missing'), { status: 500 });
+    const url = String(body?.url || '').trim();
+    if (!/^https?:\/\/(www\.|vm\.|vt\.|m\.)?tiktok\.com\//i.test(url)) throw Object.assign(new Error('A TikTok post URL is required'), { status: 400 });
+    const goal = ['shares', 'saves', 'views'].includes(body?.goal) ? body.goal : 'shares';
+    const post = await fetchPost(d, url);
+    const id = `remix-${post.id}`;
+    const existing = await loadRemixes(d.OUTLIER_DIR);
+    if (existing.some((x) => x.id === id && x.goal === goal)) throw Object.assign(new Error('This post is already remixed for this goal. Delete the old remix to redo it.'), { status: 409 });
+    let appFacts = '';
+    try { appFacts = await readFile(path.join(studioDir(d), 'APP_FACTS.md'), 'utf8'); } catch { /* optional */ }
+
+    const imgContent = post.slides.flatMap((s, i) => [{ type: 'text', text: `Original slide ${i + 1}:` }, { type: 'image', source: { type: 'base64', media_type: s.mime, data: s.buf.toString('base64') } }]);
+    const intro = `This TikTok photo carousel by @${post.handle} got ${post.plays} plays, ${post.shares} shares and ${post.saves} saves (${post.slideCount} slides; ${post.slides.length} shown). Caption: """${post.desc.slice(0, 500)}"""
+Write OUR version for DBT-Mind (a DBT skills app for people with BPD and big emotions), made by a male German founder, posted on a faceless/UGC-style account. Goal of the post: ${goal}.
+${VOICE}
+
+App facts (only claim what is here):
+${appFacts.slice(0, 3000)}
+
+${recipeSchema}`;
+    let usd = 0;
+    const first = await claude(d, [...imgContent, { type: 'text', text: intro }]);
+    usd += first.usd;
+    const analysis = first.out.analysis || {};
+    let item = cleanItem(first.out.item);
+    const rounds: any[] = [];
+    let g = await gate(d, id, item, goal);
+    usd += g.costUsd;
+    rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass });
+    for (let i = 0; i < MAX_REWRITES && !g.pass; i++) {
+        const fb = `Your recipe was checked by our pre-post scorer for the goal ${goal}. The best hook came out "${g.band}" versus an account's usual post${g.flags.length ? `, with these problems:\n- ${g.flags.map((f: any) => f.text).join('\n- ')}` : ''}.
+Rewrite the recipe so it fixes this, keeping the original's structure. Here is your last version:
+${JSON.stringify(item)}
+${VOICE}
+${recipeSchema}`;
+        const next = await claude(d, [{ type: 'text', text: intro }, { type: 'text', text: fb }]);
+        usd += next.usd;
+        item = cleanItem(next.out.item);
+        g = await gate(d, id, item, goal);
+        usd += g.costUsd;
+        rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass });
+    }
+    // Put the winning hook first, so slide 1 and the picked option match.
+    const opts = item.recipe.textOnScreen.options;
+    if (g.bestIndex > 0) { const [w] = opts.splice(g.bestIndex, 1); opts.unshift(w); item.recipe.slides[0].text = opts[0]; }
+
+    let cover: string | null = null;
+    if (post.slides[0]) {
+        const ext = post.slides[0].mime === 'image/png' ? 'png' : post.slides[0].mime === 'image/webp' ? 'webp' : 'jpg';
+        cover = `media/${id}-1.${ext}`;
+        await mkdir(path.join(studioDir(d), 'media'), { recursive: true });
+        await writeFile(path.join(studioDir(d), cover), post.slides[0].buf);
+    }
+    const out = {
+        id, kind: 'slideshow', remix: true, goal, rank: 100 + existing.length, createdAt: new Date().toISOString(),
+        name: item.name, why: item.why,
+        original: { handle: `@${post.handle}`, url: post.url, plays: post.plays, sharePct: post.plays ? Math.round((post.shares / post.plays) * 10000) / 100 : null, savePct: post.plays ? Math.round((post.saves / post.plays) * 10000) / 100 : null, followers: post.followers, cover, whatHappens: `${analysis.structure || ''}${analysis.whyItWorks ? ` · ${analysis.whyItWorks}` : ''}` },
+        analysis, recipe: item.recipe,
+        gate: { pass: g.pass, band: g.band, relative: g.relative, flags: g.flags, reason: g.reason, agree: g.agree, rounds },
+        costUsd: Math.round(usd * 10000) / 10000,
+    };
+    await saveRemixes(d, [...existing.filter((x) => x.id !== id), out]);
+    return { item: out };
+}
+
+export async function handleRemixRoute(req: Request, cleanPath: string, method: string, d: Deps): Promise<Response | null> {
+    if (!cleanPath.startsWith('/studio/remix')) return null;
+    try {
+        if (cleanPath === '/studio/remix' && method === 'POST') return d.sendJSON(await remixPost(d, await req.json().catch(() => ({}))));
+        const m = cleanPath.match(/^\/studio\/remix\/([\w-]+)$/);
+        if (m && method === 'DELETE') {
+            const items = await loadRemixes(d.OUTLIER_DIR);
+            if (!items.some((x) => x.id === m[1])) return d.sendJSON({ error: 'Remix not found' }, 404);
+            await saveRemixes(d, items.filter((x) => x.id !== m[1]));
+            return d.sendJSON({ ok: true });
+        }
+        return null;
+    } catch (e: any) {
+        return d.sendJSON({ error: e.message || 'Remix failed' }, e.status || 500);
+    }
+}
