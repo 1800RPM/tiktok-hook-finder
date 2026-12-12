@@ -1,0 +1,314 @@
+# UGC slideshow image framework (from 1,182 real slideshow images)
+
+Built 2026-12-10. Data: 338 TikTok photo slideshows (275 fresh posts with ≥200k plays from 15 niche searches, plus 63 older refs).
+I tagged 1,182 slides with Claude Haiku 5.5 vision on a fixed schema (`tag.mjs` → `tags.jsonl`) and grouped them by shot × people × setting (`cluster.mjs` → `clusters.json`).
+Only groups found on at least 3 different accounts count. Example sheets: `clusters_sheet.jpg` (6 key clusters) and `clusters_sheet_all.jpg` (24).
+Cost: 32 ScrapeCreators credits and about $3.70 in Claude tokens.
+
+Supersedes the "vibe" parts of `../outlier_finder/studio/CANDID_UGC_PROMPTING.md`. Its camera, framing and phrasing rules still apply.
+
+**How this file is organised:**
+- **P.** What makes a post perform: shares, saves, the persona's looks. Read this first, because it decides the text and the format.
+- **Prompting method, persona, Studio:** how to make the images.
+- **0–2.** What real winning images look like, and the 8 shot types.
+- **3–5.** Vibe rules, templates, slide order.
+
+Judgement and scoring passes with vision use **Sonnet 5.5**. Haiku skips judgement fields and is only for plain tagging.
+
+## P. Performance drivers (2026-12-12)
+
+**P1. Shares come from the text, and above all from "send this to someone".**
+Source: `SHARE_DRIVERS.md`. 437 carousels; Sonnet 5.5 rated each one without seeing its stats; Spearman correlation with share rate.
+
+| Driver | Effect on share rate (score 1–2 → 4–5) | rho |
+|---|---|---|
+| **Send-to-someone factor** | 0.35 % → **1.16 %** | **0.38** |
+| Emotional intensity | 0.44 % → 0.69 % | 0.31 |
+| Wholesome / awww | 0.44 % → 0.79 % | 0.22 |
+| Surprise | 0.49 % → 0.59 % | 0.13 |
+| Funny | 0.51 % → 0.80 % (rho 0.33 in brand posts) | 0.08 |
+| Relatable ("so me") alone | no effect | 0.02 |
+| Useful tips | slightly lower (they earn saves instead) | −0.15 |
+| **Ad feel** | 0.55 % → **0.21 %** | **−0.31** |
+
+- **Who the text speaks to:**
+  - one specific person ("the person who…", bestie, boyfriend): **1.50 %**;
+  - plain "you": 0.47 %;
+  - a group ("girls who…"): 0.43 %.
+- **Format** (median share rate):
+
+  | Format | Share rate |
+  |---|---|
+  | love or relationship note | **1.08 %** |
+  | POV | 0.84 % |
+  | relatable meme | 0.76 % |
+  | quote | 0.60 % |
+  | tips list | 0.46 % |
+  | personal story | 0.40 % |
+  | before/after | 0.25 % |
+  | product showcase | 0.19 % |
+
+- 15 of the top 20 posts (4–7.5 % share rate) are notes aimed at one person, such as "rating things my boyfriend has done" or "this is for you".
+
+**P2. The image adds a little on top.**
+- Slide 1 mood: romantic 1.13 %, funny 0.83 %, aesthetic 0.48 %, cozy 0.33 %.
+- Setting: café 1.06 %, street 0.70 %, outdoors 0.62 %; bed, car and bathroom 0.25–0.35 %.
+- Shot: object close-up 0.92 % and friend candid 0.88 %; mirror selfie 0.41 % and room wide 0.33 %.
+- Length: 1–3 slides 0.69 %, 4–6 slides 0.38 %, 7+ slides 0.50 %.
+
+**P3. The persona's looks don't drive views.**
+Source: `BEAUTY_VS_VIEWS.md`. Sonnet 5.5 scored 181 posts.
+- Looks vs views: rho 0.04, no link.
+- With the face visible, **prettier means fewer shares** (rho −0.29, p 0.009): looks 5–6 get 0.82 %, looks 8–10 get 0.43 %. Likes drop the same way.
+- Style (outfit, look) slightly lifts saves (rho 0.16).
+
+**P4. Shares, saves and views pull in different directions.**
+Same 437 posts and features; checked against views, save rate and comment rate.
+
+| Feature | Views | Saves | Comments |
+|---|---|---|---|
+| Useful tips | **−0.27** | **+0.52** (1.35 % → 4.02 %) | −0.25 |
+| Funny | +0.22 | **−0.43** (2.25 % → 0.50 %) | +0.09 |
+| Surprise | +0.23 | −0.32 | ≈0 |
+| Emotional intensity | **+0.26** | ≈0 | +0.17 |
+| Send-to-someone | +0.21 | ≈0 | +0.11 |
+| Ad feel | −0.21 | −0.09 | −0.20 |
+
+- **Tips lists** win saves (3.48 %) but get the fewest views.
+- **Love notes and quotes** win views, shares and comments (love notes reach 0.12 % comments, the top format).
+- **Relatable memes** get the fewest saves (0.58 %).
+- **Emotional + send-to-someone is the only mix that helps views, shares and comments together.** Useful content is a separate save play.
+
+**P5. The pre-post scorer in the Studio (built 2026-12-12).** It runs section P as a check on every draft. Find it under Studio → Top 5 slideshows → a recipe → "The slides" → **Score before posting**.
+- Pick the goal (Shares, Saves or Views), then press Score. About $0.01–0.02 and 20 s.
+- **How it scores:** Sonnet 5.5 reads the slide texts (with the picked hook), up to 4 generated slide photos and the caption. It rates the same 9 triggers as `share_rate.mjs`.
+- **What it predicts:** the median share, save and view numbers of the **25 most similar of the 437 real carousels**. A different format counts as extra distance. Each number comes with a band (low, mid, high) and a percentile.
+- **What else it shows:**
+  - P1–P4 rule flags: ad feel ≥3, the app on slide 1, no person addressed, too many slides for a share post, tips-heavy, and so on;
+  - 3 hook rewrites for the goal, following the voice rules;
+  - up to 3 concrete fixes.
+- **History:** every score is kept in `studio/scores/<itemId>.json`, so real results can be compared with predictions later (STUDIO_NEXT step 3).
+- **Code:** `server/src/projects/dbt/post_scorer.ts`, plus `scorePanel` in `client/studio/top5.js`.
+- **Limits:**
+  - Ratings vary by about ±1 point between runs, so treat a band, not a decimal.
+  - The predictions come from general lifestyle carousels, not our niche. Calibrate them after about 20 own posts.
+  - `share_feats.jsonl` must be deployed together with the code.
+- **Measured accuracy.** It was retested on whole timelines (1,275 carousels from 33 niche accounts, flops included). Details are in `SCORER_RESEARCH.md` section 6.
+  - The verdict is now relative: **above, about or below your usual post**, from the ridge model in `scorer_model.json`.
+  - It picks the better of two drafts 60 % of the time for shares and saves, and 56 % for views.
+  - Content tops out around rho 0.3. More data barely helps; our own post results are the next lever.
+  - **Use it to compare drafts, not as a forecast.**
+  - Inside accounts, love/relationship notes get 6.4× the account's usual shares and 1.55× its views.
+  - `scorer_model.json` must be deployed with the code.
+- **Compare hooks** (built 2026-12-12). It sends the recipe's 2–3 hook options in one call for about $0.01.
+  - Two opinions are shown: the model's pick and Claude's direct pick. "Strong pick" means both agree.
+  - "Use" applies the chosen hook to slide 1.
+- **Own-post loop** (built 2026-12-12). After posting, paste the TikTok link under "Posted it?".
+  - The link is saved with the latest score in `studio/score_loop.json`.
+  - After 7 days the real stats are fetched once: Monid (free) plus 1 ScrapeCreators credit for saves.
+  - Once 10 posts have day-7 stats, the panel shows how often the band was right on our account.
+  - Those rows are the data for retraining `scorer_model.json` on our own posts.
+
+**What follows for every post:**
+1. **Pick the goal first.** For shares, write a send-to-someone or relationship note to one person, emotional or wholesome. For saves, write a tips list. Don't expect both from one post.
+2. **Write the hook to one person**: "for the friend who…", "send this to your person". The BPD feeling sits with the sender, never as a stigma punchline.
+3. **Zero ad feel.** The app is never the subject of slide 1 and appears once, as a step or a native mention.
+4. **The image sets the mood:** romantic or funny, out in the world (café, street), not cozy in bed.
+5. **The persona looks pretty but normal (6–7/10)**, and her appeal comes from her style. Never model-perfect.
+
+## Prompting method (updated 2026-12-11 after tests v1–v2; overrides sections 3 and 4 where they conflict)
+
+Test v1 used the section 4 templates in words only, and the user said it "still looks AI": too clean, everything one beige palette, centred, every photo soft and evenly lit. Test v2 gave the model a real ugcformats photo as a reference image and was clearly more real. The remaining problem was the light. Details: `ASSESSMENT_test_v1.md`, `compare_ugcf_vs_ours.jpg`, `../outlier_finder/studio/images/framework-test-v2/sheet_vs_real.jpg`.
+
+1. **Reference image first.** Image 1 is a real ugcformats photo of the same shot type. Copy only the camera angle, framing, overall brightness, colour cast and phone quality from it. Images 2 and 3 are the persona (identity only).
+2. **Never copy the reference's content.** Give the persona her own outfit, a different place and different objects. In v2, B2, A1 and A2 came out almost 1:1 copies because the prompt described the reference outfit.
+3. **Motivated light, no invisible fill.** Name the one source that lights her face and which side it comes from. The other side of her face falls into shadow, and brightness falls off with distance, so far areas are clearly darker. The phone exposes for one thing and gets the rest wrong (blown-out window or lamp, dark corners). Write "no extra fill light, no studio or beauty light". At night, use the phone screen or one lamp as the light.
+4. **A named place and occasion**, not "a nice flat": the gym changing room, the office kitchen, the lift, the train, the uni library toilet.
+5. **No palette words** (cream, sage, oatmeal); the place sets the colours. **No "edited lightly, warm and faded"**: use the default iPhone HDR look, muddy shadows and noise, or name a filter app (Dazz cam) for film looks.
+6. **An awkward or real expression** (deadpan, eyebrows up, cheesy grin, face hidden), never a polite model smile.
+7. **Faces drift between images.** Keep the persona kit in every call and say "she must clearly be the same woman".
+8. **Selfies (from the S1 redo, 2026-12-11):**
+   - Indoors at night, the normal ceiling light is on, and her face gets the same dull room light as everything else. Never write "dark room lit by the phone screen": the model fakes it with a beauty light (the user rejected that as unnatural).
+   - The phone is close (~30 cm) and held low, so the ceiling is in the frame and the wide lens slightly distorts her nose and forehead. Her face sits off-centre and is cut by one edge.
+   - She looks at the screen or to the side, mid-reaction, not into the lens. The free hand is mid-gesture and cut by the frame, never placed at the chin.
+   - The reference room leaks through: name your own background objects, or the model copies the reference's shelf and pictures.
+
+**Persona kit (v3, 2026-12-11):** `persona_tess/` holds Tess as a "cool girl" with permanent marks: curtain bangs, gold glasses, a moon tattoo on the wrist, chipped dark red nails, a frog phone case.
+- 5 unique moments: laundromat selfie, noodle bar candid, supermarket close-up, fitting room mirror, train POV.
+- `kit.json` holds the identity, look and marks lines; the script is `tess_kit_v3.mjs` ($0.32).
+- Older kits: `v2_coolgirl/` and `v1_plain/`; the user rejected v1 as "way too normal".
+- Per slide: image 1 = real ugcformats photo, then at most 2 kit images picked by shot (`kit.json` → `useFor`). Put the identity, look and marks lines in the prompt; put the mole in the face description, or it gets dropped.
+- Kit images carry identity and style only: never copy their rooms or light.
+- A persona needs a signature look (hair, glasses or jewellery), clearly visible make-up, clothes with personality and attitude. Real hook creators are styled and memorable; a plain, pretty face gets scrolled past.
+- Her face stays pretty-but-normal (about 6–7/10) and never model-perfect. A prettier face costs shares (see P3); put the appeal into style.
+- Give her a reaction (mid-sip, laugh, eyebrow up), never a neutral face. Close-ups show one object in use, never arranged props.
+
+**Uniqueness (2026-12-11, `persona_tess/DETAIL_COMPARISON.md`):** each real photo could belong to only one person; ours read as a genre average ("cool girl starter pack").
+- Persona marks kept in every image: a fine-line tattoo, a mole, a specific phone case.
+- Every prompt names 3 specific details: one readable real-world text (shop name, table number), one odd personal object, one action that happens only once.
+- Banned genre defaults: fairy lights, monstera, cherry or graphic baby tee, iced coffee with lip gloss, wired earphones, framed café prints, leaning mirror with a rug.
+- Camera is never at face height and medium distance: go extreme close, from below or above, with arms stretched or with the near object filling the frame.
+- Name what cuts into the frame edges.
+- At most one detail faces the camera; the rest is half hidden, angled or out of focus. Real details are incidental, not presented.
+- One imperfection per shot: a motion-blurred hand, a hazy lens or a soft corner. Spell out every visible text, or keep signs out of focus, since unnamed signs come out as gibberish.
+- One odd thing plus boring surroundings beats 3 cute props per frame.
+
+**Vibe rules (tested 2026-12-11, `persona_tess/VIBE_TEST_RESULT.md`; the first set that read as real posted slides):**
+- Start the prompt with intent: "the photo she chose to post because she looks good / it shows her aesthetic". Never "a relatable candid moment".
+- Generate in **3:4** (the iPhone's native format; 32 of 54 real refs are 3:4).
+- Use iPhone processing words, never "pores, no retouching": skin smoothed a little by the phone, slightly over-sharpened, brightest areas blown out to white, dark areas muddy.
+- Give each slide a different edit: plain iPhone, warm film filter (name it strongly), Vibrant.
+- Faces either pose for the lens (bored stare, pout, chin down) or don't notice the camera. Never acting out an emotion.
+- Judge as a finished slide with its text overlay (`persona_tess/overlay.mjs`, TikTok Sans, about 38 px at 1080 width).
+- Never reuse a reference image for two slides in a post; the model copies its pose.
+- Name the hair length. No thin white tops.
+
+**In the Studio (built 2026-12-11):** Studio → Top 5 slideshows → a recipe → "The slides" → Photos: **UGC · Tess + real ref** (default) or Plain.
+- Each slide card has a shot-type picker (guessed from the slide's image text; slide 1 = arm selfie) and the real reference photo it will use, with buttons to swap it or hide it from the library.
+- Server: `server/src/projects/dbt/ugc_photo.ts` builds the prompt from these rules plus the reference's camera recipe and `persona_tess/kit.json`. It generates in 3:4 and rotates the edit (plain, film, Vibrant).
+- It stores which reference each slide used (`studio/images/<item>/ugc_meta.json`), counts reference uses so the least-used one comes first (`studio/ugc_ref_uses.json`), and keeps hidden references in `studio/ugc_ref_curation.json`.
+- No Batch in UGC mode, since the batch route can't send reference images. About $0.06 per photo.
+- First real test: without the "new clothes / new place" lines she wore the kit outfit and the reference mirror came back. With them, both were new.
+
+**Always assess against real photos:** after every generation, build `vs_real.jpg` (ours on top, real ugcformats photos of the same shot type below, `vs_real.mjs`) and write a short verdict before the next step. Judge light, framing, texture, setting, colour and the persona's appeal: is she as styled and memorable as the real creators?
+
+**Reference library (built 2026-12-11):** `ref_library/refs.json` holds 54 real photos, 6 per shot type (S B A F C D E G H), in `ref_library/<type>/`. Overview: `ref_library/sheet.jpg`.
+- Picked by `build_refs.mjs` from `tags.jsonl`: realness ≥4, tidiness 2–4, ugcformats weighted ×2, ranked by save rate, text overlays penalised, one photo per post.
+- Each entry has a Haiku-written `recipe` (camera, framing, light, colour, pose, texture, avoid) to paste into the prompt.
+- Picks are automatic and a few misfit (C market scene, A black-and-white). Curate them in the Studio.
+- Haiku 5.5 thinks first, so it needs max_tokens ≥ 3000.
+- Add the 100 save-sorted ugcformats carousels after the limit resets on 2026-12-12, then rerun the script; it is resumable.
+
+The prompt order that works: intent → refs line → moment, outfit, place → light paragraph → light rules → END (iPhone HDR, no bokeh, no text). Script: `framework_test_v3.mjs` (run 2026-12-11; user approved all 6 after the S1 redo).
+
+## 0. Primary source: app UGC carousels from ugcformats.com (weighted highest)
+
+Added 2026-12-11: 100 app-promo photo carousels from the ugc-formats MCP (338 slides), tagged the same way. Selection:
+- 50 by reach across all apps;
+- 50 by reach in health, lifestyle and dating;
+- 12 by saves in wellness/education.
+
+Sheets: `ugcf_sheet.jpg` (top by share rate) and `ugcf_saves_sheet.jpg` (top by save rate). These are the closest match to what we post (an app inside a carousel), so **where they disagree with section 1, they win.**
+
+**The app carousel recipe they share:**
+1. **Slide 1 = a real photo of the creator herself, plus the hook text.** Real photos make up 53 % of slide 1s; screenshots 26 %.
+   - Shot: arm selfie 25 %, friend candid 19 %, mirror selfie 17 %, from behind 8 %.
+   - **Face visible in 57 %.** Mood playful 40 %, aesthetic 28 %, funny 15 %.
+   - **Unedited phone snapshot in 70 %** (rawer than the general set, 49 %). Flash in 11 %.
+   - Settings are ordinary: home, bed, outdoors, café, car.
+2. **The middle slides are mostly app screenshots (44 %) or real item photos (31 %).** The item photos are scenery for each list item, overhead flatlays, hands holding the product, and friend candids. Text cards: 9 %.
+3. **High-save carousels (≥3 % saves, 18 posts)** open with a mirror selfie, an arm selfie, a from-behind photo, or straight away with the app screen. Then they list items: one per slide, each a screenshot or a real photo with the item name in TikTok text.
+4. Posts with real photos get a 0.46 % median share rate; text-only posts get 0.25 %. Here, **real photos clearly beat text cards.**
+
+**What this changes for us:**
+- **Add shot type S, the arm-selfie hook** (now the most important): her own selfie at arm's length at home, in the car or outside, playful or deadpan, unedited, flash allowed. Nano Banana only needs to make the **hook selfie and the item photos**. App slides stay real screenshots.
+- Faces matter more for the hook than section 1 suggested: Tess's face goes on slide 1. Faceless shots (H, E, D) are for item slides.
+- Finish: unedited phone snapshot by default. The light warm edit is optional, not standard.
+- Tidiness stays at 3 (75 %). Messy still only appears in 15 %; never dirty.
+
+**S. Arm-selfie hook (template)**
+```
+Create a real selfie from a 25-year-old woman's camera roll: she took it herself at arm's length on her iPhone front camera {at home on the sofa / in her parked car / on the bed / outside on a walk}, {playful: tongue out, one eyebrow up / deadpan, slightly tired, half smile}. {persona} Everyday clothes, hair a bit messy, a real background behind her ({2 ordinary items}). {Window daylight / the overhead room light / phone flash at night}. Front-camera wide angle, her face fills about a third of the frame, slightly tilted, not edited. No text, no watermark.
+```
+
+## 1. What winning slideshow images really look like (real photos only, n = 727)
+
+| Measure | Result | What it means for us |
+|---|---|---|
+| Tidiness (1 messy … 5 styled) | 3 = 60 %, 4 = 20 %, 5 = 7 %, 1–2 = 12 % | **A normal lived-in home that is nice to look at.** Not dirty, not a showroom. |
+| Finish | phone snapshot 49 %, light phone edit 46 %, professional 5 % | Real phone photos, often with a warm, slightly contrasty edit. Never studio. |
+| Light | window daylight 23 %, mixed 22 %, warm lamp 19 %, overcast 10 %, sun 8 %, night 7 % | Window light or a warm lamp. Flash only for specific shots (see F and H). |
+| Warmth | warm 47 %, neutral 36 %, cool 17 % | Lean warm. |
+| Mood | aesthetic 35 %, cozy 17 %, playful 16 %, calm 11 %, romantic 7 % | Pretty, cozy, playful. **Sad or dark moods barely appear.** |
+| People | nobody 49 %, face visible 24 %, face hidden 12 %, hands/feet 9 %, body 5 % | Half the images have no person. Full faces are a minority. |
+| Who took it | none/object 37 %, self 31 %, unclear 18 %, friend/partner 14 % | Mostly "I took this of my stuff / my view". |
+
+Other findings:
+- Kinds of slide: real photos 62 %, text cards 18 %, collages 7 %, illustrations 5 %, screenshots 5 %, AI-looking 2 %.
+- **Text sits right on a busy photo**: white TikTok text with a shadow or outline, over curtains, sky, sheets or people. Nobody leaves an empty wall for it. Drop "keep space for text" from all prompts.
+- **The hook image is often unrelated to the topic.** A cute moment (girl with cotton candy at a fair, a couple on a beach) carries text about insomnia hacks or anxious attachment. The image sells the vibe; the text sells the topic.
+- Share rates hardly differ between image types: posts with real photos have a 0.51 % median share rate, text-only posts 0.55 %. **Images set the vibe and stop the scroll; the text drives shares** (measured in P1). Do not over-invest in image perfection.
+
+## 2. The 8 shot types (archetypes)
+
+Ranked by how often winners use them. "Use for" maps to our slideshow formats.
+
+| # | Shot type | Who / what | Light | Seen on | Median save rate | Use for |
+|---|---|---|---|---|---|---|
+| A | **Cute outing candid** | her face, friend took it, holding something fun (cotton candy, iced coffee, flowers) | daylight / golden hour | 15 accounts | **4.1 %** | Hook slide (vibe ≠ topic) |
+| B | **Faceless mirror selfie** | phone covers her face, outfit, normal flat or hallway | window daylight | 13 accounts | **4.4 %** | Hook or "do this" slide |
+| C | **Warm room, nobody** | bedroom or living room at night, bed/sofa/TV/curtain, lived-in but nice | warm lamp, TV glow, red curtain | 28 accounts | 2.5 % | Body slides with long text |
+| D | **Object close-up** | journal page, book, mug, candle, takeaway boxes on the first night in a flat | warm lamp | 29 accounts | 2.9 % | Body slides, "small habit" tips |
+| E | **Overhead flatlay** | journal on the sheets, matcha on a café table, things on the bed | window daylight | 13 + 16 accounts | 2.3–3.2 % | Body slides, routine/kit lists |
+| F | **Couple moment** | partner/friend photo: hug on a beach, him holding flowers; faces partly visible | golden hour, or flash at night | 6–15 accounts | 4.1 % / 1.2 % | Relationship topics, the "he built her the app" story |
+| G | **Scenery, nobody** | golden-hour field, snowy chalet with moon, night street with lamp | golden hour / night | 21 + 8 accounts | 2.4 %; **share 0.8–1.4 %** | Quiet/emotional slides; one line per slide |
+| H | **POV body / hands** | looking down at legs under a blanket or feet; a hand holding a product or a phone | daylight / mixed | 7–10 accounts | 2.8–3.4 % | Faceless "me right now" slides |
+
+Experiment, not a standard: **handwritten note on black with flash** (crumpled paper, 4 accounts, 2.9 % share rate, the highest found). Too few accounts to trust; test once.
+
+## 3. Global vibe rules for every prompt
+
+1. **Lived-in but nice (tidiness 3).** Name 2–3 normal everyday things (a phone charger, a hoodie on the chair, a half-drunk iced coffee). No dirt, no dirty dishes, no trash, no stains, no grim mess.
+2. **Warm and pretty, never grim.** Window daylight, a warm lamp, golden hour, the TV glow. Use "warm", "cozy", "soft evening", never "dark", "gloomy" or "sad".
+3. **A real phone photo with a light edit.** One or two flaws at most (a slight tilt, a little grain). The other half of winners have a warm, slightly faded phone edit: say "edited lightly on the phone, warm and a bit faded".
+4. **Faces are optional.** Use a face only for A and F. Otherwise go faceless, use hands, or show no people.
+5. **No space for text.** The text goes over the photo in the web app. Compose the photo naturally.
+6. Keep the candid rules: write a moment, not a pose; say who took it; handheld and off-centre; phone wide lens with no bokeh; positive phrasing; end with "No text, no watermark."
+
+## 4. Prompt templates (Nano Banana 3, 9:16, 1K)
+
+`{persona}` = the persona reference lines (Image 1/2 = identity only). `{LOOK}` = "Phone wide lens, everything in focus, edited lightly on the phone: warm and a bit faded."
+
+**A. Cute outing candid**
+```
+Create a real photo from a 25-year-old woman's camera roll. Her friend took it on her iPhone at {place: a fair / a flower market / a beach promenade} on a {sunny afternoon / golden-hour evening}, because she looked happy. {persona} She is holding {fun object: a huge pink cotton candy / an iced coffee / a bunch of tulips}, smiling half at the camera, wind in her hair, wearing {everyday outfit}. Other people and stalls in the background, slightly out of the moment. Handheld, she is a little off-centre. {LOOK} No text, no watermark.
+```
+
+**B. Faceless mirror selfie**
+```
+Create a real mirror selfie from a woman's camera roll: she stands in front of the hallway mirror of her normal rented flat, holding her phone in front of her face, showing her outfit ({outfit}). {persona-hand: skin tone, hair, rings} Behind her: a coat on a hook, a tote bag on the floor, a plant on a shelf. Window daylight from the side. The mirror has a few smudges, the frame cuts off at the edge. {LOOK} No text, no watermark.
+```
+
+**C. Warm room, nobody**
+```
+Create a real photo from someone's camera roll: her bedroom at about 9pm, taken from the door because it looked cozy. An unmade bed with a soft throw, a lamp on the nightstand giving warm light, {one detail: fairy lights / the TV playing a film / red curtains glowing}, a mug on the nightstand, a hoodie over the chair. Lived-in but tidy enough. Handheld, slightly tilted. {LOOK} No people. No text, no watermark.
+```
+
+**D. Object close-up**
+```
+Create a real close-up photo from someone's camera roll: {object: an open journal with a few handwritten lines / a library book on the duvet / two takeaway pizza boxes on the floor of an empty new flat} under the warm light of a lamp in the evening. Taken by hand from above at an angle, the edge of {a blanket / the floor / a sleeve} in the frame. {LOOK} No text other than the handwriting, no watermark.
+```
+
+**E. Overhead flatlay**
+```
+Create a real overhead photo from someone's camera roll: {things: her journal, a pen, a mug of tea and her phone / an iced matcha, a croissant and sunglasses} on {white bedsheets / a small café table}, arranged the way they happened to land, not styled. Morning window light from one side, soft shadows. {LOOK} No people except maybe a hand at the edge. No text, no watermark.
+```
+
+**F. Couple moment**
+```
+Create a real photo from a couple's camera roll: a friend took it of them on {a beach at sunset / a street at night with phone flash}. {persona} Her boyfriend hugs her from behind, both laughing, her face partly turned towards him. Everyday clothes, wind, other people far away. Handheld, slightly tilted. {LOOK} No text, no watermark.
+```
+
+**G. Scenery, nobody**
+```
+Create a real phone photo of {a field at golden hour / a snowy street at night with one street lamp / a quiet lake dock in the evening}, taken by someone on a walk who stopped because it was pretty. Slightly tilted horizon, a bit of grain in the sky. {LOOK} No people. No text, no watermark.
+```
+
+**H. POV body / hands**
+```
+Create a real photo from her camera roll, taken looking down at herself: {her legs under a soft checked blanket on the sofa, one foot in a thick sock / her hand holding {object}}, {2 normal items: the TV remote, a phone charger}. Afternoon window light from the side. Handheld, tilted, a finger slightly blurry at the edge. {persona-hand} {LOOK} No face visible. No text, no watermark.
+```
+
+## 5. How a slideshow uses this
+
+- **Length by goal (P2):** a share post works best with 1–3 slides, such as a note to one person. A save post (tips list) runs 6–8 slides, using the order below.
+- **Slide 1 (hook):** first choice S (arm selfie with her face), then B or A, or F for relationship topics. Choose for the vibe and the face; the topic does not have to match the photo.
+- **Body slides:** one list item per slide. Use a real app screenshot where the app is the item; otherwise D, E or H (the item in her hands or on the table), and G once for an emotional line. Never use the same shot type twice in a row.
+- **App slide:** a real screenshot, as now.
+- **Last slide:** G or C (calm close).
+
+## 6. Next steps (as of 2026-12-12)
+
+1. Write 3 send-to-someone hooks (P1) and make one Tess slideshow per hook in the Studio.
+2. Add the TikTok Sans overlay in the Studio, then post 3 slideshows and track their share rate against P1.
+3. Pull 100 more ugcformats wellness carousels sorted by saves (the daily limit has reset), then rerun `build_refs.mjs`, `share_rate.mjs` and `share_corr.mjs`.

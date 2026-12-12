@@ -1,0 +1,3954 @@
+{
+ "totals": {
+  "images": 1182,
+  "posts": 338,
+  "kinds": [
+   "real_photo 62%",
+   "text_card 18%",
+   "collage 7%",
+   "illustration 5%",
+   "screenshot 5%",
+   "ai_generated_look 2%",
+   "graphic 0%",
+   "object_closeup 0%"
+  ]
+ },
+ "clusters": [
+  {
+   "key": "outdoor_scene | nobody | outdoor_nature",
+   "images": 45,
+   "posts": 24,
+   "authors": 21,
+   "medShareRate": 0.008199973548472425,
+   "medSaveRate": 0.024098372313771484,
+   "medPlays": 425302,
+   "light": [
+    "golden_hour 33%",
+    "overcast 31%",
+    "direct_sun 22%"
+   ],
+   "tidiness": [
+    "3 87%",
+    "1 9%",
+    "4 4%"
+   ],
+   "mood": [
+    "calm 47%",
+    "aesthetic 42%",
+    "romantic 4%"
+   ],
+   "warmth": [
+    "cool 44%",
+    "warm 40%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 91%",
+    "phone_snapshot 7%"
+   ],
+   "taker": [
+    "none_object 84%",
+    "unclear 16%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "upper middle over blue sky",
+    "top over pink and grey clouds",
+    "middle over forest canopy above deer",
+    "top over sea",
+    "middle over sky",
+    "top over sky"
+   ],
+   "archetypes": [
+    "snowy chalet moon night 9%",
+    "dusk field landscape 7%",
+    "lakeside sunset quote overlay 7%",
+    "coastal house exterior aesthetic 2%",
+    "sunset beach waves 2%"
+   ],
+   "cues": [
+    "slightly uneven horizon, natural sand and haze, casual outdoor framing",
+    "natural horizon slightly tilted, soft grain and uneven exposure typical of a phone camera",
+    "grainy film texture and natural deer and forest, but heavy warm color grade and light leak",
+    "wind-rumpled blanket, handwritten journal pages, grey sea with rough rocks, uneven framing",
+    "natural uneven landscape framing, slight grain, unposed horizon",
+    "casual handheld coastal framing, sheep in frame, natural light haze"
+   ],
+   "props": [
+    "lake 2%",
+    "pine trees 2%",
+    "tree line 2%",
+    "fog 2%",
+    "full moon 2%",
+    "snowy roof 2%",
+    "lit chalet windows 2%",
+    "streaked clouds 2%",
+    "clouds 1%",
+    "trees 1%"
+   ],
+   "examples": [
+    "research/tiktok/refs_apps/worthfit.app_7506602289105341729/slide1.webp",
+    "research/tiktok/refs_apps/worthfit.app_7506602289105341729/slide2.webp",
+    "research/tiktok/refs_apps/worthfit.app_7506602289105341729/slide3.webp",
+    "research/tiktok/refs_apps/worthfit.app_7506602289105341729/slide4.webp"
+   ]
+  },
+  {
+   "key": "room_wide | nobody | bed",
+   "images": 39,
+   "posts": 30,
+   "authors": 28,
+   "medShareRate": 0.0032369611488456966,
+   "medSaveRate": 0.025049114329125686,
+   "medPlays": 934710,
+   "light": [
+    "warm_lamp 41%",
+    "mixed 23%",
+    "daylight_window 18%"
+   ],
+   "tidiness": [
+    "4 41%",
+    "2 33%",
+    "3 15%"
+   ],
+   "mood": [
+    "cozy 46%",
+    "aesthetic 33%",
+    "calm 10%"
+   ],
+   "warmth": [
+    "warm 49%",
+    "cool 36%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 67%",
+    "phone_snapshot 31%"
+   ],
+   "taker": [
+    "none_object 54%",
+    "unclear 33%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle-right over pillow and bedsheet",
+    "middle over dark wall and window",
+    "middle over shuttered window and wall",
+    "middle over wall beside bookshelf",
+    "middle over shuttered window and bookshelf edge",
+    "middle over shuttered window"
+   ],
+   "archetypes": [
+    "blue led bedroom tour 10%",
+    "nightstand bedtime routine setup 3%",
+    "dark bedroom city window 3%",
+    "princess bedroom wide shot 3%",
+    "cozy nightstand room wide 3%"
+   ],
+   "cues": [
+    "uneven warm lamp light, lived-in bedding, slight softness",
+    "dim night noise, city view through window, unmade bed",
+    "unmade bed, cluttered shelf, pinned paper on wall",
+    "unmade bed, cluttered shelf, pinned paper on wall",
+    "unmade bed, cluttered shelf, pinned paper on wall",
+    "unmade bed, cluttered shelf, pinned paper on wall"
+   ],
+   "props": [
+    "pillows 3%",
+    "bedside lamp 3%",
+    "blue led strip lights 2%",
+    "built-in bookshelf 2%",
+    "white shutters 2%",
+    "white comforter 2%",
+    "chevron pillow 2%",
+    "polaroid photos on wall 2%",
+    "table lamp 2%",
+    "fairy lights 2%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/sheep_summer1_7695146318066371854/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/j0rdantok_7705206534137056534/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/minarabiia_7465995622878055682/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/senalantulongmedikal_7446753702699945236/slide3.webp"
+   ]
+  },
+  {
+   "key": "object_closeup | nobody | other",
+   "images": 35,
+   "posts": 30,
+   "authors": 29,
+   "medShareRate": 0.008772131639786896,
+   "medSaveRate": 0.028529290185540807,
+   "medPlays": 980951,
+   "light": [
+    "warm_lamp 40%",
+    "daylight_window 31%",
+    "mixed 11%"
+   ],
+   "tidiness": [
+    "4 40%",
+    "3 37%",
+    "5 14%"
+   ],
+   "mood": [
+    "aesthetic 57%",
+    "cozy 20%",
+    "romantic 9%"
+   ],
+   "warmth": [
+    "warm 69%",
+    "neutral 20%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 54%",
+    "phone_snapshot 43%"
+   ],
+   "taker": [
+    "none_object 66%",
+    "self 20%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over paper stack",
+    "middle over desk surface near notebook",
+    "lower right over grey backpack",
+    "top left over pink poster",
+    "top over blurred bottles in background",
+    "bottom over floor below duffel strap"
+   ],
+   "archetypes": [
+    "stamp object closeup 3%",
+    "nightstand cozy desk flatlay 3%",
+    "bag hooks entryway homecoming 3%",
+    "candle and vanity vignette 3%",
+    "cocktail hero shot marble 3%"
+   ],
+   "cues": [
+    "slightly off-angle close shot, worn stamp ink, ordinary desk clutter in corner",
+    "slightly uneven framing and natural desk clutter",
+    "bags casually hung on wall hooks with a lived-in entryway",
+    "live candle flame, real skincare bottles, slightly uneven vanity arrangement",
+    "crushed candy clinging unevenly to rim, slight sheen on glass",
+    "clothes spilling loosely from basket and open bag, worn hardwood floor"
+   ],
+   "props": [
+    "scented candle 1%",
+    "perfume bottle 1%",
+    "pink pillar candle 1%",
+    "white torso vase 1%",
+    "bear stamp 1%",
+    "white box edge 1%",
+    "paper stack 1%",
+    "metal surface 1%",
+    "black compact camera 1%",
+    "tortoiseshell glasses 1%"
+   ],
+   "examples": [
+    "research/tiktok/refs/theangerbook_7240846062745849114/slide4.jpg",
+    "research/tiktok/ugc_image_framework/images/j0rdantok_7705206534137056534/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/user658030725_7708186516731874563/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/minarabiia_7465995622878055682/slide3.webp"
+   ]
+  },
+  {
+   "key": "object_closeup | nobody | bathroom",
+   "images": 34,
+   "posts": 25,
+   "authors": 24,
+   "medShareRate": 0.0017969801166093586,
+   "medSaveRate": 0.023363731499476754,
+   "medPlays": 613820,
+   "light": [
+    "mixed 44%",
+    "warm_lamp 32%",
+    "daylight_window 15%"
+   ],
+   "tidiness": [
+    "3 41%",
+    "4 38%",
+    "5 15%"
+   ],
+   "mood": [
+    "aesthetic 62%",
+    "calm 21%",
+    "cozy 6%"
+   ],
+   "warmth": [
+    "neutral 44%",
+    "warm 41%"
+   ],
+   "finish": [
+    "phone_snapshot 53%",
+    "phone_aesthetic_edit 44%"
+   ],
+   "taker": [
+    "none_object 79%",
+    "self 18%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top-left over blurred wall",
+    "top over dark curtain",
+    "middle over right tiled wall",
+    "bottom over tiled wall below shelf",
+    "middle over tile wall",
+    "middle over lower shelf products"
+   ],
+   "archetypes": [
+    "skincare products counter flatlay 3%",
+    "bathtub candles wine tray 3%",
+    "rainhead shower product shelf 3%",
+    "shower product shelf lineup 3%",
+    "shower caddy product shot 3%"
+   ],
+   "cues": [
+    "real product bottles, uneven lighting, glasses casually dropped on counter",
+    "bubbles and steam look natural, but tidy staged arrangement",
+    "steam-free tile with natural reflections, lived-in shower fixtures",
+    "casual shelf arrangement, slight glare on bottles, real tile texture",
+    "running water spray, lived-in shower caddy with mixed products, uneven tile lighting",
+    "crowded medicine-cabinet shelves, mixed product sizes, slightly tilted phone angle"
+   ],
+   "props": [
+    "lit candle 2%",
+    "micellar water bottle 2%",
+    "bamboo bath tray 1%",
+    "scented candle 1%",
+    "olaplex bottles 1%",
+    "pink scalp brush 1%",
+    "gisou hair oil 1%",
+    "pillar candle 1%",
+    "white bathrobe 1%",
+    "dove body wash 1%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/unaandmatz_7553792167739690262/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/mia.mentalhealth_7563463107809496351/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/senalantulongmedikal_7446753702699945236/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/darwxwa_7688832957699935508/slide3.webp"
+   ]
+  },
+  {
+   "key": "overhead_flatlay | nobody | bed",
+   "images": 25,
+   "posts": 20,
+   "authors": 16,
+   "medShareRate": 0.0037147732664261934,
+   "medSaveRate": 0.022827311401958515,
+   "medPlays": 611096,
+   "light": [
+    "daylight_window 60%",
+    "overcast 20%",
+    "mixed 12%"
+   ],
+   "tidiness": [
+    "3 56%",
+    "4 36%",
+    "2 4%"
+   ],
+   "mood": [
+    "cozy 44%",
+    "aesthetic 44%",
+    "romantic 4%"
+   ],
+   "warmth": [
+    "warm 44%",
+    "neutral 44%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 52%",
+    "phone_snapshot 48%"
+   ],
+   "taker": [
+    "none_object 68%",
+    "self 24%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top left over bedsheet",
+    "left over dark knit top",
+    "top center over pink bedsheet",
+    "top over white bedsheet",
+    "bottom over bedsheet",
+    "bottom over mustard blanket"
+   ],
+   "archetypes": [
+    "journal flatlay on sheets 8%",
+    "pajama scent overhead flatlay 4%",
+    "bed post-shower flatlay 4%",
+    "skincare products overhead flatlay 4%",
+    "makeup pouch on bed 4%"
+   ],
+   "cues": [
+    "pajamas casually tossed on rumpled sheet, uneven fold lines",
+    "crumpled fabric and rumpled sheets look casually placed",
+    "readable product labels, rumpled sheet texture, slightly tilted framing",
+    "rumpled white linen and slightly open pouch zipper look like a casual overhead snap",
+    "rumpled bedsheet folds, uneven notebook placement, steam from real coffee",
+    "creased blanket, natural daylight, slightly off-center framing"
+   ],
+   "props": [
+    "white bedsheet 4%",
+    "floral bedsheet 3%",
+    "gold hair clip 2%",
+    "toner bottle 2%",
+    "mode bottle 2%",
+    "diptyque candle 2%",
+    "salt & stone lotion 2%",
+    "black satin pajamas with pink piping 1%",
+    "fragrance mist bottle 1%",
+    "pink tin balm 1%"
+   ],
+   "examples": [
+    "research/tiktok/refs/theangerbook_7539941540978756886/slide2.jpg",
+    "research/tiktok/ugc_image_framework/images/_berrineil_7559961662665592086/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/healingwhispers__7448226272171363616/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/healingwhispers__7448226272171363616/slide3.webp"
+   ]
+  },
+  {
+   "key": "room_wide | nobody | other",
+   "images": 20,
+   "posts": 17,
+   "authors": 17,
+   "medShareRate": 0.007632177255143638,
+   "medSaveRate": 0.025518601212050917,
+   "medPlays": 1857235,
+   "light": [
+    "mixed 30%",
+    "warm_lamp 30%",
+    "daylight_window 25%"
+   ],
+   "tidiness": [
+    "3 40%",
+    "4 35%",
+    "5 25%"
+   ],
+   "mood": [
+    "aesthetic 75%",
+    "cozy 10%",
+    "playful 5%"
+   ],
+   "warmth": [
+    "warm 60%",
+    "neutral 25%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 70%",
+    "phone_snapshot 30%"
+   ],
+   "taker": [
+    "none_object 60%",
+    "unclear 25%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over plain wall",
+    "none",
+    "bottom middle over dark table",
+    "middle over bright wall above chair",
+    "middle over wall beside tulips",
+    "middle over window glass"
+   ],
+   "archetypes": [
+    "styled shelf flowers title card 5%",
+    "gallery wall dining nook 5%",
+    "charcuterie hosting table spread 5%",
+    "attic room wide reveal 5%",
+    "themed movie-night tablescape wide 5%"
+   ],
+   "cues": [
+    "slightly off-center framing, lived-in sideboard edge",
+    "dim evening room with slight grain, natural clutter at the desk edge",
+    "real spread with varied bowls and slightly uneven board arrangement, natural window light",
+    "slightly soft focus, uneven exposure, condensation on skylight, unstaged attic corner",
+    "real living room with shelf and fairy lights, slightly uneven candle glow",
+    "sunlight streaks across table, slightly uneven framing, lived-in dining corner"
+   ],
+   "props": [
+    "table lamp 2%",
+    "wooden hangers 2%",
+    "curtain 2%",
+    "flower vase with sunflowers and lilies 1%",
+    "white ceramic letters m s a 1%",
+    "small white charging device 1%",
+    "framed art print 1%",
+    "wall thermostat 1%",
+    "gallery wall of framed posters 1%",
+    "round marble table 1%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/j0rdantok_7705206534137056534/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/j0rdantok_7705206534137056534/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/user658030725_7708186516731874563/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/user658030725_7708186516731874563/slide3.webp"
+   ]
+  },
+  {
+   "key": "friend_candid | face | outdoor_nature",
+   "images": 20,
+   "posts": 15,
+   "authors": 15,
+   "medShareRate": 0.0067289560509011925,
+   "medSaveRate": 0.040978153583276396,
+   "medPlays": 775306,
+   "light": [
+    "golden_hour 50%",
+    "direct_sun 30%",
+    "overcast 10%"
+   ],
+   "tidiness": [
+    "3 100%"
+   ],
+   "mood": [
+    "playful 40%",
+    "aesthetic 25%",
+    "funny 10%"
+   ],
+   "warmth": [
+    "warm 80%",
+    "neutral 20%"
+   ],
+   "finish": [
+    "phone_snapshot 55%",
+    "phone_aesthetic_edit 45%"
+   ],
+   "taker": [
+    "friend_or_partner 75%",
+    "unclear 25%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over climbing wall and sky",
+    "top left over trees and sky",
+    "top over blue sky, right over pyramid",
+    "top over water and trees",
+    "bottom left over gravel",
+    "upper right over sand, lower left over sand"
+   ],
+   "archetypes": [
+    "amusement park cotton candy candid 20%",
+    "climbing wall sunset candid 5%",
+    "park sunbathing overlay quote 5%",
+    "travel landmark tourist pose 5%",
+    "outdoor landmark candid 5%"
+   ],
+   "cues": [
+    "candid action shot, slight blur, bystander cut into frame, uneven outdoor lighting",
+    "grass texture, strangers sunbathing in background, natural squint and tilted pose",
+    "sun glare, sandy ground, tourist pose in front of monument",
+    "windblown hair, off-angle candid, casual tourist framing",
+    "candid festival pose, gravel ground, people walking in background, natural dusk light",
+    "mid-laugh expression, pointing at sand, uneven crop"
+   ],
+   "props": [
+    "cotton candy 4%",
+    "sunglasses on head 4%",
+    "brown handbag 4%",
+    "roller coaster 4%",
+    "trees 3%",
+    "sunglasses 2%",
+    "turquoise sea 2%",
+    "lamp post 2%",
+    "palm tree 2%",
+    "wet sand 2%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/jenni.justly_7634868459830070541/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/sarahealz_7646582325244972310/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/helen_kennedy__7512583564693671190/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/helen_kennedy__7512583564693671190/slide2.webp"
+   ]
+  },
+  {
+   "key": "from_behind | faceless | outdoor_nature",
+   "images": 19,
+   "posts": 16,
+   "authors": 15,
+   "medShareRate": 0.0042497414941269785,
+   "medSaveRate": 0.019555373572908135,
+   "medPlays": 909761,
+   "light": [
+    "golden_hour 32%",
+    "overcast 32%",
+    "night_dark 26%"
+   ],
+   "tidiness": [
+    "3 89%",
+    "2 5%",
+    "5 5%"
+   ],
+   "mood": [
+    "aesthetic 37%",
+    "calm 32%",
+    "romantic 16%"
+   ],
+   "warmth": [
+    "warm 63%",
+    "neutral 26%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 47%",
+    "professional 32%"
+   ],
+   "taker": [
+    "unclear 68%",
+    "friend_or_partner 32%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over leafy branches and sky",
+    "upper left over pink sky",
+    "middle over car door and gravel",
+    "bottom over pavement path",
+    "top over open sky",
+    "right side over wooden deck and wall"
+   ],
+   "archetypes": [
+    "night city railing contemplation 21%",
+    "lake dock from behind 5%",
+    "ice rink sunset from behind 5%",
+    "from behind basket walk 5%",
+    "from behind park walk 5%"
+   ],
+   "cues": [
+    "candid back view, natural framing, slightly saturated color edit",
+    "skaters slightly blurred in motion, natural sunset colors",
+    "gravel road, parked car, natural outdoor light",
+    "candid distance shot, hair covering face, fallen petals on ground, natural uneven park light",
+    "natural framing with head cut off, slight lens softness, candid crowd in background",
+    "grainy night exposure, casual back-view walk, uneven framing"
+   ],
+   "props": [
+    "metal railing 5%",
+    "city lights 4%",
+    "clasped hands 4%",
+    "orange t-shirt 4%",
+    "dark sky 4%",
+    "railing 2%",
+    "wooden bench 1%",
+    "lake 1%",
+    "willow branches 1%",
+    "boat 1%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/lenis.pinterest_7480577370399837462/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/sheep_summer1_7695146318066371854/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/cqrynl_7704187850341846273/slide1.webp",
+    "research/tiktok/refs_apps/coachgastrikgerdanxiety_7526965688116727048/slide1.jpg"
+   ]
+  },
+  {
+   "key": "selfie_arm | face | other",
+   "images": 16,
+   "posts": 16,
+   "authors": 15,
+   "medShareRate": 0.006045596911646879,
+   "medSaveRate": 0.02496451248225624,
+   "medPlays": 816122,
+   "light": [
+    "daylight_window 44%",
+    "mixed 38%",
+    "night_dark 13%"
+   ],
+   "tidiness": [
+    "3 81%",
+    "2 19%"
+   ],
+   "mood": [
+    "playful 25%",
+    "sad 25%",
+    "aesthetic 19%"
+   ],
+   "warmth": [
+    "neutral 56%",
+    "warm 31%"
+   ],
+   "finish": [
+    "phone_snapshot 75%",
+    "phone_aesthetic_edit 25%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over face",
+    "top over white wall",
+    "middle over face and shoulder, overlapping subject",
+    "top over teal wall",
+    "top over dark cinema ceiling",
+    "top left over hair"
+   ],
+   "archetypes": [
+    "extreme close-up selfie night 6%",
+    "skincare routine selfie 6%",
+    "arm selfie everything shower intro 6%",
+    "couple arm's-length selfie 6%",
+    "couple cinema selfie kiss 6%"
+   ],
+   "cues": [
+    "harsh close-up with uneven flash and grainy dark background",
+    "unposed front-camera selfie, visible skin texture, lived-in bedroom",
+    "casual arm-length selfie, messy hair, unposed grin, lived-in hallway behind",
+    "casual arm's-length selfie, slightly off-center framing, natural smiles",
+    "dim theater lighting, extended-arm selfie, pursed-lip pose, blurred bystander",
+    "front-camera angle, loose strands of hair, casual indoor lighting"
+   ],
+   "props": [
+    "window blinds 5%",
+    "hoop earring 3%",
+    "grey t-shirt 3%",
+    "gold hoop earring 2%",
+    "white shirt 2%",
+    "curly hair 2%",
+    "adidas cap 2%",
+    "braids 2%",
+    "bed with floral sheet 2%",
+    "wall art 2%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/layyskii11_7613397389524733214/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/buenosdiasvale_7284071708909129006/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/heyitsmekaikoooo_7361054665514994952/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/andreakryzel_7386631372237999380/slide2.webp"
+   ]
+  },
+  {
+   "key": "object_closeup | nobody | bed",
+   "images": 16,
+   "posts": 13,
+   "authors": 8,
+   "medShareRate": 0.006000814749159729,
+   "medSaveRate": 0.020868324923006377,
+   "medPlays": 12613844,
+   "light": [
+    "daylight_window 50%",
+    "warm_lamp 19%",
+    "mixed 13%"
+   ],
+   "tidiness": [
+    "3 50%",
+    "2 31%",
+    "4 19%"
+   ],
+   "mood": [
+    "aesthetic 38%",
+    "sad 31%",
+    "calm 13%"
+   ],
+   "warmth": [
+    "neutral 56%",
+    "warm 25%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 50%",
+    "phone_snapshot 50%"
+   ],
+   "taker": [
+    "none_object 88%",
+    "self 13%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top left over leopard blanket",
+    "top over glowing lamp, bottom over rumpled sheets",
+    "bottom over quilt",
+    "top over pillow",
+    "middle over wood table beside phone",
+    "middle over rumpled duvet and open page"
+   ],
+   "archetypes": [
+    "handwritten journal page closeup 19%",
+    "gym outfit laid on bed 6%",
+    "wake-up light alarm closeup 6%",
+    "cash fan bed flatlay 6%",
+    "rumpled bed text overlay 6%"
+   ],
+   "cues": [
+    "casual folded clothes on unmade bed, bins and clutter visible in background",
+    "glowing device on rumpled fabric, slight edit softness",
+    "crumpled bills tossed casually on a rumpled quilt",
+    "unmade rumpled sheets, soft window light through curtains, casual angle",
+    "phone on nightstand with lock screen glow, casual notebook placement, slightly dim tone",
+    "handwritten pages, rumpled bedding, lamp glow with grain"
+   ],
+   "props": [
+    "open journal 7%",
+    "handwritten page 3%",
+    "phone 3%",
+    "handwritten note 3%",
+    "page binding 3%",
+    "white bedsheet 3%",
+    "gym leggings 1%",
+    "pink scrunchie 1%",
+    "leopard print blanket 1%",
+    "desk with bottles 1%"
+   ],
+   "examples": [
+    "research/tiktok/refs/theangerbook_7539941540978756886/slide1.jpg",
+    "research/tiktok/refs/theangerbook_7539941540978756886/slide3.jpg",
+    "research/tiktok/ugc_image_framework/images/qoocing_7587937373250440469/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/lifewithbpd479_7562679866978536735/slide3.webp"
+   ]
+  },
+  {
+   "key": "object_closeup | nobody | desk",
+   "images": 15,
+   "posts": 12,
+   "authors": 12,
+   "medShareRate": 0.0032722077997888793,
+   "medSaveRate": 0.03160647890658317,
+   "medPlays": 760185,
+   "light": [
+    "warm_lamp 53%",
+    "mixed 20%",
+    "daylight_window 13%"
+   ],
+   "tidiness": [
+    "3 33%",
+    "4 33%",
+    "5 33%"
+   ],
+   "mood": [
+    "aesthetic 53%",
+    "cozy 27%",
+    "calm 7%"
+   ],
+   "warmth": [
+    "warm 87%",
+    "neutral 7%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 80%",
+    "phone_snapshot 13%"
+   ],
+   "taker": [
+    "none_object 87%",
+    "self 13%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "right over notebook page",
+    "middle over stickers",
+    "top over curtain",
+    "top over blurred wall",
+    "middle over round wooden table",
+    "middle over tablet and keyboard"
+   ],
+   "archetypes": [
+    "journaling desk nook candle 7%",
+    "sticker covered notebook closeup 7%",
+    "tablet movie vanity still life 7%",
+    "vanity mirror candle closeup 7%",
+    "candlelit morning routine desk 7%"
+   ],
+   "cues": [
+    "soft focus, casually angled notebook, natural clutter",
+    "sticker edges lifted and overlapping, casual angle on a well-used pink notebook",
+    "tablet glare, handheld angle, real desk clutter",
+    "reflections in tri-fold mirror, casual unstaged placement of products",
+    "candles glowing in mixed light, makeup scattered casually, laptop screen glare",
+    "visible pomodoro timer on screen, cables, everyday desk clutter"
+   ],
+   "props": [
+    "laptop 4%",
+    "highlighters 3%",
+    "candle 3%",
+    "spiral notebook 1%",
+    "pink candle 1%",
+    "table lamp 1%",
+    "stacked books 1%",
+    "crystal 1%",
+    "brain full sticker 1%",
+    "goose sticker 1%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/_.sbxb_7597495027245403399/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/_.sbxb_7597495027245403399/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/selfcaremastermind_7458121495940795654/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/charlie__gl_7505426082363870495/slide3.webp"
+   ]
+  },
+  {
+   "key": "pov_hands_holding | faceless | bathroom",
+   "images": 15,
+   "posts": 10,
+   "authors": 10,
+   "medShareRate": 0.001857836880892585,
+   "medSaveRate": 0.034054121674604795,
+   "medPlays": 522377,
+   "light": [
+    "mixed 47%",
+    "daylight_window 40%",
+    "overcast 7%"
+   ],
+   "tidiness": [
+    "3 73%",
+    "4 27%"
+   ],
+   "mood": [
+    "aesthetic 47%",
+    "neutral 40%",
+    "cozy 7%"
+   ],
+   "warmth": [
+    "neutral 47%",
+    "cool 40%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 53%",
+    "phone_snapshot 47%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "lower middle over bath edge",
+    "top right over gray tile wall",
+    "bottom left over white robe sleeve",
+    "middle over white tile wall",
+    "bottom over counter",
+    "bottom over tub wall"
+   ],
+   "archetypes": [
+    "hand holding product step 20%",
+    "shower product hand holding 13%",
+    "bubble bath pov product 7%",
+    "pov hands holding shower product 7%",
+    "product hold skincare combo 7%"
+   ],
+   "cues": [
+    "hand holding bottle over running tub, striped pajama legs visible, moving bubbles",
+    "hands holding a mid-pour product, cluttered shower shelf, uneven framing",
+    "hands slightly blurred, reflection in mirror, product held at casual angle",
+    "hand cropped at wrist, bottle held in natural grip, mat slightly askew",
+    "natural hand pose, painted nails, bracelet, and casual vanity clutter in background",
+    "hand holding product at slight angle with visible nail polish and natural counter surface"
+   ],
+   "props": [
+    "rose flower box 4%",
+    "skincare bottles 4%",
+    "pink jar 4%",
+    "glass perfume bottle 3%",
+    "shower shelf 3%",
+    "dove bottle 3%",
+    "pink basin 3%",
+    "dark marble tiles 3%",
+    "elemis milk bath bottle 1%",
+    "bathtub with running water 1%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/salma.f7_7519647626137013510/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/salma.f7_7519647626137013510/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/danarosetta_7626573827316747551/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/charlie__gl_7491398660631088414/slide3.webp"
+   ]
+  },
+  {
+   "key": "object_closeup | nobody | none",
+   "images": 14,
+   "posts": 8,
+   "authors": 4,
+   "medShareRate": 0.029312047443130856,
+   "medSaveRate": 0.021473313456611656,
+   "medPlays": 14699510,
+   "light": [
+    "flash 43%",
+    "mixed 14%",
+    "night_dark 14%"
+   ],
+   "tidiness": [
+    "3 43%",
+    "5 36%",
+    "4 21%"
+   ],
+   "mood": [
+    "romantic 57%",
+    "aesthetic 29%",
+    "sad 7%"
+   ],
+   "warmth": [
+    "neutral 86%",
+    "cool 14%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 64%",
+    "professional 36%"
+   ],
+   "taker": [
+    "none_object 86%",
+    "unclear 14%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over plain white background",
+    "bottom-left over blank envelope",
+    "middle over black background",
+    "none",
+    "middle of envelope front",
+    "top over plain wall"
+   ],
+   "archetypes": [
+    "folded handwritten note closeup 21%",
+    "torn note on black 14%",
+    "cocktail hero shot white 7%",
+    "open envelope with note 7%",
+    "crumpled paper on black 7%"
+   ],
+   "cues": [
+    "loose sprinkles and crumbs, soft shallow depth of field",
+    "tilted envelope with visible lining and torn note edge",
+    "natural creases and shadows on crumpled paper",
+    "handwriting with creases and a torn edge on a crumpled note",
+    "torn paper edges, natural creases and shadows, faint handwriting",
+    "uneven folds, crumpled texture, upside-down handwriting, natural shadows"
+   ],
+   "props": [
+    "black backdrop 11%",
+    "handwritten note 7%",
+    "crumpled paper 5%",
+    "folded lined paper 5%",
+    "martini glass 2%",
+    "sugar cookies 2%",
+    "cooling rack 2%",
+    "gold cocktail shaker 2%",
+    "sprinkles 2%",
+    "open envelope 2%"
+   ],
+   "examples": [
+    "research/tiktok/refs/are_you_okay66_7239061581873597723/slide1.jpg",
+    "research/tiktok/refs/are_you_okay66_7239061581873597723/slide2.jpg",
+    "research/tiktok/refs/are_you_okay66_7248706661014129946/slide1.jpg",
+    "research/tiktok/refs/are_you_okay66_7248706661014129946/slide2.jpg"
+   ]
+  },
+  {
+   "key": "mirror_selfie | faceless | other",
+   "images": 14,
+   "posts": 13,
+   "authors": 13,
+   "medShareRate": 0.006045596911646879,
+   "medSaveRate": 0.04433334129827634,
+   "medPlays": 640869,
+   "light": [
+    "daylight_window 36%",
+    "mixed 29%",
+    "warm_lamp 14%"
+   ],
+   "tidiness": [
+    "3 64%",
+    "4 29%",
+    "5 7%"
+   ],
+   "mood": [
+    "aesthetic 43%",
+    "playful 21%",
+    "cozy 21%"
+   ],
+   "warmth": [
+    "neutral 64%",
+    "warm 36%"
+   ],
+   "finish": [
+    "phone_snapshot 79%",
+    "phone_aesthetic_edit 21%"
+   ],
+   "taker": [
+    "self 93%",
+    "unclear 7%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "left over blank wall",
+    "middle over dark door",
+    "lower right over carpet",
+    "middle over pink pajama shirt",
+    "middle over shirts and torsos",
+    "top over wall art"
+   ],
+   "archetypes": [
+    "mirror selfie outfit reminder 7%",
+    "mirror selfie outfit check 7%",
+    "workout fit juice mirror selfie 7%",
+    "mirror selfie pajama set 7%",
+    "couple mirror selfie flowers 7%"
+   ],
+   "cues": [
+    "full-length mirror angle, phone covering face, styled open-plan home",
+    "phone blocking face, mirror reflection, plain restroom hallway background",
+    "phone covers face, casual workout outfit, earbuds cord and bag mid-motion",
+    "phone blocks face, mirror smudges, bedroom clutter in background",
+    "mirror reflection, phone in hand, casual clothes, slightly off-center framing",
+    "phone visible in mirror reflection, cluttered home background, casual outfit"
+   ],
+   "props": [
+    "phone 6%",
+    "phone in case 3%",
+    "necklace 3%",
+    "mirror 3%",
+    "phone in hand 1%",
+    "brown shoulder bag 1%",
+    "woven dining chairs 1%",
+    "pendant lights 1%",
+    "pearl necklace 1%",
+    "checkered cardigan 1%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/livnevill_7703926283465542934/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/camielajean_7379987566889618694/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/michelxox.__7515571594660416798/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/michelxox.__7515571594660416798/slide2.webp"
+   ]
+  },
+  {
+   "key": "mirror_selfie | face | bathroom",
+   "images": 13,
+   "posts": 10,
+   "authors": 10,
+   "medShareRate": 0.0020578215592658884,
+   "medSaveRate": 0.010556902452937821,
+   "medPlays": 775306,
+   "light": [
+    "mixed 62%",
+    "warm_lamp 23%",
+    "flash 8%"
+   ],
+   "tidiness": [
+    "3 85%",
+    "4 15%"
+   ],
+   "mood": [
+    "playful 38%",
+    "cozy 38%",
+    "aesthetic 8%"
+   ],
+   "warmth": [
+    "neutral 77%",
+    "warm 23%"
+   ],
+   "finish": [
+    "phone_snapshot 69%",
+    "phone_aesthetic_edit 31%"
+   ],
+   "taker": [
+    "self 92%",
+    "friend_or_partner 8%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over plain wall",
+    "bottom over carpet",
+    "middle over pajamas and lower body",
+    "top over plain ceiling and wall",
+    "top right over door",
+    "top over white wall and ceiling"
+   ],
+   "archetypes": [
+    "mirror selfie hair brushing 31%",
+    "bathroom mirror selfie with book 8%",
+    "mirror selfie white robe 8%",
+    "mirror selfie pajamas bathroom 8%",
+    "couple mirror selfie hotel 8%"
+   ],
+   "cues": [
+    "bathroom mirror reflection, phone in hand, casual pose, cluttered counter",
+    "hand mid-motion on head, visible phone case, cable on carpet, slightly off-angle mirror shot",
+    "phone held up in mirror, natural bathroom lighting, casual pose",
+    "mirror reflection, warm hotel lighting, camera strap, candid hug pose",
+    "reflection shows phone held up, lived-in vanity with bottles, slightly soft focus",
+    "mirror reflection, phone held in frame, casual bathroom clutter"
+   ],
+   "props": [
+    "hair comb 6%",
+    "white waffle robe 6%",
+    "closet door 6%",
+    "hanging clothes 6%",
+    "red manicured nails 6%",
+    "phone with case 3%",
+    "skincare bottles 3%",
+    "flower bouquet 3%",
+    "phone 3%",
+    "book 2%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/aliceeeeyue_7697881884356824350/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/keona38710_7684294836370902285/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/junielicous_7638014691448605983/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/laura.nelson867_7704678105549409550/slide2.webp"
+   ]
+  },
+  {
+   "key": "friend_candid | face | street_city",
+   "images": 13,
+   "posts": 9,
+   "authors": 9,
+   "medShareRate": 0.0059432007221424075,
+   "medSaveRate": 0.019453841559402527,
+   "medPlays": 681704,
+   "light": [
+    "overcast 31%",
+    "direct_sun 31%",
+    "night_dark 15%"
+   ],
+   "tidiness": [
+    "3 69%",
+    "2 23%",
+    "4 8%"
+   ],
+   "mood": [
+    "playful 69%",
+    "aesthetic 15%",
+    "neutral 8%"
+   ],
+   "warmth": [
+    "neutral 38%",
+    "warm 38%"
+   ],
+   "finish": [
+    "phone_snapshot 69%",
+    "phone_aesthetic_edit 31%"
+   ],
+   "taker": [
+    "friend_or_partner 92%",
+    "unclear 8%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over street billboards",
+    "lower left over sidewalk",
+    "middle over outfit and bag",
+    "top right over sky, caption over river on left",
+    "middle over black shirt and plaid scarf",
+    "middle over shop doorway and wall"
+   ],
+   "archetypes": [
+    "bangkok street walk candid 15%",
+    "night street standing text overlay 15%",
+    "street candid laughing in dress 8%",
+    "street smoothie laugh steps 8%",
+    "riverside earbuds dusk walk 8%"
+   ],
+   "cues": [
+    "full-body walking shot, natural street clutter, uneven framing",
+    "passing vehicles and motorbike rider in background, slightly off-center framing",
+    "mid-laugh candid pose, uneven sidewalk, parked cars and street clutter",
+    "mid-laugh candid, arm stretched with cup, uneven framing on steps",
+    "dusk riverside walk, hand over mouth, slight motion blur and tilt",
+    "candid standing pose, worn sandals, uneven street lighting, cluttered background"
+   ],
+   "props": [
+    "sunglasses 8%",
+    "black shoulder bag 3%",
+    "tuk-tuk 3%",
+    "cream shoulder bag 3%",
+    "backpack 3%",
+    "gold bracelet 3%",
+    "white sneakers 2%",
+    "street billboards 2%",
+    "small black bag 2%",
+    "pickup truck 2%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/livnevill_7703926283465542934/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/livnevill_7703926283465542934/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/christinaxsmurff_7586594198426520845/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/christinaxsmurff_7586594198426520845/slide2.webp"
+   ]
+  },
+  {
+   "key": "overhead_flatlay | nobody | other",
+   "images": 13,
+   "posts": 13,
+   "authors": 13,
+   "medShareRate": 0.006367713420431409,
+   "medSaveRate": 0.03149225637322862,
+   "medPlays": 616709,
+   "light": [
+    "daylight_window 38%",
+    "overcast 31%",
+    "warm_lamp 23%"
+   ],
+   "tidiness": [
+    "4 46%",
+    "3 38%",
+    "2 8%"
+   ],
+   "mood": [
+    "aesthetic 46%",
+    "cozy 31%",
+    "calm 8%"
+   ],
+   "warmth": [
+    "warm 54%",
+    "neutral 31%"
+   ],
+   "finish": [
+    "phone_snapshot 62%",
+    "phone_aesthetic_edit 31%"
+   ],
+   "taker": [
+    "none_object 69%",
+    "self 15%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over teacup",
+    "middle over wood table between candle and bowl",
+    "lower middle over dark table",
+    "top over checkered floor",
+    "middle over basket and cosmetics",
+    "middle over paisley shawl"
+   ],
+   "archetypes": [
+    "overhead tea cup flatlay 8%",
+    "matcha table overhead flatlay 8%",
+    "movie night snack tray 8%",
+    "themed tea party overhead spread 8%",
+    "overhead makeup basket flatlay 8%"
+   ],
+   "cues": [
+    "visible tea bag tag and plain untidy table surface",
+    "wood grain surface, drips on glass, casual overhead framing",
+    "uneven plating, mismatched bowls, purple ambient light spill from a phone-camera exposure",
+    "overhead phone angle with soft candle light and slight blur at edges",
+    "scattered cosmetics in basket, uneven wood floor, natural sun patch",
+    "natural shadows, slightly uneven fabric folds, casual phone placement"
+   ],
+   "props": [
+    "ice cubes 3%",
+    "white teacup 2%",
+    "matching saucer 2%",
+    "steeping tea bag 2%",
+    "tea bag tag 2%",
+    "matcha bowl 2%",
+    "bamboo whisk 2%",
+    "glass of matcha latte 2%",
+    "pink candle 2%",
+    "pink coaster 2%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/homewithsi_7423453530696011041/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/celiaalg8_7522428321888554262/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/mia.mentalhealth_7563463107809496351/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/senalantulongmedikal_7446753702699945236/slide2.webp"
+   ]
+  },
+  {
+   "key": "outdoor_scene | nobody | street_city",
+   "images": 12,
+   "posts": 8,
+   "authors": 8,
+   "medShareRate": 0.014399179876887483,
+   "medSaveRate": 0.027044525646230885,
+   "medPlays": 356431,
+   "light": [
+    "night_dark 50%",
+    "overcast 25%",
+    "direct_sun 17%"
+   ],
+   "tidiness": [
+    "3 83%",
+    "2 8%",
+    "4 8%"
+   ],
+   "mood": [
+    "calm 50%",
+    "aesthetic 25%",
+    "nostalgic 17%"
+   ],
+   "warmth": [
+    "cool 67%",
+    "warm 17%"
+   ],
+   "finish": [
+    "phone_snapshot 58%",
+    "phone_aesthetic_edit 42%"
+   ],
+   "taker": [
+    "none_object 67%",
+    "self 25%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "bottom over sidewalk",
+    "top over grey snowy sky",
+    "bottom over grass verge or sidewalk",
+    "middle-left over sky",
+    "middle over sidewalk",
+    "middle over dark road and sidewalk"
+   ],
+   "archetypes": [
+    "snowy street night lamp 33%",
+    "night street sidewalk melancholy 17%",
+    "flower market stall browsing 8%",
+    "snowy storefront exterior 8%",
+    "sunny tree-lined street walk 8%"
+   ],
+   "cues": [
+    "street stall with cars and sidewalk in background, mild perspective distortion, real market scene",
+    "falling snow streaks, slightly tilted handheld framing, parked car with snow",
+    "harsh tree shadows on pavement and slightly uneven grass look like a casual phone walk photo",
+    "dusk phone photo with street lamps and tiny distant figures, no staging",
+    "grainy night phone photo, uneven exposure, casual low angle down the sidewalk",
+    "night phone photo with soft glow and slight grain, empty street with no people, casual framing"
+   ],
+   "props": [
+    "streetlamp 7%",
+    "snow-covered trees 7%",
+    "metal fence 7%",
+    "snowy sidewalk 7%",
+    "distant car lights 7%",
+    "parked car 5%",
+    "streetlight 3%",
+    "sidewalk 3%",
+    "houses 3%",
+    "flower buckets 2%"
+   ],
+   "examples": [
+    "research/tiktok/refs_apps/worthfit.app_7503979082762194198/slide1.jpg",
+    "research/tiktok/refs_apps/worthfit.app_7503979082762194198/slide2.jpg",
+    "research/tiktok/refs_apps/worthfit.app_7503979082762194198/slide3.jpg",
+    "research/tiktok/refs_apps/worthfit.app_7503979082762194198/slide4.jpg"
+   ]
+  },
+  {
+   "key": "mirror_selfie | face | other",
+   "images": 9,
+   "posts": 9,
+   "authors": 9,
+   "medShareRate": 0.0027153912556223594,
+   "medSaveRate": 0.02496451248225624,
+   "medPlays": 474917,
+   "light": [
+    "warm_lamp 44%",
+    "daylight_window 33%",
+    "mixed 22%"
+   ],
+   "tidiness": [
+    "3 89%",
+    "4 11%"
+   ],
+   "mood": [
+    "playful 33%",
+    "aesthetic 22%",
+    "romantic 22%"
+   ],
+   "warmth": [
+    "neutral 56%",
+    "warm 44%"
+   ],
+   "finish": [
+    "phone_snapshot 100%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over white wall and staircase",
+    "top over wooden wall",
+    "bottom over beige carpet",
+    "lower middle over boyfriend's torso",
+    "left edge over dark door",
+    "middle over torso and outfit"
+   ],
+   "archetypes": [
+    "hallway mirror selfie stairs 11%",
+    "mirror selfie lace top 11%",
+    "sheet mask mirror selfie 11%",
+    "mirror selfie couple caption 11%",
+    "couple mirror kiss home 11%"
+   ],
+   "cues": [
+    "hallway mirror reflection, phone held at chest, everyday home clutter",
+    "phone visible in mirror, indoor lamp light, slight grain",
+    "mid-pose mirror selfie with phone case visible, sheet mask and candid expression",
+    "mirror reflection with phone in hand, cluttered bedroom, slight motion blur",
+    "mirror selfie with phone visible, ordinary home hallway, natural window light",
+    "full-length mirror reflection, phone held up in frame, casual bedroom doorway setting"
+   ],
+   "props": [
+    "brown shoulder bag 4%",
+    "necklace 4%",
+    "phone 4%",
+    "wooden coat rack 2%",
+    "wooden staircase 2%",
+    "red polka-dot bag 2%",
+    "blue mug 2%",
+    "phone with case 2%",
+    "phone with pink marble case 2%",
+    "black belt 2%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/selfbysarah_7619858341904256277/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/qoocing_7587937373250440469/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/laura.nelson867_7704678105549409550/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/charlie__gl_7505426082363870495/slide2.webp"
+   ]
+  },
+  {
+   "key": "friend_candid | face | cafe_restaurant",
+   "images": 9,
+   "posts": 9,
+   "authors": 9,
+   "medShareRate": 0.010563328729618803,
+   "medSaveRate": 0.014631407913646224,
+   "medPlays": 1695141,
+   "light": [
+    "warm_lamp 33%",
+    "daylight_window 22%",
+    "mixed 11%"
+   ],
+   "tidiness": [
+    "3 100%"
+   ],
+   "mood": [
+    "romantic 44%",
+    "funny 22%",
+    "playful 11%"
+   ],
+   "warmth": [
+    "warm 78%",
+    "neutral 22%"
+   ],
+   "finish": [
+    "phone_snapshot 67%",
+    "phone_aesthetic_edit 22%"
+   ],
+   "taker": [
+    "unclear 67%",
+    "friend_or_partner 33%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top left over wall, caption over red top",
+    "middle over dark top and chest",
+    "top over window and building view",
+    "bottom over wooden table",
+    "top over dark background",
+    "bottom over yellow shirt"
+   ],
+   "archetypes": [
+    "cafe chalkboard chat gesture 11%",
+    "cocktail night candid 11%",
+    "cafe window candid with title 11%",
+    "partner candid restaurant drink 11%",
+    "couple hug candid at bar 11%"
+   ],
+   "cues": [
+    "mid-gesture talking, slightly off-center framing, ordinary cafe clutter",
+    "off-center framing, indoor restaurant glow, natural candid expression",
+    "natural candid smile, cafe clutter on table, window reflections, slightly off-center framing",
+    "candid restaurant shot with TV screens behind, phones and drinks on table, unposed expression",
+    "candid event moment, natural pose, dim mixed lighting",
+    "mid-sip with eyes looking off-frame, uneven framing, indoor warm light"
+   ],
+   "props": [
+    "water glass 4%",
+    "chalkboard specials sign 2%",
+    "silver rings 2%",
+    "wall sconce 2%",
+    "cutlery 2%",
+    "red cocktail glass 2%",
+    "lemon slice 2%",
+    "butterfly necklace 2%",
+    "plant 2%",
+    "wooden wall panel 2%"
+   ],
+   "examples": [
+    "research/tiktok/refs/liefgirls_7450563225856249094/slide1.jpg",
+    "research/tiktok/ugc_image_framework/images/reymartburgerman_7648664417453853973/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/naomilifeguide_7618270990488882463/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/livnevill_7703926283465542934/slide2.webp"
+   ]
+  },
+  {
+   "key": "outdoor_scene | faceless | outdoor_nature",
+   "images": 9,
+   "posts": 9,
+   "authors": 9,
+   "medShareRate": 0.004349691483846329,
+   "medSaveRate": 0.0315196741528611,
+   "medPlays": 1272253,
+   "light": [
+    "overcast 44%",
+    "direct_sun 33%",
+    "golden_hour 22%"
+   ],
+   "tidiness": [
+    "3 78%",
+    "5 22%"
+   ],
+   "mood": [
+    "aesthetic 33%",
+    "playful 22%",
+    "calm 22%"
+   ],
+   "warmth": [
+    "cool 44%",
+    "warm 33%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 56%",
+    "phone_snapshot 22%"
+   ],
+   "taker": [
+    "unclear 89%",
+    "friend_or_partner 11%"
+   ],
+   "realness": 3,
+   "textZones": [
+    "top over sky",
+    "middle over sky and ocean horizon",
+    "middle over open blue sky and palm trunk",
+    "middle over olive trees and hedge",
+    "top-left over hillside",
+    "middle over pool"
+   ],
+   "archetypes": [
+    "couple beach embrace bw 11%",
+    "sunset beach jump silhouette 11%",
+    "friends beach walk distant 11%",
+    "dusk palm tree travel scene 11%",
+    "staged poolside robe shot 11%"
+   ],
+   "cues": [
+    "candid couple embrace, natural sand texture, grainy black-and-white edit",
+    "mid-air jump silhouette, natural sand texture, slight motion, uneven framing",
+    "distant group shot on the beach with harsh sun and natural wide framing",
+    "real marina signboard, distant tourists, slight grain",
+    "candid-looking pose by pool, but too staged and polished",
+    "grainy film-like texture, natural hillside with distant figures"
+   ],
+   "props": [
+    "ocean waves 5%",
+    "sandy beach 5%",
+    "footprints in sand 2%",
+    "dark jeans 2%",
+    "white t-shirt 2%",
+    "ocean 2%",
+    "sunset sky 2%",
+    "wispy clouds 2%",
+    "crescent moon 2%",
+    "palm fronds 2%"
+   ],
+   "examples": [
+    "research/tiktok/refs/thiss.stranger_7216936879235829038/slide1.jpg",
+    "research/tiktok/refs/selfcaremastermind_7449180812446076166/slide4.jpg",
+    "research/tiktok/ugc_image_framework/images/mispaliki_7583016325501586711/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/_daishab_7487707159980166446/slide2.webp"
+   ]
+  },
+  {
+   "key": "pov_looking_down_at_body | faceless | other",
+   "images": 8,
+   "posts": 8,
+   "authors": 7,
+   "medShareRate": 0.00672282292466906,
+   "medSaveRate": 0.027696116751203984,
+   "medPlays": 843086,
+   "light": [
+    "daylight_window 38%",
+    "direct_sun 13%",
+    "warm_lamp 13%"
+   ],
+   "tidiness": [
+    "3 63%",
+    "2 25%",
+    "4 13%"
+   ],
+   "mood": [
+    "cozy 25%",
+    "aesthetic 25%",
+    "romantic 13%"
+   ],
+   "warmth": [
+    "warm 50%",
+    "neutral 50%"
+   ],
+   "finish": [
+    "phone_snapshot 63%",
+    "phone_aesthetic_edit 38%"
+   ],
+   "taker": [
+    "self 88%",
+    "friend_or_partner 13%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over sweater and chest",
+    "none",
+    "middle over wooden floor",
+    "top-center over white paper and wall",
+    "middle over the beige trousers",
+    "middle over track lane"
+   ],
+   "archetypes": [
+    "off shoulder sweater body closeup 13%",
+    "pov feet with vision board 13%",
+    "pov sneakers on floor 13%",
+    "art wip on lap 13%",
+    "pov fastening watch strap 13%"
+   ],
+   "cues": [
+    "casual indoor framing, slightly cropped body, soft natural window light",
+    "shot downward from standing angle, feet in cream boots, uneven board placement on table",
+    "hard sun shadows, sneakers and bag dropped on floor, candid angle",
+    "lap in jeans, crumpled paper towels, cluttered wooden table, uneven phone framing",
+    "looking-down angle, slight motion, ordinary indoor floor and clothing",
+    "foot and leg in frame, painted lane number, slight edge blur"
+   ],
+   "props": [
+    "wooden floor 5%",
+    "cream knit off-shoulder sweater 3%",
+    "white lace bra strap 3%",
+    "delicate pendant necklace 3%",
+    "sheer curtains 3%",
+    "vision board 3%",
+    "white table 3%",
+    "fluffy white rug 3%",
+    "cream boots 3%",
+    "fluffy blanket 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/selfbysarah_7619858341904256277/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/cam__nour_7581198868881313047/slide3.webp",
+    "research/tiktok/refs_apps/coachgastrikgerdanxiety_7421487764178324754/slide1.jpg",
+    "research/tiktok/refs/selfcaremastermind_7449180812446076166/slide2.jpg"
+   ]
+  },
+  {
+   "key": "room_wide | nobody | cafe_restaurant",
+   "images": 8,
+   "posts": 5,
+   "authors": 5,
+   "medShareRate": 0.007033334841014972,
+   "medSaveRate": 0.03689628182613443,
+   "medPlays": 760185,
+   "light": [
+    "warm_lamp 75%",
+    "daylight_window 13%",
+    "night_dark 13%"
+   ],
+   "tidiness": [
+    "5 63%",
+    "4 25%",
+    "3 13%"
+   ],
+   "mood": [
+    "aesthetic 75%",
+    "cozy 13%",
+    "nostalgic 13%"
+   ],
+   "warmth": [
+    "warm 63%",
+    "neutral 25%"
+   ],
+   "finish": [
+    "professional 88%",
+    "phone_snapshot 13%"
+   ],
+   "taker": [
+    "none_object 88%",
+    "unclear 13%"
+   ],
+   "realness": 3,
+   "textZones": [
+    "middle over sofa backrest",
+    "middle over dark wainscoting panel",
+    "middle over dark wall and table",
+    "middle over dark window and table edge",
+    "middle over backlit bottle shelves",
+    "middle over textured wall"
+   ],
+   "archetypes": [
+    "empty cafe wall text overlay 38%",
+    "cafe interior gallery wall 13%",
+    "cafe corner framed photos 13%",
+    "dark styled dining table 13%",
+    "dark restaurant night city view 13%"
+   ],
+   "cues": [
+    "empty staged cafe interior, no people, professional wide framing",
+    "empty staged cafe corner, no people, professional wide framing",
+    "venue looks staged, no people, but plausible real dining room photo",
+    "night city view through glass with grainy low-light interior",
+    "slightly tilted handheld framing, ambient bar lighting, no posed subject",
+    "real cafe interior with slight wear on wall texture, but staged composition"
+   ],
+   "props": [
+    "potted plant 10%",
+    "wall sconce lamp 8%",
+    "round mirror 8%",
+    "wooden bench 8%",
+    "beige cushions 8%",
+    "leather chairs 5%",
+    "gallery wall of framed sketches 3%",
+    "tufted sofa 3%",
+    "round table 3%",
+    "wooden chairs 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/selfcaremastermind_7458121495940795654/slide1.webp",
+    "research/tiktok/refs_apps/coachgastrikgerdanxiety_7421487764178324754/slide2.jpg",
+    "research/tiktok/refs_apps/coachgastrikgerdanxiety_7421487764178324754/slide3.jpg",
+    "research/tiktok/refs_apps/coachgastrikgerdanxiety_7421487764178324754/slide4.jpg"
+   ]
+  },
+  {
+   "key": "friend_candid | face | other",
+   "images": 8,
+   "posts": 7,
+   "authors": 7,
+   "medShareRate": 0.00937995180363851,
+   "medSaveRate": 0.030802171965965068,
+   "medPlays": 1022513,
+   "light": [
+    "daylight_window 75%",
+    "flash 13%",
+    "warm_lamp 13%"
+   ],
+   "tidiness": [
+    "3 50%",
+    "4 25%",
+    "5 25%"
+   ],
+   "mood": [
+    "playful 75%",
+    "funny 13%",
+    "aesthetic 13%"
+   ],
+   "warmth": [
+    "warm 50%",
+    "neutral 38%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 63%",
+    "phone_snapshot 38%"
+   ],
+   "taker": [
+    "friend_or_partner 75%",
+    "unclear 25%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over window frame, middle over yellow wall",
+    "lower middle over dark crowd clothing",
+    "upper middle over bright shoji screen wall",
+    "none",
+    "middle over white wall",
+    "top-left over plain gray wall"
+   ],
+   "archetypes": [
+    "holding vision board candid 25%",
+    "friends funny glass distortion 13%",
+    "crowd cheering candid bw 13%",
+    "friends candid kimono tatami 13%",
+    "playful cake holding portrait 13%"
+   ],
+   "cues": [
+    "faces distorted through glass rim, casual pose and handheld framing",
+    "motion-blurred cheering crowd, mid-shout expressions, uneven flash exposure",
+    "candid laughter, natural window light, slightly off-center framing",
+    "sunlight stripes on wall, playful tongue-out pose, natural indoor shadows",
+    "slight tilt of board, natural pose mid-hold, hair clip and loose strands",
+    "laughing mid-moment, slightly off-center framing, natural candid expression"
+   ],
+   "props": [
+    "vision board 5%",
+    "white curtains 5%",
+    "arched wall niche with vase 5%",
+    "fluffy white rug 5%",
+    "cocktail glass 3%",
+    "orange drink 3%",
+    "window frame 3%",
+    "rings 3%",
+    "yellow wall 3%",
+    "towel or flag 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/cam__nour_7581198868881313047/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/cam__nour_7581198868881313047/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/veronica.curinga_7688908848786115853/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/pascerimez_7642452315961593102/slide3.webp"
+   ]
+  },
+  {
+   "key": "partner_photo | face | other",
+   "images": 8,
+   "posts": 6,
+   "authors": 6,
+   "medShareRate": 0.005529476956377389,
+   "medSaveRate": 0.011883121620761545,
+   "medPlays": 1288382,
+   "light": [
+    "flash 50%",
+    "daylight_window 13%",
+    "direct_sun 13%"
+   ],
+   "tidiness": [
+    "3 88%",
+    "4 13%"
+   ],
+   "mood": [
+    "playful 63%",
+    "romantic 25%",
+    "nostalgic 13%"
+   ],
+   "warmth": [
+    "neutral 38%",
+    "cool 38%"
+   ],
+   "finish": [
+    "phone_snapshot 50%",
+    "phone_aesthetic_edit 38%"
+   ],
+   "taker": [
+    "friend_or_partner 75%",
+    "unclear 25%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle right over plain white shirt and wall",
+    "middle over dark suit and black dress",
+    "top over plain wall",
+    "top over blue sky and castle spires",
+    "top over stadium lights and haze",
+    "lower middle over pink wall"
+   ],
+   "archetypes": [
+    "boyfriend holding flower bouquet 13%",
+    "event couple photo with overlay 13%",
+    "vintage photo booth couple 13%",
+    "couple theme park posed photo 13%",
+    "concert couple crowd photo 13%"
+   ],
+   "cues": [
+    "casual garage backdrop, slight framing tilt, natural smile",
+    "event backdrop, posed couple with flash, slight grain",
+    "grainy monochrome photo booth strip look, harsh flash on faces",
+    "posed couple with theme park backdrop, natural daylight, slight phone-camera crop",
+    "flash-lit concert selfie with confetti, crowd and arm around shoulder, grainy night exposure",
+    "smiling man crouched in pink-lit installation, casual phone framing, slight color grade"
+   ],
+   "props": [
+    "bouquet of daisies and mixed flowers 3%",
+    "white car 3%",
+    "gray trash bin 3%",
+    "garage door tracks 3%",
+    "wrapped kraft paper 3%",
+    "nascar hall of fame backdrop 3%",
+    "heart emoji sticker 3%",
+    "bracelet 3%",
+    "event step-and-repeat banner 3%",
+    "dark curtain 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/qalbatonilizaa_7449309677264899336/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/hannah.gssnbr_7407855148959075617/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/delaneyjanespams_7667383994270403854/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/llucykloc_7486234708045532458/slide1.webp"
+   ]
+  },
+  {
+   "key": "selfie_arm | face | car",
+   "images": 7,
+   "posts": 7,
+   "authors": 7,
+   "medShareRate": 0.0024602559709164594,
+   "medSaveRate": 0.021736055808619755,
+   "medPlays": 536936,
+   "light": [
+    "daylight_window 57%",
+    "direct_sun 29%",
+    "mixed 14%"
+   ],
+   "tidiness": [
+    "2 57%",
+    "3 43%"
+   ],
+   "mood": [
+    "playful 57%",
+    "neutral 14%",
+    "funny 14%"
+   ],
+   "warmth": [
+    "neutral 86%",
+    "warm 14%"
+   ],
+   "finish": [
+    "phone_snapshot 100%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over hoodie and chest",
+    "top over car window and sky",
+    "lower third over dark shirt",
+    "top over plain sky and car roof",
+    "middle over white top and car window",
+    "top over car headliner ceiling"
+   ],
+   "archetypes": [
+    "car selfie with caption 29%",
+    "car selfie talking head 14%",
+    "car selfie silly faces 14%",
+    "car selfie side-eye 14%",
+    "car selfie drinking smoothie 14%"
+   ],
+   "cues": [
+    "unposed car selfie, slightly off-center framing, loose messy hair, natural window light",
+    "tilted front-camera angle, goofy expressions, sunlit car interior",
+    "arm-length car selfie, natural skin and hair, slightly off-center framing",
+    "casual car selfie with natural hair and skin, uneven framing, visible car interior clutter",
+    "window glare, candid pursed-lip sip, casual car-seat framing",
+    "arm-length selfie in car, sun visor and headliner visible, slightly off-center framing"
+   ],
+   "props": [
+    "car window 12%",
+    "seatbelt 12%",
+    "necklace 6%",
+    "gray hoodie with red lettering 3%",
+    "hoop earrings 3%",
+    "car seat 3%",
+    "delicate necklace 3%",
+    "nose rings 3%",
+    "pink hoodie 3%",
+    "headrest 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/keona38710_7684294836370902285/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/nancynguyenn___7623964366710263058/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/_daishab_7487707159980166446/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/sundaysarchive_7621611093403700498/slide2.webp"
+   ]
+  },
+  {
+   "key": "pov_looking_down_at_body | faceless | bed",
+   "images": 7,
+   "posts": 5,
+   "authors": 5,
+   "medShareRate": 0.0056122615186591784,
+   "medSaveRate": 0.03266218019086841,
+   "medPlays": 1319967,
+   "light": [
+    "daylight_window 43%",
+    "night_dark 29%",
+    "warm_lamp 14%"
+   ],
+   "tidiness": [
+    "3 71%",
+    "2 29%"
+   ],
+   "mood": [
+    "cozy 57%",
+    "calm 29%",
+    "aesthetic 14%"
+   ],
+   "warmth": [
+    "neutral 71%",
+    "warm 29%"
+   ],
+   "finish": [
+    "phone_snapshot 71%",
+    "phone_aesthetic_edit 29%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over legs and blanket",
+    "upper middle over plain wall",
+    "top over white shirt",
+    "middle over grey tank top",
+    "middle over blanket and legs",
+    "middle over wooden floor"
+   ],
+   "archetypes": [
+    "pov legs feet out blanket 14%",
+    "pov legs socks dark bedroom 14%",
+    "gratitude journal morning matcha 14%",
+    "pov lying on bed bangle 14%",
+    "pov legs under blanket 14%"
+   ],
+   "cues": [
+    "grainy low-light shot, feet in socks poking out, rumpled blanket",
+    "dim low-light grain, socked feet near edge of bed, casual crop",
+    "head cropped out of frame, bedsheet wrinkles, journal pages with visible handwriting-style lines",
+    "casual sprawled pose, crumpled sheets, off-center framing from above",
+    "blanket tossed casually, dim lamp light, lived-in bedroom",
+    "standing POV from bed edge, natural daylight, unposed feet"
+   ],
+   "props": [
+    "pillow 12%",
+    "sheer curtains 6%",
+    "side table 6%",
+    "white bedsheet 6%",
+    "white socks 6%",
+    "bare legs 6%",
+    "gray blanket 3%",
+    "wool socks 3%",
+    "white ribbed socks 3%",
+    "bed sheet 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/lifewithbpd479_7562679866978536735/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/shreesvlog__7517360095697718550/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/mia.mentalhealth_7534332829484846391/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/mia.mentalhealth_7534332829484846391/slide4.webp"
+   ]
+  },
+  {
+   "key": "room_wide | nobody | sofa",
+   "images": 7,
+   "posts": 5,
+   "authors": 5,
+   "medShareRate": 0.0033505002071864084,
+   "medSaveRate": 0.015852002587155755,
+   "medPlays": 264383,
+   "light": [
+    "warm_lamp 43%",
+    "mixed 29%",
+    "overcast 14%"
+   ],
+   "tidiness": [
+    "4 43%",
+    "2 29%",
+    "1 14%"
+   ],
+   "mood": [
+    "cozy 57%",
+    "aesthetic 29%",
+    "nostalgic 14%"
+   ],
+   "warmth": [
+    "warm 57%",
+    "cool 29%"
+   ],
+   "finish": [
+    "phone_snapshot 57%",
+    "phone_aesthetic_edit 43%"
+   ],
+   "taker": [
+    "none_object 86%",
+    "self 14%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over ceiling and wall",
+    "none",
+    "middle over bare wall beside sofa",
+    "middle over sofa backrest and upper wall",
+    "middle over sofa cushion",
+    "left middle over white wall"
+   ],
+   "archetypes": [
+    "blue hour living room wide 14%",
+    "tv night living room wide 14%",
+    "empty attic before move-in 14%",
+    "styled living room magazine wall 14%",
+    "cozy sofa room wide 14%"
+   ],
+   "cues": [
+    "slight noise and uneven exposure, lived-in details like a stacked magazine rack",
+    "TV glow and grainy night exposure, ordinary furniture arrangement",
+    "clothes and shoes scattered, bare unfinished attic, handheld wobble",
+    "sunlight patch on wall and sofa, lived-in blanket draped over couch arm",
+    "blanket casually tossed over sofa, mug on cushion, lived-in corner",
+    "bunny and tumbler tucked into rumpled blanket, uneven framing"
+   ],
+   "props": [
+    "wood coffee table 6%",
+    "plush bunny 6%",
+    "green velvet sectional 3%",
+    "fiddle leaf fig 3%",
+    "patterned rug 3%",
+    "fur throw 3%",
+    "tv playing show 3%",
+    "disco ball planter 3%",
+    "fluffy ottoman 3%",
+    "wall shelf 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/minarabiia_7465995622878055682/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/highboyla_7289262412195269930/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/highboyla_7289262412195269930/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/trustarmin_7507485303402269995/slide4.webp"
+   ]
+  },
+  {
+   "key": "overhead_flatlay | nobody | desk",
+   "images": 7,
+   "posts": 6,
+   "authors": 6,
+   "medShareRate": 0.004869596175339945,
+   "medSaveRate": 0.058648199862646876,
+   "medPlays": 505267,
+   "light": [
+    "daylight_window 57%",
+    "mixed 29%",
+    "warm_lamp 14%"
+   ],
+   "tidiness": [
+    "3 71%",
+    "2 29%"
+   ],
+   "mood": [
+    "aesthetic 57%",
+    "calm 29%",
+    "cozy 14%"
+   ],
+   "warmth": [
+    "warm 71%",
+    "neutral 29%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 71%",
+    "phone_snapshot 29%"
+   ],
+   "taker": [
+    "none_object 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over laptop keyboard edge",
+    "middle over notebook pages",
+    "middle over desk surface between laptop and iPad",
+    "middle over pink mat",
+    "middle over e-reader screen and notebook",
+    "bottom over wood table"
+   ],
+   "archetypes": [
+    "breakfast bowl overhead flatlay 14%",
+    "overhead study flatlay laptop tablet 14%",
+    "ipad notes study desk flatlay 14%",
+    "pink mat laptop desk flatlay 14%",
+    "overhead desk flatlay journal 14%"
+   ],
+   "cues": [
+    "real breakfast with imperfect arrangement, laptop edge and keys visible, slightly off-center crop",
+    "handwritten notes, scattered papers, real workspace clutter",
+    "handwritten worksheets, scattered papers, real laptop screen content",
+    "laptop screen glare, mat edge curling, and natural wood floor grain look like an everyday workspace",
+    "slight angle, uneven wood grain, casual arrangement of everyday items",
+    "visible wood grain, cords loosely coiled, uneven framing"
+   ],
+   "props": [
+    "laptop 11%",
+    "open book 6%",
+    "pen 6%",
+    "fruit and granola breakfast bowl 3%",
+    "iced latte mug 3%",
+    "succulent plant 3%",
+    "chopsticks 3%",
+    "headphones 3%",
+    "tablet 3%",
+    "ipad 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/jezutrains_7468196232570129672/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/icvecwke_7503154727719423254/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/shreesvlog__7517360095697718550/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/leah.internet.hoarder_7646479252186991894/slide2.webp"
+   ]
+  },
+  {
+   "key": "object_closeup | nobody | outdoor_nature",
+   "images": 7,
+   "posts": 4,
+   "authors": 4,
+   "medShareRate": 0.009207030967664004,
+   "medSaveRate": 0.057027353763258806,
+   "medPlays": 1009989,
+   "light": [
+    "direct_sun 71%",
+    "overcast 29%"
+   ],
+   "tidiness": [
+    "4 43%",
+    "3 29%",
+    "2 14%"
+   ],
+   "mood": [
+    "aesthetic 86%",
+    "calm 14%"
+   ],
+   "warmth": [
+    "warm 57%",
+    "neutral 43%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 100%"
+   ],
+   "taker": [
+    "none_object 100%"
+   ],
+   "realness": 3,
+   "textZones": [
+    "middle over dark foliage background",
+    "middle over granite ledge",
+    "top over plain wall",
+    "top over plain wall; ingredient list over glass",
+    "scattered over leaves and mulch around bloom"
+   ],
+   "archetypes": [
+    "pink anemone flower closeup 14%",
+    "iced drink sunlit flatlay text 14%",
+    "juice lineup sunlit tablecloth 14%",
+    "single juice glass apple sunlight 14%",
+    "green juice glass apple sunlight 14%"
+   ],
+   "cues": [
+    "shallow depth of field, natural garden clutter in background",
+    "hard sun shadow across stone, condensation on cup",
+    "hard sunlight shadows, condensation and ice, slight phone-camera softness",
+    "natural sun shadows on tablecloth, visible ice and condensation, casual framing",
+    "hard shadows on cloth, foam and ice texture in glass, unposed placement",
+    "sun shadow across tablecloth, ice floating in glass, natural flower placement"
+   ],
+   "props": [
+    "green leaves 13%",
+    "ice cube 10%",
+    "red apple 7%",
+    "pink anemone flowers 3%",
+    "yellow stamens 3%",
+    "flower buds 3%",
+    "green iced drink 3%",
+    "red and white striped straw 3%",
+    "tortoiseshell sunglasses 3%",
+    "green napkin 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/millyrosebannister_7479612510555950379/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/herplatestories_7498494751969266966/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/herplatestories_7498494751969266966/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/herplatestories_7498494751969266966/slide3.webp"
+   ]
+  },
+  {
+   "key": "selfie_arm | face | sofa",
+   "images": 6,
+   "posts": 6,
+   "authors": 6,
+   "medShareRate": 0.004869596175339945,
+   "medSaveRate": 0.010515157782767995,
+   "medPlays": 1667464,
+   "light": [
+    "warm_lamp 50%",
+    "mixed 17%",
+    "flash 17%"
+   ],
+   "tidiness": [
+    "3 83%",
+    "2 17%"
+   ],
+   "mood": [
+    "neutral 33%",
+    "playful 33%",
+    "cozy 17%"
+   ],
+   "warmth": [
+    "warm 50%",
+    "neutral 33%"
+   ],
+   "finish": [
+    "phone_snapshot 83%",
+    "phone_aesthetic_edit 17%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over ceiling and wall",
+    "top over plain wall",
+    "top over curtain",
+    "middle over white sofa cushion",
+    "bottom center below chin over black top"
+   ],
+   "archetypes": [
+    "talking head holding object 17%",
+    "friends group selfie sofa 17%",
+    "selfie on sofa with caption 17%",
+    "selfie lounging with drink 17%",
+    "age label selfie bare face 17%"
+   ],
+   "cues": [
+    "casual handheld framing, exposed ceiling, slight phone grain, unposed expression",
+    "candid group crowding into frame, uneven smiles, flash glare, lived-in living room",
+    "arm-length selfie angle, casual pose, lived-in sofa with pillows",
+    "arm-length selfie angle, casual lounging pose, slightly soft focus",
+    "unfiltered skin, flyaway hair, casual arm-length phone angle",
+    "casual selfie angle with arm visible, messy hair, unposed grimace, plain lived-in room"
+   ],
+   "props": [
+    "black leather sofa 4%",
+    "small metal object held in fingers 4%",
+    "exposed ceiling ducts 4%",
+    "fluorescent ceiling light 4%",
+    "black t-shirt 4%",
+    "tufted sofa 4%",
+    "framed wall posters 4%",
+    "yellow snack bag 4%",
+    "green satin dress 4%",
+    "wall art 4%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/urmomaclockkkkkkkkkkkkkk_7464135430368333102/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/camielajean_7379987566889618694/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/leah.internet.hoarder_7646479252186991894/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/solotravelfifi_7636353633096977682/slide2.webp"
+   ]
+  },
+  {
+   "key": "pov_hands_holding | faceless | other",
+   "images": 6,
+   "posts": 6,
+   "authors": 6,
+   "medShareRate": 0.00920771154535943,
+   "medSaveRate": 0.015416234863712555,
+   "medPlays": 2012878,
+   "light": [
+    "daylight_window 67%",
+    "warm_lamp 17%",
+    "mixed 17%"
+   ],
+   "tidiness": [
+    "3 50%",
+    "5 33%",
+    "2 17%"
+   ],
+   "mood": [
+    "aesthetic 33%",
+    "playful 17%",
+    "romantic 17%"
+   ],
+   "warmth": [
+    "neutral 50%",
+    "cool 33%"
+   ],
+   "finish": [
+    "phone_snapshot 67%",
+    "phone_aesthetic_edit 33%"
+   ],
+   "taker": [
+    "self 67%",
+    "unclear 33%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over plain wall and bottom over grey rug",
+    "right middle over bare wood floor",
+    "bottom half over hand and bedroom vanity",
+    "bottom over sheer curtain",
+    "middle over patterned rug and bottle",
+    "middle over blue drape"
+   ],
+   "archetypes": [
+    "candy bag hand holding 17%",
+    "pov moving in key handoff 17%",
+    "card held vanity flatlay 17%",
+    "hand held pastel bouquet 17%",
+    "hand holding water bottle 17%"
+   ],
+   "cues": [
+    "sleeve cuff in frame, uneven room background",
+    "bare empty floor, casual sneakers and jeans, slightly off-center handheld framing",
+    "card glare, manicured nails, slightly cluttered vanity",
+    "hand holding wrap, sheer curtain backdrop, soft natural light, but very polished florist styling",
+    "water droplets on bottle, handwritten time markers, worn rug",
+    "candid hospital IV shot with tape, drape and clinical clutter"
+   ],
+   "props": [
+    "sour scandinavian swimmers candy bag 3%",
+    "window blinds 3%",
+    "round mirror 3%",
+    "woven bag 3%",
+    "plant leaves 3%",
+    "house key 3%",
+    "white sneakers 3%",
+    "blue jeans 3%",
+    "black wrist cord 3%",
+    "pink nail polish 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/homewithsi_7423453530696011041/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/mia.mentalhealth_7563463107809496351/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/d.rxoxo_7631718446908050710/slide2.webp",
+    "research/tiktok/refs_apps/coachgastrikgerdanxiety_7639576758504754450/slide1.jpg"
+   ]
+  },
+  {
+   "key": "room_wide | nobody | desk",
+   "images": 6,
+   "posts": 6,
+   "authors": 6,
+   "medShareRate": 0.005019233460547766,
+   "medSaveRate": 0.031713573125613174,
+   "medPlays": 522377,
+   "light": [
+    "warm_lamp 50%",
+    "mixed 33%",
+    "daylight_window 17%"
+   ],
+   "tidiness": [
+    "3 67%",
+    "4 17%",
+    "5 17%"
+   ],
+   "mood": [
+    "cozy 67%",
+    "aesthetic 17%",
+    "calm 17%"
+   ],
+   "warmth": [
+    "warm 83%",
+    "neutral 17%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 83%",
+    "phone_snapshot 17%"
+   ],
+   "taker": [
+    "none_object 50%",
+    "self 33%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "none",
+    "middle over dark wall",
+    "lower left over desk glass",
+    "top over plain wall",
+    "middle over dark window and plant area, above desk",
+    "top over dark curtain, middle over desk lamp glow"
+   ],
+   "archetypes": [
+    "plant-filled evening desk nook 17%",
+    "night study desk lamp 17%",
+    "tidy room mirror reflection 17%",
+    "morning vanity desk setup 17%",
+    "cozy bedroom evening window 17%"
+   ],
+   "cues": [
+    "casual angle, cluttered desk with everyday items, dim evening exposure",
+    "lived-in desk with stickers on laptop, sticky notes on wall, uneven night lighting",
+    "mirror shows real bed and ceiling, AC unit visible, slight tilt in framing",
+    "lived-in vanity with mixed everyday products, soft wall lamp glow",
+    "slightly noisy night photo, clutter on floor and chair, casual angle of bedroom",
+    "dim night room, laptop screen glow, cluttered desk with real items"
+   ],
+   "props": [
+    "laptop showing clock 3%",
+    "monstera plant 3%",
+    "tumbler 3%",
+    "pendant lamps 3%",
+    "framed prints 3%",
+    "black desk lamp 3%",
+    "open laptop with screen glow 3%",
+    "tablet on books 3%",
+    "pens and markers in cup 3%",
+    "notebooks with highlighters 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/qoocing_7587937373250440469/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/jrnmclpzpnd_7509863438324124946/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/highboyla_7289262412195269930/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/rubyreynier_7487253382114102550/slide3.webp"
+   ]
+  },
+  {
+   "key": "object_closeup | nobody | cafe_restaurant",
+   "images": 6,
+   "posts": 6,
+   "authors": 6,
+   "medShareRate": 0.004180135718692165,
+   "medSaveRate": 0.035903763109191855,
+   "medPlays": 589723,
+   "light": [
+    "daylight_window 50%",
+    "warm_lamp 33%",
+    "mixed 17%"
+   ],
+   "tidiness": [
+    "3 50%",
+    "4 50%"
+   ],
+   "mood": [
+    "cozy 50%",
+    "aesthetic 50%"
+   ],
+   "warmth": [
+    "warm 100%"
+   ],
+   "finish": [
+    "phone_snapshot 50%",
+    "professional 33%"
+   ],
+   "taker": [
+    "none_object 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over exposed brick wall",
+    "top over plain wall",
+    "left side over wooden table",
+    "middle over marble counter",
+    "top over tiled wall",
+    "upper middle over teh tarik glass and roti"
+   ],
+   "archetypes": [
+    "brunch table spread 17%",
+    "cafe laptop coffee table 17%",
+    "matcha soft serve closeup 17%",
+    "latte drink object closeup 17%",
+    "candlelit bar wine bottles 17%"
+   ],
+   "cues": [
+    "uneven table angle, sunlight streaks across wood, lived-in diner setting",
+    "styled cafe table with no personal clutter, stock-style lighting",
+    "slightly soft focus, uneven matcha dusting, real cafe table clutter",
+    "slightly off-center angle, reflections on marble, handheld cafe table shot",
+    "ambient restaurant lighting, slight grain, slightly uneven framing",
+    "typical mamak-style meal on steel plate with a foamy drink, mildly styled food photo"
+   ],
+   "props": [
+    "french toast with strawberries 3%",
+    "biscuits and gravy plate 3%",
+    "iced tea 3%",
+    "red fries cup 3%",
+    "syrup dispenser 3%",
+    "laptop 3%",
+    "iced coffee glass 3%",
+    "waffle on plate 3%",
+    "fork and knife 3%",
+    "wooden serving tray 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/daniqinthara_7271803564866030855/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/sofiakonincks_7623890975659707680/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/mycoupleoftips_7607954130333732116/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/miamilli_7605768487058869534/slide2.webp"
+   ]
+  },
+  {
+   "key": "selfie_arm | face | bed",
+   "images": 6,
+   "posts": 6,
+   "authors": 6,
+   "medShareRate": 0.004339018314216102,
+   "medSaveRate": 0.02799621218103797,
+   "medPlays": 1315044,
+   "light": [
+    "daylight_window 50%",
+    "golden_hour 17%",
+    "warm_lamp 17%"
+   ],
+   "tidiness": [
+    "3 100%"
+   ],
+   "mood": [
+    "playful 67%",
+    "aesthetic 17%",
+    "cozy 17%"
+   ],
+   "warmth": [
+    "neutral 67%",
+    "warm 33%"
+   ],
+   "finish": [
+    "phone_snapshot 67%",
+    "phone_aesthetic_edit 33%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over grey hoodie and lower body",
+    "lower middle over bare arm and bedsheet",
+    "middle over plaid dress",
+    "middle over chest and black top",
+    "top over plain wall",
+    "top over window curtain"
+   ],
+   "archetypes": [
+    "selfie wet hair rating caption 17%",
+    "golden hour bed selfie 17%",
+    "selfie arm reset intro 17%",
+    "selfie bed text overlay 17%",
+    "sheet mask selfie in bed 17%"
+   ],
+   "cues": [
+    "wet unstyled hair, casual hoodie, slightly off-angle arm selfie, lived-in room in background",
+    "casual off-angle selfie, uneven sunlight, natural hair and skin, rotated camera-roll framing",
+    "casual arm-extended selfie with natural skin texture and messy bedroom background",
+    "casual arm-length selfie, unposed bedroom background, loose flyaway hair",
+    "arm visible at edge, sheet mask creased, sideways phone capture",
+    "low unposed selfie angle, casual expression, rumpled bedding, outlets and curtain visible"
+   ],
+   "props": [
+    "pillow 7%",
+    "white bedding 7%",
+    "sliding closet door 3%",
+    "grey hoodie 3%",
+    "hoop earring 3%",
+    "kitchen cabinets 3%",
+    "white wall 3%",
+    "beaded necklace 3%",
+    "patterned blanket 3%",
+    "white bra strap 3%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/urfavourite5ft_7375648355860368672/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/hannah.gssnbr_7407855148959075617/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/randihartmanx_7594469110298201376/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/tuesdaycounseling_7488018698310110506/slide1.webp"
+   ]
+  },
+  {
+   "key": "room_wide | nobody | bathroom",
+   "images": 5,
+   "posts": 5,
+   "authors": 5,
+   "medShareRate": 0.0028746140292897748,
+   "medSaveRate": 0.029596791383197783,
+   "medPlays": 617168,
+   "light": [
+    "warm_lamp 80%",
+    "overcast 20%"
+   ],
+   "tidiness": [
+    "3 60%",
+    "2 20%",
+    "5 20%"
+   ],
+   "mood": [
+    "aesthetic 60%",
+    "cozy 40%"
+   ],
+   "warmth": [
+    "warm 80%",
+    "neutral 20%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 60%",
+    "phone_snapshot 40%"
+   ],
+   "taker": [
+    "none_object 80%",
+    "self 20%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "lower middle over bathroom tile",
+    "middle over paper and desk surface",
+    "middle over plain wall",
+    "top-left over tiled wall",
+    "top over speckled tile wall"
+   ],
+   "archetypes": [
+    "candle lit bathroom shower 20%",
+    "messy vanity night desk 20%",
+    "night vanity candle scene 20%",
+    "candlelit shower room wide 20%",
+    "bath caddy products shelf 20%"
+   ],
+   "cues": [
+    "grainy low-light, candle glow, visible tile grout",
+    "cluttered vanity with mixed personal items and uneven lamp glow",
+    "slight grain, uneven warm lamp light, lived-in vanity with small clutter",
+    "ordinary bathroom with warm candle glow, slightly crooked framing, condensation on window",
+    "cluttered bath edge with mismatched bottles, uneven framing, indoor cool light"
+   ],
+   "props": [
+    "candle 4%",
+    "loofah 4%",
+    "window 4%",
+    "shower curtain 4%",
+    "tiled wall 4%",
+    "teddy bear 4%",
+    "handwritten paper 4%",
+    "vanity mirror 4%",
+    "makeup bottles 4%",
+    "pink water bottle 4%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/darwxwa_7688832957699935508/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/ar4yax_7541024272748252438/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/lizaagrzz_7493860568953277718/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/tiffany.olivo_7488141192513801514/slide2.webp"
+   ]
+  },
+  {
+   "key": "selfie_arm | faceless | bed",
+   "images": 5,
+   "posts": 5,
+   "authors": 4,
+   "medShareRate": 0.0056122615186591784,
+   "medSaveRate": 0.03266218019086841,
+   "medPlays": 447170,
+   "light": [
+    "mixed 40%",
+    "warm_lamp 20%",
+    "daylight_window 20%"
+   ],
+   "tidiness": [
+    "3 60%",
+    "2 20%",
+    "4 20%"
+   ],
+   "mood": [
+    "cozy 40%",
+    "funny 40%",
+    "aesthetic 20%"
+   ],
+   "warmth": [
+    "neutral 60%",
+    "warm 40%"
+   ],
+   "finish": [
+    "phone_snapshot 80%",
+    "phone_aesthetic_edit 20%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over curtain, middle over robe",
+    "top over plain wall",
+    "top over gray wall",
+    "top-left over green blanket",
+    "middle over bedsheet and face"
+   ],
+   "archetypes": [
+    "sheet mask bedtime reading 20%",
+    "night routine hair reveal selfie 20%",
+    "hand covering face selfie 20%",
+    "sheet mask bed selfie 20%",
+    "bed hand on forehead 20%"
+   ],
+   "cues": [
+    "sheet mask on face, rumpled robe, messy hair, casual bed angle",
+    "hair swept across frame, hand mid-motion over face, slightly off-center handheld framing",
+    "arm-extended selfie, hand mid-motion over face, casual bedroom backdrop",
+    "sheet mask on face, rumpled bedding, arm reaching into frame, laptop left open nearby",
+    "messy bun, natural bedding wrinkles, casual arm angle"
+   ],
+   "props": [
+    "sheet mask 8%",
+    "open book braiding sweetgrass 4%",
+    "gray fleece robe 4%",
+    "yellow hair clip 4%",
+    "braided sweetgrass sprig 4%",
+    "tufted headboard 4%",
+    "fluffy pillows 4%",
+    "fairy lights 4%",
+    "plush hand pillow 4%",
+    "teddy bear sticker 4%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/mia.mentalhealth_7563463107809496351/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/pinkpartyprincesssam_7663111464525237517/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/mia.mentalhealth_7534332829484846391/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/b1anic_7282769340238220576/slide1.webp"
+   ]
+  },
+  {
+   "key": "pov_hands_holding | faceless | cafe_restaurant",
+   "images": 5,
+   "posts": 4,
+   "authors": 4,
+   "medShareRate": 0.004818078356810391,
+   "medSaveRate": 0.020757330805323493,
+   "medPlays": 428439,
+   "light": [
+    "mixed 40%",
+    "daylight_window 20%",
+    "direct_sun 20%"
+   ],
+   "tidiness": [
+    "3 100%"
+   ],
+   "mood": [
+    "playful 40%",
+    "funny 20%",
+    "aesthetic 20%"
+   ],
+   "warmth": [
+    "neutral 60%",
+    "warm 40%"
+   ],
+   "finish": [
+    "phone_snapshot 80%",
+    "phone_aesthetic_edit 20%"
+   ],
+   "taker": [
+    "self 60%",
+    "unclear 20%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over iced drink, lower over cup",
+    "none",
+    "top over blurred pavement",
+    "middle over book cover and table"
+   ],
+   "archetypes": [
+    "iced drink held cafe pov 20%",
+    "cake pov fork bite 20%",
+    "cake pov cutting slice 20%",
+    "hand holding book latte 20%",
+    "holding journal cafe patio 20%"
+   ],
+   "cues": [
+    "hand holding cup, slight imperfect framing, cafe wall art behind",
+    "fork reaching into frame, handheld angle, cluttered table behind, indoor lighting",
+    "hand cutting into cake from side, slightly tilted handheld angle, glossy table reflections",
+    "hand holding book at angle, sun flare on pages, casual cafe table clutter",
+    "hand with manicured nails, open laptop screen, street background"
+   ],
+   "props": [
+    "decorated cake 8%",
+    "glass table 8%",
+    "iced coffee glass 4%",
+    "glass straw 4%",
+    "sprinkles 4%",
+    "pink shoe charms 4%",
+    "ring 4%",
+    "metal fork 4%",
+    "notepad 4%",
+    "pen 4%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/nataliejayewilliams_7330767320089955626/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/nataliejayewilliams_7330767320089955626/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/_daishab_7487707159980166446/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/on_taste_7515517751956540718/slide3.webp"
+   ]
+  },
+  {
+   "key": "partner_photo | face | outdoor_nature",
+   "images": 5,
+   "posts": 5,
+   "authors": 5,
+   "medShareRate": 0.00818975675881977,
+   "medSaveRate": 0.010454319329708058,
+   "medPlays": 816122,
+   "light": [
+    "direct_sun 40%",
+    "night_dark 40%",
+    "overcast 20%"
+   ],
+   "tidiness": [
+    "3 80%",
+    "2 20%"
+   ],
+   "mood": [
+    "playful 40%",
+    "romantic 40%",
+    "aesthetic 20%"
+   ],
+   "warmth": [
+    "warm 60%",
+    "neutral 40%"
+   ],
+   "finish": [
+    "phone_snapshot 60%",
+    "professional 20%"
+   ],
+   "taker": [
+    "friend_or_partner 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over sky and clouds",
+    "top over blue sky, bottom right over turquoise water",
+    "top over sky and trees",
+    "middle over water and glowing lanterns",
+    "top over dark night sky"
+   ],
+   "archetypes": [
+    "couple posed theme park day 20%",
+    "partner playful sea pose 20%",
+    "mariachi serenade outdoor couple 20%",
+    "lantern festival dusk portrait 20%",
+    "couple cheek kiss night outdoor 20%"
+   ],
+   "cues": [
+    "backpack on ground, sun glare, slightly off-center posed framing, crowd in background",
+    "mid-motion pose, water splashes, slightly tilted horizon",
+    "staged event with hired band, but candid mid-kiss moment on grass",
+    "candid crowd behind, grainy night shot, lanterns with handwritten messages, slight dark vignette edit",
+    "night flash grain, candid cheek kiss mid-moment, slightly tilted angle"
+   ],
+   "props": [
+    "black backpack 4%",
+    "shopping bag 4%",
+    "metal railing 4%",
+    "canal water 4%",
+    "trees 4%",
+    "turquoise water 4%",
+    "white clouds 4%",
+    "black sports watch 4%",
+    "red swim shorts 4%",
+    "distant sailboats 4%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/buenosdiasvale_7284071708909129006/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/andreakryzel_7386631372237999380/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/junielicous_7638014691448605983/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/onlynanis_7382829370462702891/slide1.webp"
+   ]
+  },
+  {
+   "key": "object_closeup | nobody | shop",
+   "images": 4,
+   "posts": 4,
+   "authors": 4,
+   "medShareRate": 0.00844418074987081,
+   "medSaveRate": 0.04417470841729611,
+   "medPlays": 1921208,
+   "light": [
+    "mixed 75%",
+    "daylight_window 25%"
+   ],
+   "tidiness": [
+    "2 50%",
+    "3 50%"
+   ],
+   "mood": [
+    "cozy 25%",
+    "playful 25%",
+    "nostalgic 25%"
+   ],
+   "warmth": [
+    "warm 50%",
+    "neutral 50%"
+   ],
+   "finish": [
+    "phone_snapshot 75%",
+    "phone_aesthetic_edit 25%"
+   ],
+   "taker": [
+    "none_object 50%",
+    "unclear 50%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over paper wrapping",
+    "bottom left over floor",
+    "middle over book spines",
+    "top over store floor and shelves"
+   ],
+   "archetypes": [
+    "sourdough basket quote overlay 25%",
+    "ikea cart haul shot 25%",
+    "antique book spines closeup 25%",
+    "overloaded grocery cart haul 25%"
+   ],
+   "cues": [
+    "uneven crust, paper-lined wicker basket, casual phone framing",
+    "overstuffed cart with real store packaging and German store signage, unposed angle",
+    "worn cloth spines, faded gilt lettering, uneven shelf lighting",
+    "overloaded cart, store floor and fluorescent lighting, unposed angle"
+   ],
+   "props": [
+    "shopping cart 11%",
+    "sourdough loaves 6%",
+    "paper bag 6%",
+    "wicker basket 6%",
+    "packaged pillows 6%",
+    "cardboard box 6%",
+    "bags of goods 6%",
+    "wall clock 6%",
+    "antique book spines 6%",
+    "our village book 6%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/homewithsi_7423453530696011041/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/keona38710_7684294836370902285/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/tinydeermagic_7261037909300596010/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/sereia357_7524372743031164182/slide4.webp"
+   ]
+  },
+  {
+   "key": "overhead_flatlay | nobody | kitchen",
+   "images": 4,
+   "posts": 4,
+   "authors": 4,
+   "medShareRate": 0.002298601599082598,
+   "medSaveRate": 0.021736055808619755,
+   "medPlays": 354429,
+   "light": [
+    "daylight_window 75%",
+    "mixed 25%"
+   ],
+   "tidiness": [
+    "4 75%",
+    "3 25%"
+   ],
+   "mood": [
+    "aesthetic 50%",
+    "cozy 25%",
+    "neutral 25%"
+   ],
+   "warmth": [
+    "neutral 50%",
+    "warm 25%"
+   ],
+   "finish": [
+    "phone_snapshot 50%",
+    "phone_aesthetic_edit 50%"
+   ],
+   "taker": [
+    "none_object 50%",
+    "self 50%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top right over table surface",
+    "bottom left over plain grey table",
+    "middle left over table",
+    "bottom over granite counter"
+   ],
+   "archetypes": [
+    "heart pancakes breakfast flatlay 25%",
+    "overhead yoghurt fruit bowl 25%",
+    "overhead breakfast spread flatlay 25%",
+    "meal ingredients flatlay counter 25%"
+   ],
+   "cues": [
+    "casual breakfast on table, slight glare on plate, natural daylight",
+    "uneven fruit placement and slightly messy yoghurt swirl look homemade, with a real tabletop surface",
+    "slight shadows, lived-in tabletop, uneven placement of items",
+    "ingredients casually laid on granite counter, store packaging and price stickers visible"
+   ],
+   "props": [
+    "heart-shaped banana pancakes 4%",
+    "crochet doily 4%",
+    "heart trinket box 4%",
+    "tile coasters 4%",
+    "fork 4%",
+    "white bowl 4%",
+    "yoghurt 4%",
+    "chia seeds 4%",
+    "mandarin segments 4%",
+    "banana slices 4%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/icvecwke_7503154727719423254/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/mackenziemarleee_7342150177442188590/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/bellaaahughes_7609463472585297165/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/hanawesternberg_7389968583738035464/slide2.webp"
+   ]
+  },
+  {
+   "key": "pov_looking_down_at_body | faceless | sofa",
+   "images": 4,
+   "posts": 4,
+   "authors": 4,
+   "medShareRate": 0.0061686980506168694,
+   "medSaveRate": 0.02890988992778702,
+   "medPlays": 934710,
+   "light": [
+    "warm_lamp 75%",
+    "daylight_window 25%"
+   ],
+   "tidiness": [
+    "3 50%",
+    "2 25%",
+    "4 25%"
+   ],
+   "mood": [
+    "cozy 100%"
+   ],
+   "warmth": [
+    "warm 100%"
+   ],
+   "finish": [
+    "phone_snapshot 75%",
+    "phone_aesthetic_edit 25%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over plaid blanket",
+    "middle over pajama shirt",
+    "middle over sofa cushion",
+    "middle over carpet beside side table"
+   ],
+   "archetypes": [
+    "pov socks plaid blanket reading 25%",
+    "pov pajamas on couch 25%",
+    "pov legs on sofa lamp 25%",
+    "pov morning coffee couch 25%"
+   ],
+   "cues": [
+    "crumpled plaid blanket, socks pulled up unevenly, casual leg placement",
+    "casual self-angle, hair falling across frame, couch cushions and mixed lighting",
+    "legs in socks on couch, slightly off-center framing, lived-in living room",
+    "sunlight stripes across carpet, feet in slippers, casual overhead angle"
+   ],
+   "props": [
+    "open paperback book 5%",
+    "pumpkin plush 5%",
+    "plaid blanket 5%",
+    "pumpkin print socks 5%",
+    "brown lounge pants 5%",
+    "pink striped pajama set 5%",
+    "gold necklace 5%",
+    "bracelet 5%",
+    "leather couch 5%",
+    "white pillow 5%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/cozyneurodivergent_7532576710777113888/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/rae.vents_7539745107541642527/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/ana.diaries__7534435618789526806/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/maggiecertosimo_7345244174511328517/slide3.webp"
+   ]
+  },
+  {
+   "key": "pov_hands_holding | faceless | bed",
+   "images": 4,
+   "posts": 4,
+   "authors": 3,
+   "medShareRate": 0.01076815683725328,
+   "medSaveRate": 0.013413706054962157,
+   "medPlays": 13960105,
+   "light": [
+    "warm_lamp 25%",
+    "mixed 25%",
+    "overcast 25%"
+   ],
+   "tidiness": [
+    "3 50%",
+    "2 25%",
+    "4 25%"
+   ],
+   "mood": [
+    "aesthetic 25%",
+    "romantic 25%",
+    "cozy 25%"
+   ],
+   "warmth": [
+    "cool 50%",
+    "warm 25%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 50%",
+    "phone_snapshot 50%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "right over headboard",
+    "top over shopping bags",
+    "bottom over cream knit blanket",
+    "top over bedsheet"
+   ],
+   "archetypes": [
+    "nightstand water glass hand 25%",
+    "hand showing gift keychains 25%",
+    "hand holding journal on knit 25%",
+    "held journal on bed 25%"
+   ],
+   "cues": [
+    "hand with manicure holding cup, natural nightstand clutter, slight motion blur at edge",
+    "hand with painted nails holding keychains, shopping bags casually strewn, slight blur",
+    "hand with ring, natural knit texture, soft uneven folds",
+    "rumpled sheets, hand with ring, sweater sleeve, uneven framing"
+   ],
+   "props": [
+    "silver ring 12%",
+    "alarm clock 6%",
+    "purple table lamp 6%",
+    "ribbed glass tumbler with straw 6%",
+    "marble lip gloss tray 6%",
+    "pink coaster 6%",
+    "keychains 6%",
+    "victorinox paper bag 6%",
+    "roma tote bag 6%",
+    "navy tote 6%"
+   ],
+   "examples": [
+    "research/tiktok/refs/theangerbook_7260543919904066842/slide2.jpg",
+    "research/tiktok/ugc_image_framework/images/camielajean_7379987566889618694/slide4.webp",
+    "research/tiktok/refs/theangerbook_7490589082402163970/slide2.jpg",
+    "research/tiktok/ugc_image_framework/images/salilas__7532544967374327062/slide2.webp"
+   ]
+  },
+  {
+   "key": "selfie_arm | face | outdoor_nature",
+   "images": 4,
+   "posts": 4,
+   "authors": 4,
+   "medShareRate": 0.0018872527235628607,
+   "medSaveRate": 0.0046583034937841255,
+   "medPlays": 1769743,
+   "light": [
+    "direct_sun 50%",
+    "golden_hour 25%",
+    "daylight_window 25%"
+   ],
+   "tidiness": [
+    "3 75%",
+    "2 25%"
+   ],
+   "mood": [
+    "playful 50%",
+    "romantic 25%",
+    "aesthetic 25%"
+   ],
+   "warmth": [
+    "warm 75%",
+    "neutral 25%"
+   ],
+   "finish": [
+    "phone_snapshot 100%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over sky and sea horizon",
+    "top over clear blue sky",
+    "top over red maple tree",
+    "middle over bare shoulder and skin"
+   ],
+   "archetypes": [
+    "couple sunset beach selfie 25%",
+    "couple daytime fair selfie 25%",
+    "autumn walk selfie with bottle 25%",
+    "defiant selfie outdoor graffiti 25%"
+   ],
+   "cues": [
+    "arm-length selfie angle, slight soft focus, natural sunset glow",
+    "harsh daytime sun, squinting smiles, people and sign in background at fair",
+    "slightly off-center selfie, wind-blown hair, unposed outdoor walk",
+    "off-angle close selfie crop, natural skin and flyaway hair, unposed expression"
+   ],
+   "props": [
+    "white knit sweater 5%",
+    "blue-trimmed sweater collar 5%",
+    "ocean 5%",
+    "braided hair 5%",
+    "white t-shirt 5%",
+    "clear glasses 5%",
+    "hoop earrings 5%",
+    "patterned off-shoulder top 5%",
+    "white fence 5%",
+    "sign board 5%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/thats.soravenn_7567846970589498655/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/bradandmill_7632289754494635286/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/reemaangelique_7311817330642783531/slide3.webp",
+    "research/tiktok/refs_apps/user932484610_7563893315079310623/slide2.webp"
+   ]
+  },
+  {
+   "key": "partner_photo | face | sofa",
+   "images": 4,
+   "posts": 4,
+   "authors": 4,
+   "medShareRate": 0.011326737914184398,
+   "medSaveRate": 0.014696790542525958,
+   "medPlays": 1276197,
+   "light": [
+    "daylight_window 75%",
+    "night_dark 25%"
+   ],
+   "tidiness": [
+    "2 50%",
+    "3 50%"
+   ],
+   "mood": [
+    "playful 50%",
+    "cozy 25%",
+    "funny 25%"
+   ],
+   "warmth": [
+    "neutral 75%",
+    "warm 25%"
+   ],
+   "finish": [
+    "phone_snapshot 75%",
+    "phone_aesthetic_edit 25%"
+   ],
+   "taker": [
+    "friend_or_partner 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "bottom over dark shirt",
+    "top left over hair and sweater",
+    "middle-lower over pink bag",
+    "top over dark hair and wall, thumbs emoji row mid-right"
+   ],
+   "archetypes": [
+    "boyfriend candid on sofa 25%",
+    "couple nap candid overhead 25%",
+    "boyfriend gift reveal candid 25%",
+    "boyfriend profile kiss marks 25%"
+   ],
+   "cues": [
+    "candid smirk, hair in foreground, natural framing",
+    "overhead tilted angle, rumpled fabric, sleepy candid expressions",
+    "slightly blurry handheld shot of him unboxing mid-smile, ordinary living room clutter",
+    "grainy low-light profile shot, lipstick marks on cheek, candid pose, messy hair"
+   ],
+   "props": [
+    "gold hoop earring 5%",
+    "grey sofa 5%",
+    "white pillow 5%",
+    "leafy plant 5%",
+    "dark tee 5%",
+    "brown striped knit sweater 5%",
+    "graphic black t-shirt 5%",
+    "thin chain necklace 5%",
+    "green cushion 5%",
+    "textured blanket 5%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/urfavourite5ft_7375648355860368672/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/buenosdiasvale_7284071708909129006/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/_berrineil_7559961662665592086/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/llucykloc_7486234708045532458/slide4.webp"
+   ]
+  },
+  {
+   "key": "selfie_arm | face | street_city",
+   "images": 4,
+   "posts": 4,
+   "authors": 4,
+   "medShareRate": 0.00655461083795794,
+   "medSaveRate": 0.02305810465965399,
+   "medPlays": 681704,
+   "light": [
+    "night_dark 50%",
+    "direct_sun 25%",
+    "overcast 25%"
+   ],
+   "tidiness": [
+    "3 100%"
+   ],
+   "mood": [
+    "playful 75%",
+    "aesthetic 25%"
+   ],
+   "warmth": [
+    "neutral 50%",
+    "warm 25%"
+   ],
+   "finish": [
+    "phone_snapshot 100%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over dark jacket",
+    "lower right over white shirt",
+    "middle over dark wall",
+    "middle over building facade"
+   ],
+   "archetypes": [
+    "cheek-to-cheek night selfie 25%",
+    "outdoor selfie with caption 25%",
+    "night street earbuds selfie 25%",
+    "selfie arm travel intro 25%"
+   ],
+   "cues": [
+    "tight cheek-to-cheek selfie angle, cropped second face at top, slight blur and grain, flash-less night lighting",
+    "arm-length selfie angle, slight lens distortion, natural sun glare, unposed expression on a real street",
+    "low-light grain, arm-length angle, casual smile, blurred street background",
+    "arm-length selfie with slight tilt, unposed grin, lived-in balcony backdrop"
+   ],
+   "props": [
+    "shop sign 11%",
+    "pink knit beanie 5%",
+    "dark puffer jacket 5%",
+    "long dark hair 5%",
+    "emoji 5%",
+    "brown tinted sunglasses 5%",
+    "brown leather shoulder bag 5%",
+    "hoop earring 5%",
+    "necklace 5%",
+    "wired earphones 5%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/onlynanis_7382829370462702891/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/emsywilson_7279407285678443809/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/sofiakonincks_7623890975659707680/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/lukaswiesflecker_7568484166157831446/slide1.webp"
+   ]
+  },
+  {
+   "key": "mirror_selfie | faceless | bathroom",
+   "images": 3,
+   "posts": 3,
+   "authors": 3,
+   "medShareRate": 0.0017969801166093586,
+   "medSaveRate": 0.023363731499476754,
+   "medPlays": 334450,
+   "light": [
+    "mixed 100%"
+   ],
+   "tidiness": [
+    "3 67%",
+    "4 33%"
+   ],
+   "mood": [
+    "playful 33%",
+    "cozy 33%",
+    "aesthetic 33%"
+   ],
+   "warmth": [
+    "warm 33%",
+    "neutral 33%"
+   ],
+   "finish": [
+    "phone_snapshot 67%",
+    "phone_aesthetic_edit 33%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over mirror and door",
+    "top over plain wall",
+    "middle over robe and mirror"
+   ],
+   "archetypes": [
+    "mirror selfie with dog 33%",
+    "mirror selfie skincare routine 33%",
+    "mirror selfie robe routine 33%"
+   ],
+   "cues": [
+    "dog held up to face in mirror selfie, phone card case, casual home bathroom",
+    "phone visible in mirror reflection, sheet mask, towel turban, slightly casual framing",
+    "mirror reflection with phone in hand, slightly off-center framing, visible bathroom clutter-free but lived-in"
+   ],
+   "props": [
+    "curly dog 7%",
+    "phone with card case 7%",
+    "thermostat 7%",
+    "bracelets 7%",
+    "round mirror 7%",
+    "phone in mirror 7%",
+    "pink sheet mask 7%",
+    "skincare tube 7%",
+    "glass of lemon water with straw 7%",
+    "heated towel rail 7%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/courtneyorourkee_7551563075812429070/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/katylgibbss_7567104730661391638/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/maggiecertosimo_7345244174511328517/slide1.webp"
+   ]
+  },
+  {
+   "key": "pov_hands_holding | faceless | outdoor_nature",
+   "images": 3,
+   "posts": 3,
+   "authors": 3,
+   "medShareRate": 0.003542866412523319,
+   "medSaveRate": 0.02890988992778702,
+   "medPlays": 308225,
+   "light": [
+    "direct_sun 67%",
+    "overcast 33%"
+   ],
+   "tidiness": [
+    "2 67%",
+    "3 33%"
+   ],
+   "mood": [
+    "cozy 67%",
+    "calm 33%"
+   ],
+   "warmth": [
+    "warm 100%"
+   ],
+   "finish": [
+    "phone_snapshot 67%",
+    "phone_aesthetic_edit 33%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 5,
+   "textZones": [
+    "top over metal table and bag",
+    "middle over open book pages",
+    "middle over sweater and leaves"
+   ],
+   "archetypes": [
+    "outdoor lunch bowl pov 33%",
+    "reading outdoors pink blanket 33%",
+    "pov coffee cup autumn walk 33%"
+   ],
+   "cues": [
+    "hand with rings, natural sun shadows, casual takeout lunch",
+    "hand holding book, rumpled blanket, sunlit outdoor deck with natural shadows",
+    "crumpled leaves on ground, knit sweater sleeve, uneven foam art"
+   ],
+   "props": [
+    "purple crossbody bag 7%",
+    "reusable water bottle 7%",
+    "salad bowl with flatbread 7%",
+    "fork on napkin 7%",
+    "metal mesh table 7%",
+    "open paperback book 7%",
+    "pink blanket 7%",
+    "latte mug with flower design 7%",
+    "wooden deck 7%",
+    "green leaves 7%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/cozyneurodivergent_7532576710777113888/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/soolknw5_7631449344343952662/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/merrelljoyce_7372208174641745194/slide3.webp"
+   ]
+  },
+  {
+   "key": "pov_looking_down_at_body | faceless | car",
+   "images": 3,
+   "posts": 3,
+   "authors": 3,
+   "medShareRate": 0.002731990469884741,
+   "medSaveRate": 0.02421066732266967,
+   "medPlays": 4291937,
+   "light": [
+    "daylight_window 33%",
+    "direct_sun 33%",
+    "mixed 33%"
+   ],
+   "tidiness": [
+    "3 67%",
+    "2 33%"
+   ],
+   "mood": [
+    "aesthetic 67%",
+    "neutral 33%"
+   ],
+   "warmth": [
+    "warm 67%",
+    "cool 33%"
+   ],
+   "finish": [
+    "phone_snapshot 100%"
+   ],
+   "taker": [
+    "self 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top over car door panel",
+    "bottom over lap and seat",
+    "middle over dark jeans"
+   ],
+   "archetypes": [
+    "car ride legs closeup 33%",
+    "lap bouquet car pov 33%",
+    "pov earbuds on lap 33%"
+   ],
+   "cues": [
+    "seatbelt and car interior visible, casual angle, hand on knee",
+    "bare legs and lace skirt on lap, car radio visible, casual angle",
+    "dim lap-level shot, cords casually draped, no posing"
+   ],
+   "props": [
+    "silver wristwatch 8%",
+    "brown bag with flower charm 8%",
+    "seatbelt 8%",
+    "white sneakers 8%",
+    "tan leather car seat 8%",
+    "peach roses 8%",
+    "daisies 8%",
+    "radio unit 8%",
+    "gear shift 8%",
+    "white lace skirt 8%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/leah.internet.hoarder_7646479252186991894/slide4.webp",
+    "research/tiktok/ugc_image_framework/images/reece5363_7298145434231622958/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/deerahlsn_7690246186460106005/slide3.webp"
+   ]
+  },
+  {
+   "key": "friend_candid | face | sofa",
+   "images": 3,
+   "posts": 3,
+   "authors": 3,
+   "medShareRate": 0.004575749336821298,
+   "medSaveRate": 0.05096886550515479,
+   "medPlays": 1360870,
+   "light": [
+    "warm_lamp 67%",
+    "mixed 33%"
+   ],
+   "tidiness": [
+    "2 33%",
+    "3 33%",
+    "4 33%"
+   ],
+   "mood": [
+    "funny 33%",
+    "playful 33%",
+    "cozy 33%"
+   ],
+   "warmth": [
+    "warm 100%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 67%",
+    "phone_snapshot 33%"
+   ],
+   "taker": [
+    "friend_or_partner 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "bottom over coffee table edge",
+    "middle over sweater and jacket",
+    "top over plain wall"
+   ],
+   "archetypes": [
+    "dog cuddle coffee table nap 33%",
+    "candid laughing sofa portrait 33%",
+    "sofa cross-legged title card 33%"
+   ],
+   "cues": [
+    "candid sleepy pose with dog leaning in, lived-in rug and clutter, warm indoor flash-free light",
+    "mid-laugh candid, hair mid-motion, uneven framing from above",
+    "casual seated pose, slightly off-center framing, natural room with everyday details"
+   ],
+   "props": [
+    "large white dog 7%",
+    "framed photos 7%",
+    "red throw pillow 7%",
+    "patterned rug 7%",
+    "tin box on table 7%",
+    "pink quilted handbag 7%",
+    "table lamp 7%",
+    "pearl drop earrings 7%",
+    "gold bangle 7%",
+    "beige sofa 7%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/ghannelius_7519955808721882399/slide2.webp",
+    "research/tiktok/ugc_image_framework/images/ashley.paiige_7456843378035035438/slide1.webp",
+    "research/tiktok/refs_apps/talkwithtaylorkc_7624515381994032414/slide1.webp"
+   ]
+  },
+  {
+   "key": "room_wide | nobody | kitchen",
+   "images": 3,
+   "posts": 3,
+   "authors": 3,
+   "medShareRate": 0.0029715714283407163,
+   "medSaveRate": 0.021736055808619755,
+   "medPlays": 784825,
+   "light": [
+    "mixed 67%",
+    "daylight_window 33%"
+   ],
+   "tidiness": [
+    "3 67%",
+    "4 33%"
+   ],
+   "mood": [
+    "cozy 33%",
+    "calm 33%",
+    "neutral 33%"
+   ],
+   "warmth": [
+    "cool 67%",
+    "warm 33%"
+   ],
+   "finish": [
+    "phone_snapshot 67%",
+    "phone_aesthetic_edit 33%"
+   ],
+   "taker": [
+    "unclear 33%",
+    "none_object 33%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over mixing bowl area",
+    "lower-middle over dark countertop",
+    "top over upper grey cabinets"
+   ],
+   "archetypes": [
+    "kitchen pie baking counter 33%",
+    "kitchen window text intro 33%",
+    "grocery haul spread on counter 33%"
+   ],
+   "cues": [
+    "autumn trees outside window, slightly uneven pie crust, lived-in counter clutter",
+    "unstaged kitchen corner, slight tilt, natural window glare",
+    "groceries unpacked and spread across granite counter, uneven placement, normal kitchen backdrop"
+   ],
+   "props": [
+    "lattice fruit pie 7%",
+    "lit taper candles 7%",
+    "rolling pin 7%",
+    "steel mixing bowl 7%",
+    "paring knives 7%",
+    "air fryer 7%",
+    "kitchen window 7%",
+    "black cabinets 7%",
+    "tiled backsplash 7%",
+    "plant outside 7%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/tabithajessop_7391060559065533703/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/iamlinaangelina_7561888374450162966/slide3.webp",
+    "research/tiktok/ugc_image_framework/images/mackenziemarleee_7342150177442188590/slide3.webp"
+   ]
+  },
+  {
+   "key": "room_wide | nobody | bedroom",
+   "images": 3,
+   "posts": 3,
+   "authors": 3,
+   "medShareRate": 0.002090605924683581,
+   "medSaveRate": 0.027213400185895506,
+   "medPlays": 512770,
+   "light": [
+    "warm_lamp 67%",
+    "mixed 33%"
+   ],
+   "tidiness": [
+    "2 33%",
+    "4 33%",
+    "5 33%"
+   ],
+   "mood": [
+    "aesthetic 67%",
+    "chaotic 33%"
+   ],
+   "warmth": [
+    "warm 33%",
+    "neutral 33%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 67%",
+    "phone_snapshot 33%"
+   ],
+   "taker": [
+    "none_object 33%",
+    "unclear 33%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "top right over plain wall",
+    "top over plain wall",
+    "middle over plain wall"
+   ],
+   "archetypes": [
+    "nightstand routine vignette 33%",
+    "styled bedroom room tour 33%",
+    "before messy bedroom wide 33%"
+   ],
+   "cues": [
+    "dim corner shot, cluttered-but-styled nightstand, natural tilt",
+    "slightly tilted handheld angle, visible spotlights and mirror reflection",
+    "blurry motion, purple tint, clothes scattered on floor, unstaged corners"
+   ],
+   "props": [
+    "stanley tumbler 7%",
+    "lululemon bottle 7%",
+    "glowing lamp 7%",
+    "diptyque candle 7%",
+    "toiletry pouch 7%",
+    "arched floor mirror 7%",
+    "prayer rug 7%",
+    "bar stool 7%",
+    "white drawer unit 7%",
+    "perfume bottles 7%"
+   ],
+   "examples": [
+    "research/tiktok/ugc_image_framework/images/xi.bxo_7437188672434244897/slide1.webp",
+    "research/tiktok/ugc_image_framework/images/rubyreynier_7484332070748114198/slide4.webp",
+    "research/tiktok/refs_apps/cleaning_app_user_7248048710087675182/slide2.jpg"
+   ]
+  },
+  {
+   "key": "object_closeup | nobody | kitchen",
+   "images": 3,
+   "posts": 3,
+   "authors": 3,
+   "medShareRate": 0.003008561211382863,
+   "medSaveRate": 0.011138971330020805,
+   "medPlays": 238891,
+   "light": [
+    "daylight_window 100%"
+   ],
+   "tidiness": [
+    "4 100%"
+   ],
+   "mood": [
+    "aesthetic 67%",
+    "neutral 33%"
+   ],
+   "warmth": [
+    "neutral 100%"
+   ],
+   "finish": [
+    "phone_aesthetic_edit 67%",
+    "professional 33%"
+   ],
+   "taker": [
+    "none_object 100%"
+   ],
+   "realness": 4,
+   "textZones": [
+    "middle over fridge door",
+    "middle over fruit bowl",
+    "top over window blinds"
+   ],
+   "archetypes": [
+    "flowers on fridge still life 33%",
+    "fruit bowl marble table 33%",
+    "meal bowl styled table 33%"
+   ],
+   "cues": [
+    "simple vase on fridge top, soft wall light, slight casual framing",
+    "bright fruit salad on marble table in a clean modern room, staged look",
+    "slightly off-center bowl, real table surface, natural window light"
+   ],
+   "props": [
+    "glass vase 6%",
+    "pink roses 6%",
+    "pink alstroemeria 6%",
+    "white snapdragons 6%",
+    "cream retro fridge 6%",
+    "fruit bowl 6%",
+    "strawberries 6%",
+    "kiwi 6%",
+    "pineapple 6%",
+    "banana 6%"
+   ],
+   "examples": [
+    "research/tiktok/refs_apps/coachgastrikgerdanxiety_7443097065816689928/slide4.jpg",
+    "research/tiktok/ugc_image_framework/images/cillealbaek_7617568684223089942/slide4.webp",
+    "research/tiktok/refs_apps/zoeluglan_7401611697426795819/slide3.webp"
+   ]
+  }
+ ]
+}

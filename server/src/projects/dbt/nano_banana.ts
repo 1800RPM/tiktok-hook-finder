@@ -50,7 +50,8 @@ export async function generateNanoBanana(d: Deps, body: any) {
     const slide = Number.isFinite(Number(body?.slide)) ? Number(body.slide) : null;
     const refs = Array.isArray(body?.refImages) ? body.refImages.slice(0, 4) : [];
 
-    const parts: any[] = [{ text: prompt }, ...refs.filter((r: any) => r?.data).map((r: any) => ({ inlineData: { mimeType: r.mimeType || 'image/png', data: r.data } }))];
+    // References first, in the order the prompt numbers them ("Image 1 is ..."), then the text (studio/NANO_BANANA_PROMPTING.md).
+    const parts: any[] = [...refs.filter((r: any) => r?.data).map((r: any) => ({ inlineData: { mimeType: r.mimeType || 'image/png', data: r.data } })), { text: prompt }];
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${NANO_BANANA_MODEL}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': d.GEMINI_API_KEY },

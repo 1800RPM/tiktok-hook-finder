@@ -1,0 +1,13 @@
+{
+  "name": "Tess",
+  "age": 25,
+  "version": "v3 cool girl + personal marks (2026-12-11); v2 in v2_coolgirl/, v1 in v1_plain/",
+  "identity": "same face shape, nose, eyes, brows, light freckles, real skin texture, a small dark mole under her left eye",
+  "look": "honey blonde hair with curtain bangs and face-framing layers, a bit undone; thin gold wire-frame glasses; small gold hoops plus a tiny second stud; mascara, blush across the nose, brown lip liner with gloss",
+  "marks": "tiny fine-line crescent moon tattoo inside her left wrist; short dark red nails chipped at the tips; clear phone case with a scratched green frog sticker",
+  "wardrobe": ["faded red zip hoodie", "grey striped long-sleeve top", "black puffer jacket", "baggy black jeans", "brown suede jacket", "black knit cardigan"],
+  "refs": { "selfie": "selfie_laundromat.jpg", "candid": "candid_noodles.jpg", "close": "close_supermarket.jpg", "mirror": "mirror_fittingroom.jpg", "pov": "pov_train.jpg" },
+  "useFor": { "selfies (S)": ["selfie", "close"], "mirror (B)": ["mirror", "selfie"], "friend or partner photo (A, F)": ["candid", "close"], "POV and close-ups (D, H)": ["pov"] },
+  "rule": "1 real ugcformats photo as image 1, then max 2 kit refs. Paste identity + look + marks into every prompt. Kit refs carry identity and style only: never copy their places, props or text.",
+  "built": "2026-12-11, Nano Banana 3, $0.32, script tess_kit_v3.mjs"
+}

@@ -1,0 +1,138 @@
+{
+ "counts": {
+  "n": 437,
+  "authors": 363,
+  "perFormat": {
+   "tips_list": 170,
+   "love_or_relationship_note": 53,
+   "personal_story": 50,
+   "relatable_meme": 40,
+   "quote_or_affirmation": 38,
+   "other": 33,
+   "product_showcase": 24,
+   "before_after": 13,
+   "question_or_quiz": 10,
+   "pov": 6
+  },
+  "bySource": {
+   "fresh": 274,
+   "refs": 38,
+   "refs_apps": 25,
+   "ugcf": 100
+  }
+ },
+ "out": {
+  "sr": {
+   "loo": {
+    "rho": 0.387,
+    "tercileHit": 0.458,
+    "actualMedian_predTop": 0.00920771154535943,
+    "actualMedian_predBottom": 0.0032243545569436783
+   },
+   "loo_new_author": {
+    "rho": 0.386,
+    "tercileHit": 0.458,
+    "actualMedian_predTop": 0.009066591965783351,
+    "actualMedian_predBottom": 0.0032369611488456966
+   },
+   "formatOnly": {
+    "rho": 0.23
+   }
+  },
+  "svr": {
+   "loo": {
+    "rho": 0.604,
+    "tercileHit": 0.588,
+    "actualMedian_predTop": 0.03729474779081058,
+    "actualMedian_predBottom": 0.010515157782767995
+   },
+   "loo_new_author": {
+    "rho": 0.596,
+    "tercileHit": 0.59,
+    "actualMedian_predTop": 0.03729474779081058,
+    "actualMedian_predBottom": 0.011371753246753246
+   },
+   "formatOnly": {
+    "rho": 0.394
+   }
+  },
+  "cr": {
+   "loo": {
+    "rho": 0.27,
+    "tercileHit": 0.391,
+    "actualMedian_predTop": 0.0006244444444444444,
+    "actualMedian_predBottom": 0.0003328451604313673
+   },
+   "loo_new_author": {
+    "rho": 0.247,
+    "tercileHit": 0.382,
+    "actualMedian_predTop": 0.0006018181818181818,
+    "actualMedian_predBottom": 0.00036550018275009137
+   },
+   "formatOnly": {
+    "rho": 0.16
+   }
+  },
+  "plays": {
+   "loo": {
+    "rho": 0.434,
+    "tercileHit": 0.432,
+    "actualMedian_predTop": 1800000,
+    "actualMedian_predBottom": 440400
+   },
+   "loo_new_author": {
+    "rho": 0.409,
+    "tercileHit": 0.412,
+    "actualMedian_predTop": 1794803,
+    "actualMedian_predBottom": 440400
+   },
+   "formatOnly": {
+    "rho": 0.118
+   }
+  }
+ },
+ "curve": {
+  "50": {
+   "meanRho": 0.265,
+   "p10": 0.182,
+   "p90": 0.346
+  },
+  "100": {
+   "meanRho": 0.303,
+   "p10": 0.209,
+   "p90": 0.373
+  },
+  "150": {
+   "meanRho": 0.351,
+   "p10": 0.306,
+   "p90": 0.402
+  },
+  "200": {
+   "meanRho": 0.383,
+   "p10": 0.342,
+   "p90": 0.44
+  },
+  "300": {
+   "meanRho": 0.43,
+   "p10": 0.382,
+   "p90": 0.492
+  },
+  "400": {
+   "meanRho": 0.5,
+   "p10": 0.362,
+   "p90": 0.67
+  }
+ },
+ "authorEffect": {
+  "sr": {
+   "postsFromRepeatAuthors": 105,
+   "authors": 31,
+   "shareOfVarianceByAuthor": 0.683
+  },
+  "plays": {
+   "postsFromRepeatAuthors": 105,
+   "authors": 31,
+   "shareOfVarianceByAuthor": 0.909
+  }
+ }
+}

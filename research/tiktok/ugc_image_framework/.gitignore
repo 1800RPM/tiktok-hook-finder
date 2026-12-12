@@ -1,0 +1,4 @@
+# Scraped slide images and raw API dumps stay local (rebuild with collect.mjs / ugcf_collect.mjs / timeline_collect.mjs).
+images/
+images_ugcf/
+raw/

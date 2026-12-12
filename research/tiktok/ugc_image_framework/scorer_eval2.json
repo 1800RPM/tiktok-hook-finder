@@ -1,0 +1,176 @@
+{
+ "posts": 1207,
+ "accounts": 33,
+ "postsPerAccount": 41,
+ "flops": {
+  "shareOfPostsUnder10kPlays": 0.63,
+  "medianPlays": 5550
+ },
+ "accountShareOfVariance_shares": 0.1,
+ "accountShareOfVariance_views": 0.62,
+ "kNN_lift": {
+  "shares": {
+   "liftRho": 0.111,
+   "sameAccountPairsCorrect": 0.561,
+   "pairs": 21162,
+   "medianRhoInsideAccount": 0.105,
+   "predictedBottomThirdReallyBottom": 0.34,
+   "realLift_predTop_vs_predBottom": [
+    1.21,
+    1
+   ]
+  },
+  "saves": {
+   "liftRho": 0.218,
+   "sameAccountPairsCorrect": 0.581,
+   "pairs": 22815,
+   "medianRhoInsideAccount": 0.237,
+   "predictedBottomThirdReallyBottom": 0.43,
+   "realLift_predTop_vs_predBottom": [
+    1.1,
+    0.87
+   ]
+  },
+  "comments": {
+   "liftRho": 0.105,
+   "sameAccountPairsCorrect": 0.563,
+   "pairs": 10151,
+   "medianRhoInsideAccount": 0.083,
+   "predictedBottomThirdReallyBottom": 0.28,
+   "realLift_predTop_vs_predBottom": [
+    1,
+    1
+   ]
+  },
+  "views": {
+   "liftRho": 0.079,
+   "sameAccountPairsCorrect": 0.528,
+   "pairs": 22881,
+   "medianRhoInsideAccount": 0.073,
+   "predictedBottomThirdReallyBottom": 0.38,
+   "realLift_predTop_vs_predBottom": [
+    1.09,
+    0.9
+   ]
+  }
+ },
+ "learningCurve_sharesLift": {
+  "5_accounts": {
+   "trainPosts": 183,
+   "meanRho": 0.106
+  },
+  "10_accounts": {
+   "trainPosts": 366,
+   "meanRho": 0.138
+  },
+  "15_accounts": {
+   "trainPosts": 549,
+   "meanRho": 0.117
+  },
+  "20_accounts": {
+   "trainPosts": 732,
+   "meanRho": 0.14
+  },
+  "25_accounts": {
+   "trainPosts": 914,
+   "meanRho": 0.161
+  }
+ },
+ "featureVsLift": {
+  "send_to_someone": {
+   "shares": 0.23,
+   "saves": 0.01,
+   "views": 0.06
+  },
+  "relatable": {
+   "shares": -0.01,
+   "saves": 0.02,
+   "views": -0.01
+  },
+  "useful": {
+   "shares": -0.02,
+   "saves": 0.25,
+   "views": 0.07
+  },
+  "funny": {
+   "shares": 0.03,
+   "saves": -0.07,
+   "views": -0.02
+  },
+  "wholesome": {
+   "shares": 0.19,
+   "saves": -0.01,
+   "views": 0.01
+  },
+  "emotional_intensity": {
+   "shares": 0.05,
+   "saves": -0.05,
+   "views": -0.03
+  },
+  "surprise": {
+   "shares": -0.04,
+   "saves": -0.04,
+   "views": 0.08
+  },
+  "ad_feel": {
+   "shares": -0.09,
+   "saves": -0.03,
+   "views": -0.08
+  },
+  "text_amount": {
+   "shares": -0.03,
+   "saves": 0.14,
+   "views": 0.02
+  }
+ },
+ "formatLift": {
+  "personal_story": {
+   "n": 88,
+   "shares": 0.99,
+   "saves": 0.95,
+   "views": 0.86
+  },
+  "tips_list": {
+   "n": 573,
+   "shares": 1.03,
+   "saves": 1.07,
+   "views": 1.07
+  },
+  "relatable_meme": {
+   "n": 111,
+   "shares": 1,
+   "saves": 0.89,
+   "views": 0.93
+  },
+  "question_or_quiz": {
+   "n": 21,
+   "shares": 0.51,
+   "saves": 0.76,
+   "views": 0.74
+  },
+  "quote_or_affirmation": {
+   "n": 285,
+   "shares": 1,
+   "saves": 1,
+   "views": 0.83
+  },
+  "product_showcase": {
+   "n": 42,
+   "shares": 0.78,
+   "saves": 0.9,
+   "views": 0.67
+  },
+  "other": {
+   "n": 34,
+   "shares": 0.81,
+   "saves": 0.79,
+   "views": 0.64
+  },
+  "love_or_relationship_note": {
+   "n": 48,
+   "shares": 6.39,
+   "saves": 0.86,
+   "views": 1.55
+  }
+ }
+}

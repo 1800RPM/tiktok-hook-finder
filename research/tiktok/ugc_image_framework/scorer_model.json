@@ -1,0 +1,194 @@
+{
+ "built": "2026-12-12",
+ "names": [
+  "bias",
+  "send_to_someone",
+  "relatable",
+  "useful",
+  "funny",
+  "wholesome",
+  "emotional_intensity",
+  "surprise",
+  "ad_feel",
+  "text_amount",
+  "format:tips_list",
+  "format:personal_story",
+  "format:relatable_meme",
+  "format:pov",
+  "format:quote_or_affirmation",
+  "format:product_showcase",
+  "format:before_after",
+  "format:love_or_relationship_note",
+  "format:question_or_quiz",
+  "addressee:viewer_you",
+  "addressee:a_specific_person",
+  "addressee:group",
+  "slides"
+ ],
+ "posts": 1207,
+ "accounts": 33,
+ "test": {
+  "shares": {
+   "liftRho": 0.263,
+   "sameAccountPairsCorrect": 0.603,
+   "meanAccountPercentile_predTop_vs_predBottom": [
+    0.6,
+    0.42
+   ]
+  },
+  "saves": {
+   "liftRho": 0.229,
+   "sameAccountPairsCorrect": 0.598,
+   "meanAccountPercentile_predTop_vs_predBottom": [
+    0.58,
+    0.42
+   ]
+  },
+  "views": {
+   "liftRho": 0.179,
+   "sameAccountPairsCorrect": 0.562,
+   "meanAccountPercentile_predTop_vs_predBottom": [
+    0.56,
+    0.44
+   ]
+  },
+  "comments": {
+   "liftRho": 0.091,
+   "sameAccountPairsCorrect": 0.545,
+   "meanAccountPercentile_predTop_vs_predBottom": [
+    0.55,
+    0.49
+   ]
+  }
+ },
+ "weights": {
+  "shares": {
+   "bias": 0.294,
+   "send_to_someone": 0.076,
+   "relatable": -0.031,
+   "useful": 0.014,
+   "funny": -0.011,
+   "wholesome": 0.022,
+   "emotional_intensity": 0.007,
+   "surprise": -0.014,
+   "ad_feel": -0.023,
+   "text_amount": 0.01,
+   "format:tips_list": 0.017,
+   "format:personal_story": 0.011,
+   "format:relatable_meme": 0.036,
+   "format:pov": -0.012,
+   "format:quote_or_affirmation": 0.029,
+   "format:product_showcase": -0.02,
+   "format:before_after": -0.001,
+   "format:love_or_relationship_note": 0.1,
+   "format:question_or_quiz": -0.062,
+   "addressee:viewer_you": 0.005,
+   "addressee:a_specific_person": 0.059,
+   "addressee:group": -0.039,
+   "slides": 0.006,
+   "_predQuantiles": [
+    0.387,
+    0.457,
+    0.491,
+    0.528,
+    0.622
+   ]
+  },
+  "saves": {
+   "bias": 0.228,
+   "send_to_someone": -0.027,
+   "relatable": 0.03,
+   "useful": 0.076,
+   "funny": -0.019,
+   "wholesome": -0.021,
+   "emotional_intensity": 0.024,
+   "surprise": -0.02,
+   "ad_feel": -0.031,
+   "text_amount": 0.025,
+   "format:tips_list": 0.048,
+   "format:personal_story": 0.011,
+   "format:relatable_meme": 0.075,
+   "format:pov": -0.013,
+   "format:quote_or_affirmation": 0.064,
+   "format:product_showcase": 0.04,
+   "format:before_after": -0.002,
+   "format:love_or_relationship_note": -0.004,
+   "format:question_or_quiz": -0.018,
+   "addressee:viewer_you": -0.005,
+   "addressee:a_specific_person": 0.089,
+   "addressee:group": -0.021,
+   "slides": 0.006,
+   "_predQuantiles": [
+    0.38,
+    0.463,
+    0.506,
+    0.539,
+    0.611
+   ]
+  },
+  "views": {
+   "bias": 0.388,
+   "send_to_someone": 0.016,
+   "relatable": 0.011,
+   "useful": -0.009,
+   "funny": -0.038,
+   "wholesome": -0.001,
+   "emotional_intensity": -0.012,
+   "surprise": 0.054,
+   "ad_feel": -0.025,
+   "text_amount": 0,
+   "format:tips_list": 0.081,
+   "format:personal_story": 0.03,
+   "format:relatable_meme": 0,
+   "format:pov": -0.027,
+   "format:quote_or_affirmation": -0.025,
+   "format:product_showcase": -0.002,
+   "format:before_after": 0.019,
+   "format:love_or_relationship_note": 0.091,
+   "format:question_or_quiz": -0.037,
+   "addressee:viewer_you": 0.041,
+   "addressee:a_specific_person": 0.047,
+   "addressee:group": 0.006,
+   "slides": 0.001,
+   "_predQuantiles": [
+    0.412,
+    0.474,
+    0.505,
+    0.532,
+    0.584
+   ]
+  },
+  "comments": {
+   "bias": 0.465,
+   "send_to_someone": 0.02,
+   "relatable": -0.014,
+   "useful": -0.02,
+   "funny": 0.004,
+   "wholesome": 0.025,
+   "emotional_intensity": 0.008,
+   "surprise": -0.017,
+   "ad_feel": -0.008,
+   "text_amount": 0.012,
+   "format:tips_list": -0.036,
+   "format:personal_story": 0.001,
+   "format:relatable_meme": 0.002,
+   "format:pov": 0.018,
+   "format:quote_or_affirmation": -0.052,
+   "format:product_showcase": -0.006,
+   "format:before_after": -0.001,
+   "format:love_or_relationship_note": 0.025,
+   "format:question_or_quiz": 0.129,
+   "addressee:viewer_you": 0.011,
+   "addressee:a_specific_person": 0.036,
+   "addressee:group": 0.032,
+   "slides": 0.005,
+   "_predQuantiles": [
+    0.442,
+    0.47,
+    0.489,
+    0.511,
+    0.572
+   ]
+  }
+ }
+}
