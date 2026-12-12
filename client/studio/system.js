@@ -10,7 +10,10 @@
     const STATUS = { ready: 'Ready', scheduled: 'Scheduled', processing: 'Sending', in_inbox: 'In TikTok inbox', live: 'Live', failed: 'Failed', draft: 'In TikTok inbox' };
 
     let root = null, st = null, err = null, loading = false;
-    const busy = {};            // key -> text while a request runs
+    const pending = {};         // key -> text while this browser waits for a short request
+    let busy = {};              // pending + jobs the server reports as running (recomputed in draw)
+    const watching = {};        // job key -> { since, done(result) } for background jobs started here
+    let pollTimer = null;
     let view = 'ideas';         // ideas | ready | results | accounts
     let openClone = null;       // clone id shown in detail
     let pubAccounts = null;     // AdaptlyPost accounts for the picker
@@ -21,15 +24,34 @@
 
     async function load() {
         loading = true; draw();
-        try { st = await api('/studio/system/state'); err = null; } catch (e) { err = e.message; }
+        try { st = await api('/studio/system/state'); if (!Object.keys(watching).length) err = null; } catch (e) { err = e.message; }
         loading = false; draw();
+        if (Object.keys(st?.running || {}).length && !pollTimer) pollTimer = setTimeout(() => load().then(poll), 4000);
     }
     async function run(key, label, fn) {
         if (busy[key]) return;
-        busy[key] = label; err = null; draw();
+        pending[key] = label; err = null; draw();
         try { await fn(); } catch (e) { err = e.message || 'Failed'; }
-        delete busy[key];
+        delete pending[key];
         await load();
+    }
+    // Long jobs (scout, clone, results) run on the server in the background: start, then poll /state every 4 s.
+    function job(key, label, route, body, done) {
+        if (busy[key]) return;
+        watching[key] = { since: new Date().toISOString(), done };
+        run(key, label, () => api(route, { method: 'POST', body: body || {} })).then(poll);
+    }
+    function poll() {
+        clearTimeout(pollTimer); pollTimer = null;
+        if (!st) return;
+        for (const [key, w] of Object.entries(watching)) {
+            if (st.running?.[key]) continue;
+            const f = st.finished?.[key];
+            if (!f || f.at < w.since) continue;
+            delete watching[key];
+            if (f.ok) Promise.resolve(w.done?.(f.result)).then(draw); else { err = f.error; draw(); }
+        }
+        if (Object.keys(st.running || {}).length || Object.keys(watching).length) pollTimer = setTimeout(() => load().then(poll), 4000);
     }
 
     // ---------- pieces ----------
@@ -179,6 +201,7 @@
 
     function draw() {
         if (!root) return;
+        busy = { ...Object.fromEntries(Object.entries(st?.running || {}).map(([key, v]) => [key, v.label])), ...pending };
         if (!st) { root.innerHTML = err ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(err)}</span></p>` : '<p class="us-sy-why">Loading the slideshow system…</p>'; return; }
         const body = view === 'ready' ? readyView() : view === 'results' ? resultsView() : view === 'accounts' ? accountsView() : ideasView();
         root.innerHTML = topBar() + body;
@@ -191,18 +214,18 @@
         if ((b = d('[data-sy-view]'))) { view = b.dataset.syView; openClone = null; if (view === 'accounts' && !pubAccounts) loadPub(); draw(); return; }
         if ((b = d('[data-sy-clone]'))) {
             const id = b.dataset.syClone, acc = root.querySelector(`[data-sy-acc="${id}"]`)?.value;
-            run(`clone-${id}`, 'Making slides… about 2 min', async () => { const r = await api(`/studio/system/ideas/${id}/clone`, { method: 'POST', body: { account: acc } }); await S.state.refresh('top5s'); view = 'ready'; openClone = r.itemId; });
+            job(`clone-${id}`, 'Making slides… about 2 min', `/studio/system/ideas/${id}/clone`, { account: acc }, async (r) => { await S.state.refresh('top5s'); await load(); view = 'ready'; openClone = r?.itemId || null; });
             return;
         }
         if ((b = d('[data-sy-skip]'))) { const id = b.dataset.sySkip; run(`skip-${id}`, '…', () => api(`/studio/system/ideas/${id}/dismiss`, { method: 'POST', body: {} })); return; }
-        if (d('[data-sy-scout]')) { run('scout', 'Scanning accounts… about 3 min', () => api('/studio/system/scout', { method: 'POST', body: {} })); return; }
-        if (d('[data-sy-results]')) { run('results', 'Checking…', () => api('/studio/system/results', { method: 'POST', body: {} })); return; }
+        if (d('[data-sy-scout]')) { job('scout', 'Scanning accounts… about 3 min', '/studio/system/scout', {}, load); return; }
+        if (d('[data-sy-results]')) { job('results', 'Checking accounts…', '/studio/system/results', {}, load); return; }
         if ((b = d('[data-sy-open]'))) { openClone = b.dataset.syOpen; draw(); return; }
         if (d('[data-sy-back]')) { openClone = null; draw(); return; }
         if ((b = d('[data-sy-sch]'))) { const id = b.dataset.sySch; run(`sch-${id}`, 'Uploading slides…', () => api(`/studio/system/queue/${id}/schedule`, { method: 'POST', body: {} })); return; }
         if ((b = d('[data-sy-unsch]'))) { const id = b.dataset.syUnsch; if (confirm('Remove from the queue? A draft already sent to TikTok stays in the inbox.')) run(`unsch-${id}`, '…', () => api(`/studio/system/queue/${id}/unschedule`, { method: 'POST', body: {} })); return; }
-        if ((b = d('[data-sy-remake]'))) { const id = b.dataset.syRemake; run(`rm-${id}`, 'Making images…', async () => { await api(`/studio/system/queue/${id}/remake`, { method: 'POST', body: {} }); await S.state.refresh('top5s'); }); return; }
-        if ((b = d('[data-sy-more]'))) { const id = b.dataset.syMore; run(`more-${id}`, 'Making a new version… about 2 min', async () => { const r = await api(`/studio/system/clones/${id}/more`, { method: 'POST', body: {} }); await S.state.refresh('top5s'); view = 'ready'; openClone = r.itemId; }); return; }
+        if ((b = d('[data-sy-remake]'))) { const id = b.dataset.syRemake; job(`rm-${id}`, 'Making images…', `/studio/system/queue/${id}/remake`, {}, async () => { await S.state.refresh('top5s'); await load(); }); return; }
+        if ((b = d('[data-sy-more]'))) { const id = b.dataset.syMore; job(`more-${id}`, 'Making a new version… about 2 min', `/studio/system/clones/${id}/more`, {}, async (r) => { await S.state.refresh('top5s'); await load(); view = 'ready'; openClone = r?.itemId || null; }); return; }
         if ((b = d('[data-sy-copy]'))) { navigator.clipboard?.writeText(b.dataset.syCopy); b.querySelector('span').textContent = 'Copied'; return; }
         if ((b = d('[data-sy-recipe]'))) { S.go('top5', { kind: 'slideshow', id: b.dataset.syRecipe }); }
     }
@@ -215,7 +238,7 @@
         if (f.matches('[data-sy-link]')) {
             e.preventDefault();
             const url = f.querySelector('input').value.trim();
-            run('link', 'Checking… about 30 s', () => api('/studio/system/scout/link', { method: 'POST', body: { url } }));
+            job('link', 'Checking the link… about 30 s', '/studio/system/scout/link', { url }, load);
             return;
         }
         if (f.matches('[data-sy-accounts]')) {

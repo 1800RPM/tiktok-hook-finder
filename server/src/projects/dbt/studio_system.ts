@@ -504,20 +504,34 @@ export function startSystemJobs(d: Deps) {
     setInterval(tick, 30 * 60000);
 }
 
+// ---------------------------------------------------------------- background jobs
+// Scout, clone, re-make and results take 1-4 minutes; Cloudflare cuts a request after 100 s. So the route starts the
+// job and answers at once; the UI polls /state, which lists running jobs and the last result or error per job.
+const running: Record<string, { label: string; startedAt: string }> = {};
+const finished: Record<string, { at: string; ok: boolean; error?: string; result?: any }> = {};
+function bg(key: string, label: string, fn: () => Promise<any>) {
+    if (running[key]) return { started: false, running: true };
+    running[key] = { label, startedAt: new Date().toISOString() };
+    fn().then((result) => { finished[key] = { at: new Date().toISOString(), ok: true, result }; })
+        .catch((e) => { finished[key] = { at: new Date().toISOString(), ok: false, error: e.message || String(e) }; console.warn('[system]', key, e.message); })
+        .finally(() => { delete running[key]; });
+    return { started: true };
+}
+
 // ---------------------------------------------------------------- state + routes
 async function state(d: Deps) {
     const [acc, ideas, queue, health, spend, jobs, remixes] = await Promise.all([loadAccounts(d), readJSON<any>(F.ideas(d), { ideas: [] }), readJSON<any>(F.queue(d), { items: [] }), readJSON<any>(F.health(d), {}), spendThisMonth(d), readJSON<any>(F.jobs(d), {}), loadRemixes(d.OUTLIER_DIR)]);
     const order = (x: any) => -((x.fit?.relative?.[(x.lift?.saves || 0) > (x.lift?.shares || 0) ? 'saves' : 'shares']?.score ?? 50) + Math.min(10, Math.max(x.lift?.shares || 0, x.lift?.saves || 0)) * 2);
     const open = (ideas.ideas || []).filter((x: any) => x.status === 'new').sort((a: any, b: any) => order(a) - order(b)).slice(0, 10);
     const appScreens = (await readdir(path.join(sysDir(d), 'app_screens')).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => `studio/system/app_screens/${f}`);
-    const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, sounds: r.recipe?.sounds || [] }));
+    const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, ideaId: r.ideaId, account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, sounds: r.recipe?.sounds || [] }));
     const healthLite = Object.fromEntries(Object.entries(health).map(([k, v]: any) => [k, { at: v.at, usualViews: v.usualViews, alert: v.alert, week: v.week }]));
     const loopList = await readJSON<any[]>(path.join(d.OUTLIER_DIR, 'studio', 'score_loop.json'), []);
     const results = Object.fromEntries(acc.accounts.map((a: any) => {
         const mine = loopList.filter((e) => String(e.itemId).startsWith(`clone-${a.id}-`));
         return [a.id, { linked: mine.length, matured: mine.filter((e) => e.d7).length, posts: mine.slice(-12).reverse().map((e) => ({ itemId: e.itemId, url: e.url, hook: e.score?.hook, band: e.score?.relative?.[e.score?.goal || 'shares']?.band || null, stats: e.d7 || e.latest || null })) }];
     }));
-    return { ...acc, results, ideas: open, ideasTotal: (ideas.ideas || []).length, queue: queue.items, clones, health: healthLite, spend, jobs, appScreens, host: os.hostname() };
+    return { ...acc, running, finished, results, ideas: open, ideasTotal: (ideas.ideas || []).length, queue: queue.items, clones, health: healthLite, spend, jobs, appScreens, host: os.hostname() };
 }
 
 export async function handleSystemRoute(req: Request, cleanPath: string, method: string, d: Deps): Promise<Response | null> {
@@ -538,9 +552,9 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
             return d.sendJSON(await state(d));
         }
         if (p === '/publish-accounts' && method === 'GET') return d.sendJSON({ accounts: (await listPublishAccounts()).filter((a) => a.service === 'tiktok') });
-        if (p === '/scout' && method === 'POST') return d.sendJSON(await runScout(d));
-        if (p === '/scout/link' && method === 'POST') return d.sendJSON({ idea: await scoutLink(d, String((await body()).url || '').trim()) });
-        if (p === '/results' && method === 'POST') return d.sendJSON(await runResults(d));
+        if (p === '/scout' && method === 'POST') return d.sendJSON(bg('scout', 'Scanning accounts… about 3 min', () => runScout(d)));
+        if (p === '/scout/link' && method === 'POST') { const u = String((await body()).url || '').trim(); return d.sendJSON(bg('link', 'Checking the link… about 30 s', () => scoutLink(d, u))); }
+        if (p === '/results' && method === 'POST') return d.sendJSON(bg('results', 'Checking accounts…', () => runResults(d)));
         if (p === '/app-screen' && method === 'POST') {
             const buf = Buffer.from(await req.arrayBuffer());
             if (!buf.length || buf.length > 8_000_000) throw err('Send one image up to 8 MB');
@@ -557,18 +571,19 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
                 await serial(async () => { const j = await readJSON<any>(F.ideas(d), { ideas: [] }); const x = (j.ideas || []).find((i: any) => i.id === m![1]); if (x) x.status = 'dismissed'; await writeJSON(F.ideas(d), j); });
                 return d.sendJSON({ ok: true });
             }
-            return d.sendJSON(await cloneIdea(d, m[1], (await body()).account));
+            const acc = (await body()).account, id = m[1];
+            return d.sendJSON(bg(`clone-${id}`, 'Making slides… about 2 min', () => cloneIdea(d, id, acc)));
         }
         m = p.match(/^\/clones\/([\w-]+)\/more$/);
         if (m && method === 'POST') {
             const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === m![1]);
             if (!it?.ideaId) throw err('Clone not found', 404);
-            return d.sendJSON(await cloneIdea(d, it.ideaId, it.account));
+            return d.sendJSON(bg(`more-${it.id}`, 'Making a new version… about 2 min', () => cloneIdea(d, it.ideaId, it.account)));
         }
         m = p.match(/^\/queue\/([\w-]+)\/(schedule|unschedule|remake)$/);
         if (m && method === 'POST') {
             if (m[2] === 'schedule') return d.sendJSON(await scheduleItem(d, m[1], (await body()).when));
-            if (m[2] === 'remake') return d.sendJSON(await remakeImages(d, m[1], (await body()).all !== true));
+            if (m[2] === 'remake') { const all = (await body()).all === true, id = m[1]; return d.sendJSON(bg(`rm-${id}`, 'Making images…', () => remakeImages(d, id, !all))); }
             return d.sendJSON(await unschedule(d, m[1]));
         }
         return d.sendJSON({ error: 'Not found' }, 404);
