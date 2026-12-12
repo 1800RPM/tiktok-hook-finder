@@ -4,14 +4,19 @@
   "brand_type": "app",
   "sort": "saves"
  },
- "offset": 2,
+ "offset": 100,
  "total": 3369,
- "imported": 2,
+ "imported": 98,
  "days": [
   {
    "at": "2026-12-12",
    "added": 2,
    "offset": 2
+  },
+  {
+   "at": "2026-12-12",
+   "added": 96,
+   "offset": 100
   }
  ]
 }
