@@ -1,0 +1,17 @@
+{
+ "query": {
+  "type": "carousel",
+  "brand_type": "app",
+  "sort": "saves"
+ },
+ "offset": 2,
+ "total": 3369,
+ "imported": 2,
+ "days": [
+  {
+   "at": "2026-12-12",
+   "added": 2,
+   "offset": 2
+  }
+ ]
+}
