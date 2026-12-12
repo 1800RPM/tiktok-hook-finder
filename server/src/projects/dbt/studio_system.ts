@@ -1,0 +1,578 @@
+// Studio slideshow system (research/tiktok/ugc_image_framework/STUDIO_SYSTEM_SPEC.md):
+// scout -> ideas (5-10 cards "fits account X, our score Y, Clone now") -> clone into finished slides -> calendar queue
+// -> AdaptlyPost drafts -> results found on the account -> own-post loop, account health, budget cap.
+// Engines reused: remix.ts (recipe + scorer gate), post_scorer.ts (relative model, loop), ugc_photo.ts (images),
+// publish.ts (Supabase + AdaptlyPost). Data in research/tiktok/outlier_finder/studio/system/.
+// Routes (all under /studio/system):
+//   GET  /state                          accounts, settings, ideas, queue, health, spend this month
+//   PUT  /accounts                       { accounts, settings }  (link AdaptlyPost account + TikTok handle, slots, caps)
+//   GET  /publish-accounts               AdaptlyPost TikTok accounts for the account picker
+//   POST /scout                          { } run the scan now          POST /scout/link { url } check one post
+//   POST /ideas/<id>/dismiss             hide a card                    POST /ideas/<id>/clone { account? } -> finished slides
+//   POST /queue/<itemId>/schedule        next free slot -> Supabase -> AdaptlyPost draft (sound line in the caption)
+//   POST /queue/<itemId>/unschedule      drop from the queue (does not delete a draft already sent)
+//   POST /results                        run the results + health job now
+//   POST /app-screen                     upload an app screenshot (raw image body) used on app slides
+import path from 'path';
+import os from 'os';
+import { mkdir, readFile, writeFile, rename, readdir, appendFile } from 'fs/promises';
+import sharp from 'sharp';
+import { logClaudeUsage } from '../../claude_usage';
+import { fetchPost, remixPost, loadRemixes, type RemixAccount, type FetchedPost } from './remix';
+import { relativeFor, addLoopEntry, FEATS } from './post_scorer';
+import { generateUgcPhoto } from './ugc_photo';
+import { listPublishAccounts, createTikTokDraft, getDraftStatus, listScheduledTimes, uploadSlideImage } from '../../publish';
+
+type Deps = { sendJSON: (data: any, status?: number) => Response; OUTLIER_DIR: string; ANTHROPIC_API_KEY?: string; SCRAPE_CREATORS_API_KEY?: string; GEMINI_API_KEY?: string };
+
+const MODEL = 'claude-sonnet-5-5';
+const UGC_PHOTO_USD = 0.06;
+const sysDir = (d: Deps) => path.join(d.OUTLIER_DIR, 'studio', 'system');
+const F = {
+    accounts: (d: Deps) => path.join(sysDir(d), 'accounts.json'),
+    ideas: (d: Deps) => path.join(sysDir(d), 'ideas.json'),
+    hist: (d: Deps) => path.join(sysDir(d), 'scout_history.json'),
+    queue: (d: Deps) => path.join(sysDir(d), 'queue.json'),
+    health: (d: Deps) => path.join(sysDir(d), 'health.json'),
+    spend: (d: Deps) => path.join(sysDir(d), 'spend.jsonl'),
+    jobs: (d: Deps) => path.join(sysDir(d), 'jobs.json'),
+};
+const readJSON = async <T>(p: string, fb: T): Promise<T> => { try { return JSON.parse(await readFile(p, 'utf8')); } catch { return fb; } };
+async function writeJSON(p: string, data: any) { await mkdir(path.dirname(p), { recursive: true }); await writeFile(p + '.tmp', JSON.stringify(data, null, 1)); await rename(p + '.tmp', p); }
+let lock: Promise<any> = Promise.resolve();
+const serial = <T>(fn: () => Promise<T>): Promise<T> => { const run = lock.then(fn); lock = run.catch(() => undefined); return run; };
+const err = (msg: string, status = 400) => Object.assign(new Error(msg), { status });
+const median = (a: number[]) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
+
+// ---------------------------------------------------------------- accounts + settings
+const PERSON_SHOTS = ['S', 'B', 'A', 'F'], OBJECT_SHOTS = ['C', 'D', 'E', 'G', 'H'];
+export const DEFAULT_ACCOUNTS = {
+    settings: {
+        monthlyUsd: 60, monthlyCredits: 400, timezone: 'America/New_York', maxPerDay: 5,
+        scoutEveryDays: 7, minLift: 3, minPlays: 20000, maxAgeDays: 60, extraScoutHandles: [] as string[],
+        jobsHost: 'DESKTOP-A5BEBUD', // the 24/7 server laptop; other machines never run the timed jobs
+    },
+    accounts: [
+        { id: 'tess', name: 'Tess', character: 'tess', handle: '', adaptlyAccountId: '', postsPerDay: 2, slots: ['10:00', '19:00'], color: '#e87a3a',
+            formats: ['personal_story', 'pov', 'relatable_meme', 'before_after', 'love_or_relationship_note', 'tips_list'],
+            rules: 'Tess (25, the persona from our kit) is in the photos: she is the creator, so slides show her life (selfies, mirror, friend-took-it photos) or her things. She never claims to have built the app; the app slide says "i use this one" style lines are NOT allowed either: use "this app" neutrally, or leave the app out of her voice and keep it as a plain tip slide.' },
+        { id: 'faceless', name: 'Faceless', character: null, handle: '', adaptlyAccountId: '', postsPerDay: 2, slots: ['11:00', '20:00'], color: '#5ed3c7',
+            formats: ['love_or_relationship_note', 'quote_or_affirmation', 'tips_list', 'relatable_meme', 'question_or_quiz', 'other'],
+            rules: 'No person appears anywhere: notes on paper, objects, rooms, outdoor scenes, screenshots. The voice is the founder ("i built this one") when the app is named.' },
+    ],
+};
+type Account = (typeof DEFAULT_ACCOUNTS.accounts)[number];
+async function loadAccounts(d: Deps) {
+    const j = await readJSON<any>(F.accounts(d), null);
+    if (!j) return structuredClone(DEFAULT_ACCOUNTS);
+    return { settings: { ...DEFAULT_ACCOUNTS.settings, ...(j.settings || {}) }, accounts: Array.isArray(j.accounts) && j.accounts.length ? j.accounts : structuredClone(DEFAULT_ACCOUNTS.accounts) };
+}
+const remixAccount = (a: Account): RemixAccount => ({ id: a.id, name: a.name, character: a.character, rules: a.rules, shots: a.character ? [...PERSON_SHOTS, ...OBJECT_SHOTS] : OBJECT_SHOTS });
+
+// ---------------------------------------------------------------- budget
+async function spendThisMonth(d: Deps) {
+    const month = new Date().toISOString().slice(0, 7);
+    let usd = 0, credits = 0;
+    try {
+        for (const l of (await readFile(F.spend(d), 'utf8')).split('\n')) {
+            if (!l.trim()) continue;
+            const e = JSON.parse(l);
+            if (String(e.at).slice(0, 7) === month) { usd += Number(e.usd) || 0; credits += Number(e.credits) || 0; }
+        }
+    } catch { /* none yet */ }
+    return { usd: Math.round(usd * 100) / 100, credits };
+}
+async function logSpend(d: Deps, kind: string, usd: number, credits: number, note = '') {
+    await mkdir(sysDir(d), { recursive: true });
+    await appendFile(F.spend(d), JSON.stringify({ at: new Date().toISOString(), kind, usd: Math.round(usd * 10000) / 10000, credits, note }) + '\n');
+}
+async function checkBudget(d: Deps, needUsd: number, needCredits: number) {
+    const { settings } = await loadAccounts(d);
+    const s = await spendThisMonth(d);
+    if (s.usd + needUsd > settings.monthlyUsd) throw err(`Monthly budget reached ($${s.usd} of $${settings.monthlyUsd}). Raise it under Accounts → Budget.`, 402);
+    if (s.credits + needCredits > settings.monthlyCredits) throw err(`Monthly ScrapeCreators credits reached (${s.credits} of ${settings.monthlyCredits}). Raise it under Accounts → Budget.`, 402);
+}
+
+// ---------------------------------------------------------------- claude helper
+async function claudeJSON(d: Deps, content: any[], tag: string, maxTokens = 4000) {
+    if (!d.ANTHROPIC_API_KEY) throw err('ANTHROPIC_API_KEY is missing', 500);
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: { 'x-api-key': d.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content }] }), signal: AbortSignal.timeout(120000),
+    });
+    const j: any = await r.json();
+    if (!r.ok) throw err(j?.error?.message || `Claude error ${r.status}`, 502);
+    logClaudeUsage(tag, j);
+    const txt = String(j.content?.find((c: any) => c.type === 'text')?.text || '');
+    const usd = ((Number(j.usage?.input_tokens) || 0) * 3 + (Number(j.usage?.output_tokens) || 0) * 15) / 1e6;
+    try { return { out: JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)), usd }; } catch { throw err('Claude returned no readable answer', 502); }
+}
+
+// ---------------------------------------------------------------- scout
+// History per handle (posts seen with stats), seeded from the research timelines, so lift has a real baseline.
+type HistPost = { id: string; plays: number; shares: number; saves: number; created: number; carousel: boolean };
+async function loadHist(d: Deps): Promise<Record<string, Record<string, HistPost>>> {
+    const h = await readJSON<Record<string, Record<string, HistPost>>>(F.hist(d), {});
+    if (Object.keys(h).length) return h;
+    const seed = await readJSON<Record<string, any[]>>(path.join(d.OUTLIER_DIR, '..', 'ugc_image_framework', 'timelines', 'posts.json'), {});
+    for (const [handle, posts] of Object.entries(seed)) {
+        h[handle] = {};
+        for (const p of posts) h[handle][p.postId] = { id: p.postId, plays: p.plays, shares: p.shares, saves: p.saves, created: p.created, carousel: true };
+    }
+    return h;
+}
+const rate = (p: HistPost, k: 'shares' | 'saves') => (p.plays ? p[k] / p.plays : NaN);
+function liftOf(hist: Record<string, HistPost>, p: HistPost) {
+    const others = Object.values(hist).filter((x) => x.id !== p.id && x.plays > 0);
+    if (others.length < 6) return null;
+    const ms = median(others.map((x) => rate(x, 'shares'))), mv = median(others.map((x) => rate(x, 'saves')));
+    return { shares: ms > 0 ? rate(p, 'shares') / ms : null, saves: mv > 0 ? rate(p, 'saves') / mv : null, views: p.plays / (median(others.map((x) => x.plays)) || 1) };
+}
+
+async function profilePage(d: Deps, handle: string) {
+    if (!d.SCRAPE_CREATORS_API_KEY) throw err('SCRAPE_CREATORS_API_KEY is not set', 500);
+    const r = await fetch(`https://api.scrapecreators.com/v3/tiktok/profile/videos?handle=${encodeURIComponent(handle)}&sort_by=latest`, { headers: { 'x-api-key': d.SCRAPE_CREATORS_API_KEY }, signal: AbortSignal.timeout(45000) });
+    const j: any = await r.json().catch(() => ({}));
+    return (j.aweme_list || []) as any[];
+}
+
+const IDEA_CAP = 40;
+async function fitCheck(d: Deps, post: FetchedPost, lift: any, accounts: Account[]) {
+    const imgs = post.slides.slice(0, 4).flatMap((s, i) => [{ type: 'text', text: `Slide ${i + 1}:` }, { type: 'image', source: { type: 'base64', media_type: s.mime, data: s.buf.toString('base64') } }]);
+    const accText = accounts.map((a) => `- "${a.id}" (${a.name}): ${a.character ? 'has a fixed character (Tess) in photos' : 'no person ever'}; formats: ${a.formats.join(', ')}. ${a.rules}`).join('\n');
+    const prompt = `A TikTok photo carousel by @${post.handle}: ${post.plays} plays, ${post.shares} shares, ${post.saves} saves${lift?.shares ? `, ${lift.shares.toFixed(1)}x the account's usual share rate` : ''}. Caption: """${post.desc.slice(0, 300)}"""
+We run DBT-Mind (a DBT skills app for people with BPD and big emotions) and want to rebuild winning carousels in our own words for one of our TikTok accounts:
+${accText}
+Decide if we can rebuild this post's FORMAT for DBT-Mind: same structure, new DBT/emotions content, room for one app slide, nothing that needs real other people, celebrities, a physical product we don't have, or copyrighted characters. Then sketch OUR version and rate it as a viewer would. Our version never uses BPD behaviour as the punchline (texting panic, rage, "i ruin everything"): use a universal feeling plus a weird real move instead.
+Return ONLY one JSON object:
+{"rebuildable": true|false, "reason": "one short sentence", "account": "${accounts.map((a) => a.id).join('" | "')}", "accountWhy": "one short sentence",
+ "originalFormat": "...", "our_hook": "our slide 1 hook, lowercase, under 12 words, no app name", "our_outline": "slide roles in order, short",
+ "format": one of tips_list | personal_story | relatable_meme | pov | quote_or_affirmation | product_showcase | before_after | love_or_relationship_note | question_or_quiz | other,
+ "addressee": none | viewer_you | a_specific_person | group, "slides": number, ${FEATS.map((k) => `"${k}": 1-5`).join(', ')}}`;
+    const { out, usd } = await claudeJSON(d, [...imgs, { type: 'text', text: prompt }], 'studio-scout-fit', 3000);
+    const relative = out.rebuildable ? await relativeFor(d as any, out, Number(out.slides) || post.slideCount) : null;
+    return { fit: { rebuildable: !!out.rebuildable, reason: String(out.reason || ''), account: accounts.some((a) => a.id === out.account) ? out.account : accounts[0].id, accountWhy: String(out.accountWhy || ''), originalFormat: String(out.originalFormat || ''), ourHook: String(out.our_hook || ''), outline: String(out.our_outline || ''), format: out.format, relative }, usd };
+}
+
+async function cacheSlides(d: Deps, post: FetchedPost) {
+    const dir = path.join(sysDir(d), 'scout', post.id);
+    await mkdir(dir, { recursive: true });
+    const files: string[] = [];
+    for (const [i, s] of post.slides.entries()) {
+        const ext = s.mime === 'image/png' ? 'png' : s.mime === 'image/webp' ? 'webp' : 'jpg';
+        const f = path.join(dir, `slide-${i + 1}.${ext}`);
+        await writeFile(f, s.buf);
+        files.push(path.relative(d.OUTLIER_DIR, f).replace(/\\/g, '/'));
+    }
+    return files;
+}
+async function postFromCache(d: Deps, idea: any): Promise<FetchedPost> {
+    const slides = [];
+    for (const f of idea.slideFiles || []) {
+        const buf = await readFile(path.join(d.OUTLIER_DIR, f));
+        slides.push({ mime: f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : 'image/jpeg', buf });
+    }
+    return { id: idea.id, handle: idea.handle, followers: idea.followers ?? null, desc: idea.desc || '', url: idea.url, slideCount: idea.slideCount, plays: idea.plays, shares: idea.shares, saves: idea.saves, comments: idea.comments || 0, slides };
+}
+
+async function addIdea(d: Deps, post: FetchedPost, lift: any, source: string, accounts: Account[]) {
+    const { fit, usd } = await fitCheck(d, post, lift, accounts);
+    await logSpend(d, 'scout-fit', usd, 0, post.id);
+    const slideFiles = await cacheSlides(d, post);
+    const idea = { id: post.id, url: post.url, handle: post.handle, followers: post.followers, desc: post.desc.slice(0, 500), slideCount: post.slideCount,
+        plays: post.plays, shares: post.shares, saves: post.saves, comments: post.comments, lift, source, foundAt: new Date().toISOString(),
+        cover: slideFiles[0] || null, slideFiles, fit, status: fit.rebuildable ? 'new' : 'skipped' };
+    await serial(async () => {
+        const j = await readJSON<any>(F.ideas(d), { ideas: [] });
+        j.ideas = [idea, ...(j.ideas || []).filter((x: any) => x.id !== idea.id)].slice(0, IDEA_CAP * 3);
+        await writeJSON(F.ideas(d), j);
+    });
+    return idea;
+}
+
+export async function runScout(d: Deps) {
+    const { settings, accounts } = await loadAccounts(d);
+    const hist = await loadHist(d);
+    const handles = [...new Set([...Object.keys(hist), ...(settings.extraScoutHandles || [])])].slice(0, 60);
+    await checkBudget(d, 1.5, handles.length + 15);
+    const known = new Set(((await readJSON<any>(F.ideas(d), { ideas: [] })).ideas || []).map((x: any) => x.id));
+    const now = Date.now() / 1000;
+    const hits: { handle: string; it: any; lift: any }[] = [];
+    let credits = 0;
+    for (const h of handles) {
+        let items: any[] = [];
+        try { items = await profilePage(d, h); credits++; } catch { continue; }
+        hist[h] ||= {};
+        for (const it of items) {
+            if (!it.image_post_info?.images?.length) continue;
+            const s = it.statistics || {};
+            const hp: HistPost = { id: String(it.aweme_id), plays: +s.play_count || 0, shares: +s.share_count || 0, saves: +s.collect_count || 0, created: +it.create_time || 0, carousel: true };
+            hist[h][hp.id] = hp;
+            const age = (now - hp.created) / 86400;
+            if (age < 3 || age > settings.maxAgeDays || hp.plays < settings.minPlays || known.has(hp.id)) continue;
+            const lift = liftOf(hist[h], hp);
+            if (!lift || Math.max(lift.shares || 0, lift.saves || 0) < settings.minLift) continue;
+            hits.push({ handle: h, it, lift });
+        }
+    }
+    await writeJSON(F.hist(d), hist);
+    hits.sort((a, b) => Math.max(b.lift.shares || 0, b.lift.saves || 0) - Math.max(a.lift.shares || 0, a.lift.saves || 0));
+    let added = 0;
+    for (const hit of hits.slice(0, 15)) {
+        try {
+            const post = await fetchPost(d, `https://www.tiktok.com/@${hit.handle}/photo/${hit.it.aweme_id}`); credits++;
+            await addIdea(d, post, hit.lift, 'weekly', accounts); added++;
+        } catch (e) { console.warn('[system] scout idea failed', hit.it.aweme_id, (e as Error).message); }
+    }
+    await logSpend(d, 'scout-scan', 0, credits, `${handles.length} accounts, ${hits.length} hits`);
+    await setJob(d, 'scout');
+    return { scanned: handles.length, hits: hits.length, added, credits };
+}
+
+export async function scoutLink(d: Deps, url: string) {
+    if (!/^https?:\/\/(www\.|vm\.|vt\.|m\.)?tiktok\.com\//i.test(url)) throw err('A TikTok post URL is required');
+    await checkBudget(d, 0.05, 1);
+    const { accounts } = await loadAccounts(d);
+    const post = await fetchPost(d, url);
+    await logSpend(d, 'scout-link', 0, 1, post.id);
+    const hist = await loadHist(d);
+    const hp: HistPost = { id: post.id, plays: post.plays, shares: post.shares, saves: post.saves, created: Date.now() / 1000, carousel: true };
+    const lift = hist[post.handle] ? liftOf(hist[post.handle], hp) : null;
+    return addIdea(d, post, lift, 'link', accounts);
+}
+
+// ---------------------------------------------------------------- clone: recipe + images + text overlay
+const FONT = path.resolve(import.meta.dir, '../../../../client/assets/font/TikTok_Sans/static/TikTokSans-Medium.ttf');
+const escPango = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export async function overlayText(input: Buffer, text: string, yFrac = 0.5) {
+    const W = 1080, H = 1440;
+    const base = await sharp(input).rotate().resize(W, H, { fit: 'cover' }).toBuffer();
+    if (!text.trim()) return sharp(base).jpeg({ quality: 90 }).toBuffer();
+    const size = text.length > 120 ? 38 : text.length > 60 ? 44 : 50;
+    // Text colour from the brightness behind it: TikTok-style white with a soft shadow, or black on bright paper.
+    const band = await sharp(base).extract({ left: 90, top: Math.max(0, Math.round(H * yFrac) - 150), width: 900, height: 300 }).greyscale().stats();
+    const bright = band.channels[0].mean > 175;
+    const mk = (color: string) => sharp({ text: { text: `<span foreground="${color}">${escPango(text)}</span>`, font: `TikTok Sans Medium ${size}`, fontfile: FONT, width: 880, align: 'centre', rgba: true, spacing: 6 } }).png().toBuffer();
+    const t = await mk(bright ? '#111111' : 'white');
+    const m = await sharp(t).metadata();
+    const left = Math.round((W - (m.width || 880)) / 2), top = Math.max(60, Math.min(H - (m.height || 100) - 120, Math.round(H * yFrac - (m.height || 100) / 2)));
+    const layers: any[] = [];
+    if (!bright) { const sh = await sharp(await mk('black')).blur(4).png().toBuffer(); layers.push({ input: sh, left: left + 1, top: top + 2 }, { input: sh, left, top }); }
+    layers.push({ input: t, left, top });
+    return sharp(base).composite(layers).jpeg({ quality: 90 }).toBuffer();
+}
+
+// App slide: the uploaded app screenshot as a phone card on a blurred copy of the first photo.
+async function appSlide(d: Deps, bgFile: string | null) {
+    const dir = path.join(d.OUTLIER_DIR, 'studio', 'system', 'app_screens');
+    const shots = (await readdir(dir).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort();
+    if (!shots.length) return null;
+    const W = 1080, H = 1440;
+    const bg = bgFile ? await sharp(path.join(d.OUTLIER_DIR, bgFile)).resize(W, H, { fit: 'cover' }).blur(30).modulate({ brightness: 0.8 }).toBuffer()
+        : await sharp({ create: { width: W, height: H, channels: 3, background: '#fff9f6' } }).png().toBuffer();
+    const phoneH = 1060, shot = await sharp(path.join(dir, shots[0])).resize({ height: phoneH }).toBuffer();
+    const sm = await sharp(shot).metadata();
+    const radius = 46, mask = Buffer.from(`<svg width="${sm.width}" height="${sm.height}"><rect width="${sm.width}" height="${sm.height}" rx="${radius}" ry="${radius}"/></svg>`);
+    const card = await sharp(shot).composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
+    return sharp(bg).composite([{ input: card, left: Math.round((W - (sm.width || 500)) / 2), top: 300 }]).png().toBuffer();
+}
+
+const clonesDir = (d: Deps, id: string) => path.join(d.OUTLIER_DIR, 'studio', 'images', id, 'finished');
+export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
+    const ideas = await readJSON<any>(F.ideas(d), { ideas: [] });
+    const idea = (ideas.ideas || []).find((x: any) => x.id === ideaId);
+    if (!idea) throw err('Idea not found', 404);
+    const { accounts } = await loadAccounts(d);
+    const acc = accounts.find((a) => a.id === (accountId || idea.fit?.account)) || accounts[0];
+    const nonApp = Math.min(8, idea.slideCount || 6);
+    await checkBudget(d, 0.15 + nonApp * UGC_PHOTO_USD, 0);
+    const queue = await readJSON<any>(F.queue(d), { items: [] });
+    const remixes = await loadRemixes(d.OUTLIER_DIR);
+    const avoid = remixes.filter((r) => r.account === acc.id).map((r) => r.recipe?.textOnScreen?.options?.[0]).filter(Boolean).slice(-20);
+    const pool = await readJSON<any[]>(path.resolve(import.meta.dir, '../../../data/ss_sound_pool.json'), []);
+    const sounds = (Array.isArray(pool) ? pool : []).slice().sort((a, b) => (b.plays || 0) - (a.plays || 0)).slice(0, 40).map((x) => ({ title: x.title, artist: x.artist }));
+    const goal = (idea.lift?.saves || 0) > (idea.lift?.shares || 0) ? 'saves' : 'shares';
+
+    const post = await postFromCache(d, idea);
+    const { item } = await remixPost(d as any, { goal }, { account: remixAccount(acc), post, avoid, sounds });
+    await logSpend(d, 'clone-text', item.costUsd || 0, 0, item.id);
+
+    // Images: one photo per non-app slide, then the text burned in. App slide: screenshot card.
+    const out: { n: number; file: string | null; error?: string }[] = [];
+    const fin = clonesDir(d, item.id);
+    await mkdir(fin, { recursive: true });
+    let firstPhoto: string | null = null, imgUsd = 0;
+    for (const s of item.recipe.slides) {
+        try {
+            let buf: Buffer | null = null;
+            if (s.app) {
+                buf = await appSlide(d, firstPhoto);
+                if (!buf) { out.push({ n: s.n, file: null, error: 'Upload an app screenshot under Accounts, then press Re-make images.' }); continue; }
+            } else {
+                const shot = s.shot || (acc.character ? 'S' : 'D');
+                const g = await generateUgcPhoto(d as any, { itemId: item.id, slide: s.n, shot, scene: s.image || s.text, faceless: !acc.character });
+                imgUsd += UGC_PHOTO_USD;
+                firstPhoto ||= g.file;
+                buf = await readFile(path.join(d.OUTLIER_DIR, g.file));
+            }
+            const done = await overlayText(buf, s.text, s.app ? 0.13 : s.n === 1 ? 0.42 : 0.5);
+            const f = path.join(fin, `slide-${s.n}.jpg`);
+            await writeFile(f, done);
+            out.push({ n: s.n, file: path.relative(d.OUTLIER_DIR, f).replace(/\\/g, '/') });
+        } catch (e) { out.push({ n: s.n, file: null, error: (e as Error).message }); }
+    }
+    await logSpend(d, 'clone-images', imgUsd, 0, item.id);
+    const finished = { at: new Date().toISOString(), slides: out, imagesUsd: Math.round(imgUsd * 100) / 100 };
+    await saveRemixField(d, item.id, { finished, account: acc.id, ideaId, lane: Math.max(idea.lift?.shares || 0, idea.lift?.saves || 0) >= 5 ? 'proven' : 'experiment' });
+    await serial(async () => {
+        const j = await readJSON<any>(F.ideas(d), { ideas: [] });
+        const x = (j.ideas || []).find((i: any) => i.id === ideaId);
+        if (x) { x.status = 'cloned'; x.cloneId = item.id; }
+        await writeJSON(F.ideas(d), j);
+        const q = await readJSON<any>(F.queue(d), { items: [] });
+        if (!q.items.some((i: any) => i.itemId === item.id)) q.items.push({ itemId: item.id, account: acc.id, status: 'ready', createdAt: new Date().toISOString() });
+        await writeJSON(F.queue(d), q);
+    });
+    void queue;
+    return { itemId: item.id, finished, gate: item.gate };
+}
+async function saveRemixField(d: Deps, id: string, patch: any) {
+    await serial(async () => {
+        const file = path.join(d.OUTLIER_DIR, 'studio', 'remixes.json');
+        const j = await readJSON<any>(file, { items: [] });
+        const it = (j.items || []).find((x: any) => x.id === id);
+        if (it) Object.assign(it, patch);
+        await writeJSON(file, j);
+    });
+}
+
+// Re-make images only (e.g. after uploading the app screenshot): reuses the recipe, no new text.
+export async function remakeImages(d: Deps, itemId: string, onlyMissing = true) {
+    const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
+    if (!it?.finished) throw err('Clone not found', 404);
+    const { accounts } = await loadAccounts(d);
+    const acc = accounts.find((a) => a.id === it.account) || accounts[0];
+    const fin = clonesDir(d, itemId);
+    const slides = it.finished.slides as any[];
+    const firstPhoto = (await readdir(path.join(d.OUTLIER_DIR, 'studio', 'images', itemId)).catch(() => [] as string[])).filter((f) => /^slide-1-.*\.(jpe?g|png)$/i.test(f)).sort().pop();
+    let imgUsd = 0;
+    for (const s of it.recipe.slides) {
+        const cur = slides.find((x) => x.n === s.n);
+        if (onlyMissing && cur?.file) continue;
+        await checkBudget(d, UGC_PHOTO_USD, 0);
+        try {
+            let buf: Buffer | null;
+            if (s.app) buf = await appSlide(d, firstPhoto ? `studio/images/${itemId}/${firstPhoto}` : null);
+            else { const g = await generateUgcPhoto(d as any, { itemId, slide: s.n, shot: s.shot || (acc.character ? 'S' : 'D'), scene: s.image || s.text, faceless: !acc.character }); imgUsd += UGC_PHOTO_USD; buf = await readFile(path.join(d.OUTLIER_DIR, g.file)); }
+            if (!buf) { if (cur) cur.error = 'No app screenshot uploaded yet.'; continue; }
+            const f = path.join(fin, `slide-${s.n}.jpg`);
+            await writeFile(f, await overlayText(buf, s.text, s.app ? 0.13 : s.n === 1 ? 0.42 : 0.5));
+            const rel = path.relative(d.OUTLIER_DIR, f).replace(/\\/g, '/');
+            if (cur) { cur.file = rel; delete cur.error; } else slides.push({ n: s.n, file: rel });
+        } catch (e) { if (cur) cur.error = (e as Error).message; }
+    }
+    await logSpend(d, 'clone-images', imgUsd, 0, itemId);
+    it.finished.at = new Date().toISOString();
+    await saveRemixField(d, itemId, { finished: it.finished });
+    return { finished: it.finished };
+}
+
+// ---------------------------------------------------------------- calendar queue -> AdaptlyPost
+// Wall-clock time in a time zone -> UTC ISO (handles DST through Intl).
+function zonedToUtc(day: string, hm: string, tz: string) {
+    const [h, m] = hm.split(':').map(Number);
+    const guess = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), h, m);
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(guess));
+    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+    const asTz = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
+    return new Date(guess - (asTz - guess)).toISOString();
+}
+async function nextSlot(d: Deps, acc: Account, settings: any, taken: string[]) {
+    const tz = settings.timezone || 'America/New_York';
+    const busy = new Set(taken.map((t) => new Date(t).toISOString().slice(0, 16)));
+    const perDay = Math.min(acc.postsPerDay || 2, settings.maxPerDay || 5);
+    for (let i = 0; i < 60; i++) {
+        const day = new Date(Date.now() + i * 86400000).toLocaleDateString('en-CA', { timeZone: tz });
+        const used = taken.filter((t) => new Date(t).toLocaleDateString('en-CA', { timeZone: tz }) === day).length;
+        if (used >= perDay) continue;
+        for (const hm of acc.slots || ['10:00', '19:00']) {
+            const iso = zonedToUtc(day, hm, tz);
+            if (Date.parse(iso) < Date.now() + 30 * 60000 || busy.has(iso.slice(0, 16))) continue;
+            return iso;
+        }
+    }
+    throw err('No free slot in the next 60 days');
+}
+export async function scheduleItem(d: Deps, itemId: string, when?: string) {
+    const { settings, accounts } = await loadAccounts(d);
+    const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
+    if (!it?.finished) throw err('Clone not found', 404);
+    const acc = accounts.find((a) => a.id === it.account);
+    if (!acc) throw err('Account not found');
+    if (!acc.adaptlyAccountId) throw err(`Link ${acc.name} to its AdaptlyPost account under Accounts first.`);
+    const files = (it.finished.slides as any[]).sort((a, b) => a.n - b.n);
+    if (files.some((s) => !s.file)) throw err('Some slides have no image yet. Fix them (Re-make images) before scheduling.');
+    const q = await readJSON<any>(F.queue(d), { items: [] });
+    const taken = [...q.items.filter((x: any) => x.account === acc.id && x.scheduledAt && x.status !== 'failed').map((x: any) => x.scheduledAt), ...(await listScheduledTimes(acc.adaptlyAccountId).catch(() => [] as string[]))];
+    const scheduledAt = when && Date.parse(when) > Date.now() ? new Date(when).toISOString() : await nextSlot(d, acc, settings, taken);
+    const stamp = Date.now();
+    const urls: string[] = [];
+    for (const s of files) urls.push(await uploadSlideImage(`studio/${itemId.toLowerCase().replace(/[^a-z0-9_-]/g, '-')}/${stamp}/slide-${s.n}.jpg`, (await readFile(path.join(d.OUTLIER_DIR, s.file))).buffer as ArrayBuffer, 'image/jpeg'));
+    const sound = (it.recipe?.sounds || [])[0];
+    const soundLine = sound ? `\n\n🎵 Sound: ${sound.title} – ${sound.artist}` : '';
+    const caption = `${String(it.recipe?.caption || '').trim()} ${(it.recipe?.hashtags || []).join(' ')}`.trim();
+    const res = await createTikTokDraft({ accountId: acc.adaptlyAccountId, caption: caption + soundLine, title: String(it.recipe?.slides?.[0]?.text || '').slice(0, 90), imageUrls: urls, autoAddMusic: false, scheduledAt });
+    await serial(async () => {
+        const j = await readJSON<any>(F.queue(d), { items: [] });
+        let e = j.items.find((x: any) => x.itemId === itemId);
+        if (!e) { e = { itemId, account: acc.id, createdAt: new Date().toISOString() }; j.items.push(e); }
+        Object.assign(e, { status: 'scheduled', scheduledAt, adaptlyPostId: res.id, caption, captionKey: caption.slice(0, 40).toLowerCase(), slideCount: files.length });
+        await writeJSON(F.queue(d), j);
+    });
+    return { scheduledAt, adaptlyPostId: res.id };
+}
+async function unschedule(d: Deps, itemId: string) {
+    await serial(async () => {
+        const j = await readJSON<any>(F.queue(d), { items: [] });
+        j.items = j.items.filter((x: any) => x.itemId !== itemId);
+        await writeJSON(F.queue(d), j);
+    });
+    return { ok: true };
+}
+
+// ---------------------------------------------------------------- results + health (daily)
+const norm = (t: string) => String(t || '').toLowerCase().replace(/🎵.*$/s, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+export async function runResults(d: Deps) {
+    const { accounts } = await loadAccounts(d);
+    const q = await readJSON<any>(F.queue(d), { items: [] });
+    const health = await readJSON<any>(F.health(d), {});
+    const remixes = await loadRemixes(d.OUTLIER_DIR);
+    let credits = 0, linked = 0;
+    // Delivery status of drafts handed to AdaptlyPost
+    for (const e of q.items.filter((x: any) => x.adaptlyPostId && ['scheduled', 'processing'].includes(x.status))) {
+        try { const s = await getDraftStatus(e.adaptlyPostId); e.status = s.status === 'posted' ? 'in_inbox' : s.status === 'failed' ? 'failed' : s.status; if (s.error) e.error = s.error; } catch { /* keep */ }
+    }
+    for (const acc of accounts) {
+        if (!acc.handle) continue;
+        let items: any[] = [];
+        try { items = await profilePage(d, acc.handle.replace(/^@/, '')); credits++; } catch { continue; }
+        const posts = items.map((it) => ({ id: String(it.aweme_id), desc: String(it.desc || ''), created: +it.create_time || 0, plays: +it.statistics?.play_count || 0, shares: +it.statistics?.share_count || 0, saves: +it.statistics?.collect_count || 0, carousel: !!it.image_post_info, slides: it.image_post_info?.images?.length || 0 }));
+        // Link our drafts to the live posts: caption start, or slide count within 3 days of the slot.
+        for (const e of q.items.filter((x: any) => x.account === acc.id && !x.tiktokUrl && x.scheduledAt && Date.parse(x.scheduledAt) < Date.now())) {
+            const t0 = Date.parse(e.scheduledAt) / 1000;
+            const hit = posts.find((p) => p.carousel && p.created >= t0 - 3600 && p.created <= t0 + 3 * 86400 && ((e.captionKey && norm(p.desc).startsWith(norm(e.captionKey).slice(0, 25))) || p.slides === e.slideCount));
+            if (!hit) continue;
+            e.tiktokUrl = `https://www.tiktok.com/@${acc.handle.replace(/^@/, '')}/photo/${hit.id}`;
+            e.status = 'live'; e.postedAt = new Date(hit.created * 1000).toISOString();
+            const it = remixes.find((r) => r.id === e.itemId);
+            if (await addLoopEntry(d as any, { itemId: e.itemId, url: e.tiktokUrl, postedAt: e.postedAt, score: { at: it?.createdAt, goal: it?.goal, hook: it?.recipe?.slides?.[0]?.text, slideCount: it?.recipe?.slides?.length, relative: it?.gate?.relative, format: it?.analysis?.format } })) linked++;
+        }
+        // Health: last 3 posts far under the account's usual views -> possible shadowban.
+        const hist = { ...(health[acc.id]?.posts || {}) };
+        for (const p of posts) hist[p.id] = p;
+        const all = Object.values(hist as Record<string, any>).filter((p: any) => Date.now() / 1000 - p.created > 2 * 86400).sort((a: any, b: any) => b.created - a.created);
+        const usual = median(all.slice(3, 23).map((p: any) => p.plays));
+        const last3 = all.slice(0, 3);
+        const alert = last3.length === 3 && usual > 500 && last3.every((p: any) => p.plays < usual * 0.3)
+            ? `The last 3 posts got under 30 % of the usual ${Math.round(usual)} views. Possible shadowban: pause for 24-48 h, then post one proven format.` : null;
+        health[acc.id] = { at: new Date().toISOString(), usualViews: Number.isFinite(usual) ? Math.round(usual) : null, posts: hist, alert,
+            week: all.filter((p: any) => Date.now() / 1000 - p.created < 7 * 86400).length };
+    }
+    await writeJSON(F.queue(d), q);
+    await writeJSON(F.health(d), health);
+    if (credits) await logSpend(d, 'results', 0, credits);
+    await setJob(d, 'results');
+    return { linked, credits };
+}
+
+// ---------------------------------------------------------------- timed jobs (server laptop only)
+async function setJob(d: Deps, k: string) { const j = await readJSON<any>(F.jobs(d), {}); j[k] = new Date().toISOString(); await writeJSON(F.jobs(d), j); }
+let started = false;
+export function startSystemJobs(d: Deps) {
+    if (started) return; started = true;
+    const tick = async () => {
+        try {
+            const { settings } = await loadAccounts(d);
+            if (os.hostname().toUpperCase() !== String(settings.jobsHost || '').toUpperCase()) return;
+            const j = await readJSON<any>(F.jobs(d), {});
+            const age = (k: string) => (j[k] ? Date.now() - Date.parse(j[k]) : Infinity);
+            if (age('results') > 20 * 3600000) await runResults(d).catch((e) => console.warn('[system] results job', e.message));
+            if (age('scout') > (settings.scoutEveryDays || 7) * 86400000) await runScout(d).catch((e) => console.warn('[system] scout job', e.message));
+        } catch (e) { console.warn('[system] jobs', (e as Error).message); }
+    };
+    setTimeout(tick, 60000);
+    setInterval(tick, 30 * 60000);
+}
+
+// ---------------------------------------------------------------- state + routes
+async function state(d: Deps) {
+    const [acc, ideas, queue, health, spend, jobs, remixes] = await Promise.all([loadAccounts(d), readJSON<any>(F.ideas(d), { ideas: [] }), readJSON<any>(F.queue(d), { items: [] }), readJSON<any>(F.health(d), {}), spendThisMonth(d), readJSON<any>(F.jobs(d), {}), loadRemixes(d.OUTLIER_DIR)]);
+    const order = (x: any) => -((x.fit?.relative?.[(x.lift?.saves || 0) > (x.lift?.shares || 0) ? 'saves' : 'shares']?.score ?? 50) + Math.min(10, Math.max(x.lift?.shares || 0, x.lift?.saves || 0)) * 2);
+    const open = (ideas.ideas || []).filter((x: any) => x.status === 'new').sort((a: any, b: any) => order(a) - order(b)).slice(0, 10);
+    const appScreens = (await readdir(path.join(sysDir(d), 'app_screens')).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => `studio/system/app_screens/${f}`);
+    const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, sounds: r.recipe?.sounds || [] }));
+    const healthLite = Object.fromEntries(Object.entries(health).map(([k, v]: any) => [k, { at: v.at, usualViews: v.usualViews, alert: v.alert, week: v.week }]));
+    const loopList = await readJSON<any[]>(path.join(d.OUTLIER_DIR, 'studio', 'score_loop.json'), []);
+    const results = Object.fromEntries(acc.accounts.map((a: any) => {
+        const mine = loopList.filter((e) => String(e.itemId).startsWith(`clone-${a.id}-`));
+        return [a.id, { linked: mine.length, matured: mine.filter((e) => e.d7).length, posts: mine.slice(-12).reverse().map((e) => ({ itemId: e.itemId, url: e.url, hook: e.score?.hook, band: e.score?.relative?.[e.score?.goal || 'shares']?.band || null, stats: e.d7 || e.latest || null })) }];
+    }));
+    return { ...acc, results, ideas: open, ideasTotal: (ideas.ideas || []).length, queue: queue.items, clones, health: healthLite, spend, jobs, appScreens, host: os.hostname() };
+}
+
+export async function handleSystemRoute(req: Request, cleanPath: string, method: string, d: Deps): Promise<Response | null> {
+    if (!cleanPath.startsWith('/studio/system')) return null;
+    const p = cleanPath.slice('/studio/system'.length) || '/';
+    const body = async () => req.json().catch(() => ({}));
+    try {
+        if (p === '/state' && method === 'GET') return d.sendJSON(await state(d));
+        if (p === '/accounts' && method === 'PUT') {
+            const b = await body();
+            const cur = await loadAccounts(d);
+            const accounts = Array.isArray(b.accounts) ? b.accounts.map((a: any) => {
+                const old = cur.accounts.find((x: any) => x.id === a.id) || {};
+                return { ...old, ...a, slots: (Array.isArray(a.slots) ? a.slots : old.slots || []).filter((s: string) => /^\d{2}:\d{2}$/.test(s)).slice(0, 6), postsPerDay: Math.max(0, Math.min(5, Number(a.postsPerDay ?? old.postsPerDay) || 0)) };
+            }) : cur.accounts;
+            const settings = { ...cur.settings, ...(b.settings || {}) };
+            await writeJSON(F.accounts(d), { settings, accounts });
+            return d.sendJSON(await state(d));
+        }
+        if (p === '/publish-accounts' && method === 'GET') return d.sendJSON({ accounts: (await listPublishAccounts()).filter((a) => a.service === 'tiktok') });
+        if (p === '/scout' && method === 'POST') return d.sendJSON(await runScout(d));
+        if (p === '/scout/link' && method === 'POST') return d.sendJSON({ idea: await scoutLink(d, String((await body()).url || '').trim()) });
+        if (p === '/results' && method === 'POST') return d.sendJSON(await runResults(d));
+        if (p === '/app-screen' && method === 'POST') {
+            const buf = Buffer.from(await req.arrayBuffer());
+            if (!buf.length || buf.length > 8_000_000) throw err('Send one image up to 8 MB');
+            const meta = await sharp(buf).metadata().catch(() => null);
+            if (!meta?.format) throw err('Not an image');
+            const dir = path.join(sysDir(d), 'app_screens');
+            await mkdir(dir, { recursive: true });
+            await writeFile(path.join(dir, `screen-${Date.now()}.png`), await sharp(buf).png().toBuffer());
+            return d.sendJSON(await state(d));
+        }
+        let m = p.match(/^\/ideas\/(\d+)\/(dismiss|clone)$/);
+        if (m && method === 'POST') {
+            if (m[2] === 'dismiss') {
+                await serial(async () => { const j = await readJSON<any>(F.ideas(d), { ideas: [] }); const x = (j.ideas || []).find((i: any) => i.id === m![1]); if (x) x.status = 'dismissed'; await writeJSON(F.ideas(d), j); });
+                return d.sendJSON({ ok: true });
+            }
+            return d.sendJSON(await cloneIdea(d, m[1], (await body()).account));
+        }
+        m = p.match(/^\/clones\/([\w-]+)\/more$/);
+        if (m && method === 'POST') {
+            const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === m![1]);
+            if (!it?.ideaId) throw err('Clone not found', 404);
+            return d.sendJSON(await cloneIdea(d, it.ideaId, it.account));
+        }
+        m = p.match(/^\/queue\/([\w-]+)\/(schedule|unschedule|remake)$/);
+        if (m && method === 'POST') {
+            if (m[2] === 'schedule') return d.sendJSON(await scheduleItem(d, m[1], (await body()).when));
+            if (m[2] === 'remake') return d.sendJSON(await remakeImages(d, m[1], (await body()).all !== true));
+            return d.sendJSON(await unschedule(d, m[1]));
+        }
+        return d.sendJSON({ error: 'Not found' }, 404);
+    } catch (e: any) {
+        return d.sendJSON({ error: e.message || 'Studio system error' }, e.status || 500);
+    }
+}

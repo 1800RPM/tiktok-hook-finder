@@ -1,0 +1,249 @@
+// Studio slideshow system (research/tiktok/ugc_image_framework/STUDIO_SYSTEM_SPEC.md). Rendered by top5.js in the
+// Slideshows view: ideas (5-10 cards "Fits X · our score · Clone now"), ready-to-post clones with calendar,
+// results per account, account settings. Server: GET/POST /studio/system/* (studio_system.ts).
+(() => {
+    const S = window.UgcStudio;
+    if (!S) return;
+    const { esc, k, icon, mediaUrl, api } = S;
+    const media = (p) => (p ? mediaUrl(p) : '');
+    const BAND = { above: 'Above your usual', usual: 'About your usual', below: 'Below your usual' };
+    const STATUS = { ready: 'Ready', scheduled: 'Scheduled', processing: 'Sending', in_inbox: 'In TikTok inbox', live: 'Live', failed: 'Failed', draft: 'In TikTok inbox' };
+
+    let root = null, st = null, err = null, loading = false;
+    const busy = {};            // key -> text while a request runs
+    let view = 'ideas';         // ideas | ready | results | accounts
+    let openClone = null;       // clone id shown in detail
+    let pubAccounts = null;     // AdaptlyPost accounts for the picker
+
+    const accById = (id) => (st?.accounts || []).find((a) => a.id === id) || { id, name: id, color: '#888' };
+    const chip = (id) => { const a = accById(id); return `<span class="us-sy-acc" style="--acc:${esc(a.color || '#888')}">${esc(a.name)}</span>`; };
+    const goalOf = (i) => ((i.lift?.saves || 0) > (i.lift?.shares || 0) ? 'saves' : 'shares');
+
+    async function load() {
+        loading = true; draw();
+        try { st = await api('/studio/system/state'); err = null; } catch (e) { err = e.message; }
+        loading = false; draw();
+    }
+    async function run(key, label, fn) {
+        if (busy[key]) return;
+        busy[key] = label; err = null; draw();
+        try { await fn(); } catch (e) { err = e.message || 'Failed'; }
+        delete busy[key];
+        await load();
+    }
+
+    // ---------- pieces ----------
+    function topBar() {
+        const s = st.spend || {}, set = st.settings || {};
+        const alerts = Object.entries(st.health || {}).filter(([, h]) => h.alert);
+        const tabs = [['ideas', `Ideas · ${st.ideas.length}`], ['ready', `Ready to post · ${st.clones.filter((c) => !isLive(c.id)).length}`], ['results', 'Results'], ['accounts', 'Accounts']];
+        return `<div class="us-sy-top">
+            <div class="us-seg" role="tablist" aria-label="Slideshow system">${tabs.map(([v, l]) => `<button type="button" class="us-seg-btn${view === v ? ' is-on' : ''}" role="tab" aria-selected="${view === v}" data-sy-view="${v}">${esc(l)}</button>`).join('')}</div>
+            <p class="us-sy-spend us-num" title="Monthly cap, set under Accounts">$${(s.usd || 0).toFixed(2)} of $${set.monthlyUsd} · ${s.credits || 0} of ${set.monthlyCredits} credits this month</p>
+        </div>
+        ${alerts.map(([id, h]) => `<p class="us-ss-err" role="alert">${icon('x')}<span><strong>${esc(accById(id).name)}:</strong> ${esc(h.alert)}</span></p>`).join('')}
+        ${err ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(err)}</span></p>` : ''}`;
+    }
+    const isLive = (id) => (st.queue || []).some((q) => q.itemId === id && q.status === 'live');
+
+    function ideasView() {
+        const scan = st.jobs?.scout ? `Last scan ${new Date(st.jobs.scout).toLocaleDateString()}` : 'No scan yet';
+        const cards = st.ideas.map((i) => {
+            const g = goalOf(i), rel = i.fit?.relative?.[g], lift = i.lift?.[g];
+            const b = busy[`clone-${i.id}`];
+            return `<li class="us-sy-card">
+                <a class="us-sy-cover" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open the original on TikTok">${i.cover ? `<img src="${esc(media(i.cover))}" alt="" loading="lazy">` : ''}<span class="us-sy-stat us-num">${k(i.plays)} plays${lift ? ` · ${lift.toFixed(1)}× ${g}` : ''}</span></a>
+                <div class="us-sy-body">
+                    <p class="us-sy-fit">This fits ${chip(i.fit?.account)}</p>
+                    <p class="us-sy-score is-${esc(rel?.band || 'usual')}">Our score: <strong>${esc(BAND[rel?.band] || 'not rated')}</strong>${rel ? ` <span class="us-num">(${g} ${rel.score})</span>` : ''}</p>
+                    <p class="us-sy-hook">“${esc(i.fit?.ourHook || '')}”</p>
+                    <p class="us-sy-why">${esc(i.fit?.originalFormat || '')} · from @${esc(i.handle)}</p>
+                    <div class="us-sy-actions">
+                        <button type="button" class="us-btn us-btn-primary" data-sy-clone="${esc(i.id)}"${b ? ' disabled' : ''}>${icon(b ? 'refresh' : 'sparkle')}<span>${b ? esc(b) : 'Clone now · <span class="us-num">~$0.50</span>'}</span></button>
+                        <select class="us-input us-sy-pick" data-sy-acc="${esc(i.id)}" aria-label="Account for this clone">${st.accounts.map((a) => `<option value="${esc(a.id)}"${a.id === i.fit?.account ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
+                        <button type="button" class="us-btn" data-sy-skip="${esc(i.id)}">Skip</button>
+                    </div>
+                </div>
+            </li>`;
+        }).join('');
+        const sb = busy.scout, lb = busy.link;
+        return `<header class="us-sy-head"><h3>Slideshows worth cloning</h3><p>Posts that beat their own account's usual by 3× or more. ${esc(scan)}; the server laptop scans every ${st.settings.scoutEveryDays} days.</p></header>
+            <div class="us-sy-find">
+                <button type="button" class="us-btn" data-sy-scout${sb ? ' disabled' : ''}>${icon('refresh')}<span>${sb ? esc(sb) : 'Find new now · <span class="us-num">~60 credits</span>'}</span></button>
+                <form class="us-sy-link" data-sy-link><input class="us-input" type="url" name="url" placeholder="Or paste a TikTok slideshow link" required${lb ? ' disabled' : ''}><button class="us-btn" type="submit"${lb ? ' disabled' : ''}>${lb ? esc(lb) : 'Check it'}</button></form>
+            </div>
+            ${cards ? `<ul class="us-sy-grid">${cards}</ul>` : `<div class="us-empty"><h3>No ideas yet</h3><p>Press “Find new now” or paste a link.</p></div>`}`;
+    }
+
+    function readyView() {
+        if (openClone) return cloneDetail(openClone);
+        const q = Object.fromEntries((st.queue || []).map((x) => [x.itemId, x]));
+        const rows = st.clones.slice().reverse().map((c) => {
+            const e = q[c.id] || {};
+            const when = e.scheduledAt ? new Date(e.scheduledAt).toLocaleString([], { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            return `<li><button type="button" class="us-sy-row" data-sy-open="${esc(c.id)}">
+                <span class="us-sy-thumb">${c.cover ? `<img src="${esc(media(c.cover))}" alt="" loading="lazy">` : ''}</span>
+                <span class="us-sy-rbody"><span class="us-sy-hook">${esc(c.hook || '')}</span>
+                <span class="us-sy-why">${chip(c.account)} · ${esc(STATUS[e.status] || 'Ready')}${when ? ` · ${esc(when)}` : ''}${c.missing ? ` · <span class="us-sy-warn">${c.missing} slide${c.missing > 1 ? 's' : ''} missing</span>` : ''}${c.lane ? ` · ${esc(c.lane)}` : ''}</span></span>
+                ${icon('chevron', 'us-t5-go')}
+            </button></li>`;
+        }).join('');
+        return `<header class="us-sy-head"><h3>Ready to post</h3><p>Clones with finished slides. Schedule sends them to the account's TikTok inbox at its next free slot.</p></header>
+            ${calendar()}
+            ${rows ? `<ul class="us-sy-list">${rows}</ul>` : `<div class="us-empty"><h3>Nothing cloned yet</h3><p>Clone an idea first.</p></div>`}`;
+    }
+
+    // Next 7 days, per account: booked slots and how many ideas sit in each lane (80/20 proven vs experiment).
+    function calendar() {
+        const tz = st.settings.timezone;
+        const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() + i * 86400000).toLocaleDateString('en-CA', { timeZone: tz }));
+        const booked = (st.queue || []).filter((x) => x.scheduledAt);
+        const lanes = st.clones.reduce((m, c) => { m[c.lane || 'experiment'] = (m[c.lane || 'experiment'] || 0) + 1; return m; }, {});
+        const total = (lanes.proven || 0) + (lanes.experiment || 0);
+        return `<div class="us-sy-cal" role="table" aria-label="Next 7 days">
+            <div class="us-sy-cal-row is-head" role="row"><span role="columnheader"></span>${days.map((d) => `<span role="columnheader">${esc(new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric' }))}</span>`).join('')}</div>
+            ${st.accounts.map((a) => `<div class="us-sy-cal-row" role="row"><span role="rowheader">${chip(a.id)}</span>${days.map((d) => {
+                const n = booked.filter((x) => x.account === a.id && new Date(x.scheduledAt).toLocaleDateString('en-CA', { timeZone: tz }) === d).length;
+                const want = a.postsPerDay || 0;
+                return `<span role="cell" class="us-sy-cal-cell${n >= want && want ? ' is-full' : n ? ' is-part' : ''}"><span class="us-num">${n}/${want}</span></span>`;
+            }).join('')}</div>`).join('')}
+            <p class="us-sy-why">Times in ${esc(tz)} (US peak). Mix: ${total ? Math.round(((lanes.proven || 0) / total) * 100) : 0}% proven, aim for 80%.</p>
+        </div>`;
+    }
+
+    function cloneDetail(id) {
+        const c = st.clones.find((x) => x.id === id);
+        const it = (S.state.top5s?.items || []).find((x) => x.id === id);
+        if (!c || !it) return `<button type="button" class="us-link" data-sy-back>${icon('back')} Back</button><p>Loading…</p>`;
+        const e = (st.queue || []).find((x) => x.itemId === id) || {};
+        const slides = (it.finished?.slides || []).slice().sort((a, b) => a.n - b.n);
+        const caption = `${it.recipe?.caption || ''} ${(it.recipe?.hashtags || []).join(' ')}`.trim();
+        const sounds = it.recipe?.sounds || [];
+        const g = it.gate || {}, rel = g.relative?.[it.goal];
+        const sch = busy[`sch-${id}`], rm = busy[`rm-${id}`], more = busy[`more-${id}`];
+        const acc = accById(c.account);
+        return `<button type="button" class="us-link" data-sy-back>${icon('back')} All clones</button>
+            <header class="us-sy-head"><h3>${esc(it.recipe?.slides?.[0]?.text || it.name)}</h3>
+                <p>${chip(c.account)} · Our score: <strong class="us-sy-score is-${esc(g.band || 'usual')}">${esc(BAND[g.band] || '–')}</strong>${rel ? ` <span class="us-num">(${esc(it.goal)} ${rel.score})</span>` : ''} · ${esc(STATUS[e.status] || 'Ready')}${e.scheduledAt ? ` ${esc(new Date(e.scheduledAt).toLocaleString())}` : ''}${e.error ? ` · <span class="us-sy-warn">${esc(e.error)}</span>` : ''}</p></header>
+            <ol class="us-sy-strip">${slides.map((s) => `<li>${s.file ? `<a href="${esc(media(s.file))}" target="_blank" rel="noopener"><img src="${esc(media(s.file))}&amp;t=${esc(it.finished.at)}" alt="Slide ${s.n}" loading="lazy"></a>` : `<span class="us-sy-miss">${esc(s.error || 'No image')}</span>`}<span class="us-num">${s.n}</span></li>`).join('')}</ol>
+            <div class="us-sy-two">
+                <section><h4>Caption</h4><p class="us-sy-cap">${esc(caption)}</p><button type="button" class="us-btn" data-sy-copy="${esc(caption)}">${icon('copy')}<span>Copy</span></button></section>
+                <section><h4>Sound</h4>${sounds.length ? `<ol class="us-sy-sounds">${sounds.map((x, i) => `<li>${i === 0 ? '<strong>' : ''}${esc(x.title)} – ${esc(x.artist)}${i === 0 ? '</strong> (goes in the caption)' : ''}</li>`).join('')}</ol>` : '<p>No sound picked.</p>'}
+                    <p class="us-sy-why">TikTok's API cannot attach a sound to photo posts. Before you publish the draft: Add sound → search the first title.</p></section>
+            </div>
+            <div class="us-sy-actions">
+                ${e.status && e.status !== 'ready' ? `<button type="button" class="us-btn" data-sy-unsch="${esc(id)}">Remove from queue</button>`
+                    : `<button type="button" class="us-btn us-btn-primary" data-sy-sch="${esc(id)}"${sch || c.missing || !acc.adaptlyAccountId ? ' disabled' : ''}>${icon('arrow')}<span>${sch ? esc(sch) : acc.adaptlyAccountId ? 'Schedule · next free slot' : `Link ${esc(acc.name)} under Accounts first`}</span></button>`}
+                ${c.missing ? `<button type="button" class="us-btn" data-sy-remake="${esc(id)}"${rm ? ' disabled' : ''}>${icon('refresh')}<span>${rm ? esc(rm) : `Re-make ${c.missing} missing`}</span></button>` : ''}
+                <button type="button" class="us-btn" data-sy-more="${esc(id)}"${more ? ' disabled' : ''}>${icon('plus')}<span>${more ? esc(more) : 'Make another like this · <span class="us-num">~$0.50</span>'}</span></button>
+            </div>
+            <details class="us-sy-more"><summary>More details</summary><p>The full recipe: analysis, hook options, scorer, compare, posted link.</p><button type="button" class="us-btn" data-sy-recipe="${esc(id)}">Open full recipe</button></details>`;
+    }
+
+    function resultsView() {
+        return `<header class="us-sy-head"><h3>Results</h3><p>The server laptop checks each account daily, links live posts to their clone and measures them at day 7. At 30 measured posts the scorer can be retrained on your own accounts.</p></header>
+            ${st.accounts.map((a) => {
+                const r = st.results?.[a.id] || { linked: 0, matured: 0, posts: [] }, h = st.health?.[a.id] || {};
+                return `<section class="us-sy-res">
+                    <h4>${chip(a.id)} ${a.handle ? `@${esc(a.handle.replace(/^@/, ''))}` : '<span class="us-sy-warn">no TikTok handle set</span>'}</h4>
+                    <p class="us-sy-why us-num">${h.usualViews != null ? `Usual views ${k(h.usualViews)} · ${h.week} posts this week · ` : ''}${r.linked} linked · ${r.matured} of 30 measured</p>
+                    ${h.alert ? `<p class="us-sy-warn">${esc(h.alert)}</p>` : ''}
+                    ${r.posts.length ? `<ul class="us-sy-list">${r.posts.map((p) => `<li class="us-sy-rrow"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.hook || p.url)}</a><span class="us-num">${p.stats ? `${k(p.stats.plays)} plays · ${k(p.stats.shares)} shares${p.stats.saves != null ? ` · ${k(p.stats.saves)} saves` : ''}` : 'waiting'}</span><span class="us-sy-score is-${esc(p.band || 'usual')}">${esc(BAND[p.band] || '')}</span>${p.itemId ? `<button type="button" class="us-link" data-sy-more="${esc(p.itemId)}">More like this</button>` : ''}</li>`).join('')}</ul>` : '<p class="us-sy-why">No live posts found yet.</p>'}
+                </section>`;
+            }).join('')}
+            <button type="button" class="us-btn" data-sy-results${busy.results ? ' disabled' : ''}>${icon('refresh')}<span>${busy.results ? esc(busy.results) : 'Check accounts now · <span class="us-num">2 credits</span>'}</span></button>`;
+    }
+
+    function accountsView() {
+        const set = st.settings;
+        const opts = (sel) => (pubAccounts || []).map((p) => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>@${esc(p.name)}${p.needsReconnect ? ' (reconnect)' : ''}</option>`).join('');
+        return `<header class="us-sy-head"><h3>Accounts</h3><p>Each account gets its own clones, rhythm and results.</p></header>
+            <form data-sy-accounts class="us-sy-form">
+            ${st.accounts.map((a) => `<fieldset class="us-sy-res" data-acc="${esc(a.id)}"><legend>${chip(a.id)} ${a.character ? 'character: Tess' : 'no person'}</legend>
+                <label>TikTok handle <input class="us-input" name="handle" value="${esc(a.handle || '')}" placeholder="@handle"></label>
+                <label>AdaptlyPost account <select class="us-input" name="adaptlyAccountId"><option value="">${pubAccounts ? 'Not linked' : 'Loading…'}</option>${opts(a.adaptlyAccountId)}</select></label>
+                <label>Posts per day <input class="us-input us-num" name="postsPerDay" type="number" min="0" max="5" value="${esc(a.postsPerDay)}"></label>
+                <label>Times (${esc(set.timezone)}) <input class="us-input" name="slots" value="${esc((a.slots || []).join(', '))}" placeholder="10:00, 19:00"></label>
+            </fieldset>`).join('')}
+            <fieldset class="us-sy-res"><legend>Budget per month</legend>
+                <label>API spend ($) <input class="us-input us-num" name="monthlyUsd" type="number" min="0" value="${esc(set.monthlyUsd)}"></label>
+                <label>ScrapeCreators credits <input class="us-input us-num" name="monthlyCredits" type="number" min="0" value="${esc(set.monthlyCredits)}"></label>
+            </fieldset>
+            <button type="submit" class="us-btn us-btn-primary"${busy.save ? ' disabled' : ''}>${busy.save ? esc(busy.save) : 'Save'}</button>
+            </form>
+            <section class="us-sy-res"><h4>App screenshot for the app slide</h4>
+                <div class="us-sy-screens">${(st.appScreens || []).map((p) => `<img src="${esc(media(p))}" alt="App screenshot">`).join('') || '<p class="us-sy-why">None yet. Clones leave the app slide empty until one is uploaded.</p>'}</div>
+                <label class="us-btn">${icon('image')}<span>${busy.screen ? esc(busy.screen) : 'Upload screenshot'}</span><input type="file" accept="image/*" data-sy-screen hidden></label>
+            </section>`;
+    }
+
+    function draw() {
+        if (!root) return;
+        if (!st) { root.innerHTML = err ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(err)}</span></p>` : '<p class="us-sy-why">Loading the slideshow system…</p>'; return; }
+        const body = view === 'ready' ? readyView() : view === 'results' ? resultsView() : view === 'accounts' ? accountsView() : ideasView();
+        root.innerHTML = topBar() + body;
+    }
+
+    // ---------- events ----------
+    function onClick(e) {
+        const t = e.target, d = (sel) => t.closest(sel);
+        let b;
+        if ((b = d('[data-sy-view]'))) { view = b.dataset.syView; openClone = null; if (view === 'accounts' && !pubAccounts) loadPub(); draw(); return; }
+        if ((b = d('[data-sy-clone]'))) {
+            const id = b.dataset.syClone, acc = root.querySelector(`[data-sy-acc="${id}"]`)?.value;
+            run(`clone-${id}`, 'Making slides… about 2 min', async () => { const r = await api(`/studio/system/ideas/${id}/clone`, { method: 'POST', body: { account: acc } }); await S.state.refresh('top5s'); view = 'ready'; openClone = r.itemId; });
+            return;
+        }
+        if ((b = d('[data-sy-skip]'))) { const id = b.dataset.sySkip; run(`skip-${id}`, '…', () => api(`/studio/system/ideas/${id}/dismiss`, { method: 'POST', body: {} })); return; }
+        if (d('[data-sy-scout]')) { run('scout', 'Scanning accounts… about 3 min', () => api('/studio/system/scout', { method: 'POST', body: {} })); return; }
+        if (d('[data-sy-results]')) { run('results', 'Checking…', () => api('/studio/system/results', { method: 'POST', body: {} })); return; }
+        if ((b = d('[data-sy-open]'))) { openClone = b.dataset.syOpen; draw(); return; }
+        if (d('[data-sy-back]')) { openClone = null; draw(); return; }
+        if ((b = d('[data-sy-sch]'))) { const id = b.dataset.sySch; run(`sch-${id}`, 'Uploading slides…', () => api(`/studio/system/queue/${id}/schedule`, { method: 'POST', body: {} })); return; }
+        if ((b = d('[data-sy-unsch]'))) { const id = b.dataset.syUnsch; if (confirm('Remove from the queue? A draft already sent to TikTok stays in the inbox.')) run(`unsch-${id}`, '…', () => api(`/studio/system/queue/${id}/unschedule`, { method: 'POST', body: {} })); return; }
+        if ((b = d('[data-sy-remake]'))) { const id = b.dataset.syRemake; run(`rm-${id}`, 'Making images…', async () => { await api(`/studio/system/queue/${id}/remake`, { method: 'POST', body: {} }); await S.state.refresh('top5s'); }); return; }
+        if ((b = d('[data-sy-more]'))) { const id = b.dataset.syMore; run(`more-${id}`, 'Making a new version… about 2 min', async () => { const r = await api(`/studio/system/clones/${id}/more`, { method: 'POST', body: {} }); await S.state.refresh('top5s'); view = 'ready'; openClone = r.itemId; }); return; }
+        if ((b = d('[data-sy-copy]'))) { navigator.clipboard?.writeText(b.dataset.syCopy); b.querySelector('span').textContent = 'Copied'; return; }
+        if ((b = d('[data-sy-recipe]'))) { S.go('top5', { kind: 'slideshow', id: b.dataset.syRecipe }); }
+    }
+    async function loadPub() {
+        try { pubAccounts = (await api('/studio/system/publish-accounts')).accounts || []; } catch (e) { pubAccounts = []; err = `AdaptlyPost: ${e.message}`; }
+        draw();
+    }
+    function onSubmit(e) {
+        const f = e.target;
+        if (f.matches('[data-sy-link]')) {
+            e.preventDefault();
+            const url = f.querySelector('input').value.trim();
+            run('link', 'Checking… about 30 s', () => api('/studio/system/scout/link', { method: 'POST', body: { url } }));
+            return;
+        }
+        if (f.matches('[data-sy-accounts]')) {
+            e.preventDefault();
+            const accounts = [...f.querySelectorAll('fieldset[data-acc]')].map((fs) => {
+                const v = (n) => fs.querySelector(`[name="${n}"]`).value.trim();
+                return { id: fs.dataset.acc, handle: v('handle').replace(/^@/, ''), adaptlyAccountId: v('adaptlyAccountId'), postsPerDay: Number(v('postsPerDay')), slots: v('slots').split(/[,\s]+/).filter(Boolean) };
+            });
+            const num = (n) => Number(f.querySelector(`[name="${n}"]`).value);
+            run('save', 'Saving…', () => api('/studio/system/accounts', { method: 'PUT', body: { accounts, settings: { monthlyUsd: num('monthlyUsd'), monthlyCredits: num('monthlyCredits') } } }));
+        }
+    }
+    function onChange(e) {
+        const inp = e.target.closest('[data-sy-screen]');
+        if (!inp?.files?.[0]) return;
+        const file = inp.files[0];
+        run('screen', 'Uploading…', async () => api('/studio/system/app-screen', { method: 'POST', body: await file.arrayBuffer(), headers: { 'Content-Type': 'application/octet-stream' } }));
+    }
+
+    window.UsSystem = {
+        // top5.js calls this after each render of the slideshow list; the node is new each time.
+        attach(node) {
+            root = node;
+            root.addEventListener('click', onClick);
+            root.addEventListener('submit', onSubmit);
+            root.addEventListener('change', onChange);
+            if (st) draw(); else if (!loading) load(); else draw();
+        },
+        reload: load,
+    };
+})();

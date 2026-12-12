@@ -132,6 +132,15 @@
 
     function listView() {
         const st = S.state, dk = dataKey(), err = st.errors[dk], list = items();
+        // Slideshows: the Studio system (system.js) is the main view; the old top 5 and remixes sit under "More".
+        if (isSS() && window.UsSystem) {
+            const old = list.filter((it) => !it.clone);
+            return `<header class="us-t5-head"><h2>Slideshows</h2><p>Clone what works, schedule it, see what hits.</p>${switcher()}</header>
+                <div data-system-root></div>
+                <details class="us-sy-more us-sy-old"><summary>More: old top 5 and remixes</summary>
+                    <ol class="us-t5-list">${old.filter((it) => !it.remix).slice(0, 5).map(row).join('')}</ol>${remixSec(old.filter((it) => it.remix))}
+                </details>`;
+        }
         const head_ = head();
         if (st[dk] == null || (st.loading[dk] && !list.length)) {
             return `${head_}<ol class="us-t5-list" aria-busy="true">${[1, 2, 3, 4, 5].map(() => `<li><div class="us-t5-row is-skel"><span class="us-skel" style="width:22px;height:28px"></span><span class="us-skel us-t5-cover"></span><span class="us-t5-body"><span class="us-skel" style="width:45%;height:20px"></span><span class="us-skel" style="width:80%;height:13px"></span><span class="us-skel" style="width:55%;height:13px"></span></span></div></li>`).join('')}</ol>`;
@@ -782,6 +791,8 @@
         if (!el) return;
         const it = openId ? byId(openId) : null;
         el.innerHTML = it ? recipeView(it) : listView();
+        const sysRoot = !it && el.querySelector('[data-system-root]');
+        if (sysRoot) window.UsSystem.attach(sysRoot);
         if (it && isSS()) {
             loadImages(it.id);
             loadUgc();

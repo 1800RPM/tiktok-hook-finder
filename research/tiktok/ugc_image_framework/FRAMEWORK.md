@@ -325,3 +325,19 @@ Create a real photo from her camera roll, taken looking down at herself: {her le
 1. Write 3 send-to-someone hooks (P1) and make one Tess slideshow per hook in the Studio.
 2. Add the TikTok Sans overlay in the Studio, then post 3 slideshows and track their share rate against P1.
 3. Pull 100 more ugcformats wellness carousels sorted by saves (the daily limit has reset), then rerun `build_refs.mjs`, `share_rate.mjs` and `share_corr.mjs`.
+
+## P7 Studio slideshow system (built 2026-12-12, server `studio_system.ts`, UI `client/studio/system.js`)
+
+Studio → Slideshows now opens the system; the old top 5 and remixes sit under "More".
+
+| Part | What it does | Cost |
+|---|---|---|
+| Accounts | `studio/system/accounts.json`: Tess (character, person + object shots) and Faceless (object shots only, founder voice). Handle, AdaptlyPost account, posts/day, slot times (America/New_York) | – |
+| Scout | Weekly on the server laptop (jobsHost desktop-a5bebud) + "Find new now" + paste link. Lift ≥3× in shares or saves vs the account's own median (history seeded from the 35 timeline accounts), ≥20k plays, 3–60 days old. Sonnet fit check: rebuildable?, which account, our hook, scorer band | 1 credit per account + 1 per hit; ~$0.04 per fit check |
+| Clone | remix.ts with account rules, avoid list (account's last 20 hooks), 3 sounds from ss_sound_pool → UGC photos per slide (faceless prompt has no kit and no person) → TikTok Sans overlay (white + shadow, black on bright paper) → app slide = uploaded screenshot card | ~$0.08 text + $0.06 per photo |
+| Queue | Next free slot per account (posts/day, max 5, existing AdaptlyPost bookings) → Supabase → AdaptlyPost draft, autoAddMusic false, "🎵 Sound: title – artist" as last caption line. Lane proven (source lift ≥5×) vs experiment, target 80/20 | – |
+| Results | Daily: draft delivery status, live post found on the account (caption start or slide count within 3 days of the slot) → own-post loop automatically; day-7 stats; "More like this" makes a new clone of the same source for that account | 1 credit per account per day |
+| Health | Alert when the last 3 posts get under 30 % of the account's usual views (median of posts 4–23); monthly cap $60 / 400 credits (402 error when reached) | – |
+
+First real fit check (@theangerbook 7601927285792361750): rebuildable, Faceless, hook "send this to the friend you're scared of losing", shares above (79), 16 s, $0.037. The sketch used a texting-panic line, so the fit prompt now bans BPD-behaviour punchlines too.
+Retrain at 30 measured own posts is a counter plus reminder, not automatic yet.

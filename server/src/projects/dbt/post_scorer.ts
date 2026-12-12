@@ -183,6 +183,14 @@ export async function scorePost(d: Deps, body: any) {
 }
 
 
+// For other Studio modules (scout pre-score): relative bands for a feature set, null when the model file is missing.
+export async function relativeFor(d: Deps, f: Record<string, any>, slides: number) {
+    const model = await loadModel(d);
+    if (!model) return null;
+    for (const k of FEATS) f[k] = Math.min(5, Math.max(1, Math.round(Number(f[k]) || 1)));
+    return relative(model, f, slides);
+}
+
 // ---------- Compare mode: 2-3 drafts in one call ----------
 // Ranking drafts is what the scorer is good at (60 % of pairs right). Two opinions: the relative model on the rated
 // features, and Sonnet's own direct pick. When both agree the pick is "strong".
@@ -279,6 +287,15 @@ export async function linkPosted(d: Deps, body: any) {
     list.push(entry);
     await writeLoop(d, list);
     return { entry };
+}
+
+// Studio system: a post found on the account by the results job joins the loop without a manual link.
+export async function addLoopEntry(d: Deps, e: { itemId: string; url: string; postedAt?: string; score: any }) {
+    const list = await readLoop(d);
+    if (list.some((x) => x.url === e.url)) return false;
+    list.push({ itemId: e.itemId, url: e.url, linkedAt: new Date().toISOString(), postedAt: e.postedAt || postedAtFromUrl(e.url) || new Date().toISOString(), score: e.score });
+    await writeLoop(d, list);
+    return true;
 }
 
 const rankOf = (arr: number[], v: number) => (arr.filter((x) => x < v).length + 0.5 * (arr.filter((x) => x === v).length - 1)) / Math.max(arr.length - 1, 1);

@@ -66,7 +66,8 @@ export function pickRef(refs: any[], shot: string, taken: Set<string>) {
     return pool.filter((r) => !taken.has(r.id)).sort((a, b) => a.uses - b.uses)[0] || pool.sort((a, b) => a.uses - b.uses)[0] || null;
 }
 
-export function buildPrompt(kit: any, shot: (typeof SHOTS)[number], ref: any, scene: string, edit: string) {
+export function buildPrompt(kit: any, shot: (typeof SHOTS)[number], ref: any, scene: string, edit: string, faceless = false) {
+    if (faceless) return buildFacelessPrompt(shot, ref, scene, edit);
     const name = kit.name || 'Tess';
     const intent = shot.person
         ? `This is the photo ${name} chose to post out of twenty, because she looks good in it and it shows her style.`
@@ -91,13 +92,31 @@ export function buildPrompt(kit: any, shot: (typeof SHOTS)[number], ref: any, sc
     ].filter(Boolean).join('\n');
 }
 
+// Faceless account (Studio system): no persona, no kit image, and no person in the photo at all.
+function buildFacelessPrompt(shot: (typeof SHOTS)[number], ref: any, scene: string, edit: string) {
+    const how = [ref?.recipe?.camera, ref?.recipe?.framing].filter(Boolean).join(' ');
+    return [
+        `Create a real photo from a young woman's camera roll, used as a TikTok slideshow photo. She chose to post it because it looks pretty and shows her day.`,
+        `Image 1 is a real photo from a TikTok slideshow. Copy only how it was taken: camera angle and distance, crop, brightness, colour and phone quality. Do not copy its objects, room, people or text.`,
+        how ? `How image 1 was taken (camera only, ignore any objects it mentions): ${how}` : '',
+        `The photo: ${scene}`,
+        `No person, face, body or hands anywhere in the photo.`,
+        `The place is new: none of image 1's furniture, wall colour or objects appear.`,
+        EDITS[edit] || EDITS.plain,
+        'One small real imperfection: a soft corner, a hazy lens or a slightly tilted horizon. At most one detail faces the camera. Any sign or label not named here is out of focus. No fairy lights, no monstera, no iced coffee with lip gloss.',
+        'It looks exactly like a photo straight from an iPhone: edges slightly over-sharpened, the brightest areas blown out to white, the darkest areas a bit muddy. No studio light, no bokeh. No text, captions, stickers or watermark.',
+    ].filter(Boolean).join('\n');
+}
+
 const jpg = async (p: string) => ({ mimeType: 'image/jpeg', data: (await readFile(p)).toString('base64') });
 
 export async function generateUgcPhoto(d: Deps, body: any) {
     const itemId = safeId(body?.itemId);
     const slide = Number(body?.slide);
     if (!Number.isFinite(slide)) throw Object.assign(new Error('slide is required'), { status: 400 });
-    const shot = SHOTS.find((s) => s.id === body?.shot) || SHOTS[0];
+    const faceless = body?.faceless === true;
+    let shot = SHOTS.find((s) => s.id === body?.shot) || SHOTS[0];
+    if (faceless && shot.person) shot = SHOTS.find((s) => s.id === 'D')!; // the faceless account never shows a person
     const scene = String(body?.scene || '').trim().slice(0, 1500);
     if (!scene) throw Object.assign(new Error('scene is required: what the photo shows'), { status: 400 });
     const edit = EDITS[body?.edit] ? body.edit : EDIT_ORDER[(slide - 1) % EDIT_ORDER.length];
@@ -107,9 +126,9 @@ export async function generateUgcPhoto(d: Deps, body: any) {
     const ref = refs.find((r) => r.id === body?.refId && r.type === shot.id) || pickRef(refs, shot.id, taken);
     if (!ref) throw Object.assign(new Error(`No visible reference photo for shot type ${shot.id}`), { status: 400 });
 
-    const kitFiles = shot.kit.map((k) => kit.refs?.[k]).filter(Boolean).slice(0, shot.person ? 2 : 1);
+    const kitFiles = faceless ? [] : shot.kit.map((k) => kit.refs?.[k]).filter(Boolean).slice(0, shot.person ? 2 : 1);
     const refImages = [await jpg(path.join(fwDir(d), ref.file)), ...(await Promise.all(kitFiles.map((f: string) => jpg(path.join(fwDir(d), 'persona_tess', f)))))];
-    const prompt = buildPrompt(kit, shot, ref, scene, edit);
+    const prompt = buildPrompt(kit, shot, ref, scene, edit, faceless);
     const out = await generateNanoBanana(d, { itemId, slide, aspectRatio: '3:4', prompt, refImages });
 
     const info = { refId: ref.id, refFile: ref.file, refUrl: ref.url || null, shot: shot.id, edit, scene, file: out.file, at: new Date().toISOString() };

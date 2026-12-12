@@ -35,6 +35,7 @@ import { handleImageRoute } from "./projects/dbt/nano_banana";
 import { handleUgcPhotoRoute } from "./projects/dbt/ugc_photo";
 import { handleScoreRoute } from "./projects/dbt/post_scorer";
 import { handleRemixRoute } from "./projects/dbt/remix";
+import { handleSystemRoute, startSystemJobs } from "./projects/dbt/studio_system";
 import { createInstagramPost, createTikTokDraft, getDraftStatus, listPublishAccounts, listScheduledTimes, curatedInstagramAudio, publishingStatus, searchInstagramAudio, uploadSlideImage, uploadVideoFile } from "./publish";
 import { generateSsBatch, SS_FORMATS } from "./projects/dbt/ss_batch";
 import type { SsFormatId } from "./projects/dbt/ss_batch";
@@ -795,6 +796,9 @@ function formatDbtSlide1Hook(rawHook: string, fallbackProblem = "this pattern"):
 
 // buildUGCSlide1Prompt now returns a string directly.
 
+// Studio system timed jobs (weekly scout, daily results + health); they only run on the server laptop (accounts.json jobsHost).
+startSystemJobs({ sendJSON: (data: any, status = 200) => Response.json(data, { status }), OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY, GEMINI_API_KEY });
+
 const server = Bun.serve({
     port: PORT,
     // Bun drops a connection after 10s without bytes, which the browser reports as
@@ -852,7 +856,8 @@ const server = Bun.serve({
 
         // UGC Studio (research/tiktok/outlier_finder/studio): render/upload first, then playbook, variants, posts, media
         if (cleanPath.startsWith("/studio/")) {
-            const studioResp = (await handleRemixRoute(req, cleanPath, method, { sendJSON, OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY }))
+            const studioResp = (await handleSystemRoute(req, cleanPath, method, { sendJSON, OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY, GEMINI_API_KEY }))
+                ?? (await handleRemixRoute(req, cleanPath, method, { sendJSON, OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY }))
                 ?? (await handleScoreRoute(req, cleanPath, method, url, { sendJSON, OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY }))
                 ?? (await handleUgcPhotoRoute(req, cleanPath, method, url, { sendJSON, corsHeaders, OUTLIER_DIR, GEMINI_API_KEY }))
                 ?? (await handleImageRoute(req, cleanPath, method, url, { sendJSON, OUTLIER_DIR, GEMINI_API_KEY }))

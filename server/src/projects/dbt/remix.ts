@@ -31,7 +31,7 @@ async function saveRemixes(d: Deps, items: any[]) {
 
 // --- 1. fetch the post ---
 const sniff = (b: Buffer) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : null);
-async function fetchPost(d: Deps, url: string) {
+export async function fetchPost(d: Deps, url: string) {
     if (!d.SCRAPE_CREATORS_API_KEY) throw Object.assign(new Error('SCRAPE_CREATORS_API_KEY is not set'), { status: 500 });
     const r = await fetch(`https://api.scrapecreators.com/v2/tiktok/video?url=${encodeURIComponent(url)}`, { headers: { 'x-api-key': d.SCRAPE_CREATORS_API_KEY }, signal: AbortSignal.timeout(45000) });
     if (!r.ok) throw Object.assign(new Error(`ScrapeCreators error ${r.status}`), { status: 502 });
@@ -74,9 +74,9 @@ const recipeSchema = `Return ONLY one JSON object:
    "recipe": {"filmMinutes": number, "lengthSec": number of slides,
      "youNeed": ["..."], "steps": [{"text": "..."}],
      "textOnScreen": {"options": ["hook A", "hook B", "hook C"], "when": "Slide 1 only; ...", "style": "how the text looks, matching the original's look"},
-     "slides": [{"n": 1, "text": "slide 1 text = hook A", "image": "what the photo/graphic shows"}, {"n": 2, "text": "...", "image": "...", "app": true only for the one app slide}],
+     "slides": [{"n": 1, "text": "slide 1 text = hook A", "image": "what the photo/graphic shows", "shot": "shot id if asked"}, {"n": 2, "text": "...", "image": "...", "app": true only for the one app slide}],
      "sound": {"search": ["...", "..."], "why": "..."},
-     "caption": "...", "hashtags": ["#..."], "pinnedComment": "...",
+     "caption": "...", "hashtags": ["#..."], "pinnedComment": "...", "sounds": [{"title": "...", "artist": "..."}],
      "beforePosting": ["check 1", "check 2", "More options > Content disclosure > Your brand is switched on"]}}}
 Keep the original's structure, slide count (max 8), pacing and look, but every line is new and about DBT skills / big emotions. The 3 hook options must differ in shape, not just wording.`;
 
@@ -98,7 +98,7 @@ async function claude(d: Deps, content: any[]) {
 
 const cleanItem = (it: any) => {
     const r = it?.recipe || {};
-    const slides = (Array.isArray(r.slides) ? r.slides : []).slice(0, 8).map((s: any, i: number) => ({ n: i + 1, text: String(s?.text || ''), image: String(s?.image || ''), ...(s?.app ? { app: true } : {}) }));
+    const slides = (Array.isArray(r.slides) ? r.slides : []).slice(0, 8).map((s: any, i: number) => ({ n: i + 1, text: String(s?.text || ''), image: String(s?.image || ''), ...(s?.app ? { app: true } : {}), ...(s?.shot && !s?.app ? { shot: String(s.shot).toUpperCase().slice(0, 1) } : {}) }));
     const options = (r.textOnScreen?.options || []).map(String).filter(Boolean).slice(0, 3);
     if (slides.length < 2 || options.length < 2) throw Object.assign(new Error('Remix returned an incomplete recipe. Try again.'), { status: 502 });
     if (slides[0].app) delete slides[0].app; // the app is never slide 1
@@ -118,21 +118,32 @@ async function gate(d: Deps, id: string, item: any, goal: string) {
     return { pass: band !== 'below' && !bad.length, bestIndex: c.variants.indexOf(best), band, flags: best.flags || [], reason: c.reason, agree: c.agree, relative: best.relative, costUsd: c.costUsd };
 }
 
-export async function remixPost(d: Deps, body: any) {
+export type RemixAccount = { id: string; name: string; character: string | null; rules: string; shots: string[] };
+export type FetchedPost = Awaited<ReturnType<typeof fetchPost>>;
+
+// opts (Studio system): account = who posts it (character + allowed shot types), post = already fetched
+// (scout cache, no extra credit), avoid = recent hooks of that account, sounds = pool to pick 3 from.
+export async function remixPost(d: Deps, body: any, opts: { account?: RemixAccount; post?: FetchedPost; avoid?: string[]; sounds?: { title: string; artist: string }[] } = {}) {
     if (!d.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is missing'), { status: 500 });
     const url = String(body?.url || '').trim();
-    if (!/^https?:\/\/(www\.|vm\.|vt\.|m\.)?tiktok\.com\//i.test(url)) throw Object.assign(new Error('A TikTok post URL is required'), { status: 400 });
+    if (!opts.post && !/^https?:\/\/(www\.|vm\.|vt\.|m\.)?tiktok\.com\//i.test(url)) throw Object.assign(new Error('A TikTok post URL is required'), { status: 400 });
     const goal = ['shares', 'saves', 'views'].includes(body?.goal) ? body.goal : 'shares';
-    const post = await fetchPost(d, url);
-    const id = `remix-${post.id}`;
+    const post = opts.post || await fetchPost(d, url);
     const existing = await loadRemixes(d.OUTLIER_DIR);
-    if (existing.some((x) => x.id === id && x.goal === goal)) throw Object.assign(new Error('This post is already remixed for this goal. Delete the old remix to redo it.'), { status: 409 });
+    // A second clone of the same post for the same account ("make more like this") gets its own id.
+    const base = opts.account ? `clone-${opts.account.id}-${post.id}` : `remix-${post.id}`;
+    const id = opts.account && existing.some((x) => x.id === base) ? `${base}-${Date.now().toString(36)}` : base;
+    if (!opts.account && existing.some((x) => x.id === id && x.goal === goal)) throw Object.assign(new Error('This post is already remixed for this goal. Delete the old remix to redo it.'), { status: 409 });
     let appFacts = '';
     try { appFacts = await readFile(path.join(studioDir(d), 'APP_FACTS.md'), 'utf8'); } catch { /* optional */ }
 
     const imgContent = post.slides.flatMap((s, i) => [{ type: 'text', text: `Original slide ${i + 1}:` }, { type: 'image', source: { type: 'base64', media_type: s.mime, data: s.buf.toString('base64') } }]);
     const intro = `This TikTok photo carousel by @${post.handle} got ${post.plays} plays, ${post.shares} shares and ${post.saves} saves (${post.slideCount} slides; ${post.slides.length} shown). Caption: """${post.desc.slice(0, 500)}"""
-Write OUR version for DBT-Mind (a DBT skills app for people with BPD and big emotions), made by a male German founder, posted on a faceless/UGC-style account. Goal of the post: ${goal}.
+Write OUR version for DBT-Mind (a DBT skills app for people with BPD and big emotions), made by a male German founder. Goal of the post: ${goal}.
+${opts.account ? `It is posted on our account "${opts.account.name}". ${opts.account.rules}
+Every non-app slide gets a "shot": one of ${opts.account.shots.join(', ')} (S arm selfie, B mirror selfie, A friend took it, F partner photo, C room wide, D object close-up, E flat lay from above, G outdoor scene, H POV hands). The "image" line describes a real phone photo for that shot${opts.account.character ? '' : ' with NO person, face or body in it'}.` : 'It is posted on a faceless/UGC-style account.'}
+${opts.avoid?.length ? `This account already posted these hooks; do not repeat their topic or hook shape:\n- ${opts.avoid.slice(0, 20).join('\n- ')}` : ''}
+${opts.sounds?.length ? `Pick 3 sounds for it from this list (copy title and artist exactly) into "sounds": [{"title","artist"}]:\n${opts.sounds.map((x) => `${x.title} – ${x.artist}`).join('\n')}` : ''}
 ${VOICE}
 
 App facts (only claim what is here):
@@ -162,8 +173,8 @@ ${recipeSchema}`;
         rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass });
     }
     // Put the winning hook first, so slide 1 and the picked option match.
-    const opts = item.recipe.textOnScreen.options;
-    if (g.bestIndex > 0) { const [w] = opts.splice(g.bestIndex, 1); opts.unshift(w); item.recipe.slides[0].text = opts[0]; }
+    const hooks = item.recipe.textOnScreen.options;
+    if (g.bestIndex > 0) { const [w] = hooks.splice(g.bestIndex, 1); hooks.unshift(w); item.recipe.slides[0].text = hooks[0]; }
 
     let cover: string | null = null;
     if (post.slides[0]) {
@@ -173,7 +184,7 @@ ${recipeSchema}`;
         await writeFile(path.join(studioDir(d), cover), post.slides[0].buf);
     }
     const out = {
-        id, kind: 'slideshow', remix: true, goal, rank: 100 + existing.length, createdAt: new Date().toISOString(),
+        id, kind: 'slideshow', remix: true, goal, ...(opts.account ? { account: opts.account.id, clone: true } : {}), rank: 100 + existing.length, createdAt: new Date().toISOString(),
         name: item.name, why: item.why,
         original: { handle: `@${post.handle}`, url: post.url, plays: post.plays, sharePct: post.plays ? Math.round((post.shares / post.plays) * 10000) / 100 : null, savePct: post.plays ? Math.round((post.saves / post.plays) * 10000) / 100 : null, followers: post.followers, cover, whatHappens: `${analysis.structure || ''}${analysis.whyItWorks ? ` · ${analysis.whyItWorks}` : ''}` },
         analysis, recipe: item.recipe,
