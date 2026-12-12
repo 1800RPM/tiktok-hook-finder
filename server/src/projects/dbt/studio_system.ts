@@ -59,6 +59,8 @@ export const DEFAULT_ACCOUNTS = {
             'self love slideshow', 'anxiety slideshow', 'overthinking slideshow', 'best friend slideshow', 'relationship advice slideshow',
             'self care slideshow', 'emotional regulation slideshow', 'attachment style slideshow', 'psychology facts slideshow', 'send this to your best friend'] as string[],
         maxNewAuthors: 40,
+        // ugcformats.com library (daily import, ugcf_library/carousels.jsonl): proven app carousels with slide images.
+        ugcfPerScan: 25, ugcfMinSaveRatePct: 1, ugcfMinViewsPerFollower: 10,
         jobsHost: 'DESKTOP-A5BEBUD', // the 24/7 server laptop; other machines never run the timed jobs
     },
     accounts: [
@@ -267,12 +269,51 @@ export async function discover(d: Deps, settings: any, hist: Record<string, Reco
     return { hits, credits, searched: found.size, authors: authors.length, joined };
 }
 
+// ugcformats library: proven app carousels (their numbers lean towards hits, no flops per account), so "proven" here
+// means a save rate of 1 %+ or 10+ views per follower. Slides come from ugcformats' own media links: no credits.
+const ugcfLib = (d: Deps) => path.resolve(d.OUTLIER_DIR, '..', 'ugc_image_framework', 'ugcf_library', 'carousels.jsonl');
+const ugcfDone = (d: Deps) => path.join(sysDir(d), 'ugcf_done.json');
+async function ugcfPost(row: any): Promise<FetchedPost> {
+    const slides: { mime: string; buf: Buffer }[] = [];
+    for (const u of (row.slides || []).slice(0, 6)) {
+        try {
+            const r = await fetch(u, { signal: AbortSignal.timeout(30000) });
+            if (!r.ok) continue;
+            const buf = Buffer.from(await r.arrayBuffer());
+            const mime = buf.subarray(0, 4).toString('hex') === '89504e47' ? 'image/png' : buf.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg' : '';
+            if (mime) slides.push({ mime, buf });
+        } catch { /* skip slide */ }
+    }
+    if (!slides.length) throw new Error('no slide images');
+    return { id: row.id, handle: row.handle, followers: row.followers, desc: row.title || row.hook || '', url: row.url, slideCount: row.slideCount || slides.length,
+        plays: row.views || 0, shares: row.shares || 0, saves: row.saves || 0, comments: row.comments || 0, slides };
+}
+export async function runUgcf(d: Deps, settings: any, accounts: Account[], known: Set<string>) {
+    const rows = (await readFile(ugcfLib(d), 'utf8').catch(() => '')).split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+    const done = new Set<string>(await readJSON<string[]>(ugcfDone(d), []));
+    const pick = rows.filter((r: any) => !done.has(r.id) && !known.has(r.id) && (r.views || 0) >= settings.minPlays && r.slides?.length
+        && ((r.saveRatePct || 0) >= settings.ugcfMinSaveRatePct || (r.viewsPerFollower || 0) >= settings.ugcfMinViewsPerFollower))
+        .sort((a: any, b: any) => (b.saveRatePct || 0) - (a.saveRatePct || 0)).slice(0, settings.ugcfPerScan || 25);
+    let added = 0;
+    for (const r of pick) {
+        done.add(r.id);
+        try {
+            const post = await ugcfPost(r);
+            const lift = { saves: (r.saveRatePct || 0) / 100 / NICHE_SAVE, shares: r.views ? r.shares / r.views / NICHE_SHARE : null, views: null, niche: true, via: `ugcformats: ${r.brand || ''} · ${r.hookType || ''}`.trim() };
+            await addIdea(d, post, lift, 'ugcformats', accounts);
+            known.add(r.id); added++;
+        } catch (e) { console.warn('[system] ugcf idea', r.id, (e as Error).message); }
+    }
+    await writeJSON(ugcfDone(d), [...done]);
+    return { library: rows.length, checked: pick.length, added };
+}
+
 export async function runScout(d: Deps) {
     const { settings, accounts } = await loadAccounts(d);
     const hist = await loadHist(d);
     const seedPool = await readJSON<string[]>(F.pool(d), []);
     const pool = new Set<string>([...(seedPool.length ? seedPool : Object.keys(hist)), ...(settings.extraScoutHandles || [])]);
-    await checkBudget(d, 1.5, (settings.searchQueries || []).length + 15);
+    await checkBudget(d, 1.5 + (settings.ugcfPerScan || 25) * 0.04, (settings.searchQueries || []).length + 15);
     const knownIds = new Set<string>(((await readJSON<any>(F.ideas(d), { ideas: [] })).ideas || []).map((x: any) => x.id));
     const fetched = new Set<string>(); // lists already read in this scan (the free list allows 50 calls an hour)
     const disc = await discover(d, settings, hist, knownIds, pool, fetched);
@@ -309,9 +350,11 @@ export async function runScout(d: Deps) {
             await addIdea(d, post, hit.lift, 'weekly', accounts); added++;
         } catch (e) { console.warn('[system] scout idea failed', hit.it.aweme_id, (e as Error).message); }
     }
+    const ugcf = await runUgcf(d, settings, accounts, known).catch((e) => { console.warn('[system] ugcf', e.message); return { library: 0, checked: 0, added: 0 }; });
+    added += ugcf.added;
     await logSpend(d, 'scout-scan', 0, credits, `${disc.searched} search results, ${disc.authors} new authors (${disc.joined} joined the pool), ${handles.length} pool accounts, ${hits.length} hits`);
     await setJob(d, 'scout');
-    return { searched: disc.searched, newAuthors: disc.authors, joinedPool: disc.joined, scanned: handles.length, pool: pool.size, hits: hits.length, added, credits };
+    return { ugcformats: ugcf, searched: disc.searched, newAuthors: disc.authors, joinedPool: disc.joined, scanned: handles.length, pool: pool.size, hits: hits.length, added, credits };
 }
 
 export async function scoutLink(d: Deps, url: string) {
