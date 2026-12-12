@@ -36,6 +36,7 @@ import { handleUgcPhotoRoute } from "./projects/dbt/ugc_photo";
 import { handleScoreRoute } from "./projects/dbt/post_scorer";
 import { handleRemixRoute } from "./projects/dbt/remix";
 import { handleSystemRoute, startSystemJobs } from "./projects/dbt/studio_system";
+import { handleHookRoute } from "./projects/dbt/hook_lab";
 import { createInstagramPost, createTikTokDraft, getDraftStatus, listPublishAccounts, listScheduledTimes, curatedInstagramAudio, publishingStatus, searchInstagramAudio, uploadSlideImage, uploadVideoFile } from "./publish";
 import { generateSsBatch, SS_FORMATS } from "./projects/dbt/ss_batch";
 import type { SsFormatId } from "./projects/dbt/ss_batch";
@@ -857,6 +858,7 @@ const server = Bun.serve({
         // UGC Studio (research/tiktok/outlier_finder/studio): render/upload first, then playbook, variants, posts, media
         if (cleanPath.startsWith("/studio/")) {
             const studioResp = (await handleSystemRoute(req, cleanPath, method, { sendJSON, OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY, GEMINI_API_KEY }))
+                ?? (await handleHookRoute(req, cleanPath, method, { sendJSON, OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY }))
                 ?? (await handleRemixRoute(req, cleanPath, method, { sendJSON, OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY }))
                 ?? (await handleScoreRoute(req, cleanPath, method, url, { sendJSON, OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY }))
                 ?? (await handleUgcPhotoRoute(req, cleanPath, method, url, { sendJSON, corsHeaders, OUTLIER_DIR, GEMINI_API_KEY }))

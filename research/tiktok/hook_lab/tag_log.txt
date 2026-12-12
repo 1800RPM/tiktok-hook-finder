@@ -1,0 +1,47 @@
+rows 3166, cached 80, to tag 3086, spent so far $0.524
+batch 3/39: 80/80 tagged, total $0.610
+batch 1/39: 80/80 tagged, total $0.697
+batch 2/39: 80/80 tagged, total $0.787
+batch 4/39: 80/80 tagged, total $0.882
+batch 6/39: 80/80 tagged, total $0.961
+batch 5/39: 80/80 tagged, total $1.047
+batch 7/39: 80/80 tagged, total $1.128
+batch 8/39: 80/80 tagged, total $1.219
+batch 11/39: 80/80 tagged, total $1.305
+batch 9/39: 80/80 tagged, total $1.409
+batch 10/39: 80/80 tagged, total $1.506
+batch 12/39: 80/80 tagged, total $1.601
+batch 13/39: 80/80 tagged, total $1.707
+batch 15/39: 80/80 tagged, total $1.808
+batch 14/39: 80/80 tagged, total $1.923
+batch 16/39: 80/80 tagged, total $2.036
+batch 18/39: 80/80 tagged, total $2.145
+batch 17/39: 80/80 tagged, total $2.261
+batch 19/39: 80/80 tagged, total $2.371
+batch 20/39: 80/80 tagged, total $2.477
+batch 21/39: 80/80 tagged, total $2.574
+batch 22/39: 80/80 tagged, total $2.680
+batch 24/39: 80/80 tagged, total $2.777
+batch 23/39: 80/80 tagged, total $2.893
+batch 25/39: 80/80 tagged, total $2.997
+batch 26/39: 80/80 tagged, total $3.103
+batch 27/39: 80/80 tagged, total $3.213
+batch 28/39: 80/80 tagged, total $3.321
+batch 30/39: 80/80 tagged, total $3.426
+batch 29/39: 80/80 tagged, total $3.547
+batch 31/39: 80/80 tagged, total $3.661
+batch 32/39: 80/80 tagged, total $3.780
+batch 34/39: 80/80 tagged, total $3.876
+batch 33/39: 80/80 tagged, total $3.987
+batch 35/39: 80/80 tagged, total $4.096
+batch 36/39: 80/80 tagged, total $4.194
+batch 39/39: 46/46 tagged, total $4.253
+batch 37/39: 80/80 tagged, total $4.356
+batch 38/39: 80/80 tagged, total $4.466
+{
+  rows: 3086,
+  droppedJunk: 80,
+  cleanedOcr: 138,
+  untagged: 0,
+  spent: '$4.466'
+}

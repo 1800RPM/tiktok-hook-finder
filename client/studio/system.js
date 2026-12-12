@@ -133,6 +133,23 @@
         </div>`;
     }
 
+    // 5 Hook Lab versions of the copied post's hook; picking one re-draws slide 1.
+    function hookPicker(id, it) {
+        const h = it.hooks || {}, getting = busy[`hooks-${id}`], putting = busy[`hook-${id}`];
+        const now = it.recipe?.slides?.[0]?.text || '';
+        const same = (t) => t.replace(/\s+/g, ' ').trim() === now.replace(/\s+/g, ' ').trim();
+        const txt = (o) => `${o.hook}${o.bracket ? `\n(${o.bracket})` : ''}`;
+        if (!h.options?.length) return `<section class="us-sy-hooks"><h4>Hook</h4>
+            ${h.error ? `<p class="us-sy-warn">${esc(h.error)}</p>` : '<p class="us-sy-why">No hook options for this clone yet.</p>'}
+            <button type="button" class="us-btn" data-sy-hooks="${esc(id)}"${getting ? ' disabled' : ''}>${icon('sparkle')}<span>${getting ? esc(getting) : 'Write 5 hooks · <span class="us-num">~$0.08</span>'}</span></button></section>`;
+        const row = (t, i, meta) => `<li><button type="button" class="us-sy-hook${same(t) ? ' is-on' : ''}" data-sy-hook="${esc(id)}" data-i="${i}"${putting ? ' disabled' : ''} aria-pressed="${same(t)}">
+            <span class="us-sy-hook-t">${esc(t).replace(/\n/g, '<br>')}</span><span class="us-sy-hook-m">${meta}</span></button></li>`;
+        const meta = (o) => [o.band ? `<span class="us-sy-score is-${esc(o.band)}">${esc(BAND[o.band] || o.band)}</span>` : '', o.placement === 'faithful' ? 'faithful copy' : 'freer', o.flags?.length ? `<span class="us-sy-warn">${esc(o.flags[0])}</span>` : ''].filter(Boolean).join(' · ');
+        return `<section class="us-sy-hooks"><h4>Hook <span class="us-sy-why">${putting ? esc(putting) : 'tap one to put it on slide 1'}</span></h4>
+            ${h.original?.hook ? `<p class="us-sy-why">Original: “${esc(h.original.hook)}${h.original.bracket ? ` (${esc(h.original.bracket)})` : ''}”</p>` : ''}
+            <ol class="us-sy-hooklist">${h.options.map((o, i) => row(txt(o), i, meta(o))).join('')}${h.current ? row(h.current, -1, 'the clone\'s own hook') : ''}</ol></section>`;
+    }
+
     function cloneDetail(id) {
         const c = st.clones.find((x) => x.id === id);
         const it = (S.state.top5s?.items || []).find((x) => x.id === id);
@@ -148,6 +165,7 @@
             <header class="us-sy-head"><h3>${esc(it.recipe?.slides?.[0]?.text || it.name)}</h3>
                 <p>${chip(c.account)} · Our score: <strong class="us-sy-score is-${esc(g.band || 'usual')}">${esc(BAND[g.band] || '–')}</strong>${rel ? ` <span class="us-num">(${esc(it.goal)} ${rel.score})</span>` : ''} · ${esc(STATUS[e.status] || 'Ready')}${e.scheduledAt ? ` ${esc(new Date(e.scheduledAt).toLocaleString())}` : ''}${e.error ? ` · <span class="us-sy-warn">${esc(e.error)}</span>` : ''}</p></header>
             <ol class="us-sy-strip">${slides.map((s) => `<li>${s.file ? `<a href="${esc(media(s.file))}" target="_blank" rel="noopener"><img src="${esc(media(s.file))}&amp;t=${esc(it.finished.at)}" alt="Slide ${s.n}" loading="lazy"></a>` : `<span class="us-sy-miss">${esc(s.error || 'No image')}</span>`}<span class="us-num">${s.n}</span></li>`).join('')}</ol>
+            ${hookPicker(id, it)}
             <div class="us-sy-two">
                 <section><h4>Caption</h4><p class="us-sy-cap">${esc(caption)}</p><button type="button" class="us-btn" data-sy-copy="${esc(caption)}">${icon('copy')}<span>Copy</span></button></section>
                 <section><h4>Sound</h4>${sounds.length ? `<ol class="us-sy-sounds">${sounds.map((x, i) => `<li>${i === 0 ? '<strong>' : ''}${esc(x.title)} – ${esc(x.artist)}${i === 0 ? '</strong> (goes in the caption)' : ''}</li>`).join('')}</ol>` : '<p>No sound picked.</p>'}
@@ -226,6 +244,8 @@
         if ((b = d('[data-sy-unsch]'))) { const id = b.dataset.syUnsch; if (confirm('Remove from the queue? A draft already sent to TikTok stays in the inbox.')) run(`unsch-${id}`, '…', () => api(`/studio/system/queue/${id}/unschedule`, { method: 'POST', body: {} })); return; }
         if ((b = d('[data-sy-remake]'))) { const id = b.dataset.syRemake; job(`rm-${id}`, 'Making images…', `/studio/system/queue/${id}/remake`, {}, async () => { await S.state.refresh('top5s'); await load(); }); return; }
         if ((b = d('[data-sy-more]'))) { const id = b.dataset.syMore; job(`more-${id}`, 'Making a new version… about 2 min', `/studio/system/clones/${id}/more`, {}, async (r) => { await S.state.refresh('top5s'); await load(); view = 'ready'; openClone = r?.itemId || null; }); return; }
+        if ((b = d('[data-sy-hooks]'))) { const id = b.dataset.syHooks; job(`hooks-${id}`, 'Writing 5 hooks… about 1 min', `/studio/system/clones/${id}/hooks`, {}, async () => { await S.state.refresh('top5s'); await load(); }); return; }
+        if ((b = d('[data-sy-hook]'))) { const id = b.dataset.syHook; job(`hook-${id}`, 'Putting the hook on slide 1…', `/studio/system/clones/${id}/hook`, { i: Number(b.dataset.i) }, async () => { await S.state.refresh('top5s'); await load(); }); return; }
         if ((b = d('[data-sy-copy]'))) { navigator.clipboard?.writeText(b.dataset.syCopy); b.querySelector('span').textContent = 'Copied'; return; }
         if ((b = d('[data-sy-recipe]'))) { S.go('top5', { kind: 'slideshow', id: b.dataset.syRecipe }); }
     }

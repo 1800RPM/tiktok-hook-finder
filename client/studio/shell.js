@@ -94,6 +94,7 @@
         { id: 'shoot', label: 'Shoot', icon: 'shoot', hint: 'Shot list and prompter on the phone' },
         { id: 'edit', label: 'Edit', icon: 'edit', hint: 'Cut list and text timing' },
         { id: 'tracker', label: 'Tracker', icon: 'tracker', hint: 'Log posts, see what hits' },
+        { id: 'hooks', label: 'Hooks', icon: 'sparkle', hint: 'Turn a winning hook into BPD versions' },
         { id: 'radar', label: 'Radar', icon: 'radar', hint: 'New formats from the outlier finder' },
         { id: 'playbook', label: 'Playbook', icon: 'playbook', hint: 'All formats, the old ranked view' },
         { id: 'costs', label: 'Costs', icon: 'coin', hint: 'Image spend and Claude tokens' },

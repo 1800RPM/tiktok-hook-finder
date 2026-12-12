@@ -21,6 +21,8 @@ import { logClaudeUsage } from '../../claude_usage';
 import { fetchPost, remixPost, loadRemixes, type RemixAccount, type FetchedPost } from './remix';
 import { relativeFor, addLoopEntry, FEATS } from './post_scorer';
 import { generateUgcPhoto } from './ugc_photo';
+import { generateNanoBanana } from './nano_banana';
+import { hooksForClone } from './hook_lab';
 import { monidRun, monidKey } from '../../monid';
 import { listPublishAccounts, createTikTokDraft, getDraftStatus, listScheduledTimes, uploadSlideImage } from '../../publish';
 
@@ -275,7 +277,7 @@ const ugcfLib = (d: Deps) => path.resolve(d.OUTLIER_DIR, '..', 'ugc_image_framew
 const ugcfDone = (d: Deps) => path.join(sysDir(d), 'ugcf_done.json');
 async function ugcfPost(row: any): Promise<FetchedPost> {
     const slides: { mime: string; buf: Buffer }[] = [];
-    for (const u of (row.slides || []).slice(0, 6)) {
+    for (const u of (row.slides || []).slice(0, 8)) {
         try {
             const r = await fetch(u, { signal: AbortSignal.timeout(30000) });
             if (!r.ok) continue;
@@ -390,12 +392,79 @@ export async function overlayText(input: Buffer, text: string, yFrac = 0.5) {
     return sharp(base).composite(layers).jpeg({ quality: 90 }).toBuffer();
 }
 
+// Faithful clone: text styled like the original slide (position, colour, outline, TikTok background box, size,
+// alignment) on the original's aspect ratio.
+type TextStyle = { y?: number; color?: string; outline?: string; box?: string | null; size?: string; align?: string };
+const HEX = /^#[0-9a-f]{3,8}$/i;
+export async function overlayStyled(input: Buffer, text: string, st: TextStyle | null, W = 1080, H = 1440, anchorTop = false) {
+    const base = await sharp(input).rotate().resize(W, H, { fit: 'cover' }).toBuffer();
+    if (!text.trim()) return sharp(base).jpeg({ quality: 90 }).toBuffer();
+    const y = Math.min(0.92, Math.max(0.06, Number(st?.y) || 0.5));
+    const sz = st?.size === 'l' ? 58 : st?.size === 's' ? 38 : 46;
+    const size = text.length > 140 ? Math.round(sz * 0.8) : anchorTop && text.length > 45 ? Math.round(sz * 0.85) : sz;
+    const color = HEX.test(String(st?.color)) ? String(st!.color) : '#ffffff';
+    const align = st?.align === 'left' ? 'left' : 'centre';
+    const box = st?.box && HEX.test(String(st.box)) ? String(st.box) : null;
+    const width = 900;
+    const mk = (c: string) => sharp({ text: { text: `<span foreground="${c}">${escPango(text)}</span>`, font: `TikTok Sans Medium ${size}`, fontfile: FONT, width, align, rgba: true, spacing: 6 } }).png().toBuffer();
+    const t = await mk(color);
+    const m = await sharp(t).metadata();
+    const tw = m.width || width, th = m.height || 100;
+    const left = align === 'left' ? 80 : Math.round((W - tw) / 2);
+    // anchorTop: a swapped-in hook keeps the original's first line where it was and grows downwards less far
+    // (centre on y would push a longer hook over the face); top-half text grows down, bottom-half text grows up.
+    const line = size * 1.35;
+    const top = Math.max(40, Math.min(H - th - 60, Math.round(!anchorTop ? H * y - th / 2 : y < 0.5 ? H * y - line : H * y + line - th)));
+    const layers: any[] = [];
+    if (box) {
+        const pad = 22;
+        layers.push({ input: Buffer.from(`<svg width="${tw + pad * 2}" height="${th + pad * 2}"><rect width="100%" height="100%" rx="18" ry="18" fill="${box}"/></svg>`), left: left - pad, top: top - pad });
+    } else if (st?.outline === 'black') {
+        const o = await mk('#000000');
+        for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, 2], [-2, 2], [2, -2]]) layers.push({ input: o, left: left + dx, top: top + dy });
+    } else if (st?.outline !== 'none') {
+        const sh = await sharp(await mk('#000000')).blur(4).png().toBuffer();
+        layers.push({ input: sh, left: left + 1, top: top + 2 }, { input: sh, left, top });
+    }
+    layers.push({ input: t, left, top });
+    return sharp(base).composite(layers).jpeg({ quality: 90 }).toBuffer();
+}
+
+// Faithful clone image: the original slide is image 1; the model keeps its layout, framing, colours and style and
+// changes only what the recipe names. Tess's kit images join for person photos on her account.
+const ASPECT_LIST: [string, number][] = [['9:16', 9 / 16], ['2:3', 2 / 3], ['3:4', 3 / 4], ['4:5', 4 / 5], ['1:1', 1]];
+async function faithfulImage(d: Deps, itemId: string, s: any, src: { mime: string; buf: Buffer }, acc: Account) {
+    const meta = await sharp(src.buf).metadata();
+    const ratio = (meta.width || 3) / (meta.height || 4);
+    const [aspect, r] = ASPECT_LIST.reduce((b, a) => (Math.abs(a[1] - ratio) < Math.abs(b[1] - ratio) ? a : b));
+    const srcJpg = await sharp(src.buf).jpeg({ quality: 90 }).toBuffer();
+    const refs: { mimeType: string; data: string }[] = [{ mimeType: 'image/jpeg', data: srcJpg.toString('base64') }];
+    const person = s.kind === 'person_photo';
+    if (person && acc.character) {
+        const fw = path.resolve(d.OUTLIER_DIR, '..', 'ugc_image_framework', 'persona_tess');
+        const kit = await readJSON<any>(path.join(fw, 'kit.json'), {});
+        for (const k of ['selfie', 'close']) if (kit.refs?.[k]) refs.push({ mimeType: 'image/jpeg', data: (await readFile(path.join(fw, kit.refs[k]))).toString('base64') });
+    }
+    const who = person ? (acc.character ? `Replace the person with the young woman in images 2 and 3: her face, hair and marks exactly as there. Keep the original's pose, body angle, framing and vibe. Her outfit is similar in style to image 1 but not the same piece.` : `Remove the person completely; the same scene stays, filled naturally where they stood.`) : '';
+    const textRule = s.textInImage
+        ? `Replace all of image 1's text with exactly this text, in the same lettering, size, colour and position: "${String(s.text).replace(/"/g, "'")}". No other text.`
+        : `Remove all on-screen text, captions, stickers, emojis and watermarks from image 1; leave the area as clean background (the text is added later).`;
+    const prompt = [
+        `Image 1 is a slide from a TikTok photo slideshow. Recreate it as closely as possible: same layout, composition, camera angle, framing, colours, lighting, graphic style and photo quality. It must look like the same creator made it.`,
+        `Change only this: ${s.change || 'nothing else'}.`,
+        who,
+        `Remove any brand names, app icons, logos, @handles and watermarks that the change does not mention.`,
+        textRule,
+    ].filter(Boolean).join('\n');
+    const out = await generateNanoBanana(d as any, { itemId, slide: s.n, aspectRatio: aspect, prompt, refImages: refs });
+    return { file: out.file as string, W: 1080, H: Math.round(1080 / r) };
+}
+
 // App slide: the uploaded app screenshot as a phone card on a blurred copy of the first photo.
-async function appSlide(d: Deps, bgFile: string | null) {
+async function appSlide(d: Deps, bgFile: string | null, W = 1080, H = 1440) {
     const dir = path.join(d.OUTLIER_DIR, 'studio', 'system', 'app_screens');
     const shots = (await readdir(dir).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort();
     if (!shots.length) return null;
-    const W = 1080, H = 1440;
     const bg = bgFile ? await sharp(path.join(d.OUTLIER_DIR, bgFile)).resize(W, H, { fit: 'cover' }).blur(30).modulate({ brightness: 0.8 }).toBuffer()
         : await sharp({ create: { width: W, height: H, channels: 3, background: '#fff9f6' } }).png().toBuffer();
     const phoneH = 1060, shot = await sharp(path.join(dir, shots[0])).resize({ height: phoneH }).toBuffer();
@@ -422,8 +491,10 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     const goal = (idea.lift?.saves || 0) > (idea.lift?.shares || 0) ? 'saves' : 'shares';
 
     const post = await postFromCache(d, idea);
-    const { item } = await remixPost(d as any, { goal }, { account: remixAccount(acc), post, avoid, sounds });
+    const { item } = await remixPost(d as any, { goal }, { account: remixAccount(acc), post, avoid, sounds, faithful: true });
     await logSpend(d, 'clone-text', item.costUsd || 0, 0, item.id);
+    // Hook Lab runs while the images are made: 5 BPD versions of the copied post's hook to choose from.
+    const hookJob = cloneHooks(d, item, post, goal, acc.id).catch((e) => ({ error: (e as Error).message }));
 
     // Images: one photo per non-app slide, then the text burned in. App slide: screenshot card.
     const out: { n: number; file: string | null; error?: string }[] = [];
@@ -433,12 +504,35 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     for (const s of item.recipe.slides) {
         try {
             let buf: Buffer | null = null;
+            if (item.faithful) {
+                const src = post.slides[Math.min(post.slides.length, s.src || s.n) - 1];
+                let W = 1080, H = 1440;
+                if (src) { const m = await sharp(src.buf).metadata(); H = Math.round(1080 / ((m.width || 3) / (m.height || 4))); }
+                if (s.app || s.kind === 'app') {
+                    buf = await appSlide(d, firstPhoto, W, H);
+                    if (!buf) { out.push({ n: s.n, file: null, error: 'Upload an app screenshot under Accounts, then press Re-make images.' }); continue; }
+                } else {
+                    if (!src) throw new Error('original slide missing');
+                    const g = await faithfulImage(d, item.id, s, src, acc);
+                    imgUsd += UGC_PHOTO_USD;
+                    firstPhoto ||= g.file;
+                    buf = await readFile(path.join(d.OUTLIER_DIR, g.file));
+                    W = g.W; H = g.H;
+                }
+                const done = s.textInImage ? await sharp(buf).resize(W, H, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer() : await overlayStyled(buf, s.text, s.textStyle, W, H);
+                const f = path.join(fin, `slide-${s.n}.jpg`);
+                await writeFile(f, done);
+                let base: string | undefined;
+                if (s.n === 1 && !s.textInImage) { const bf = path.join(fin, 'slide-1-base.jpg'); await writeFile(bf, await sharp(buf).resize(W, H, { fit: 'cover' }).jpeg({ quality: 92 }).toBuffer()); base = path.relative(d.OUTLIER_DIR, bf).replace(/\\/g, '/'); }
+                out.push({ n: s.n, file: path.relative(d.OUTLIER_DIR, f).replace(/\\/g, '/'), ...(base ? { base } : {}) });
+                continue;
+            }
             if (s.app) {
                 buf = await appSlide(d, firstPhoto);
                 if (!buf) { out.push({ n: s.n, file: null, error: 'Upload an app screenshot under Accounts, then press Re-make images.' }); continue; }
             } else {
                 const shot = s.shot || (acc.character ? 'S' : 'D');
-                const g = await generateUgcPhoto(d as any, { itemId: item.id, slide: s.n, shot, scene: s.image || s.text, faceless: !acc.character });
+                const g = await generateUgcPhoto(d as any, { itemId: item.id, slide: s.n, shot, scene: `${s.image || s.text} No writing, notes, signs or readable text anywhere in the photo.`, faceless: !acc.character });
                 imgUsd += UGC_PHOTO_USD;
                 firstPhoto ||= g.file;
                 buf = await readFile(path.join(d.OUTLIER_DIR, g.file));
@@ -451,7 +545,8 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     }
     await logSpend(d, 'clone-images', imgUsd, 0, item.id);
     const finished = { at: new Date().toISOString(), slides: out, imagesUsd: Math.round(imgUsd * 100) / 100 };
-    await saveRemixField(d, item.id, { finished, account: acc.id, ideaId, lane: Math.max(idea.lift?.shares || 0, idea.lift?.saves || 0) >= 5 ? 'proven' : 'experiment' });
+    const hooks: any = await hookJob;
+    await saveRemixField(d, item.id, { finished, hooks: { ...hooks, current: item.recipe.slides[0]?.text || '' }, account: acc.id, ideaId, lane: Math.max(idea.lift?.shares || 0, idea.lift?.saves || 0) >= 5 ? 'proven' : 'experiment' });
     await serial(async () => {
         const j = await readJSON<any>(F.ideas(d), { ideas: [] });
         const x = (j.ideas || []).find((i: any) => i.id === ideaId);
@@ -463,6 +558,70 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     });
     void queue;
     return { itemId: item.id, finished, gate: item.gate };
+}
+// Hook Lab for a clone: the copied post's slide 1 text (from the recipe) plus its image, our account's voice.
+async function cloneHooks(d: Deps, item: any, post: FetchedPost, goal: string, account: string) {
+    const s1 = item.recipe?.slides?.[0] || {};
+    const slides = (item.recipe?.slides || []).slice(1).map((s: any) => (s.app || s.kind === 'app' ? `[app slide] ${s.text || ''}` : s.text || ''));
+    const res = await hooksForClone(d as any, { hook: String(s1.origText || ''), image: post.slides[0], goal, account, slides, source: { url: post.url, handle: post.handle } });
+    await logSpend(d, 'clone-hooks', res.costUsd || 0, 0, item.id);
+    return { at: new Date().toISOString(), ...res };
+}
+const hookText = (o: any) => `${o.hook}${o.bracket ? `\n(${String(o.bracket).replace(/^\(|\)$/g, '')})` : ''}`;
+
+// Put a chosen hook on slide 1: re-draw the text on the clean base image (free); a slide with the text drawn
+// into the picture is made again from the original (one image).
+export async function pickHook(d: Deps, itemId: string, b: { i?: number; text?: string }) {
+    const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
+    if (!it?.finished) throw err('Clone not found', 404);
+    const s1 = it.recipe.slides[0];
+    const opt = Number.isInteger(b.i) ? it.hooks?.options?.[b.i as number] : null;
+    const text = b.text != null ? String(b.text).trim().slice(0, 300) : opt ? hookText(opt) : b.i === -1 ? String(it.hooks?.current || '') : '';
+    if (!text) throw err('No hook chosen');
+    const fin = clonesDir(d, itemId);
+    const cur = (it.finished.slides as any[]).find((x) => x.n === 1);
+    let baseFile = cur?.base ? path.join(d.OUTLIER_DIR, cur.base) : null;
+    if (!baseFile && !s1.textInImage) {
+        const raw = (await readdir(path.join(d.OUTLIER_DIR, 'studio', 'images', itemId)).catch(() => [] as string[])).filter((f) => /^slide-1-.*\.(jpe?g|png)$/i.test(f)).sort().pop();
+        if (raw) baseFile = path.join(d.OUTLIER_DIR, 'studio', 'images', itemId, raw);
+    }
+    let done: Buffer;
+    if (baseFile) {
+        const m = await sharp(baseFile).metadata();
+        const W = 1080, H = Math.round(1080 / ((m.width || 3) / (m.height || 4)));
+        done = await overlayStyled(await readFile(baseFile), text, s1.textStyle, W, H, true);
+    } else {
+        await checkBudget(d, UGC_PHOTO_USD, 0);
+        const idea = (await readJSON<any>(F.ideas(d), { ideas: [] })).ideas?.find((x: any) => x.id === it.ideaId);
+        if (!idea) throw err('The original post is gone, so slide 1 cannot be re-made');
+        const post = await postFromCache(d, idea);
+        const src = post.slides[Math.min(post.slides.length, s1.src || 1) - 1];
+        const { accounts } = await loadAccounts(d);
+        const acc = accounts.find((a) => a.id === it.account) || accounts[0];
+        const g = await faithfulImage(d, itemId, { ...s1, text }, src, acc);
+        await logSpend(d, 'clone-images', UGC_PHOTO_USD, 0, itemId);
+        done = await sharp(path.join(d.OUTLIER_DIR, g.file)).resize(g.W, g.H, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer();
+    }
+    await mkdir(fin, { recursive: true });
+    const f = path.join(fin, 'slide-1.jpg');
+    await writeFile(f, done);
+    const rel = path.relative(d.OUTLIER_DIR, f).replace(/\\/g, '/');
+    if (cur) { cur.file = rel; delete cur.error; }
+    s1.text = text;
+    it.finished.at = new Date().toISOString();
+    await saveRemixField(d, itemId, { finished: it.finished, recipe: it.recipe, hooks: { ...(it.hooks || {}), chosen: text } });
+    return { ok: true, text };
+}
+// Hook options for a clone made before this existed.
+export async function hooksForExisting(d: Deps, itemId: string) {
+    const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
+    if (!it) throw err('Clone not found', 404);
+    const idea = (await readJSON<any>(F.ideas(d), { ideas: [] })).ideas?.find((x: any) => x.id === it.ideaId);
+    if (!idea) throw err('The original post is gone');
+    const post = await postFromCache(d, idea);
+    const hooks = { ...(await cloneHooks(d, it, post, it.goal || 'shares', it.account)), current: it.hooks?.current || it.recipe.slides[0]?.text || '' };
+    await saveRemixField(d, itemId, { hooks });
+    return { hooks };
 }
 async function saveRemixField(d: Deps, id: string, patch: any) {
     await serial(async () => {
@@ -491,7 +650,7 @@ export async function remakeImages(d: Deps, itemId: string, onlyMissing = true) 
         try {
             let buf: Buffer | null;
             if (s.app) buf = await appSlide(d, firstPhoto ? `studio/images/${itemId}/${firstPhoto}` : null);
-            else { const g = await generateUgcPhoto(d as any, { itemId, slide: s.n, shot: s.shot || (acc.character ? 'S' : 'D'), scene: s.image || s.text, faceless: !acc.character }); imgUsd += UGC_PHOTO_USD; buf = await readFile(path.join(d.OUTLIER_DIR, g.file)); }
+            else { const g = await generateUgcPhoto(d as any, { itemId, slide: s.n, shot: s.shot || (acc.character ? 'S' : 'D'), scene: `${s.image || s.text} No writing, notes, signs or readable text anywhere in the photo.`, faceless: !acc.character }); imgUsd += UGC_PHOTO_USD; buf = await readFile(path.join(d.OUTLIER_DIR, g.file)); }
             if (!buf) { if (cur) cur.error = 'No app screenshot uploaded yet.'; continue; }
             const f = path.join(fin, `slide-${s.n}.jpg`);
             await writeFile(f, await overlayText(buf, s.text, s.app ? 0.13 : s.n === 1 ? 0.42 : 0.5));
@@ -706,6 +865,13 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
             const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === m![1]);
             if (!it?.ideaId) throw err('Clone not found', 404);
             return d.sendJSON(bg(`more-${it.id}`, 'Making a new version… about 2 min', () => cloneIdea(d, it.ideaId, it.account)));
+        }
+        m = p.match(/^\/clones\/([\w-]+)\/(hooks|hook)$/);
+        if (m && method === 'POST') {
+            const id = m[1];
+            if (m[2] === 'hooks') return d.sendJSON(bg(`hooks-${id}`, 'Writing 5 hooks… about 1 min', () => hooksForExisting(d, id)));
+            const b = await body();
+            return d.sendJSON(bg(`hook-${id}`, 'Putting the hook on slide 1…', () => pickHook(d, id, b)));
         }
         m = p.match(/^\/queue\/([\w-]+)\/(schedule|unschedule|remake)$/);
         if (m && method === 'POST') {

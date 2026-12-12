@@ -40,7 +40,7 @@ export async function fetchPost(d: Deps, url: string) {
     const imgs: any[] = a.image_post_info?.images || [];
     if (!imgs.length) throw Object.assign(new Error('This is a video, not a photo carousel. Remix works on slideshows.'), { status: 400 });
     const slides: { mime: string; buf: Buffer }[] = [];
-    for (const img of imgs.slice(0, 6)) {
+    for (const img of imgs.slice(0, 8)) {
         for (const u of (img.display_image?.url_list || []) as string[]) {
             try {
                 const res = await fetch(u, { signal: AbortSignal.timeout(20000) });
@@ -67,6 +67,19 @@ const VOICE = `Voice rules (hard):
 - the app appears at most once, as one slide that looks like the others (or a native mention), never on slide 1, never in the hook
 - no promises to cure or fix; only claims that match the app facts below
 - performance rules from our data: aimed at one specific person ("for the friend who…", "send this to your person") shares ~3x more than plain "you"; love/relationship notes are the top share format; tips lists earn saves, not shares; ad feel kills shares; 1-6 slides for share posts`;
+
+// Faithful clone (user 2026-12-12: the first clones "look completely different than the original"): one of our slides
+// per original slide, same order, same look; only the words and the content change. Images are made from the original
+// slide as reference (studio_system.ts), text is styled like the original's.
+const FAITHFUL = (a: RemixAccount) => `FAITHFUL CLONE: our post must look like the original at first glance. Make exactly one slide per original slide, in the same order (same count), and for each one add:
+ "src": the original slide number it copies,
+ "kind": "person_photo" | "object_photo" | "graphic" (designed/illustrated slide, e.g. Canva layout, cartoon, collage) | "screenshot" | "app",
+ "change": what to change in that slide's picture so it is ours while EVERYTHING else stays (layout, framing, pose, colours, style, light). Name the replaced things concretely (e.g. "the deodorant cans become a cold-water glass, an ice pack and a stress ball, same arrangement"; "the two Minion cut-outs become a calm cartoon cloud before and after"). ${a.character ? 'In person photos the person becomes Tess (our persona); keep the pose, framing and vibe; her outfit may be similar in style, not identical.' : 'This account never shows a person: in person photos the person is removed and the same scene/objects stay, or a hand or object takes the place.'} Never keep the original's brand names, app icons, logos, @handles or watermarks.
+ "origText": the original's on-screen text of that slide, verbatim,
+ "text": our text: same length, line breaks and shape as origText (a rating line stays a rating line, a title stays a title),
+ "textInImage": true only for "graphic" slides whose lettering is part of the design (big styled titles, labels in the layout); then our text is drawn in the same lettering. Otherwise false and we overlay the text ourselves.
+ "textStyle": {"y": vertical centre of the text block, 0 top to 1 bottom, "color": "#hex", "outline": "none"|"shadow"|"black", "box": null or "#hex" (TikTok text background), "size": "s"|"m"|"l", "align": "center"|"left"} as in the original (if the slide has several text blocks, describe the main one and put the others into "text" on new lines only if they sit together).
+The original's app slide (a screenshot or mention of their app) becomes our "app" slide with "app": true. If the original has no app slide, turn the second-to-last slide into the app slide in the same look. Hook on slide 1 keeps the original hook's shape. Never "series", "part 1" or "pt 1".`;
 
 const recipeSchema = `Return ONLY one JSON object:
 {"analysis": {"format": "...", "structure": "slide roles in order, e.g. hook / 5 tips / question", "hookShape": "the pattern of the original hook", "whyItWorks": "one sentence"},
@@ -96,12 +109,21 @@ async function claude(d: Deps, content: any[]) {
     return { out, usd: ((Number(j.usage?.input_tokens) || 0) * 3 + (Number(j.usage?.output_tokens) || 0) * 15) / 1e6 };
 }
 
-const cleanItem = (it: any) => {
+const KINDS = new Set(['person_photo', 'object_photo', 'graphic', 'screenshot', 'app']);
+const cleanItem = (it: any, faithful = false) => {
     const r = it?.recipe || {};
-    const slides = (Array.isArray(r.slides) ? r.slides : []).slice(0, 8).map((s: any, i: number) => ({ n: i + 1, text: String(s?.text || ''), image: String(s?.image || ''), ...(s?.app ? { app: true } : {}), ...(s?.shot && !s?.app ? { shot: String(s.shot).toUpperCase().slice(0, 1) } : {}) }));
+    const slides = (Array.isArray(r.slides) ? r.slides : []).slice(0, 8).map((s: any, i: number) => ({ n: i + 1, text: String(s?.text || ''), image: String(s?.image || ''), ...(s?.app ? { app: true } : {}), ...(s?.shot && !s?.app ? { shot: String(s.shot).toUpperCase().slice(0, 1) } : {}),
+        ...(faithful ? { src: Math.max(1, Math.round(Number(s?.src) || i + 1)), kind: KINDS.has(s?.kind) ? s.kind : 'object_photo', change: String(s?.change || s?.image || ''), origText: String(s?.origText || ''), textInImage: s?.textInImage === true && s?.kind === 'graphic', textStyle: s?.textStyle && typeof s.textStyle === 'object' ? s.textStyle : null } : {}) }));
     const options = (r.textOnScreen?.options || []).map(String).filter(Boolean).slice(0, 3);
     if (slides.length < 2 || options.length < 2) throw Object.assign(new Error('Remix returned an incomplete recipe. Try again.'), { status: 502 });
     if (slides[0].app) delete slides[0].app; // the app is never slide 1
+    // Test 2026-12-12: an app slide at slide 2 reads as an ad. Move it to the second-to-last place (before the closer).
+    const ai = slides.findIndex((x: any) => x.app);
+    if (!faithful && ai > 0 && ai < Math.ceil(slides.length / 2) && slides.length >= 4) {
+        const [app] = slides.splice(ai, 1);
+        slides.splice(slides.length - 1, 0, app);
+        slides.forEach((x: any, i: number) => { x.n = i + 1; });
+    }
     slides[0].text = options[0];
     return { name: String(it.name || 'Remix'), why: String(it.why || ''), recipe: { ...r, slides, textOnScreen: { ...(r.textOnScreen || {}), options } } };
 };
@@ -123,7 +145,7 @@ export type FetchedPost = Awaited<ReturnType<typeof fetchPost>>;
 
 // opts (Studio system): account = who posts it (character + allowed shot types), post = already fetched
 // (scout cache, no extra credit), avoid = recent hooks of that account, sounds = pool to pick 3 from.
-export async function remixPost(d: Deps, body: any, opts: { account?: RemixAccount; post?: FetchedPost; avoid?: string[]; sounds?: { title: string; artist: string }[] } = {}) {
+export async function remixPost(d: Deps, body: any, opts: { account?: RemixAccount; post?: FetchedPost; avoid?: string[]; sounds?: { title: string; artist: string }[]; faithful?: boolean } = {}) {
     if (!d.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is missing'), { status: 500 });
     const url = String(body?.url || '').trim();
     if (!opts.post && !/^https?:\/\/(www\.|vm\.|vt\.|m\.)?tiktok\.com\//i.test(url)) throw Object.assign(new Error('A TikTok post URL is required'), { status: 400 });
@@ -141,7 +163,7 @@ export async function remixPost(d: Deps, body: any, opts: { account?: RemixAccou
     const intro = `This TikTok photo carousel by @${post.handle} got ${post.plays} plays, ${post.shares} shares and ${post.saves} saves (${post.slideCount} slides; ${post.slides.length} shown). Caption: """${post.desc.slice(0, 500)}"""
 Write OUR version for DBT-Mind (a DBT skills app for people with BPD and big emotions), made by a male German founder. Goal of the post: ${goal}.
 ${opts.account ? `It is posted on our account "${opts.account.name}". ${opts.account.rules}
-Every non-app slide gets a "shot": one of ${opts.account.shots.join(', ')} (S arm selfie, B mirror selfie, A friend took it, F partner photo, C room wide, D object close-up, E flat lay from above, G outdoor scene, H POV hands). The "image" line describes a real phone photo for that shot${opts.account.character ? '' : ' with NO person, face or body in it'}.` : 'It is posted on a faceless/UGC-style account.'}
+${opts.faithful ? FAITHFUL(opts.account) : `Every non-app slide gets a "shot": one of ${opts.account.shots.join(', ')} (S arm selfie, B mirror selfie, A friend took it, F partner photo, C room wide, D object close-up, E flat lay from above, G outdoor scene, H POV hands). The "image" line describes a real phone photo for that shot${opts.account.character ? '' : ' with NO person, face or body in it'}. Never copy the original's person, outfit, pose, room or objects: new clothes, new place. No writing anywhere in the photo (no notes, signs, labels, screens with text, handwriting): all text sits in "text". Never "series", "part 1" or "pt 1": every post stands alone. The app slide sits in the second half, never slide 1 or 2.`}` : 'It is posted on a faceless/UGC-style account.'}
 ${opts.avoid?.length ? `This account already posted these hooks; do not repeat their topic or hook shape:\n- ${opts.avoid.slice(0, 20).join('\n- ')}` : ''}
 ${opts.sounds?.length ? `Pick 3 sounds for it from this list (copy title and artist exactly) into "sounds": [{"title","artist"}]:\n${opts.sounds.map((x) => `${x.title} – ${x.artist}`).join('\n')}` : ''}
 ${VOICE}
@@ -154,20 +176,20 @@ ${recipeSchema}`;
     const first = await claude(d, [...imgContent, { type: 'text', text: intro }]);
     usd += first.usd;
     const analysis = first.out.analysis || {};
-    let item = cleanItem(first.out.item);
+    let item = cleanItem(first.out.item, opts.faithful);
     const rounds: any[] = [];
     let g = await gate(d, id, item, goal);
     usd += g.costUsd;
     rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass });
     for (let i = 0; i < MAX_REWRITES && !g.pass; i++) {
         const fb = `Your recipe was checked by our pre-post scorer for the goal ${goal}. The best hook came out "${g.band}" versus an account's usual post${g.flags.length ? `, with these problems:\n- ${g.flags.map((f: any) => f.text).join('\n- ')}` : ''}.
-Rewrite the recipe so it fixes this, keeping the original's structure. Here is your last version:
+Rewrite the recipe so it fixes this, keeping the original's structure${opts.faithful ? ' and every faithful-clone field (src, kind, change, origText, textInImage, textStyle) for every slide' : ''}. Here is your last version:
 ${JSON.stringify(item)}
 ${VOICE}
 ${recipeSchema}`;
         const next = await claude(d, [{ type: 'text', text: intro }, { type: 'text', text: fb }]);
         usd += next.usd;
-        item = cleanItem(next.out.item);
+        item = cleanItem(next.out.item, opts.faithful);
         g = await gate(d, id, item, goal);
         usd += g.costUsd;
         rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass });
@@ -184,7 +206,7 @@ ${recipeSchema}`;
         await writeFile(path.join(studioDir(d), cover), post.slides[0].buf);
     }
     const out = {
-        id, kind: 'slideshow', remix: true, goal, ...(opts.account ? { account: opts.account.id, clone: true } : {}), rank: 100 + existing.length, createdAt: new Date().toISOString(),
+        id, kind: 'slideshow', remix: true, goal, ...(opts.account ? { account: opts.account.id, clone: true } : {}), ...(opts.faithful ? { faithful: true } : {}), rank: 100 + existing.length, createdAt: new Date().toISOString(),
         name: item.name, why: item.why,
         original: { handle: `@${post.handle}`, url: post.url, plays: post.plays, sharePct: post.plays ? Math.round((post.shares / post.plays) * 10000) / 100 : null, savePct: post.plays ? Math.round((post.saves / post.plays) * 10000) / 100 : null, followers: post.followers, cover, whatHappens: `${analysis.structure || ''}${analysis.whyItWorks ? ` · ${analysis.whyItWorks}` : ''}` },
         analysis, recipe: item.recipe,

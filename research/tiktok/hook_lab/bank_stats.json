@@ -1,0 +1,18 @@
+{
+  "built": "2026-12-12T17:21:53.291Z",
+  "inputRows": 3625,
+  "kept": 3166,
+  "counts": {
+    "niche": 992,
+    "network": 1898,
+    "ugcf": 84,
+    "ours": 192
+  },
+  "dropped": {
+    "empty": 29,
+    "garbage": 32,
+    "dupe": 398
+  },
+  "pctAccounts": 43,
+  "withPct": 2775
+}

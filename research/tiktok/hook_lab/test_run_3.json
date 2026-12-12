@@ -1,0 +1,6444 @@
+[
+ {
+  "id": "mxkpa7n3",
+  "at": "2026-12-12T17:40:17.583Z",
+  "goal": "shares",
+  "account": "tess",
+  "source": null,
+  "input": {
+   "hook": "BIZARRE things my therapist told me that saved my relationship",
+   "bracket": null
+  },
+  "analysis": {
+   "template": "therapist-weird-hacks",
+   "skeleton": "[weird adj] [things] my [therapist] told me that [saved my relationship]",
+   "slots": {
+    "weird adj": "BIZARRE",
+    "things": "things",
+    "therapist": "therapist",
+    "saved my relationship": "saved my relationship"
+   },
+   "fixedWords": [
+    "things",
+    "my",
+    "therapist",
+    "told me",
+    "that",
+    "saved my relationship"
+   ],
+   "mechanism": "Borrowed therapist authority plus a curiosity gap on the 'bizarre' advice, with a proven relationship payoff that makes it worth saving and sharing with a partner",
+   "trigger": "Curiosity: what could be so weird yet effective? Plus hope that a fix exists for their own relationship",
+   "goalFit": "saves",
+   "wordCount": 9
+  },
+  "templateStats": {
+   "slug": "therapist-weird-hacks",
+   "skeleton": "[weird adj] [hacks/tips/rules] my [therapist/mom/authority] taught me ([that actually help / credential])",
+   "n": 202,
+   "accounts": 24,
+   "medPctShares": 0.572,
+   "medPctSaves": 0.706,
+   "medPctViews": 0.553,
+   "lowEvidence": false
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "little things that actually make long distance feel less... distant",
+     "bracket": "(from a girl in a 4yr ldr!!)",
+     "account": "forlovergirlz",
+     "pctShares": 1,
+     "pctSaves": 0.771,
+     "plays": 1132
+    },
+    {
+     "hook": "Bizarre things my therapist told me to start doing when I was depressed...",
+     "bracket": null,
+     "account": "pausewithava",
+     "pctShares": 1,
+     "pctSaves": 0.867,
+     "plays": 9776
+    },
+    {
+     "hook": "bizarre nervous system hacks my therapist gave me as neurodivergent woman",
+     "bracket": null,
+     "account": "gentlemindclub",
+     "pctShares": 1,
+     "pctSaves": 1,
+     "plays": 657392
+    },
+    {
+     "hook": "things our couple therapist actually told us to do",
+     "bracket": "(this brought back the butterflies)",
+     "account": "heartbreakhottiee",
+     "pctShares": 1,
+     "pctSaves": 0.993,
+     "plays": 694298
+    },
+    {
+     "hook": "INSANE things my therapist told me that saved my relationship",
+     "bracket": null,
+     "account": "naomilifeguide",
+     "pctShares": 1,
+     "pctSaves": 0.917,
+     "plays": 4008933
+    },
+    {
+     "hook": "simple “bad day protocol” my mom taught me",
+     "bracket": "(she was therapist for over years)",
+     "account": "rohan18111",
+     "pctShares": 1,
+     "pctSaves": 0.957,
+     "plays": 2980363
+    },
+    {
+     "hook": "simple “bad day protocols” my mom taught me",
+     "bracket": "(she was therapist for over years)",
+     "account": "sydneysynced",
+     "pctShares": 1,
+     "pctSaves": 0.904,
+     "plays": 171366
+    },
+    {
+     "hook": "simple things my mom taught me to get my sparkle back:",
+     "bracket": "(yes they really work)",
+     "account": "valentina.bake1",
+     "pctShares": 1,
+     "pctSaves": 0.829,
+     "plays": 45225
+    }
+   ],
+   "flops": [
+    {
+     "hook": "bizarre things stopped doing when wanted healthier relationship",
+     "bracket": "(from girl in year relationship)",
+     "account": "sarahealz",
+     "pctShares": 0.008
+    },
+    {
+     "hook": "flirting hacks that make ANYONE fold examples for this generation!!",
+     "bracket": null,
+     "account": "kaiya01__",
+     "pctShares": 0.015
+    },
+    {
+     "hook": "strange life rules my boyfriend's dad taught me",
+     "bracket": "(he's been to every country on earth)",
+     "account": "kaiya01__",
+     "pctShares": 0.015
+    },
+    {
+     "hook": "flirting hacks that will make em fold",
+     "bracket": "(maybe even quicker then sincere on love island)",
+     "account": "kaiya01__",
+     "pctShares": 0.015
+    }
+   ],
+   "ours": [
+    {
+     "hook": "BIZARRE things my therapist told me that saved my relationship",
+     "bracket": "(nothing worked until we started doing THIS, bpd edition)"
+    },
+    {
+     "hook": "5 simple \"bad day protocol\" my therapist taught me",
+     "bracket": "(my dbt therapist has worked with bpd for 20+ years)"
+    },
+    {
+     "hook": "weird anxiety tricks my psychiatrist taught me that ACTUALLY help",
+     "bracket": "(for my bpd, and they actually work)"
+    },
+    {
+     "hook": "weird ways to calm down in public that nobody notices",
+     "bracket": "(from a girl with bpd)"
+    },
+    {
+     "hook": "Weird hacks from my therapist for BPD splitting",
+     "bracket": "(that actually help me see the gray)"
+    },
+    {
+     "hook": "Weird hacks from my therapist for BPD identity confusion",
+     "bracket": "(that actually help me know who I am)"
+    }
+   ]
+  },
+  "original": {
+   "hook": "BIZARRE things my therapist told me that saved my relationship",
+   "bracket": null,
+   "original": true,
+   "features": {
+    "send_to_someone": 3,
+    "relatable": 3,
+    "useful": 3,
+    "funny": 1,
+    "wholesome": 3,
+    "emotional_intensity": 3,
+    "surprise": 3,
+    "ad_feel": 2,
+    "text_amount": 2
+   },
+   "clear2s": 5,
+   "note": "Strong charged word, but no concrete moment, so it's a broad baseline",
+   "relative": {
+    "shares": {
+     "score": 53,
+     "band": "above"
+    },
+    "saves": {
+     "score": 47,
+     "band": "usual"
+    },
+    "views": {
+     "score": 56,
+     "band": "above"
+    },
+    "comments": {
+     "score": 48,
+     "band": "usual"
+    }
+   },
+   "band": "above",
+   "score": 53,
+   "judgeRank": 5,
+   "kept": 1,
+   "flags": [],
+   "total": 71
+  },
+  "versions": [
+   {
+    "hook": "bizarre things my therapist told me that saved my relationship",
+    "bracket": "for when he's home but quiet",
+    "placement": "faithful",
+    "angle": "quiet evenings together",
+    "why": "exact original wording, with a calm, specific moment in the bracket",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 5,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 5,
+    "note": "Keeps the original wording and adds a concrete, common moment (he's quiet and you spiral)",
+    "relative": {
+     "shares": {
+      "score": 61,
+      "band": "above"
+     },
+     "saves": {
+      "score": 58,
+      "band": "above"
+     },
+     "views": {
+      "score": 66,
+      "band": "above"
+     },
+     "comments": {
+      "score": 49,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 61,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [],
+    "total": 93
+   },
+   {
+    "hook": "bizarre things my therapist told me that saved my relationship",
+    "bracket": "for when he's out with friends",
+    "placement": "faithful",
+    "angle": "him out with friends",
+    "why": "a feeling that sits with her and is easy to recognise, not a behaviour",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 5,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 5,
+    "note": "Specific everyday insecurity moment, very relatable, short bracket",
+    "relative": {
+     "shares": {
+      "score": 61,
+      "band": "above"
+     },
+     "saves": {
+      "score": 58,
+      "band": "above"
+     },
+     "views": {
+      "score": 66,
+      "band": "above"
+     },
+     "comments": {
+      "score": 49,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 61,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 88
+   },
+   {
+    "hook": "bizarre things my bpd therapist told me that saved my relationship",
+    "bracket": "for crying in the car before dates",
+    "placement": "faithful",
+    "angle": "pre-date nerves",
+    "why": "bpd sits in the grammar and the moment is specific and everyday",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Vivid crying-in-the-car image, but 'bpd' in the main line narrows the audience",
+    "relative": {
+     "shares": {
+      "score": 64,
+      "band": "above"
+     },
+     "saves": {
+      "score": 62,
+      "band": "above"
+     },
+     "views": {
+      "score": 64,
+      "band": "above"
+     },
+     "comments": {
+      "score": 50,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 64,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [],
+    "total": 82
+   },
+   {
+    "hook": "bizarre things my therapist told me that saved my relationship",
+    "bracket": "for when i feel unworthy of him",
+    "placement": "faithful",
+    "angle": "feeling unworthy of love",
+    "why": "a tender, shareable emotional moment",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Emotionally strong, but a vague feeling rather than a scene, and a bit heavy to send",
+    "relative": {
+     "shares": {
+      "score": 57,
+      "band": "above"
+     },
+     "saves": {
+      "score": 60,
+      "band": "above"
+     },
+     "views": {
+      "score": 62,
+      "band": "above"
+     },
+     "comments": {
+      "score": 50,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 57,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [],
+    "total": 75
+   },
+   {
+    "hook": "things my boyfriend's therapist told him about loving a girl with bpd",
+    "bracket": "he showed me and i cried",
+    "placement": "free",
+    "angle": "his therapist's advice",
+    "why": "borrowed authority from a new angle that makes her want to send it to her partner",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 2,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 4
+    },
+    "clear2s": 2,
+    "note": "Fresh angle, but long, and risks reading as a burden story about the BPD partner",
+    "relative": {
+     "shares": {
+      "score": 58,
+      "band": "above"
+     },
+     "saves": {
+      "score": 44,
+      "band": "below"
+     },
+     "views": {
+      "score": 53,
+      "band": "above"
+     },
+     "comments": {
+      "score": 60,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 58,
+    "judgeRank": 6,
+    "kept": 0.71,
+    "flags": [],
+    "total": 54
+   },
+   {
+    "hook": "uncomfortable things my therapist told me about letting someone love me",
+    "bracket": "from a girl with bpd",
+    "placement": "free",
+    "angle": "letting love in",
+    "why": "a charged adjective plus a credential bracket, which lifts saves",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "'Uncomfortable' is a weaker hook, and the abstract 'letting someone love me' lacks a scene",
+    "relative": {
+     "shares": {
+      "score": 58,
+      "band": "above"
+     },
+     "saves": {
+      "score": 54,
+      "band": "above"
+     },
+     "views": {
+      "score": 62,
+      "band": "above"
+     },
+     "comments": {
+      "score": 52,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 58,
+    "judgeRank": 7,
+    "kept": 0.71,
+    "flags": [],
+    "total": 51
+   },
+   {
+    "hook": "tiny things my boyfriend does that calm my bpd brain",
+    "bracket": "he learned them from my therapist",
+    "placement": "free",
+    "angle": "boyfriend's calming habits",
+    "why": "aimed at a specific person, so she sends it to him, and the therapist in the bracket adds authority",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Sweet, but 'bpd brain' is jargon and it drops the proven therapist-bizarre hook",
+    "relative": {
+     "shares": {
+      "score": 79,
+      "band": "above"
+     },
+     "saves": {
+      "score": 42,
+      "band": "below"
+     },
+     "views": {
+      "score": 60,
+      "band": "above"
+     },
+     "comments": {
+      "score": 66,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 79,
+    "judgeRank": 8,
+    "kept": 0.43,
+    "flags": [],
+    "total": 45
+   },
+   {
+    "hook": "weird things my therapist told me that got me through long distance",
+    "bracket": null,
+    "placement": "free",
+    "angle": "long distance missing him",
+    "why": "a long-distance payoff proved to share well, with a plain 'got me through' result",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Swaps 'bizarre' for the weaker 'weird' and narrows to long distance",
+    "relative": {
+     "shares": {
+      "score": 58,
+      "band": "above"
+     },
+     "saves": {
+      "score": 54,
+      "band": "usual"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 53,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 58,
+    "judgeRank": 9,
+    "kept": 0.71,
+    "flags": [],
+    "total": 43
+   }
+  ],
+  "reason": "Hook 1 keeps the original's charged 'bizarre' wording and only adds a concrete, relatable everyday moment (he's home but quiet), which makes it easy to send to a friend.",
+  "costUsd": 0.1001
+ },
+ {
+  "id": "mxkpayjo",
+  "at": "2026-12-12T17:40:52.452Z",
+  "goal": "saves",
+  "account": "tess",
+  "source": null,
+  "input": {
+   "hook": "date ideas BESIDES just going out to eat",
+   "bracket": null
+  },
+  "analysis": {
+   "template": "other",
+   "skeleton": "[list noun] BESIDES just [default/boring option]",
+   "slots": {
+    "list noun": "date ideas",
+    "default/boring option": "going out to eat"
+   },
+   "fixedWords": [
+    "BESIDES",
+    "just"
+   ],
+   "mechanism": "Practical list promise that fixes a shared date-night rut. Viewers save it for later or send it to their partner as a hint.",
+   "trigger": "Recognition of the same dinner-date rut, plus relief that a ready-made list of alternatives is coming",
+   "goalFit": "saves",
+   "wordCount": 8
+  },
+  "templateStats": {
+   "slug": "other",
+   "skeleton": "[anything that fits no other template]",
+   "n": 384,
+   "accounts": 60,
+   "medPctShares": 0.389,
+   "medPctSaves": 0.457,
+   "medPctViews": 0.461,
+   "lowEvidence": false
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "the worst feeling?",
+     "bracket": null,
+     "account": "are_you_okay66",
+     "pctShares": 0.545,
+     "pctSaves": 1,
+     "plays": 3392936
+    },
+    {
+     "hook": "How to genuinely LOVE your own company",
+     "bracket": null,
+     "account": "charlotte_psychology",
+     "pctShares": 1,
+     "pctSaves": 1,
+     "plays": 12788
+    },
+    {
+     "hook": "how to REBRAND in 30 days this is your sign",
+     "bracket": null,
+     "account": "cuteandhealed",
+     "pctShares": 0.655,
+     "pctSaves": 1,
+     "plays": 1196
+    },
+    {
+     "hook": "how to have an awesome november stop doomscrolling and go have some fun",
+     "bracket": null,
+     "account": "dayswithdenny",
+     "pctShares": 1,
+     "pctSaves": 1,
+     "plays": 124815
+    },
+    {
+     "hook": "how to write a letter that will emotionally ruin them",
+     "bracket": "(in the best way)",
+     "account": "forlovergirlz",
+     "pctShares": 0.114,
+     "pctSaves": 1,
+     "plays": 11693
+    },
+    {
+     "hook": "things to work on ALONE before you're ready for real relationship",
+     "bracket": null,
+     "account": "maeve.xoxo",
+     "pctShares": 0.903,
+     "pctSaves": 1,
+     "plays": 285012
+    },
+    {
+     "hook": "uncomfortable questions asked my boyfriend that made us closer",
+     "bracket": null,
+     "account": "amy.ferreira853",
+     "pctShares": 0.872,
+     "pctSaves": 0.992,
+     "plays": 18701
+    },
+    {
+     "hook": "Stop managing your time. Start managing this instead.",
+     "bracket": null,
+     "account": "mentalhealth.with.justly",
+     "pctShares": 0.333,
+     "pctSaves": 0.979,
+     "plays": 943
+    }
+   ],
+   "flops": [
+    {
+     "hook": "i dare you to answer this hard question without crying...",
+     "bracket": null,
+     "account": "are_you_okay66",
+     "pctShares": 0
+    },
+    {
+     "hook": "What is OSFED? Let's Talk About It...",
+     "bracket": null,
+     "account": "inside.thebrain",
+     "pctShares": 0
+    },
+    {
+     "hook": "Before you swipe...",
+     "bracket": null,
+     "account": "painhub35646",
+     "pctShares": 0
+    },
+    {
+     "hook": "\"I get bored a lot.\"",
+     "bracket": null,
+     "account": "plan.your.grow",
+     "pctShares": 0
+    }
+   ],
+   "ours": [
+    {
+     "hook": "cleaning your fyp...",
+     "bracket": null
+    },
+    {
+     "hook": "but if...",
+     "bracket": null
+    }
+   ]
+  },
+  "original": {
+   "hook": "date ideas BESIDES just going out to eat",
+   "bracket": null,
+   "original": true,
+   "features": {
+    "send_to_someone": 4,
+    "relatable": 3,
+    "useful": 4,
+    "funny": 1,
+    "wholesome": 3,
+    "emotional_intensity": 1,
+    "surprise": 2,
+    "ad_feel": 1,
+    "text_amount": 1
+   },
+   "clear2s": 5,
+   "note": "Clear and easy to save, but generic and not niche-specific",
+   "relative": {
+    "shares": {
+     "score": 64,
+     "band": "above"
+    },
+    "saves": {
+     "score": 49,
+     "band": "usual"
+    },
+    "views": {
+     "score": 61,
+     "band": "above"
+    },
+    "comments": {
+     "score": 49,
+     "band": "usual"
+    }
+   },
+   "band": "usual",
+   "score": 49,
+   "judgeRank": 6,
+   "kept": 1,
+   "flags": [],
+   "total": 65
+  },
+  "versions": [
+   {
+    "hook": "ways to get through sunday night BESIDES just scrolling",
+    "bracket": "what actually helps my bpd",
+    "placement": "faithful",
+    "angle": "sunday night dread",
+    "why": "an everyday moment, and the bpd sits inside the bracket",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 2,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Sunday night scrolling hits nearly everyone, so it is very savable; bracket is a bit long",
+    "relative": {
+     "shares": {
+      "score": 46,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 76,
+      "band": "above"
+     },
+     "views": {
+      "score": 53,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 44,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 76,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 91
+   },
+   {
+    "hook": "ways to ask for a hug BESIDES just hoping he notices",
+    "bracket": "from a girl with bpd",
+    "placement": "faithful",
+    "angle": "asking for affection",
+    "why": "aimed at a specific person, so she sends it to her boyfriend as a gentle hint",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 5,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Tender, specific moment; shareable with a partner, and not blaming",
+    "relative": {
+     "shares": {
+      "score": 62,
+      "band": "above"
+     },
+     "saves": {
+      "score": 61,
+      "band": "above"
+     },
+     "views": {
+      "score": 65,
+      "band": "above"
+     },
+     "comments": {
+      "score": 50,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 61,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [],
+    "total": 81
+   },
+   {
+    "hook": "calming down ideas my therapist gave me BESIDES just deep breaths",
+    "bracket": null,
+    "placement": "free",
+    "angle": "therapist-approved calming ideas",
+    "why": "adds an authority slot and a practical list to save",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 2,
+     "surprise": 2,
+     "ad_feel": 2,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Therapist credibility and no bracket; 'deep breaths' is a familiar pain point but less vivid than a scene",
+    "relative": {
+     "shares": {
+      "score": 47,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 67,
+      "band": "above"
+     },
+     "views": {
+      "score": 54,
+      "band": "above"
+     },
+     "comments": {
+      "score": 42,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 67,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [],
+    "total": 78
+   },
+   {
+    "hook": "ways to check on me BESIDES just \"you good?\"",
+    "bracket": "for the friends of girls with bpd",
+    "placement": "free",
+    "angle": "friends checking in",
+    "why": "a group-chat share aimed at friends",
+    "original": false,
+    "features": {
+     "send_to_someone": 5,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 2,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "'you good?' is a real everyday text and very sendable; quotes plus a long bracket clutter it",
+    "relative": {
+     "shares": {
+      "score": 75,
+      "band": "above"
+     },
+     "saves": {
+      "score": 65,
+      "band": "above"
+     },
+     "views": {
+      "score": 63,
+      "band": "above"
+     },
+     "comments": {
+      "score": 54,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 65,
+    "judgeRank": 5,
+    "kept": 1,
+    "flags": [],
+    "total": 71
+   },
+   {
+    "hook": "ways to comfort me BESIDES just saying calm down",
+    "bracket": "for boyfriends of girls with bpd",
+    "placement": "free",
+    "angle": "how a partner can comfort her",
+    "why": "speaks straight to the partner and is easy to forward",
+    "original": false,
+    "features": {
+     "send_to_someone": 5,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Very sendable to a boyfriend, but 'calm down' reads as a fight angle and implies she is the problem",
+    "relative": {
+     "shares": {
+      "score": 78,
+      "band": "above"
+     },
+     "saves": {
+      "score": 71,
+      "band": "above"
+     },
+     "views": {
+      "score": 60,
+      "band": "above"
+     },
+     "comments": {
+      "score": 56,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 71,
+    "judgeRank": 7,
+    "kept": 1,
+    "flags": [],
+    "total": 62
+   },
+   {
+    "hook": "ways to reconnect after a hard talk BESIDES just saying sorry",
+    "bracket": "my therapist's list",
+    "placement": "free",
+    "angle": "repairing after a hard talk",
+    "why": "the one conflict-adjacent version, calm and repair-focused, with a therapist credential",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Fight-aftermath angle feels heavy and a bit vague; 'hard talk' is less concrete",
+    "relative": {
+     "shares": {
+      "score": 57,
+      "band": "above"
+     },
+     "saves": {
+      "score": 67,
+      "band": "above"
+     },
+     "views": {
+      "score": 57,
+      "band": "above"
+     },
+     "comments": {
+      "score": 50,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 67,
+    "judgeRank": 8,
+    "kept": 1,
+    "flags": [],
+    "total": 56
+   },
+   {
+    "hook": "dbt journal prompts BESIDES just what went wrong",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "journal prompts that aren't venting",
+    "why": "a save-worthy list with dbt named in the main line",
+    "original": false,
+    "features": {
+     "send_to_someone": 1,
+     "relatable": 2,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 2,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 3,
+    "note": "DBT jargon and an abstract journaling task; a cold hook for people outside the niche",
+    "relative": {
+     "shares": {
+      "score": 42,
+      "band": "below"
+     },
+     "saves": {
+      "score": 53,
+      "band": "usual"
+     },
+     "views": {
+      "score": 55,
+      "band": "above"
+     },
+     "comments": {
+      "score": 45,
+      "band": "below"
+     }
+    },
+    "band": "usual",
+    "score": 53,
+    "judgeRank": 9,
+    "kept": 1,
+    "flags": [],
+    "total": 47
+   },
+   {
+    "hook": "ways to calm down at parties BESIDES just hiding in the bathroom",
+    "bracket": "from a girl with bpd",
+    "placement": "faithful",
+    "angle": "calming down at parties",
+    "why": "one specific moment she has lived, easy to send to a friend who hides too",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 2,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Very concrete moment (hiding in the bathroom) that people recognize at once; short bracket",
+    "relative": {
+     "shares": {
+      "score": 52,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 69,
+      "band": "above"
+     },
+     "views": {
+      "score": 60,
+      "band": "above"
+     },
+     "comments": {
+      "score": 43,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 69,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -6
+   }
+  ],
+  "reason": "Hook 1 keeps the original's 'BESIDES just' frame and swaps in a concrete, instantly recognizable moment (hiding in the bathroom at a party) without blaming anyone or using jargon.",
+  "costUsd": 0.1815
+ },
+ {
+  "id": "mxkpbkwe",
+  "at": "2026-12-12T17:41:21.422Z",
+  "goal": "saves",
+  "account": "tess",
+  "source": null,
+  "input": {
+   "hook": "simple 'bad day protocols' my mom taught me",
+   "bracket": "she was a therapist for over 25 years"
+  },
+  "analysis": {
+   "template": "therapist-weird-hacks",
+   "skeleton": "[weird adj] [hacks/tips/rules] my [therapist/mom/authority] taught me ([that actually help / credential])",
+   "slots": {
+    "weird adj": "simple",
+    "hacks/tips/rules": "'bad day protocols'",
+    "therapist/mom/authority": "mom",
+    "credential": "she was a therapist for over 25 years"
+   },
+   "fixedWords": [
+    "my",
+    "taught me"
+   ],
+   "mechanism": "Borrowed therapist authority via a personal mom connection makes the protocols feel trustworthy and worth saving for a rough day",
+   "trigger": "Relief and curiosity: a ready-made toolkit from a credentialed, caring source for when things feel hard",
+   "goalFit": "saves",
+   "wordCount": 8
+  },
+  "templateStats": {
+   "slug": "therapist-weird-hacks",
+   "skeleton": "[weird adj] [hacks/tips/rules] my [therapist/mom/authority] taught me ([that actually help / credential])",
+   "n": 202,
+   "accounts": 24,
+   "medPctShares": 0.572,
+   "medPctSaves": 0.706,
+   "medPctViews": 0.553,
+   "lowEvidence": false
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "Bizarre mental health hacks my therapist taught me",
+     "bracket": "(THAT ACTUALLY WORK)",
+     "account": "pausewithava",
+     "pctShares": 0.867,
+     "pctSaves": 1,
+     "plays": 5303
+    },
+    {
+     "hook": "5 nervous system hacks my therapist taught me",
+     "bracket": "(that actually chilled me out)",
+     "account": "sarahealz",
+     "pctShares": 0.867,
+     "pctSaves": 1,
+     "plays": 8040
+    },
+    {
+     "hook": "bizarre nervous system hacks my therapist gave me as neurodivergent woman",
+     "bracket": null,
+     "account": "gentlemindclub",
+     "pctShares": 1,
+     "pctSaves": 1,
+     "plays": 657392
+    },
+    {
+     "hook": "journaling hacks my therapist taught me (to process your emotions, calm your mind and...)",
+     "bracket": "(to calm your mind and)",
+     "account": "realtalkwithang",
+     "pctShares": 0.923,
+     "pctSaves": 1,
+     "plays": 8697
+    },
+    {
+     "hook": "unhinged rules my therapist gave me to avoid the avoidants:",
+     "bracket": "(as an anxious attachment)",
+     "account": "rohan18111",
+     "pctShares": 0.739,
+     "pctSaves": 1,
+     "plays": 320217
+    },
+    {
+     "hook": "things our couple therapist actually told us to do",
+     "bracket": "(this brought back the butterflies)",
+     "account": "heartbreakhottiee",
+     "pctShares": 1,
+     "pctSaves": 0.993,
+     "plays": 694298
+    },
+    {
+     "hook": "N brutal self improvement tips my therapist gave me as a neurodivergent woman",
+     "bracket": null,
+     "account": "gentlemindclub",
+     "pctShares": 0.962,
+     "pctSaves": 0.992,
+     "plays": 627487
+    },
+    {
+     "hook": "bizarre hacks my therapist told me to use daily as neurodivergent woman",
+     "bracket": null,
+     "account": "gentlemindclub",
+     "pctShares": 0.924,
+     "pctSaves": 0.985,
+     "plays": 19593
+    }
+   ],
+   "flops": [
+    {
+     "hook": "bizarre things stopped doing when wanted healthier relationship",
+     "bracket": "(from girl in year relationship)",
+     "account": "sarahealz",
+     "pctShares": 0.008
+    },
+    {
+     "hook": "flirting hacks that make ANYONE fold examples for this generation!!",
+     "bracket": null,
+     "account": "kaiya01__",
+     "pctShares": 0.015
+    },
+    {
+     "hook": "strange life rules my boyfriend's dad taught me",
+     "bracket": "(he's been to every country on earth)",
+     "account": "kaiya01__",
+     "pctShares": 0.015
+    },
+    {
+     "hook": "flirting hacks that will make em fold",
+     "bracket": "(maybe even quicker then sincere on love island)",
+     "account": "kaiya01__",
+     "pctShares": 0.015
+    }
+   ],
+   "ours": [
+    {
+     "hook": "BIZARRE things my therapist told me that saved my relationship",
+     "bracket": "(nothing worked until we started doing THIS, bpd edition)"
+    },
+    {
+     "hook": "5 simple \"bad day protocol\" my therapist taught me",
+     "bracket": "(my dbt therapist has worked with bpd for 20+ years)"
+    },
+    {
+     "hook": "weird anxiety tricks my psychiatrist taught me that ACTUALLY help",
+     "bracket": "(for my bpd, and they actually work)"
+    },
+    {
+     "hook": "weird ways to calm down in public that nobody notices",
+     "bracket": "(from a girl with bpd)"
+    },
+    {
+     "hook": "Weird hacks from my therapist for BPD splitting",
+     "bracket": "(that actually help me see the gray)"
+    },
+    {
+     "hook": "Weird hacks from my therapist for BPD identity confusion",
+     "bracket": "(that actually help me know who I am)"
+    }
+   ]
+  },
+  "original": {
+   "hook": "simple 'bad day protocols' my mom taught me",
+   "bracket": "she was a therapist for over 25 years",
+   "original": true,
+   "features": {
+    "send_to_someone": 3,
+    "relatable": 4,
+    "useful": 4,
+    "funny": 1,
+    "wholesome": 4,
+    "emotional_intensity": 3,
+    "surprise": 2,
+    "ad_feel": 1,
+    "text_amount": 2
+   },
+   "clear2s": 4,
+   "note": "Original: warm mom-wisdom frame, but 'bad day' is a bit generic and less concrete",
+   "relative": {
+    "shares": {
+     "score": 57,
+     "band": "above"
+    },
+    "saves": {
+     "score": 60,
+     "band": "above"
+    },
+    "views": {
+     "score": 54,
+     "band": "above"
+    },
+    "comments": {
+     "score": 49,
+     "band": "usual"
+    }
+   },
+   "band": "above",
+   "score": 60,
+   "judgeRank": 6,
+   "kept": 1,
+   "flags": [],
+   "total": 66
+  },
+  "versions": [
+   {
+    "hook": "simple ways to ask for reassurance my mom taught me",
+    "bracket": "she was a therapist for over 25 years",
+    "placement": "faithful",
+    "angle": "asking for reassurance",
+    "why": "a script to ask for, which tends to get saved, with the original bracket kept",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Asking for reassurance is a specific hard moment people want scripts for; avoids BPD-as-trouble angle",
+    "relative": {
+     "shares": {
+      "score": 62,
+      "band": "above"
+     },
+     "saves": {
+      "score": 66,
+      "band": "above"
+     },
+     "views": {
+      "score": 61,
+      "band": "above"
+     },
+     "comments": {
+      "score": 46,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 66,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [],
+    "total": 93
+   },
+   {
+    "hook": "simple resets for crying in the car my mom taught me",
+    "bracket": "she was a dbt therapist for 25 years",
+    "placement": "faithful",
+    "angle": "crying in the car",
+    "why": "keeps the original's simple, my mom and taught me; the therapist bracket carries the trust",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Keeps charged mom frame, swaps in a vivid everyday moment; 'dbt' is slight jargon but adds credibility",
+    "relative": {
+     "shares": {
+      "score": 54,
+      "band": "above"
+     },
+     "saves": {
+      "score": 69,
+      "band": "above"
+     },
+     "views": {
+      "score": 59,
+      "band": "above"
+     },
+     "comments": {
+      "score": 44,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 69,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 89
+   },
+   {
+    "hook": "simple ways to stop a shame spiral my mom taught me",
+    "bracket": "she treated bpd for over 25 years",
+    "placement": "faithful",
+    "angle": "shame after saying something awkward",
+    "why": "same template, and the bracket's credential makes it worth saving",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Shame spiral is a strong, saveable pain point; slightly heavier and a bit clinical",
+    "relative": {
+     "shares": {
+      "score": 56,
+      "band": "above"
+     },
+     "saves": {
+      "score": 73,
+      "band": "above"
+     },
+     "views": {
+      "score": 53,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 47,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 73,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [],
+    "total": 85
+   },
+   {
+    "hook": "simple rules for cancelled plans my mom taught me",
+    "bracket": "she knows my bpd better than i do",
+    "placement": "faithful",
+    "angle": "plans getting cancelled",
+    "why": "a specific everyday sting, with mom as the authority",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Very relatable concrete moment; bracket is personal and strong, though rules feels slightly less soothing",
+    "relative": {
+     "shares": {
+      "score": 53,
+      "band": "above"
+     },
+     "saves": {
+      "score": 61,
+      "band": "above"
+     },
+     "views": {
+      "score": 60,
+      "band": "above"
+     },
+     "comments": {
+      "score": 46,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 61,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [],
+    "total": 76
+   },
+   {
+    "hook": "scripts my dbt therapist gave me for asking friends to stay",
+    "bracket": "for when asking feels impossible",
+    "placement": "free",
+    "angle": "asking friends to stay",
+    "why": "scripts to say lead on saves, and it's easy to send to a friend",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 4
+    },
+    "clear2s": 3,
+    "note": "Scripts are highly saveable and emotionally accurate, but longer text and drops the mom hook",
+    "relative": {
+     "shares": {
+      "score": 65,
+      "band": "above"
+     },
+     "saves": {
+      "score": 74,
+      "band": "above"
+     },
+     "views": {
+      "score": 60,
+      "band": "above"
+     },
+     "comments": {
+      "score": 49,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 74,
+    "judgeRank": 5,
+    "kept": 0.67,
+    "flags": [],
+    "total": 65
+   },
+   {
+    "hook": "weird hacks my dbt therapist taught me for crying at work",
+    "bracket": "from a girl with bpd",
+    "placement": "free",
+    "angle": "tears at work",
+    "why": "the therapist slot is a proven authority, and 'weird' can hold for every slide",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 2,
+     "wholesome": 2,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 2,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "'weird hacks' feels clickbaity and loses the mom warmth; 'from a girl with bpd' is a weaker bracket",
+    "relative": {
+     "shares": {
+      "score": 49,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 60,
+      "band": "above"
+     },
+     "views": {
+      "score": 53,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 43,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 60,
+    "judgeRank": 7,
+    "kept": 1,
+    "flags": [],
+    "total": 61
+   },
+   {
+    "hook": "weird things my therapist taught me for meeting his parents",
+    "bracket": "from a girl with bpd",
+    "placement": "free",
+    "angle": "meeting his parents",
+    "why": "a specific nervous first, a calm everyday moment, and it's shareable with a partner",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 2,
+     "wholesome": 2,
+     "emotional_intensity": 2,
+     "surprise": 3,
+     "ad_feel": 2,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Narrow situation, 'weird' framing and confusing 'his parents' make it less relatable and less saveable",
+    "relative": {
+     "shares": {
+      "score": 43,
+      "band": "below"
+     },
+     "saves": {
+      "score": 50,
+      "band": "usual"
+     },
+     "views": {
+      "score": 52,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 44,
+      "band": "below"
+     }
+    },
+    "band": "usual",
+    "score": 50,
+    "judgeRank": 9,
+    "kept": 1,
+    "flags": [],
+    "total": 46
+   },
+   {
+    "hook": "gentle things my boyfriend does when i cry at dinner",
+    "bracket": "he learned them for my bpd",
+    "placement": "free",
+    "angle": "partner's comfort at dinner",
+    "why": "aimed at a specific person, which gets shared, and it is a loving moment",
+    "original": false,
+    "features": {
+     "send_to_someone": 5,
+     "relatable": 4,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Very sendable to a partner, but more a sweet note than a saveable resource; bracket hints at being difficult",
+    "relative": {
+     "shares": {
+      "score": 81,
+      "band": "above"
+     },
+     "saves": {
+      "score": 40,
+      "band": "below"
+     },
+     "views": {
+      "score": 63,
+      "band": "above"
+     },
+     "comments": {
+      "score": 63,
+      "band": "above"
+     }
+    },
+    "band": "below",
+    "score": 40,
+    "judgeRank": 8,
+    "kept": 0.33,
+    "flags": [],
+    "total": 33
+   }
+  ],
+  "reason": "Index 4 keeps the original's warm 'my mom taught me' frame and therapist credential while swapping in a concrete, universally painful moment (asking for reassurance) that people want exact scripts for and will save.",
+  "costUsd": 0.1033
+ },
+ {
+  "id": "mxkpbofl",
+  "at": "2026-12-12T17:41:26.001Z",
+  "goal": "shares",
+  "account": "tess",
+  "source": null,
+  "input": {
+   "hook": "which one are u?",
+   "bracket": null
+  },
+  "analysis": {
+   "template": "other",
+   "skeleton": "which one are [u]?",
+   "slots": {
+    "u": "u"
+   },
+   "fixedWords": [
+    "which one are u?"
+   ],
+   "mechanism": "Forced self-identification: viewers swipe to pick a type, then comment or tag a friend with their pick",
+   "trigger": "Curiosity and a mild need to be sorted into a category",
+   "goalFit": "shares",
+   "wordCount": 4
+  },
+  "templateStats": {
+   "slug": "other",
+   "skeleton": "[anything that fits no other template]",
+   "n": 384,
+   "accounts": 60,
+   "medPctShares": 0.389,
+   "medPctSaves": 0.457,
+   "medPctViews": 0.461,
+   "lowEvidence": false
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "How to genuinely LOVE your own company",
+     "bracket": null,
+     "account": "charlotte_psychology",
+     "pctShares": 1,
+     "pctSaves": 1,
+     "plays": 12788
+    },
+    {
+     "hook": "the september to december LOCK IN the year's not over yet!",
+     "bracket": null,
+     "account": "cuteandhealed",
+     "pctShares": 1,
+     "pctSaves": 0.793,
+     "plays": 707
+    },
+    {
+     "hook": "how to have an awesome november stop doomscrolling and go have some fun",
+     "bracket": null,
+     "account": "dayswithdenny",
+     "pctShares": 1,
+     "pctSaves": 1,
+     "plays": 124815
+    },
+    {
+     "hook": "how we survived long college years, lives,",
+     "bracket": null,
+     "account": "amy.ferreira853",
+     "pctShares": 1,
+     "pctSaves": 0.654,
+     "plays": 10170
+    },
+    {
+     "hook": "simple habits make",
+     "bracket": "(from crash out)",
+     "account": "amy.ferreira853",
+     "pctShares": 0.992,
+     "pctSaves": 0.526,
+     "plays": 49570
+    },
+    {
+     "hook": "neurodivergent hacks wish someone had told me years ago",
+     "bracket": null,
+     "account": "gentlemindclub",
+     "pctShares": 0.992,
+     "pctSaves": 0.97,
+     "plays": 42625
+    },
+    {
+     "hook": "things girls secretly want their boyfriends to do more often",
+     "bracket": "(but asking for it feels terrifying)",
+     "account": "amy.ferreira853",
+     "pctShares": 0.985,
+     "pctSaves": 0.398,
+     "plays": 16428
+    },
+    {
+     "hook": "\"You need to start seeing life through the lens of a child to truly appreciate it\" How I did that this week",
+     "bracket": null,
+     "account": "charlotte_psychology",
+     "pctShares": 0.976,
+     "pctSaves": 0.548,
+     "plays": 1180
+    }
+   ],
+   "flops": [
+    {
+     "hook": "i dare you to answer this hard question without crying...",
+     "bracket": null,
+     "account": "are_you_okay66",
+     "pctShares": 0
+    },
+    {
+     "hook": "What is OSFED? Let's Talk About It...",
+     "bracket": null,
+     "account": "inside.thebrain",
+     "pctShares": 0
+    },
+    {
+     "hook": "Before you swipe...",
+     "bracket": null,
+     "account": "painhub35646",
+     "pctShares": 0
+    },
+    {
+     "hook": "\"I get bored a lot.\"",
+     "bracket": null,
+     "account": "plan.your.grow",
+     "pctShares": 0
+    }
+   ],
+   "ours": [
+    {
+     "hook": "cleaning your fyp...",
+     "bracket": null
+    },
+    {
+     "hook": "but if...",
+     "bracket": null
+    }
+   ]
+  },
+  "original": {
+   "hook": "which one are u?",
+   "bracket": null,
+   "original": true,
+   "features": {
+    "send_to_someone": 2,
+    "relatable": 2,
+    "useful": 1,
+    "funny": 2,
+    "wholesome": 2,
+    "emotional_intensity": 1,
+    "surprise": 1,
+    "ad_feel": 1,
+    "text_amount": 1
+   },
+   "clear2s": 3,
+   "note": "Vague with no topic; viewer has no idea what they are choosing between",
+   "relative": {
+    "shares": {
+     "score": 38,
+     "band": "below"
+    },
+    "saves": {
+     "score": 24,
+     "band": "below"
+    },
+    "views": {
+     "score": 38,
+     "band": "below"
+    },
+    "comments": {
+     "score": 68,
+     "band": "above"
+    }
+   },
+   "band": "below",
+   "score": 38,
+   "judgeRank": 9,
+   "kept": 1,
+   "flags": [],
+   "total": 42
+  },
+  "versions": [
+   {
+    "hook": "which one are u?",
+    "bracket": "when i show up crying at your door",
+    "placement": "free",
+    "angle": "friend when she shows up crying",
+    "why": "speaks to a specific friend, so she sends it to the group chat",
+    "original": false,
+    "features": {
+     "send_to_someone": 5,
+     "relatable": 4,
+     "useful": 1,
+     "funny": 2,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Keeps original wording; friends responding to a crisis is perfect for tagging the friend who showed up",
+    "relative": {
+     "shares": {
+      "score": 56,
+      "band": "above"
+     },
+     "saves": {
+      "score": 24,
+      "band": "below"
+     },
+     "views": {
+      "score": 43,
+      "band": "below"
+     },
+     "comments": {
+      "score": 80,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 56,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [],
+    "total": 90
+   },
+   {
+    "hook": "which one are u?",
+    "bracket": "my bpd brain after a really good day",
+    "placement": "faithful",
+    "angle": "waiting after a good day",
+    "why": "a quiet moment she recognises and sends to someone who gets it",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 5,
+     "useful": 1,
+     "funny": 4,
+     "wholesome": 2,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Counterintuitive and very relatable: anxious spiral after a good day",
+    "relative": {
+     "shares": {
+      "score": 41,
+      "band": "below"
+     },
+     "saves": {
+      "score": 27,
+      "band": "below"
+     },
+     "views": {
+      "score": 45,
+      "band": "below"
+     },
+     "comments": {
+      "score": 68,
+      "band": "above"
+     }
+    },
+    "band": "below",
+    "score": 41,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 80
+   },
+   {
+    "hook": "which one are u?",
+    "bracket": "a girl with bpd when plans get cancelled",
+    "placement": "faithful",
+    "angle": "plans cancelled last minute",
+    "why": "keeps the exact original line, and the bracket gives one everyday moment she'd tag a friend on",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 1,
+     "funny": 4,
+     "wholesome": 2,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Concrete everyday moment, plans cancelled hits fast and invites tagging friends",
+    "relative": {
+     "shares": {
+      "score": 46,
+      "band": "below"
+     },
+     "saves": {
+      "score": 26,
+      "band": "below"
+     },
+     "views": {
+      "score": 39,
+      "band": "below"
+     },
+     "comments": {
+      "score": 71,
+      "band": "above"
+     }
+    },
+    "band": "below",
+    "score": 46,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [],
+    "total": 77
+   },
+   {
+    "hook": "which one are u?",
+    "bracket": "ways i cry in my therapist's office",
+    "placement": "faithful",
+    "angle": "crying in therapy session",
+    "why": "a specific, funny-sad moment, and the viewer picks the slide that matches her",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 1,
+     "funny": 4,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Specific, funny, therapy-goers will see themselves; slightly narrower audience",
+    "relative": {
+     "shares": {
+      "score": 48,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 24,
+      "band": "below"
+     },
+     "views": {
+      "score": 39,
+      "band": "below"
+     },
+     "comments": {
+      "score": 74,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 48,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [],
+    "total": 72
+   },
+   {
+    "hook": "which one are u?",
+    "bracket": "my dbt comfort kit",
+    "placement": "faithful",
+    "angle": "self-soothing kit items",
+    "why": "the slides keep one idea (comfort items), and people share the one they use",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 2,
+     "surprise": 1,
+     "ad_feel": 2,
+     "text_amount": 2
+    },
+    "clear2s": 3,
+    "note": "'DBT' is jargon and 'which one are u' fits a kit poorly; more saves than shares",
+    "relative": {
+     "shares": {
+      "score": 50,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 39,
+      "band": "below"
+     },
+     "views": {
+      "score": 39,
+      "band": "below"
+     },
+     "comments": {
+      "score": 70,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 50,
+    "judgeRank": 5,
+    "kept": 1,
+    "flags": [],
+    "total": 66
+   },
+   {
+    "hook": "which one is your therapist?",
+    "bracket": "when you say you cried at work",
+    "placement": "free",
+    "angle": "therapist reaction types",
+    "why": "has a therapist authority slot and is easy to tag a friend on",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 1,
+     "funny": 3,
+     "wholesome": 2,
+     "emotional_intensity": 2,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Fun therapist-reaction idea but changes the charged wording and needs a therapist to send to",
+    "relative": {
+     "shares": {
+      "score": 48,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 37,
+      "band": "below"
+     },
+     "views": {
+      "score": 42,
+      "band": "below"
+     },
+     "comments": {
+      "score": 73,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 48,
+    "judgeRank": 6,
+    "kept": 0.5,
+    "flags": [],
+    "total": 48
+   },
+   {
+    "hook": "which one is your mom?",
+    "bracket": "when i told her i have bpd",
+    "placement": "free",
+    "angle": "telling mom about diagnosis",
+    "why": "a real, calm, emotional moment with a specific person, and BPD sits with the person",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 1,
+     "funny": 2,
+     "wholesome": 2,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Mom reactions are relatable but can invite family conflict and heavy disclosure",
+    "relative": {
+     "shares": {
+      "score": 51,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 44,
+      "band": "below"
+     },
+     "views": {
+      "score": 43,
+      "band": "below"
+     },
+     "comments": {
+      "score": 74,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 51,
+    "judgeRank": 7,
+    "kept": 0.5,
+    "flags": [],
+    "total": 44
+   },
+   {
+    "hook": "which one is your boyfriend?",
+    "bracket": "when a girl with bpd cries at dinner",
+    "placement": "free",
+    "angle": "boyfriend's reaction to tears",
+    "why": "aimed at a specific person, so she sends it to her partner",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 3,
+     "useful": 1,
+     "funny": 2,
+     "wholesome": 1,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Boyfriend angle with 'girl with bpd cries' implies she causes trouble; fight-prone",
+    "relative": {
+     "shares": {
+      "score": 40,
+      "band": "below"
+     },
+     "saves": {
+      "score": 46,
+      "band": "usual"
+     },
+     "views": {
+      "score": 43,
+      "band": "below"
+     },
+     "comments": {
+      "score": 69,
+      "band": "above"
+     }
+    },
+    "band": "below",
+    "score": 40,
+    "judgeRank": 8,
+    "kept": 0.5,
+    "flags": [],
+    "total": 36
+   }
+  ],
+  "reason": "Slide 7 keeps the original's charged 'which one are u?' and swaps in a concrete, emotional everyday moment that makes viewers instantly tag the friend who would respond a certain way.",
+  "costUsd": 0.0849
+ },
+ {
+  "id": "mxkpbp6s",
+  "at": "2026-12-12T17:41:26.980Z",
+  "goal": "saves",
+  "account": "tess",
+  "source": null,
+  "input": {
+   "hook": "how to restart with the same person",
+   "bracket": "the healthy way"
+  },
+  "analysis": {
+   "template": "colon-headline",
+   "skeleton": "how to [goal or outcome]  ([qualifier])",
+   "slots": {
+    "goal or outcome": "restart with the same person",
+    "qualifier": "the healthy way"
+   },
+   "fixedWords": [
+    "how to"
+   ],
+   "mechanism": "Promises a step-by-step roadmap for a second chance. The 'healthy way' qualifier suggests there is a right and a wrong way, so people save it for later or send it to an ex.",
+   "trigger": "Hopeful longing mixed with fear of repeating the same mistakes, because the viewer is picturing getting back with someone.",
+   "goalFit": "saves",
+   "wordCount": 7
+  },
+  "templateStats": {
+   "slug": "colon-headline",
+   "skeleton": "[Rules for / how to / phrases that] [goal or outcome]:",
+   "n": 72,
+   "accounts": 18,
+   "medPctShares": 0.595,
+   "medPctSaves": 0.649,
+   "medPctViews": 0.571,
+   "lowEvidence": false
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "Pillars of life:",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 0.676,
+     "pctSaves": 1,
+     "plays": 7157
+    },
+    {
+     "hook": "how to write love letter that will emotionally ruin them",
+     "bracket": "(in the best way possible)",
+     "account": "healingera895",
+     "pctShares": 0.537,
+     "pctSaves": 0.979,
+     "plays": 20052
+    },
+    {
+     "hook": "From ages 18 to 55, know this.",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 0.757,
+     "pctSaves": 0.973,
+     "plays": 1070
+    },
+    {
+     "hook": "how to speak to heart:",
+     "bracket": null,
+     "account": "heartbreakhottiee",
+     "pctShares": 0.757,
+     "pctSaves": 0.972,
+     "plays": 5243
+    },
+    {
+     "hook": "HOW TO ROMANTICIZE YOUR LIFE:",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.933,
+     "pctSaves": 0.952,
+     "plays": 43946
+    },
+    {
+     "hook": "6 rules for a peaceful life",
+     "bracket": null,
+     "account": "goodhealthmindset",
+     "pctShares": 0.707,
+     "pctSaves": 0.951,
+     "plays": 29086
+    },
+    {
+     "hook": "how to restart with the same person",
+     "bracket": "(the non-toxic way)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.917,
+     "pctSaves": 0.951,
+     "plays": 3509
+    },
+    {
+     "hook": "Four rules of life:",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 1,
+     "pctSaves": 0.946,
+     "plays": 969
+    }
+   ],
+   "flops": [
+    {
+     "hook": "things you should never tell man before he's your man Br.",
+     "bracket": null,
+     "account": "maeve.xoxo",
+     "pctShares": 0.111
+    },
+    {
+     "hook": "my non-negotiables as a 29-year-old dating with intention",
+     "bracket": null,
+     "account": "withlove.emma",
+     "pctShares": 0.143
+    },
+    {
+     "hook": "Your life is shaped by:",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 0.149
+    },
+    {
+     "hook": "How to build unshakable confidence:",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 0.149
+    }
+   ],
+   "ours": []
+  },
+  "original": {
+   "hook": "how to restart with the same person",
+   "bracket": "the healthy way",
+   "original": true,
+   "features": {
+    "send_to_someone": 4,
+    "relatable": 4,
+    "useful": 3,
+    "funny": 1,
+    "wholesome": 4,
+    "emotional_intensity": 3,
+    "surprise": 2,
+    "ad_feel": 1,
+    "text_amount": 2
+   },
+   "clear2s": 4,
+   "note": "Charged 'same person' hook, but 'restart' is vague and the bracket is generic",
+   "relative": {
+    "shares": {
+     "score": 70,
+     "band": "above"
+    },
+    "saves": {
+     "score": 59,
+     "band": "above"
+    },
+    "views": {
+     "score": 61,
+     "band": "above"
+    },
+    "comments": {
+     "score": 57,
+     "band": "above"
+    }
+   },
+   "band": "above",
+   "score": 59,
+   "judgeRank": 5,
+   "kept": 1,
+   "flags": [],
+   "total": 71
+  },
+  "versions": [
+   {
+    "hook": "how to tell the same person you need a minute",
+    "bracket": "what my therapist taught me",
+    "placement": "faithful",
+    "angle": "asking for a minute",
+    "why": "a say-this script (scripts lead on saves) with a therapist credential",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 5,
+    "note": "Practical script for a real moment; therapist credit adds trust and saves",
+    "relative": {
+     "shares": {
+      "score": 69,
+      "band": "above"
+     },
+     "saves": {
+      "score": 78,
+      "band": "above"
+     },
+     "views": {
+      "score": 66,
+      "band": "above"
+     },
+     "comments": {
+      "score": 51,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 78,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [],
+    "total": 98
+   },
+   {
+    "hook": "how to ask the same person for a hug",
+    "bracket": "the healthy way",
+    "placement": "faithful",
+    "angle": "asking for a hug",
+    "why": "keeps the original's 'same person' and bracket, and gives a script she can save",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 5,
+    "note": "Concrete, tender everyday moment; keeps 'same person'",
+    "relative": {
+     "shares": {
+      "score": 72,
+      "band": "above"
+     },
+     "saves": {
+      "score": 62,
+      "band": "above"
+     },
+     "views": {
+      "score": 65,
+      "band": "above"
+     },
+     "comments": {
+      "score": 56,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 62,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 89
+   },
+   {
+    "hook": "how to let the same person see you cry",
+    "bracket": "with my bpd brain",
+    "placement": "faithful",
+    "angle": "crying in front of partner",
+    "why": "one tender, specific moment, and a bracket that puts bpd inside the grammar",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 5,
+    "note": "Vulnerable, specific moment; 'my bpd brain' is a little self-blaming",
+    "relative": {
+     "shares": {
+      "score": 60,
+      "band": "above"
+     },
+     "saves": {
+      "score": 73,
+      "band": "above"
+     },
+     "views": {
+      "score": 64,
+      "band": "above"
+     },
+     "comments": {
+      "score": 51,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 73,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [],
+    "total": 87
+   },
+   {
+    "hook": "how to thank the same person who stayed through it",
+    "bracket": "from a girl with bpd",
+    "placement": "faithful",
+    "angle": "thanking who stayed",
+    "why": "a loving moment aimed at one person, which makes it easy to send to a partner",
+    "original": false,
+    "features": {
+     "send_to_someone": 5,
+     "relatable": 4,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Very sendable and warm, but more shared than saved; 'from a girl with bpd' bracket is clunky",
+    "relative": {
+     "shares": {
+      "score": 88,
+      "band": "above"
+     },
+     "saves": {
+      "score": 52,
+      "band": "usual"
+     },
+     "views": {
+      "score": 68,
+      "band": "above"
+     },
+     "comments": {
+      "score": 68,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 52,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [],
+    "total": 74
+   },
+   {
+    "hook": "how to get through a crowded wedding with bpd",
+    "bracket": "what actually helped",
+    "placement": "free",
+    "angle": "surviving a wedding",
+    "why": "a specific everyday situation with bpd in the grammar, plus a plain-words result",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 2,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Concrete and useful, but situational and loses the relationship charge",
+    "relative": {
+     "shares": {
+      "score": 47,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 64,
+      "band": "above"
+     },
+     "views": {
+      "score": 54,
+      "band": "above"
+     },
+     "comments": {
+      "score": 46,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 64,
+    "judgeRank": 6,
+    "kept": 1,
+    "flags": [],
+    "total": 67
+   },
+   {
+    "hook": "how to tell my therapist i'm scared she'll leave",
+    "bracket": null,
+    "placement": "free",
+    "angle": "fear of therapist leaving",
+    "why": "swaps in the therapist slot and gives a real script she can use",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 4,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 5,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Raw and specific, but narrow audience and the fear framing is heavy",
+    "relative": {
+     "shares": {
+      "score": 60,
+      "band": "above"
+     },
+     "saves": {
+      "score": 65,
+      "band": "above"
+     },
+     "views": {
+      "score": 57,
+      "band": "above"
+     },
+     "comments": {
+      "score": 57,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 65,
+    "judgeRank": 7,
+    "kept": 1,
+    "flags": [],
+    "total": 63
+   },
+   {
+    "hook": "how to explain bpd to your mom over coffee",
+    "bracket": "the gentle way",
+    "placement": "free",
+    "angle": "explaining bpd to mom",
+    "why": "swaps in the mom slot, a shareable script, and the 'right way' qualifier stays",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 2,
+     "surprise": 2,
+     "ad_feel": 2,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Useful, but the explaining-BPD angle is niche and 'gentle way' is generic",
+    "relative": {
+     "shares": {
+      "score": 64,
+      "band": "above"
+     },
+     "saves": {
+      "score": 63,
+      "band": "above"
+     },
+     "views": {
+      "score": 56,
+      "band": "above"
+     },
+     "comments": {
+      "score": 54,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 63,
+    "judgeRank": 8,
+    "kept": 1,
+    "flags": [],
+    "total": 57
+   },
+   {
+    "hook": "how to love a girl with bpd on a sunday night",
+    "bracket": "the calm way",
+    "placement": "free",
+    "angle": "loving her on sundays",
+    "why": "it's about a specific person, so a boyfriend or friend can be sent it, and it has no fight in it",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Implies a BPD girl is hard to love; drops the 'same person' charge",
+    "relative": {
+     "shares": {
+      "score": 58,
+      "band": "above"
+     },
+     "saves": {
+      "score": 54,
+      "band": "usual"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 53,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 54,
+    "judgeRank": 9,
+    "kept": 1,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -51
+   }
+  ],
+  "reason": "Hook 3 keeps the charged 'same person' and swaps in a concrete, scriptable moment ('I need a minute') that viewers will save to use later.",
+  "costUsd": 0.1669
+ },
+ {
+  "id": "mxkpc8di",
+  "at": "2026-12-12T17:41:51.846Z",
+  "goal": "saves",
+  "account": "tess",
+  "source": null,
+  "input": {
+   "hook": "uncomfortable questions to ask your boyfriend",
+   "bracket": "this brought me so much closer to my bf"
+  },
+  "analysis": {
+   "template": "scripts-to-say-or-ask",
+   "skeleton": "[adj] [questions] to [ask] [person]",
+   "slots": {
+    "adj": "uncomfortable",
+    "questions": "questions",
+    "ask": "ask",
+    "person": "your boyfriend",
+    "payoff (bracket)": "this brought me so much closer to my bf"
+   },
+   "fixedWords": [
+    "questions",
+    "to ask"
+   ],
+   "mechanism": "Ready-made list of questions to copy and use with a partner, plus a personal-proof payoff that makes it worth saving and sending to the boyfriend",
+   "trigger": "Curiosity mixed with mild dread: what are the questions I've been avoiding, and should I ask them?",
+   "goalFit": "saves",
+   "wordCount": 6
+  },
+  "templateStats": {
+   "slug": "scripts-to-say-or-ask",
+   "skeleton": "[texts / phrases / questions] to [send, say, or ask] when [situation] ([payoff])",
+   "n": 94,
+   "accounts": 16,
+   "medPctShares": 0.632,
+   "medPctSaves": 0.889,
+   "medPctViews": 0.511,
+   "lowEvidence": false
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "Things to say instead of “It’s okay”",
+     "bracket": null,
+     "account": "feeling.better10",
+     "pctShares": 0.361,
+     "pctSaves": 1,
+     "plays": 12627
+    },
+    {
+     "hook": "5 questions we ask each other every month to keep our relationship healthy",
+     "bracket": "(because checking in >>> waiting for an argument)",
+     "account": "selfbysarah",
+     "pctShares": 0.976,
+     "pctSaves": 1,
+     "plays": 8793
+    },
+    {
+     "hook": "3 cute texts to send him to show you're ACTUALLY into him",
+     "bracket": "(we don't play games here!!)",
+     "account": "withlove.emma",
+     "pctShares": 0.143,
+     "pctSaves": 1,
+     "plays": 931
+    },
+    {
+     "hook": "texts that make them feel appreciated",
+     "bracket": null,
+     "account": "amy.ferreira853",
+     "pctShares": 0.925,
+     "pctSaves": 1,
+     "plays": 273133
+    },
+    {
+     "hook": "uncomfortable questions to ask your boyfriend",
+     "bracket": "(this brought me significantly closer to my)",
+     "account": "healingera895",
+     "pctShares": 0.789,
+     "pctSaves": 1,
+     "plays": 137255
+    },
+    {
+     "hook": "texts that mean more than just saying love you",
+     "bracket": "(the ones that make someone feel truly loved)",
+     "account": "janeheals",
+     "pctShares": 0.715,
+     "pctSaves": 1,
+     "plays": 129358
+    },
+    {
+     "hook": "on: how to ask for reassurance without conflict",
+     "bracket": null,
+     "account": "heather.xoxo",
+     "pctShares": 0.652,
+     "pctSaves": 0.993,
+     "plays": 155849
+    },
+    {
+     "hook": "uncomfortable questions to ask your partner",
+     "bracket": "(when you want deeper relationship, not another surface-level talk)",
+     "account": "janeheals",
+     "pctShares": 0.896,
+     "pctSaves": 0.993,
+     "plays": 23712
+    }
+   ],
+   "flops": [
+    {
+     "hook": "how to text them with confidence instead of anxiety with actual text examples",
+     "bracket": null,
+     "account": "heather.xoxo",
+     "pctShares": 0
+    },
+    {
+     "hook": "ways to ask for reassurance without seeming needy or toxic pt.2",
+     "bracket": null,
+     "account": "heartbreakhottiee",
+     "pctShares": 0.021
+    },
+    {
+     "hook": "texts to send when you want to brighten their day",
+     "bracket": null,
+     "account": "amy.ferreira853",
+     "pctShares": 0.045
+    },
+    {
+     "hook": "good morning texts that don't sound boring",
+     "bracket": "(save for later!!)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.069
+    }
+   ],
+   "ours": [
+    {
+     "hook": "pre-date questions nobody talks about but EVERYONE should be asking",
+     "bracket": "(take notes, from a girl with bpd)"
+    }
+   ]
+  },
+  "original": {
+   "hook": "uncomfortable questions to ask your boyfriend",
+   "bracket": "this brought me so much closer to my bf",
+   "original": true,
+   "features": {
+    "send_to_someone": 4,
+    "relatable": 4,
+    "useful": 4,
+    "funny": 1,
+    "wholesome": 4,
+    "emotional_intensity": 3,
+    "surprise": 2,
+    "ad_feel": 1,
+    "text_amount": 2
+   },
+   "clear2s": 5,
+   "note": "Broad, charged 'uncomfortable' hook plus a closeness payoff; easy to understand but a little generic.",
+   "relative": {
+    "shares": {
+     "score": 66,
+     "band": "above"
+    },
+    "saves": {
+     "score": 57,
+     "band": "above"
+    },
+    "views": {
+     "score": 59,
+     "band": "above"
+    },
+    "comments": {
+     "score": 52,
+     "band": "above"
+    }
+   },
+   "band": "above",
+   "score": 57,
+   "judgeRank": 2,
+   "kept": 1,
+   "flags": [],
+   "total": 87
+  },
+  "versions": [
+   {
+    "hook": "uncomfortable questions to ask your boyfriend before moving in",
+    "bracket": "from a girl with bpd",
+    "placement": "faithful",
+    "angle": "before moving in together",
+    "why": "original wording kept, one concrete life moment, credential bracket lifts saves",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 5,
+    "note": "Keeps the charged words and adds a concrete, high-stakes moment (moving in). Strong save trigger, and the BPD credit adds credibility.",
+    "relative": {
+     "shares": {
+      "score": 63,
+      "band": "above"
+     },
+     "saves": {
+      "score": 65,
+      "band": "above"
+     },
+     "views": {
+      "score": 64,
+      "band": "above"
+     },
+     "comments": {
+      "score": 46,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 65,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [],
+    "total": 95
+   },
+   {
+    "hook": "soft questions to ask the friend who stayed",
+    "bracket": "from a girl with bpd",
+    "placement": "free",
+    "angle": "thanking the friend who stayed",
+    "why": "a friend-shaped share and a tender angle, with the credential bracket",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Very sendable and wholesome, but the soft tone moves away from the charged hook and 'the friend who stayed' is a little vague.",
+    "relative": {
+     "shares": {
+      "score": 68,
+      "band": "above"
+     },
+     "saves": {
+      "score": 42,
+      "band": "below"
+     },
+     "views": {
+      "score": 64,
+      "band": "above"
+     },
+     "comments": {
+      "score": 57,
+      "band": "above"
+     }
+    },
+    "band": "below",
+    "score": 42,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [],
+    "total": 76
+   },
+   {
+    "hook": "uncomfortable questions to ask your boyfriend on your anniversary",
+    "bracket": "from a girl with bpd",
+    "placement": "faithful",
+    "angle": "anniversary dinner",
+    "why": "a warm, specific moment that stays calm and loving",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 5,
+    "note": "Anniversary is a concrete moment, but 'uncomfortable' clashes with a celebration and it's less actionable than moving in.",
+    "relative": {
+     "shares": {
+      "score": 57,
+      "band": "above"
+     },
+     "saves": {
+      "score": 51,
+      "band": "usual"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 51,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 51,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [],
+    "total": 75
+   },
+   {
+    "hook": "uncomfortable questions to ask your boyfriend after therapy",
+    "bracket": "my therapist gave me this homework",
+    "placement": "faithful",
+    "angle": "therapy homework with partner",
+    "why": "therapist authority plus a calm, everyday moment",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 2,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "'Therapy homework' gives credibility, but 'after therapy' is vague and has no concrete moment.",
+    "relative": {
+     "shares": {
+      "score": 55,
+      "band": "above"
+     },
+     "saves": {
+      "score": 54,
+      "band": "usual"
+     },
+     "views": {
+      "score": 60,
+      "band": "above"
+     },
+     "comments": {
+      "score": 47,
+      "band": "below"
+     }
+    },
+    "band": "usual",
+    "score": 54,
+    "judgeRank": 5,
+    "kept": 1,
+    "flags": [],
+    "total": 69
+   },
+   {
+    "hook": "uncomfortable questions to ask your boyfriend about bpd",
+    "bracket": "he answered every one",
+    "placement": "faithful",
+    "angle": "his view of her bpd",
+    "why": "bpd sits with the couple, and the bracket gives a plain-words payoff",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "'He answered every one' is a good curiosity hook, but the BPD topic narrows the audience and feels heavy.",
+    "relative": {
+     "shares": {
+      "score": 57,
+      "band": "above"
+     },
+     "saves": {
+      "score": 52,
+      "band": "usual"
+     },
+     "views": {
+      "score": 62,
+      "band": "above"
+     },
+     "comments": {
+      "score": 50,
+      "band": "usual"
+     }
+    },
+    "band": "usual",
+    "score": 52,
+    "judgeRank": 6,
+    "kept": 1,
+    "flags": [],
+    "total": 64
+   },
+   {
+    "hook": "hard questions to ask your mom about your childhood",
+    "bracket": "dbt made me brave enough",
+    "placement": "free",
+    "angle": "asking mom about childhood",
+    "why": "swaps the person to mom, and the dbt bracket explains the courage",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 4,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Emotionally strong and relatable, but 'hard' replaces 'uncomfortable' and the DBT jargon narrows it.",
+    "relative": {
+     "shares": {
+      "score": 54,
+      "band": "above"
+     },
+     "saves": {
+      "score": 55,
+      "band": "above"
+     },
+     "views": {
+      "score": 63,
+      "band": "above"
+     },
+     "comments": {
+      "score": 49,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 55,
+    "judgeRank": 7,
+    "kept": 1,
+    "flags": [],
+    "total": 60
+   },
+   {
+    "hook": "kind questions to ask a girlfriend with bpd",
+    "bracket": "what i wish he asked me",
+    "placement": "free",
+    "angle": "how he can support her",
+    "why": "aimed at the partner, so it gets sent to him, and it names bpd with care",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Aimed at partners of people with BPD, which narrows reach. Could read as 'BPD is difficult to handle', which is a weakness.",
+    "relative": {
+     "shares": {
+      "score": 60,
+      "band": "above"
+     },
+     "saves": {
+      "score": 49,
+      "band": "usual"
+     },
+     "views": {
+      "score": 57,
+      "band": "above"
+     },
+     "comments": {
+      "score": 54,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 49,
+    "judgeRank": 8,
+    "kept": 1,
+    "flags": [],
+    "total": 53
+   },
+   {
+    "hook": "questions to ask your therapist before starting dbt",
+    "bracket": "i wish someone gave me this list",
+    "placement": "free",
+    "angle": "before the first dbt session",
+    "why": "swaps the person for a therapist, a ready-to-save script",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 2,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 2,
+     "text_amount": 2
+    },
+    "clear2s": 3,
+    "note": "DBT jargon and a narrow audience. 'I wish someone gave me this list' is good, but it loses the original's charged words.",
+    "relative": {
+     "shares": {
+      "score": 52,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 56,
+      "band": "above"
+     },
+     "views": {
+      "score": 52,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 48,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 56,
+    "judgeRank": 9,
+    "kept": 1,
+    "flags": [],
+    "total": 48
+   }
+  ],
+  "reason": "Option 1 keeps the original's charged 'uncomfortable questions to ask your boyfriend' wording and only adds a concrete, high-stakes everyday moment (moving in), which makes it feel immediately useful and worth saving.",
+  "costUsd": 0.1668
+ },
+ {
+  "id": "mxkpcicf",
+  "at": "2026-12-12T17:42:04.767Z",
+  "goal": "saves",
+  "account": "faceless",
+  "source": null,
+  "input": {
+   "hook": "Canva apps you need to know",
+   "bracket": null
+  },
+  "analysis": {
+   "template": "tool-recommendations",
+   "skeleton": "[Tool] [apps] you need to know",
+   "slots": {
+    "Tool": "Canva",
+    "apps": "apps"
+   },
+   "fixedWords": [
+    "you need to know"
+   ],
+   "mechanism": "Promises a curated list of useful tools that viewers save to use later and fear missing out on",
+   "trigger": "Curiosity and mild FOMO about a tool they may be underusing",
+   "goalFit": "saves",
+   "wordCount": 5
+  },
+  "templateStats": {
+   "slug": "tool-recommendations",
+   "skeleton": "[Tool/app] [elements/apps/tips] [you need to know / I recommend / you'll regret not using]",
+   "n": 42,
+   "accounts": 40,
+   "medPctShares": null,
+   "medPctSaves": null,
+   "medPctViews": null,
+   "lowEvidence": true
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "apps that will make you disgustingly productive",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.721,
+     "pctSaves": 0.923,
+     "plays": 6324
+    },
+    {
+     "hook": "movies that completely changed how view relationships",
+     "bracket": "(must watch with your)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.653,
+     "pctSaves": 0.854,
+     "plays": 26111
+    },
+    {
+     "hook": "underrated wellness habits",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.548,
+     "pctSaves": 0.635,
+     "plays": 24264
+    }
+   ],
+   "flops": [
+    {
+     "hook": "underrated wellness habits",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.548
+    },
+    {
+     "hook": "movies that completely changed how view relationships",
+     "bracket": "(must watch with your)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.653
+    },
+    {
+     "hook": "apps that will make you disgustingly productive",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.721
+    }
+   ],
+   "ours": []
+  },
+  "original": {
+   "hook": "Canva apps you need to know",
+   "bracket": null,
+   "original": true,
+   "features": {
+    "send_to_someone": 2,
+    "relatable": 2,
+    "useful": 4,
+    "funny": 1,
+    "wholesome": 2,
+    "emotional_intensity": 1,
+    "surprise": 2,
+    "ad_feel": 3,
+    "text_amount": 1
+   },
+   "clear2s": 5,
+   "note": "Clear and useful, but generic and has no emotional pull.",
+   "relative": {
+    "shares": {
+     "score": 45,
+     "band": "below"
+    },
+    "saves": {
+     "score": 47,
+     "band": "usual"
+    },
+    "views": {
+     "score": 52,
+     "band": "usual"
+    },
+    "comments": {
+     "score": 42,
+     "band": "below"
+    }
+   },
+   "band": "usual",
+   "score": 47,
+   "judgeRank": 7,
+   "kept": 1,
+   "flags": [],
+   "total": 59
+  },
+  "versions": [
+   {
+    "hook": "dbt skills you need to know",
+    "bracket": "for crying in the work bathroom",
+    "placement": "faithful",
+    "angle": "dbt skills, work bathroom cry",
+    "why": "exact template with a specific, calm moment and a save-worthy list",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Keeps the template and adds a vivid, concrete moment (crying in the work bathroom). Strong save bait.",
+    "relative": {
+     "shares": {
+      "score": 53,
+      "band": "above"
+     },
+     "saves": {
+      "score": 73,
+      "band": "above"
+     },
+     "views": {
+      "score": 62,
+      "band": "above"
+     },
+     "comments": {
+      "score": 44,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 73,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [],
+    "total": 95
+   },
+   {
+    "hook": "repair phrases you need to know",
+    "bracket": "dbt ones that actually helped",
+    "placement": "free",
+    "angle": "phrases to repair after an argument",
+    "why": "the one fight version, framed as repair with a plain stated result",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 5,
+    "note": "Short and keeps the template. 'Repair phrases' is a charged phrase, and 'actually helped' adds credibility.",
+    "relative": {
+     "shares": {
+      "score": 67,
+      "band": "above"
+     },
+     "saves": {
+      "score": 65,
+      "band": "above"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 50,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 65,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 90
+   },
+   {
+    "hook": "bpd partner phrases you need to know",
+    "bracket": "for when she tears up at dinner",
+    "placement": "faithful",
+    "angle": "phrases for her partner to say",
+    "why": "aimed at the partner, a script to say, and a gentle everyday moment",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Concrete dinner scene and useful, but 'bpd partner' is jargon-heavy and the tears hint at her being the problem.",
+    "relative": {
+     "shares": {
+      "score": 65,
+      "band": "above"
+     },
+     "saves": {
+      "score": 70,
+      "band": "above"
+     },
+     "views": {
+      "score": 63,
+      "band": "above"
+     },
+     "comments": {
+      "score": 48,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 70,
+    "judgeRank": 5,
+    "kept": 1,
+    "flags": [],
+    "total": 72
+   },
+   {
+    "hook": "tools a dbt therapist wants you to know",
+    "bracket": "for the bus ride after therapy",
+    "placement": "free",
+    "angle": "therapist-picked coping tools",
+    "why": "swaps in an authority slot while keeping the list promise",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 2,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Swaps the charged phrase for 'a dbt therapist wants you to know', which feels like an authority pitch. The bus ride is a nice detail.",
+    "relative": {
+     "shares": {
+      "score": 47,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 64,
+      "band": "above"
+     },
+     "views": {
+      "score": 54,
+      "band": "above"
+     },
+     "comments": {
+      "score": 46,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 64,
+    "judgeRank": 6,
+    "kept": 0.75,
+    "flags": [],
+    "total": 59
+   },
+   {
+    "hook": "things her boyfriend needs to know about bpd",
+    "bracket": "for when she cries at his gift",
+    "placement": "free",
+    "angle": "boyfriend's guide to loving her",
+    "why": "aimed at a specific person, so highly shareable",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 4
+    },
+    "clear2s": 2,
+    "note": "Breaks the template, and 'she cries at his gift' implies she is the problem.",
+    "relative": {
+     "shares": {
+      "score": 54,
+      "band": "above"
+     },
+     "saves": {
+      "score": 64,
+      "band": "above"
+     },
+     "views": {
+      "score": 53,
+      "band": "above"
+     },
+     "comments": {
+      "score": 51,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 64,
+    "judgeRank": 9,
+    "kept": 0.5,
+    "flags": [],
+    "total": 36
+   },
+   {
+    "hook": "texts for your bpd friend you need to know",
+    "bracket": "on her birthday morning",
+    "placement": "faithful",
+    "angle": "kind texts for a friend",
+    "why": "easy to send to a friend, with a warm moment instead of a crisis",
+    "original": false,
+    "features": {
+     "send_to_someone": 5,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Birthday morning is a concrete use case, and people will want to send it to someone. Plain 'texts for' wording.",
+    "relative": {
+     "shares": {
+      "score": 80,
+      "band": "above"
+     },
+     "saves": {
+      "score": 72,
+      "band": "above"
+     },
+     "views": {
+      "score": 66,
+      "band": "above"
+     },
+     "comments": {
+      "score": 54,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 72,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -15
+   },
+   {
+    "hook": "questions to ask your therapist you need to know",
+    "bracket": "when a session leaves you raw",
+    "placement": "faithful",
+    "angle": "questions for therapy",
+    "why": "scripts lead on saves, and the therapist gives it authority",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Raw after-session moment is relatable, but the title is long and clunky.",
+    "relative": {
+     "shares": {
+      "score": 59,
+      "band": "above"
+     },
+     "saves": {
+      "score": 74,
+      "band": "above"
+     },
+     "views": {
+      "score": 56,
+      "band": "above"
+     },
+     "comments": {
+      "score": 48,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 74,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -22
+   },
+   {
+    "hook": "things moms of girls with bpd need to know",
+    "bracket": "for the sunday phone call",
+    "placement": "free",
+    "angle": "mom's guide, sunday call",
+    "why": "new relationship slot that a daughter would forward to her mom",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 2,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 4
+    },
+    "clear2s": 2,
+    "note": "Narrow audience and a long title. The Sunday call is a nice moment but too niche.",
+    "relative": {
+     "shares": {
+      "score": 58,
+      "band": "above"
+     },
+     "saves": {
+      "score": 52,
+      "band": "usual"
+     },
+     "views": {
+      "score": 53,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 57,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 52,
+    "judgeRank": 8,
+    "kept": 0.75,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -57
+   }
+  ],
+  "reason": "Hook 1 keeps the original's 'you need to know' frame and only swaps the topic, and the work-bathroom moment is concrete, relatable, and clear in 2 seconds.",
+  "costUsd": 0.1054
+ },
+ {
+  "id": "mxkpcleu",
+  "at": "2026-12-12T17:42:08.742Z",
+  "goal": "saves",
+  "account": "faceless",
+  "source": null,
+  "input": {
+   "hook": "Travel apps that saved my life in Korea",
+   "bracket": null
+  },
+  "analysis": {
+   "template": "tool-recommendations",
+   "skeleton": "[Tool/app category] that saved my life in [place]",
+   "slots": {
+    "Tool/app category": "Travel apps",
+    "place": "Korea"
+   },
+   "fixedWords": [
+    "that",
+    "saved my life",
+    "in"
+   ],
+   "mechanism": "Save-worthy practical list that promises insider tools for an upcoming trip",
+   "trigger": "Curiosity and a fear of missing out on must-have apps before traveling",
+   "goalFit": "saves",
+   "wordCount": 7
+  },
+  "templateStats": {
+   "slug": "tool-recommendations",
+   "skeleton": "[Tool/app] [elements/apps/tips] [you need to know / I recommend / you'll regret not using]",
+   "n": 42,
+   "accounts": 40,
+   "medPctShares": null,
+   "medPctSaves": null,
+   "medPctViews": null,
+   "lowEvidence": true
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "apps that will make you disgustingly productive",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.721,
+     "pctSaves": 0.923,
+     "plays": 6324
+    },
+    {
+     "hook": "movies that completely changed how view relationships",
+     "bracket": "(must watch with your)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.653,
+     "pctSaves": 0.854,
+     "plays": 26111
+    },
+    {
+     "hook": "underrated wellness habits",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.548,
+     "pctSaves": 0.635,
+     "plays": 24264
+    }
+   ],
+   "flops": [
+    {
+     "hook": "underrated wellness habits",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.548
+    },
+    {
+     "hook": "movies that completely changed how view relationships",
+     "bracket": "(must watch with your)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.653
+    },
+    {
+     "hook": "apps that will make you disgustingly productive",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.721
+    }
+   ],
+   "ours": []
+  },
+  "original": {
+   "hook": "Travel apps that saved my life in Korea",
+   "bracket": null,
+   "original": true,
+   "features": {
+    "send_to_someone": 2,
+    "relatable": 2,
+    "useful": 4,
+    "funny": 1,
+    "wholesome": 2,
+    "emotional_intensity": 2,
+    "surprise": 2,
+    "ad_feel": 3,
+    "text_amount": 1
+   },
+   "clear2s": 5,
+   "note": "Clear and useful, but it's a generic travel list with no niche pull, and 'saved my life' feels a bit hyped",
+   "relative": {
+    "shares": {
+     "score": 46,
+     "band": "usual"
+    },
+    "saves": {
+     "score": 50,
+     "band": "usual"
+    },
+    "views": {
+     "score": 50,
+     "band": "usual"
+    },
+    "comments": {
+     "score": 43,
+     "band": "below"
+    }
+   },
+   "band": "usual",
+   "score": 50,
+   "judgeRank": 7,
+   "kept": 1,
+   "flags": [
+    "\"saved my life\" (suicide-adjacent)"
+   ],
+   "total": -40
+  },
+  "versions": [
+   {
+    "hook": "dbt skills that got me through a family dinner",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "family dinner calm-down skills",
+    "why": "keeps 'that…through' and the practical list promise, with a moment everyone knows",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 1
+    },
+    "clear2s": 5,
+    "note": "Family dinner is a concrete, universal pressure moment, and the skills promise is something worth saving for later",
+    "relative": {
+     "shares": {
+      "score": 53,
+      "band": "above"
+     },
+     "saves": {
+      "score": 70,
+      "band": "above"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 43,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 70,
+    "judgeRank": 1,
+    "kept": 0,
+    "flags": [],
+    "total": 71
+   },
+   {
+    "hook": "dbt skills that actually helped in a tense work meeting",
+    "bracket": null,
+    "placement": "free",
+    "angle": "skills for work feedback",
+    "why": "an everyday moment outside the relationship zone, with dbt in the main line",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 2,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 1
+    },
+    "clear2s": 5,
+    "note": "Clear and practical, but 'actually helped' drops the 'got me through' framing and the work setting is less emotional",
+    "relative": {
+     "shares": {
+      "score": 44,
+      "band": "below"
+     },
+     "saves": {
+      "score": 62,
+      "band": "above"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 41,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 62,
+    "judgeRank": 5,
+    "kept": 0,
+    "flags": [],
+    "total": 49
+   },
+   {
+    "hook": "therapist tips that got me through a new city",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "therapist tips for moving",
+    "why": "puts the authority in the main line and keeps the 'in [place]' travel feel",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 2,
+     "surprise": 1,
+     "ad_feel": 2,
+     "text_amount": 1
+    },
+    "clear2s": 4,
+    "note": "'A new city' is vague and 'therapist tips' is generic, so the moment doesn't land",
+    "relative": {
+     "shares": {
+      "score": 47,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 48,
+      "band": "usual"
+     },
+     "views": {
+      "score": 49,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 48,
+      "band": "usual"
+     }
+    },
+    "band": "usual",
+    "score": 48,
+    "judgeRank": 6,
+    "kept": 0,
+    "flags": [],
+    "total": 37
+   },
+   {
+    "hook": "words that calm your bpd girlfriend in a crowded mall",
+    "bracket": null,
+    "placement": "free",
+    "angle": "calming phrases for partners",
+    "why": "aimed at a specific person, a script to save, and bpd sits inside the grammar",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 2,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 2,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "'Calm your bpd girlfriend' frames her as a problem to manage, which turns off people with BPD",
+    "relative": {
+     "shares": {
+      "score": 61,
+      "band": "above"
+     },
+     "saves": {
+      "score": 57,
+      "band": "above"
+     },
+     "views": {
+      "score": 55,
+      "band": "above"
+     },
+     "comments": {
+      "score": 52,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 57,
+    "judgeRank": 9,
+    "kept": 0,
+    "flags": [],
+    "total": 25
+   },
+   {
+    "hook": "things that help when she cries at her own birthday",
+    "bracket": "for people who love someone with bpd",
+    "placement": "free",
+    "angle": "support when joy feels heavy",
+    "why": "a loving moment about a person, not a stigma, and the bracket names bpd",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 5,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 4
+    },
+    "clear2s": 3,
+    "note": "A tender, specific moment and good for sending to a partner, but it's narrow and the long bracket makes it heavy",
+    "relative": {
+     "shares": {
+      "score": 73,
+      "band": "above"
+     },
+     "saves": {
+      "score": 48,
+      "band": "usual"
+     },
+     "views": {
+      "score": 60,
+      "band": "above"
+     },
+     "comments": {
+      "score": 66,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 48,
+    "judgeRank": 8,
+    "kept": 0,
+    "flags": [],
+    "total": 25
+   },
+   {
+    "hook": "journal prompts that got me through an empty sunday in bed",
+    "bracket": "made for a bpd brain",
+    "placement": "faithful",
+    "angle": "journal prompts for empty days",
+    "why": "one specific quiet moment, a save-worthy list, bpd in the bracket",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "The empty Sunday in bed is a very specific, familiar feeling and prompts are easy to save; the bracket slows it slightly",
+    "relative": {
+     "shares": {
+      "score": 57,
+      "band": "above"
+     },
+     "saves": {
+      "score": 68,
+      "band": "above"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 51,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 68,
+    "judgeRank": 2,
+    "kept": 0,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -37
+   },
+   {
+    "hook": "things in my bag that got me through a long flight",
+    "bracket": "when bpd meets airports",
+    "placement": "free",
+    "angle": "bag kit for flying",
+    "why": "brings back the original's travel feel as a kit people will save, with bpd in the bracket",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 3,
+     "wholesome": 2,
+     "emotional_intensity": 2,
+     "surprise": 3,
+     "ad_feel": 3,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "A concrete list of items, but it's seasonal, can read as product promo, and the bracket is a bit gimmicky",
+    "relative": {
+     "shares": {
+      "score": 38,
+      "band": "below"
+     },
+     "saves": {
+      "score": 55,
+      "band": "above"
+     },
+     "views": {
+      "score": 50,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 41,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 55,
+    "judgeRank": 4,
+    "kept": 0.33,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -42
+   },
+   {
+    "hook": "apps that got me through a meltdown in a grocery store",
+    "bracket": "for a bpd brain",
+    "placement": "faithful",
+    "angle": "apps for public overwhelm",
+    "why": "keeps 'apps that' and 'in [place]' as in the original, with the bpd credential in the bracket",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 4,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 3,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "The grocery store meltdown is vivid, but 'apps' reads a bit promo and the bracket adds length",
+    "relative": {
+     "shares": {
+      "score": 49,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 61,
+      "band": "above"
+     },
+     "views": {
+      "score": 57,
+      "band": "above"
+     },
+     "comments": {
+      "score": 44,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 61,
+    "judgeRank": 3,
+    "kept": 0,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -44
+   }
+  ],
+  "reason": "Item 1 keeps the original's 'that got me through' hook and swaps in a concrete, universally tense moment (family dinner) with skills people will save for later.",
+  "costUsd": 0.1011
+ },
+ {
+  "id": "mxkpg53m",
+  "at": "2026-12-12T17:44:54.226Z",
+  "goal": "shares",
+  "account": "tess",
+  "source": null,
+  "input": {
+   "hook": "what men don't understand about women",
+   "bracket": "but REALLY should"
+  },
+  "analysis": {
+   "template": "what-men-dont-understand",
+   "skeleton": "what [men] don't understand about [women] (but [should])",
+   "slots": {
+    "men": "men",
+    "women": "women",
+    "bracket": "but REALLY should"
+   },
+   "fixedWords": [
+    "what",
+    "don't understand about",
+    "but",
+    "should"
+   ],
+   "mechanism": "Women send it to partners or save it as a validating truth men need to hear, and men click to find out what they're missing",
+   "trigger": "Feeling seen and unheard at once, with a nudge to find out what men are missing",
+   "goalFit": "shares",
+   "wordCount": 6
+  },
+  "templateStats": {
+   "slug": "what-men-dont-understand",
+   "skeleton": "[what/things] [men/avoidants/partners] don't understand about [women/me] (but should)",
+   "n": 53,
+   "accounts": 14,
+   "medPctShares": 0.56,
+   "medPctSaves": 0.446,
+   "medPctViews": 0.657,
+   "lowEvidence": false
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "things men don't realise about dating neurodivergent women",
+     "bracket": "(mental health edition)",
+     "account": "gentlemindclub",
+     "pctShares": 0.977,
+     "pctSaves": 0.462,
+     "plays": 4452
+    },
+    {
+     "hook": "what men don't about women",
+     "bracket": "(but REALLY should)",
+     "account": "selfbysarah",
+     "pctShares": 0.968,
+     "pctSaves": 0.75,
+     "plays": 7978015
+    },
+    {
+     "hook": "5 things women wish men understood without having to explain them",
+     "bracket": null,
+     "account": "selfbysarah",
+     "pctShares": 0.951,
+     "pctSaves": 0.683,
+     "plays": 14140
+    },
+    {
+     "hook": "what men don't understand about women",
+     "bracket": "(but REALLY should)",
+     "account": "kaiya01__",
+     "pctShares": 0.942,
+     "pctSaves": 0.526,
+     "plays": 32106
+    },
+    {
+     "hook": "what men don’t understand about women but SHOULD",
+     "bracket": null,
+     "account": "heather.xoxo",
+     "pctShares": 0.936,
+     "pctSaves": 0.39,
+     "plays": 5817137
+    },
+    {
+     "hook": "things men don't realise about dating neurodivergent women",
+     "bracket": null,
+     "account": "gentlemindclub",
+     "pctShares": 0.932,
+     "pctSaves": 0.508,
+     "plays": 6426
+    },
+    {
+     "hook": "bizarre things men don't understand about women",
+     "bracket": "(but probably should)",
+     "account": "sarahealz",
+     "pctShares": 0.928,
+     "pctSaves": 0.672,
+     "plays": 6996
+    },
+    {
+     "hook": "things women do without realizing it hurts men",
+     "bracket": "(that end relationships)",
+     "account": "naomilifeguide",
+     "pctShares": 0.925,
+     "pctSaves": 0.444,
+     "plays": 18456
+    }
+   ],
+   "flops": [
+    {
+     "hook": "things all guys wish women understood about them",
+     "bracket": "(coming from my fiancé)",
+     "account": "selfbysarah",
+     "pctShares": 0.016
+    },
+    {
+     "hook": "things men notice instantly but never mention",
+     "bracket": "(coming from male perspective)",
+     "account": "realtalkwithang",
+     "pctShares": 0.019
+    },
+    {
+     "hook": "bizzare things men need to stay happy in relationships",
+     "bracket": "(but won't tell you)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.049
+    },
+    {
+     "hook": "reasons why men fall in love when you're mean",
+     "bracket": "(in playful way)",
+     "account": "sarahealz",
+     "pctShares": 0.072
+    }
+   ],
+   "ours": [
+    {
+     "hook": "what men don't understand about women (but REALLY should)",
+     "bracket": "(from a girl with bpd who overthinks everything)"
+    }
+   ]
+  },
+  "original": {
+   "hook": "what men don't understand about women",
+   "bracket": "but REALLY should",
+   "original": true,
+   "features": {
+    "send_to_someone": 4,
+    "relatable": 4,
+    "useful": 2,
+    "funny": 2,
+    "wholesome": 2,
+    "emotional_intensity": 3,
+    "surprise": 2,
+    "ad_feel": 1,
+    "text_amount": 1
+   },
+   "clear2s": 5,
+   "note": "Broad and charged, easy to send, but vague with no concrete moment",
+   "relative": {
+    "shares": {
+     "score": 54,
+     "band": "above"
+    },
+    "saves": {
+     "score": 43,
+     "band": "below"
+    },
+    "views": {
+     "score": 46,
+     "band": "below"
+    },
+    "comments": {
+     "score": 57,
+     "band": "above"
+    }
+   },
+   "band": "above",
+   "score": 54,
+   "judgeRank": 5,
+   "kept": 1,
+   "flags": [],
+   "total": 71
+  },
+  "versions": [
+   {
+    "hook": "what men don't understand about hugging someone with bpd",
+    "bracket": "but REALLY should",
+    "placement": "faithful",
+    "angle": "how to hug her",
+    "why": "calm, loving moment a partner can act on",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 3,
+     "funny": 2,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Intimate everyday moment, tender and sendable to a partner",
+    "relative": {
+     "shares": {
+      "score": 60,
+      "band": "above"
+     },
+     "saves": {
+      "score": 49,
+      "band": "usual"
+     },
+     "views": {
+      "score": 49,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 60,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 60,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [],
+    "total": 91
+   },
+   {
+    "hook": "what men don't understand about my bpd and birthdays",
+    "bracket": "but REALLY should",
+    "placement": "faithful",
+    "angle": "birthdays feeling overwhelming",
+    "why": "everyday occasion a partner can picture, easy to send",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 3,
+     "funny": 2,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Birthdays are a concrete, emotionally loaded everyday moment",
+    "relative": {
+     "shares": {
+      "score": 58,
+      "band": "above"
+     },
+     "saves": {
+      "score": 51,
+      "band": "usual"
+     },
+     "views": {
+      "score": 49,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 57,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 58,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 85
+   },
+   {
+    "hook": "what men don't understand about my bpd and compliments",
+    "bracket": "but REALLY should",
+    "placement": "faithful",
+    "angle": "compliments that make her cry",
+    "why": "original wording kept, one specific tender moment",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 3,
+     "funny": 2,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Compliments are a specific, surprising pain point; keeps the charged phrase",
+    "relative": {
+     "shares": {
+      "score": 57,
+      "band": "above"
+     },
+     "saves": {
+      "score": 49,
+      "band": "usual"
+     },
+     "views": {
+      "score": 50,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 57,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 57,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [],
+    "total": 80
+   },
+   {
+    "hook": "what men don't understand about crying at happy things",
+    "bracket": "but REALLY should",
+    "placement": "faithful",
+    "angle": "crying at happy moments",
+    "why": "validating, the feeling sits with her and isn't a joke",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 2,
+     "funny": 2,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 4,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 5,
+    "note": "No jargon, broadly relatable, curiosity-driven; not BPD-limited so wider audience",
+    "relative": {
+     "shares": {
+      "score": 56,
+      "band": "above"
+     },
+     "saves": {
+      "score": 37,
+      "band": "below"
+     },
+     "views": {
+      "score": 56,
+      "band": "above"
+     },
+     "comments": {
+      "score": 59,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 56,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [],
+    "total": 77
+   },
+   {
+    "hook": "what moms don't understand about bpd at family dinners",
+    "bracket": "but SHOULD",
+    "placement": "free",
+    "angle": "family dinner feelings",
+    "why": "mom slot gives a new audience to tag and send to",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 2,
+     "wholesome": 2,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Swaps to moms, narrower audience; family dinners are concrete but can feel blamey",
+    "relative": {
+     "shares": {
+      "score": 51,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 53,
+      "band": "usual"
+     },
+     "views": {
+      "score": 48,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 55,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 51,
+    "judgeRank": 6,
+    "kept": 1,
+    "flags": [],
+    "total": 61
+   },
+   {
+    "hook": "what my therapist understands about bpd that men don't",
+    "bracket": null,
+    "placement": "free",
+    "angle": "what a therapist gets right",
+    "why": "authority slot, rewards the click and feels validating",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 3,
+     "useful": 2,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 2,
+     "surprise": 3,
+     "ad_feel": 2,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Drops the charged 'but REALLY should' phrase; reads like therapy content, less sendable",
+    "relative": {
+     "shares": {
+      "score": 37,
+      "band": "below"
+     },
+     "saves": {
+      "score": 37,
+      "band": "below"
+     },
+     "views": {
+      "score": 50,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 52,
+      "band": "above"
+     }
+    },
+    "band": "below",
+    "score": 37,
+    "judgeRank": 8,
+    "kept": 0.5,
+    "flags": [],
+    "total": 35
+   },
+   {
+    "hook": "what partners don't understand about bpd after an argument",
+    "bracket": "from a girl with bpd",
+    "placement": "free",
+    "angle": "the calm after an argument",
+    "why": "the one argument version, framed around what helps afterwards, credential bracket lifts saves",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 1,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 4
+    },
+    "clear2s": 2,
+    "note": "Fight angle plus long bracket; could imply the person with BPD causes trouble",
+    "relative": {
+     "shares": {
+      "score": 45,
+      "band": "below"
+     },
+     "saves": {
+      "score": 64,
+      "band": "above"
+     },
+     "views": {
+      "score": 45,
+      "band": "below"
+     },
+     "comments": {
+      "score": 53,
+      "band": "above"
+     }
+    },
+    "band": "below",
+    "score": 45,
+    "judgeRank": 9,
+    "kept": 0.67,
+    "flags": [],
+    "total": 34
+   },
+   {
+    "hook": "what boyfriends don't understand about my bpd and surprise plans",
+    "bracket": "but probably should",
+    "placement": "free",
+    "angle": "surprise plans and her nerves",
+    "why": "swaps men for boyfriends, aimed at one specific person",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 2,
+     "wholesome": 2,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Longer, weaker 'probably should' hedge dilutes charge; surprise plans may read as demanding",
+    "relative": {
+     "shares": {
+      "score": 51,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 53,
+      "band": "usual"
+     },
+     "views": {
+      "score": 48,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 55,
+      "band": "above"
+     }
+    },
+    "band": "usual",
+    "score": 51,
+    "judgeRank": 7,
+    "kept": 1,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -44
+   }
+  ],
+  "reason": "Hugging someone with BPD keeps the original's charged 'men don't understand... but REALLY should' wording while swapping in a concrete, tender everyday moment that's easy to send to a partner.",
+  "costUsd": 0.0953
+ },
+ {
+  "id": "mxkpgd7m",
+  "at": "2026-12-12T17:45:04.738Z",
+  "goal": "shares",
+  "account": "tess",
+  "source": null,
+  "input": {
+   "hook": "harsh reminder: how to love your anxious girlfriend",
+   "bracket": "from an anxious girl"
+  },
+  "analysis": {
+   "template": "harsh-reminder",
+   "skeleton": "harsh reminder: how to love your [anxious girlfriend] (from an [anxious girl])",
+   "slots": {
+    "uncomfortable truth or how-to": "how to love your anxious girlfriend",
+    "partner type": "anxious girlfriend",
+    "bracket credential": "from an anxious girl"
+   },
+   "fixedWords": [
+    "harsh reminder:",
+    "how to love"
+   ],
+   "mechanism": "Anxious girls send it to their partner as an indirect request, and the insider credential makes the advice feel authoritative",
+   "trigger": "Feeling seen and a little called-out, with a sense that this is a message to forward to her partner",
+   "goalFit": "shares",
+   "wordCount": 8
+  },
+  "templateStats": {
+   "slug": "harsh-reminder",
+   "skeleton": "harsh reminder: [uncomfortable truth or how-to] ([if you ACTUALLY want it to work])",
+   "n": 67,
+   "accounts": 18,
+   "medPctShares": 0.672,
+   "medPctSaves": 0.585,
+   "medPctViews": 0.584,
+   "lowEvidence": false
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "a harsh reminder how to love your anxious girlfriend",
+     "bracket": "(from an anxious girl)",
+     "account": "sarahealz",
+     "pctShares": 1,
+     "pctSaves": 0.778,
+     "plays": 1884
+    },
+    {
+     "hook": "a harsh reminder: how to love your anxious girlfriend",
+     "bracket": "(if you ACTUALLY want to keep her)",
+     "account": "selfbysarah",
+     "pctShares": 1,
+     "pctSaves": 0.78,
+     "plays": 493413
+    },
+    {
+     "hook": "harsh reminder: how to love your anxious girlfriend",
+     "bracket": null,
+     "account": "maeve.xoxo",
+     "pctShares": 1,
+     "pctSaves": 0.75,
+     "plays": 868967
+    },
+    {
+     "hook": "harsh reminder how to love your anxious girlfriend",
+     "bracket": "(from an anxious girl)",
+     "account": "sarahealz",
+     "pctShares": 1,
+     "pctSaves": 0.928,
+     "plays": 1551886
+    },
+    {
+     "hook": "harsh reminder: how to love your anxious girlfriend",
+     "bracket": "(if you ACTUALLY want to keep her)",
+     "account": "selfbysarah",
+     "pctShares": 1,
+     "pctSaves": 0.774,
+     "plays": 189954
+    },
+    {
+     "hook": "harsh reminder: how to not embarrass your girlfriend",
+     "bracket": null,
+     "account": "healingera895",
+     "pctShares": 0.989,
+     "pctSaves": 0.8,
+     "plays": 39630
+    },
+    {
+     "hook": "harsh reminder: how to love your anxious girlfriend",
+     "bracket": "(send this to him!)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.986,
+     "pctSaves": 0.743,
+     "plays": 4170
+    },
+    {
+     "hook": "reminder: how you should love your anxious attachment girlfriend",
+     "bracket": null,
+     "account": "realtalkwithang",
+     "pctShares": 0.981,
+     "pctSaves": 0.827,
+     "plays": 14935
+    }
+   ],
+   "flops": [
+    {
+     "hook": "reminder: how you should love your avoidant boyfriend",
+     "bracket": null,
+     "account": "kaiya01__",
+     "pctShares": 0.044
+    },
+    {
+     "hook": "harsh had to learn to be better girlfriend",
+     "bracket": "(no one warns you about these)",
+     "account": "selfbysarah",
+     "pctShares": 0.065
+    },
+    {
+     "hook": "things you should never tell man",
+     "bracket": "(before he's actually your man)",
+     "account": "sarahealz",
+     "pctShares": 0.088
+    },
+    {
+     "hook": "things you should never tell man",
+     "bracket": "(before he's YOUR man)",
+     "account": "selfbysarah",
+     "pctShares": 0.105
+    }
+   ],
+   "ours": [
+    {
+     "hook": "harsh reminder: how to love your anxious girlfriend",
+     "bracket": "(from an anxious girl with bpd)"
+    },
+    {
+     "hook": "harsh truths i had to learn to actually be a better girlfriend",
+     "bracket": "(from a girl with bpd)"
+    }
+   ]
+  },
+  "original": {
+   "hook": "harsh reminder: how to love your anxious girlfriend",
+   "bracket": "from an anxious girl",
+   "original": true,
+   "features": {
+    "send_to_someone": 5,
+    "relatable": 5,
+    "useful": 4,
+    "funny": 1,
+    "wholesome": 4,
+    "emotional_intensity": 3,
+    "surprise": 2,
+    "ad_feel": 1,
+    "text_amount": 2
+   },
+   "clear2s": 5,
+   "note": "Original: broad, instantly clear, the 'from an anxious girl' credibility makes it easy to send to a boyfriend",
+   "relative": {
+    "shares": {
+     "score": 70,
+     "band": "above"
+    },
+    "saves": {
+     "score": 57,
+     "band": "above"
+    },
+    "views": {
+     "score": 62,
+     "band": "above"
+    },
+    "comments": {
+     "score": 53,
+     "band": "above"
+    }
+   },
+   "band": "above",
+   "score": 70,
+   "judgeRank": 3,
+   "kept": 1,
+   "flags": [],
+   "total": 86
+  },
+  "versions": [
+   {
+    "hook": "harsh reminder: how to love your girlfriend when plans suddenly change",
+    "bracket": "from a girl with bpd",
+    "placement": "faithful",
+    "angle": "plans changing last minute",
+    "why": "an everyday trigger moment, and the credential bracket carries bpd and lifts saves",
+    "original": false,
+    "features": {
+     "send_to_someone": 5,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Concrete everyday moment, authentic insider voice; very sendable to a partner",
+    "relative": {
+     "shares": {
+      "score": 71,
+      "band": "above"
+     },
+     "saves": {
+      "score": 66,
+      "band": "above"
+     },
+     "views": {
+      "score": 67,
+      "band": "above"
+     },
+     "comments": {
+      "score": 51,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 71,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 89
+   },
+   {
+    "hook": "harsh reminder: how to love your girlfriend after a panic attack",
+    "bracket": "what my dbt therapist taught my boyfriend",
+    "placement": "free",
+    "angle": "after a panic attack",
+    "why": "a concrete caring moment with the therapist slot filled",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Concrete, useful moment; 'dbt' in bracket adds jargon and length but credibility holds",
+    "relative": {
+     "shares": {
+      "score": 69,
+      "band": "above"
+     },
+     "saves": {
+      "score": 70,
+      "band": "above"
+     },
+     "views": {
+      "score": 57,
+      "band": "above"
+     },
+     "comments": {
+      "score": 52,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 69,
+    "judgeRank": 4,
+    "kept": 0.86,
+    "flags": [],
+    "total": 75
+   },
+   {
+    "hook": "harsh reminder: how to love a girl with bpd on sundays",
+    "bracket": "what my therapist told my boyfriend",
+    "placement": "free",
+    "angle": "sunday evening dread",
+    "why": "a specific moment plus a therapist authority bracket that makes it feel credible",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 4,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "Sundays is intriguing but unclear; therapist credibility helps a bit",
+    "relative": {
+     "shares": {
+      "score": 56,
+      "band": "above"
+     },
+     "saves": {
+      "score": 50,
+      "band": "usual"
+     },
+     "views": {
+      "score": 68,
+      "band": "above"
+     },
+     "comments": {
+      "score": 49,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 56,
+    "judgeRank": 5,
+    "kept": 0.71,
+    "flags": [],
+    "total": 61
+   },
+   {
+    "hook": "harsh reminder: how to love your girlfriend with bpd after therapy",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "the evening after therapy",
+    "why": "keeps the original wording and aims at a partner with a calm, specific moment",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 3,
+    "note": "'after therapy' is vague and odd; no personal credibility and a narrower audience",
+    "relative": {
+     "shares": {
+      "score": 57,
+      "band": "above"
+     },
+     "saves": {
+      "score": 51,
+      "band": "usual"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 51,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 57,
+    "judgeRank": 6,
+    "kept": 0.86,
+    "flags": [],
+    "total": 60
+   },
+   {
+    "hook": "harsh reminder: how to love a friend with bpd on birthdays",
+    "bracket": null,
+    "placement": "free",
+    "angle": "birthdays with bpd",
+    "why": "swaps girlfriend for friend so it fits the group chat, with one specific emotional day",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 2,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 2,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Birthdays and friends are narrower; lacks the romantic charge and credibility",
+    "relative": {
+     "shares": {
+      "score": 52,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 49,
+      "band": "usual"
+     },
+     "views": {
+      "score": 56,
+      "band": "above"
+     },
+     "comments": {
+      "score": 50,
+      "band": "usual"
+     }
+    },
+    "band": "usual",
+    "score": 52,
+    "judgeRank": 7,
+    "kept": 0.71,
+    "flags": [],
+    "total": 51
+   },
+   {
+    "hook": "harsh reminder: how to love your girlfriend who's learning dbt",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "partner of someone learning dbt",
+    "why": "names dbt in plain words and speaks to the partner, so she can send it as an indirect ask",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 2,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 2,
+     "surprise": 2,
+     "ad_feel": 2,
+     "text_amount": 2
+    },
+    "clear2s": 2,
+    "note": "DBT jargon loses casual viewers; no credibility tag",
+    "relative": {
+     "shares": {
+      "score": 50,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 45,
+      "band": "below"
+     },
+     "views": {
+      "score": 54,
+      "band": "above"
+     },
+     "comments": {
+      "score": 49,
+      "band": "usual"
+     }
+    },
+    "band": "usual",
+    "score": 50,
+    "judgeRank": 9,
+    "kept": 0.86,
+    "flags": [],
+    "total": 41
+   },
+   {
+    "hook": "harsh reminder: how to love your girlfriend when she says sorry too much",
+    "bracket": "from a girl with bpd",
+    "placement": "faithful",
+    "angle": "over-apologizing in daily life",
+    "why": "a gentle, relatable moment where the feeling sits with her, plus an insider credential",
+    "original": false,
+    "features": {
+     "send_to_someone": 5,
+     "relatable": 5,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Highly relatable everyday behavior; tender and specific, many will tag a partner",
+    "relative": {
+     "shares": {
+      "score": 73,
+      "band": "above"
+     },
+     "saves": {
+      "score": 58,
+      "band": "above"
+     },
+     "views": {
+      "score": 66,
+      "band": "above"
+     },
+     "comments": {
+      "score": 56,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 73,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -5
+   },
+   {
+    "hook": "harsh reminder: how to love your sister with bpd when family visits",
+    "bracket": null,
+    "placement": "free",
+    "angle": "family visits and a sister",
+    "why": "swaps the relationship slot to a sister, so it's easy to send to family",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 2,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 2,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Sibling and family visits is niche; lower share pull",
+    "relative": {
+     "shares": {
+      "score": 52,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 49,
+      "band": "usual"
+     },
+     "views": {
+      "score": 56,
+      "band": "above"
+     },
+     "comments": {
+      "score": 50,
+      "band": "usual"
+     }
+    },
+    "band": "usual",
+    "score": 52,
+    "judgeRank": 8,
+    "kept": 0.86,
+    "flags": [
+     "longer than the original"
+    ],
+    "total": -50
+   }
+  ],
+  "reason": "Version 4 keeps the original's charged 'harsh reminder: how to love your girlfriend' frame and swaps in a concrete, tender everyday moment (saying sorry too much) with insider credibility, making it easy to send to a partner.",
+  "costUsd": 0.1218
+ },
+ {
+  "id": "mxkpgeuf",
+  "at": "2026-12-12T17:45:06.855Z",
+  "goal": "saves",
+  "account": "faceless",
+  "source": null,
+  "input": {
+   "hook": "how to write a love letter that will melt their heart",
+   "bracket": null
+  },
+  "analysis": {
+   "template": "colon-headline",
+   "skeleton": "how to [write a love letter] that will [melt their heart]",
+   "slots": {
+    "task": "write a love letter",
+    "outcome": "melt their heart"
+   },
+   "fixedWords": [
+    "how to",
+    "that will"
+   ],
+   "mechanism": "promises a usable, step-by-step guide to a romantic gesture, so viewers save it for the moment they need it",
+   "trigger": "Desire to make someone they love feel deeply cared for, plus worry that they'll write something awkward or clumsy",
+   "goalFit": "saves",
+   "wordCount": 11
+  },
+  "templateStats": {
+   "slug": "colon-headline",
+   "skeleton": "[Rules for / how to / phrases that] [goal or outcome]:",
+   "n": 72,
+   "accounts": 18,
+   "medPctShares": 0.595,
+   "medPctSaves": 0.649,
+   "medPctViews": 0.571,
+   "lowEvidence": false
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "Pillars of life:",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 0.676,
+     "pctSaves": 1,
+     "plays": 7157
+    },
+    {
+     "hook": "how to write love letter that will emotionally ruin them",
+     "bracket": "(in the best way possible)",
+     "account": "healingera895",
+     "pctShares": 0.537,
+     "pctSaves": 0.979,
+     "plays": 20052
+    },
+    {
+     "hook": "From ages 18 to 55, know this.",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 0.757,
+     "pctSaves": 0.973,
+     "plays": 1070
+    },
+    {
+     "hook": "how to speak to heart:",
+     "bracket": null,
+     "account": "heartbreakhottiee",
+     "pctShares": 0.757,
+     "pctSaves": 0.972,
+     "plays": 5243
+    },
+    {
+     "hook": "HOW TO ROMANTICIZE YOUR LIFE:",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.933,
+     "pctSaves": 0.952,
+     "plays": 43946
+    },
+    {
+     "hook": "6 rules for a peaceful life",
+     "bracket": null,
+     "account": "goodhealthmindset",
+     "pctShares": 0.707,
+     "pctSaves": 0.951,
+     "plays": 29086
+    },
+    {
+     "hook": "how to restart with the same person",
+     "bracket": "(the non-toxic way)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.917,
+     "pctSaves": 0.951,
+     "plays": 3509
+    },
+    {
+     "hook": "Four rules of life:",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 1,
+     "pctSaves": 0.946,
+     "plays": 969
+    }
+   ],
+   "flops": [
+    {
+     "hook": "things you should never tell man before he's your man Br.",
+     "bracket": null,
+     "account": "maeve.xoxo",
+     "pctShares": 0.111
+    },
+    {
+     "hook": "my non-negotiables as a 29-year-old dating with intention",
+     "bracket": null,
+     "account": "withlove.emma",
+     "pctShares": 0.143
+    },
+    {
+     "hook": "Your life is shaped by:",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 0.149
+    },
+    {
+     "hook": "How to build unshakable confidence:",
+     "bracket": null,
+     "account": "selfcaremastermind",
+     "pctShares": 0.149
+    }
+   ],
+   "ours": []
+  },
+  "original": {
+   "hook": "how to write a love letter that will melt their heart",
+   "bracket": null,
+   "original": true,
+   "features": {
+    "send_to_someone": 3,
+    "relatable": 3,
+    "useful": 3,
+    "funny": 1,
+    "wholesome": 5,
+    "emotional_intensity": 3,
+    "surprise": 1,
+    "ad_feel": 1,
+    "text_amount": 2
+   },
+   "clear2s": 5,
+   "note": "Clear and charged, but generic. Nothing marks it for this niche, so few saves.",
+   "relative": {
+    "shares": {
+     "score": 77,
+     "band": "above"
+    },
+    "saves": {
+     "score": 53,
+     "band": "usual"
+    },
+    "views": {
+     "score": 54,
+     "band": "above"
+    },
+    "comments": {
+     "score": 67,
+     "band": "above"
+    }
+   },
+   "band": "usual",
+   "score": 53,
+   "judgeRank": 8,
+   "kept": 1,
+   "flags": [],
+   "total": 56
+  },
+  "versions": [
+   {
+    "hook": "how to write your therapist a note that will say what you can't",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "note to therapist",
+    "why": "puts a therapist in the authority slot and gives a script for freezing mid-session",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 5,
+    "note": "Keeps the original structure and charged words. 'Say what you can't' is relatable and it's a usable script with no jargon.",
+    "relative": {
+     "shares": {
+      "score": 57,
+      "band": "above"
+     },
+     "saves": {
+      "score": 73,
+      "band": "above"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 48,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 73,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [],
+    "total": 97
+   },
+   {
+    "hook": "how to ask for space in words that will not sound like leaving",
+    "bracket": "a dbt-style script for space",
+    "placement": "free",
+    "angle": "asking for space gently",
+    "why": "a script that protects the partner's feelings and works as a share",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 4
+    },
+    "clear2s": 4,
+    "note": "'Not sound like leaving' targets the abandonment fear precisely and works as a script. The 'dbt-style' bracket is a small drag.",
+    "relative": {
+     "shares": {
+      "score": 65,
+      "band": "above"
+     },
+     "saves": {
+      "score": 73,
+      "band": "above"
+     },
+     "views": {
+      "score": 64,
+      "band": "above"
+     },
+     "comments": {
+      "score": 51,
+      "band": "usual"
+     }
+    },
+    "band": "above",
+    "score": 73,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 90
+   },
+   {
+    "hook": "how to ask for a hug in words that will actually come out",
+    "bracket": "dbt wording for bpd days",
+    "placement": "free",
+    "angle": "asking for comfort aloud",
+    "why": "a script for the moment her throat closes, and scripts lead on saves",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 4
+    },
+    "clear2s": 4,
+    "note": "A very relatable moment, 'words that come out' hits hard. The 'dbt wording' bracket adds jargon and clutter.",
+    "relative": {
+     "shares": {
+      "score": 61,
+      "band": "above"
+     },
+     "saves": {
+      "score": 76,
+      "band": "above"
+     },
+     "views": {
+      "score": 57,
+      "band": "above"
+     },
+     "comments": {
+      "score": 53,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 76,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [],
+    "total": 86
+   },
+   {
+    "hook": "how to explain bpd to your mom in words that will land",
+    "bracket": "short enough to read aloud",
+    "placement": "free",
+    "angle": "explaining bpd to mom",
+    "why": "swaps in a mom as the person and offers a script she can save for the call",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 5,
+    "note": "A concrete scenario (mom) and a useful promise. The short bracket 'read aloud' adds value.",
+    "relative": {
+     "shares": {
+      "score": 68,
+      "band": "above"
+     },
+     "saves": {
+      "score": 67,
+      "band": "above"
+     },
+     "views": {
+      "score": 58,
+      "band": "above"
+     },
+     "comments": {
+      "score": 52,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 67,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [],
+    "total": 80
+   },
+   {
+    "hook": "how to write yourself a letter that will soften the shame after crying",
+    "bracket": "dbt writing prompt that helped",
+    "placement": "free",
+    "angle": "self-letter after crying",
+    "why": "one real moment of shame plus a usable exercise to keep",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 5,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 5,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 4
+    },
+    "clear2s": 3,
+    "note": "Shame after crying is a vivid, tender moment. The long bracket and 'dbt writing prompt' weigh it down.",
+    "relative": {
+     "shares": {
+      "score": 52,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 70,
+      "band": "above"
+     },
+     "views": {
+      "score": 50,
+      "band": "usual"
+     },
+     "comments": {
+      "score": 57,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 70,
+    "judgeRank": 5,
+    "kept": 1,
+    "flags": [],
+    "total": 72
+   },
+   {
+    "hook": "how to plan a sunday that will help your girlfriend with bpd exhale",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "calm sunday for her",
+    "why": "an everyday loving gesture aimed at a specific person, which tends to get shared",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 3,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 2,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "A concrete everyday moment (Sunday) with a warm tone. 'Exhale' is nice, but it is only for partners.",
+    "relative": {
+     "shares": {
+      "score": 77,
+      "band": "above"
+     },
+     "saves": {
+      "score": 62,
+      "band": "above"
+     },
+     "views": {
+      "score": 60,
+      "band": "above"
+     },
+     "comments": {
+      "score": 59,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 62,
+    "judgeRank": 6,
+    "kept": 1,
+    "flags": [],
+    "total": 67
+   },
+   {
+    "hook": "how to build a calm box that will get your bpd girlfriend through tonight",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "calm box for her",
+    "why": "a concrete, step-by-step object a partner can make and save",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 2,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "A concrete object, but 'get through tonight' implies crisis and a partner managing her. It feels heavy.",
+    "relative": {
+     "shares": {
+      "score": 64,
+      "band": "above"
+     },
+     "saves": {
+      "score": 70,
+      "band": "above"
+     },
+     "views": {
+      "score": 54,
+      "band": "above"
+     },
+     "comments": {
+      "score": 53,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 70,
+    "judgeRank": 7,
+    "kept": 1,
+    "flags": [],
+    "total": 64
+   },
+   {
+    "hook": "how to write a note that will steady your bpd girlfriend before therapy",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "note before therapy day",
+    "why": "keeps the how-to and gives a specific partner a usable gesture to save",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 3,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "'Steady your bpd girlfriend' reads as if she is the problem to manage. The partner angle is useful but risky.",
+    "relative": {
+     "shares": {
+      "score": 65,
+      "band": "above"
+     },
+     "saves": {
+      "score": 71,
+      "band": "above"
+     },
+     "views": {
+      "score": 57,
+      "band": "above"
+     },
+     "comments": {
+      "score": 53,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 71,
+    "judgeRank": 9,
+    "kept": 1,
+    "flags": [],
+    "total": 54
+   }
+  ],
+  "reason": "Hook 3 keeps the original's 'how to write a note that will…' structure, swaps in a relatable, concrete moment (writing your therapist what you can't say), and carries no jargon, brackets or blame, so it is the easiest one to save as a script.",
+  "costUsd": 0.1184
+ },
+ {
+  "id": "mxkpgazj",
+  "at": "2026-12-12T17:45:01.855Z",
+  "goal": "saves",
+  "account": "faceless",
+  "source": null,
+  "input": {
+   "hook": "Hidden Canva elements you'll regret not using",
+   "bracket": null
+  },
+  "analysis": {
+   "template": "tool-recommendations",
+   "skeleton": "[Tool] [elements] you'll regret not using",
+   "slots": {
+    "Tool": "Canva",
+    "elements": "Hidden elements"
+   },
+   "fixedWords": [
+    "you'll regret not using"
+   ],
+   "mechanism": "Promises insider tool features that save time and make designs look better, so people save it for later",
+   "trigger": "FOMO: the worry that you're missing useful Canva features everyone else already knows",
+   "goalFit": "saves",
+   "wordCount": 7
+  },
+  "templateStats": {
+   "slug": "tool-recommendations",
+   "skeleton": "[Tool/app] [elements/apps/tips] [you need to know / I recommend / you'll regret not using]",
+   "n": 42,
+   "accounts": 40,
+   "medPctShares": null,
+   "medPctSaves": null,
+   "medPctViews": null,
+   "lowEvidence": true
+  },
+  "evidence": {
+   "winners": [
+    {
+     "hook": "apps that will make you disgustingly productive",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.721,
+     "pctSaves": 0.923,
+     "plays": 6324
+    },
+    {
+     "hook": "movies that completely changed how view relationships",
+     "bracket": "(must watch with your)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.653,
+     "pctSaves": 0.854,
+     "plays": 26111
+    },
+    {
+     "hook": "underrated wellness habits",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.548,
+     "pctSaves": 0.635,
+     "plays": 24264
+    }
+   ],
+   "flops": [
+    {
+     "hook": "underrated wellness habits",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.548
+    },
+    {
+     "hook": "movies that completely changed how view relationships",
+     "bracket": "(must watch with your)",
+     "account": "heartbreakhottiee",
+     "pctShares": 0.653
+    },
+    {
+     "hook": "apps that will make you disgustingly productive",
+     "bracket": null,
+     "account": "sydneysynced",
+     "pctShares": 0.721
+    }
+   ],
+   "ours": []
+  },
+  "original": {
+   "hook": "Hidden Canva elements you'll regret not using",
+   "bracket": null,
+   "original": true,
+   "features": {
+    "send_to_someone": 2,
+    "relatable": 2,
+    "useful": 3,
+    "funny": 1,
+    "wholesome": 1,
+    "emotional_intensity": 1,
+    "surprise": 2,
+    "ad_feel": 3,
+    "text_amount": 1
+   },
+   "clear2s": 5,
+   "note": "Clear and punchy but off-niche and generic; reads like design-tool content",
+   "relative": {
+    "shares": {
+     "score": 41,
+     "band": "below"
+    },
+    "saves": {
+     "score": 42,
+     "band": "below"
+    },
+    "views": {
+     "score": 53,
+     "band": "usual"
+    },
+    "comments": {
+     "score": 41,
+     "band": "below"
+    }
+   },
+   "band": "below",
+   "score": 42,
+   "judgeRank": 9,
+   "kept": 1,
+   "flags": [],
+   "total": 48
+  },
+  "versions": [
+   {
+    "hook": "hidden bpd calm-down tricks you'll regret not using",
+    "bracket": "for family holiday dinners",
+    "placement": "faithful",
+    "angle": "family holiday dinners",
+    "why": "bpd sits in the main line and the bracket gives one vivid setting without listing the slides",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 4,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Very relatable holiday-dinner moment; slight risk of implying family conflict, but the framing is self-care",
+    "relative": {
+     "shares": {
+      "score": 54,
+      "band": "above"
+     },
+     "saves": {
+      "score": 80,
+      "band": "above"
+     },
+     "views": {
+      "score": 57,
+      "band": "above"
+     },
+     "comments": {
+      "score": 44,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 80,
+    "judgeRank": 2,
+    "kept": 1,
+    "flags": [],
+    "total": 92
+   },
+   {
+    "hook": "hidden dbt skills you'll regret not using",
+    "bracket": "for crying in public bathrooms",
+    "placement": "faithful",
+    "angle": "crying in public bathrooms",
+    "why": "keeps the original's hidden / you'll regret not using wording, with one specific moment as the topic",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Specific painful everyday moment; 'dbt skills' is mild jargon but niche audience knows it; high save value",
+    "relative": {
+     "shares": {
+      "score": 54,
+      "band": "above"
+     },
+     "saves": {
+      "score": 70,
+      "band": "above"
+     },
+     "views": {
+      "score": 62,
+      "band": "above"
+     },
+     "comments": {
+      "score": 42,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 70,
+    "judgeRank": 3,
+    "kept": 1,
+    "flags": [],
+    "total": 84
+   },
+   {
+    "hook": "hidden check-in texts you'll regret not using",
+    "bracket": "for a friend with bpd",
+    "placement": "free",
+    "angle": "check-ins for a friend",
+    "why": "swaps the relationship slot to a friend, so it's easy to send to the group chat",
+    "original": false,
+    "features": {
+     "send_to_someone": 5,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 5,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 5,
+    "note": "Copy-paste texts are very useful and sendable; caring angle, though the friend-with-BPD framing is slightly outsider",
+    "relative": {
+     "shares": {
+      "score": 81,
+      "band": "above"
+     },
+     "saves": {
+      "score": 67,
+      "band": "above"
+     },
+     "views": {
+      "score": 66,
+      "band": "above"
+     },
+     "comments": {
+      "score": 56,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 67,
+    "judgeRank": 4,
+    "kept": 1,
+    "flags": [],
+    "total": 80
+   },
+   {
+    "hook": "hidden grounding tricks you'll regret not using before interviews",
+    "bracket": "from a dbt therapist",
+    "placement": "free",
+    "angle": "nerves before job interviews",
+    "why": "adds an authority bracket, which lifts saves",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 4,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 2,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Interview stress is universal and concrete; therapist credential adds trust but the bracket is a bit long",
+    "relative": {
+     "shares": {
+      "score": 54,
+      "band": "above"
+     },
+     "saves": {
+      "score": 71,
+      "band": "above"
+     },
+     "views": {
+      "score": 55,
+      "band": "above"
+     },
+     "comments": {
+      "score": 44,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 71,
+    "judgeRank": 5,
+    "kept": 1,
+    "flags": [],
+    "total": 74
+   },
+   {
+    "hook": "hidden dbt tricks you'll regret not using at the doctor",
+    "bracket": null,
+    "placement": "faithful",
+    "angle": "doctor appointment nerves",
+    "why": "a calm everyday moment, and the dbt tool slot replaces canva",
+    "original": false,
+    "features": {
+     "send_to_someone": 2,
+     "relatable": 3,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 2,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 4,
+    "note": "Concrete setting and useful, but doctor context is less emotionally charged",
+    "relative": {
+     "shares": {
+      "score": 47,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 59,
+      "band": "above"
+     },
+     "views": {
+      "score": 62,
+      "band": "above"
+     },
+     "comments": {
+      "score": 42,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 59,
+    "judgeRank": 6,
+    "kept": 1,
+    "flags": [],
+    "total": 66
+   },
+   {
+    "hook": "hidden comfort phrases you'll regret not using",
+    "bracket": "for someone with bpd",
+    "placement": "faithful",
+    "angle": "comfort phrases for her",
+    "why": "aimed at a partner or friend, which shares well, and a phrase list is easy to save",
+    "original": false,
+    "features": {
+     "send_to_someone": 4,
+     "relatable": 3,
+     "useful": 4,
+     "funny": 1,
+     "wholesome": 4,
+     "emotional_intensity": 3,
+     "surprise": 2,
+     "ad_feel": 1,
+     "text_amount": 2
+    },
+    "clear2s": 3,
+    "note": "Shareable but ambiguous who the phrases are for; vague feeling, less concrete moment",
+    "relative": {
+     "shares": {
+      "score": 74,
+      "band": "above"
+     },
+     "saves": {
+      "score": 64,
+      "band": "above"
+     },
+     "views": {
+      "score": 59,
+      "band": "above"
+     },
+     "comments": {
+      "score": 56,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 64,
+    "judgeRank": 7,
+    "kept": 1,
+    "flags": [],
+    "total": 60
+   },
+   {
+    "hook": "hidden bpd girlfriend hacks you'll regret not using",
+    "bracket": "for her rough mornings",
+    "placement": "free",
+    "angle": "partner support on rough mornings",
+    "why": "swaps the topic slot to a partner-facing one, a shape that earns shares",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 2,
+     "useful": 3,
+     "funny": 1,
+     "wholesome": 3,
+     "emotional_intensity": 3,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 3,
+    "note": "'Hacks' for a BPD girlfriend feels like managing her; implies she's a burden and it's a partner-facing angle",
+    "relative": {
+     "shares": {
+      "score": 66,
+      "band": "above"
+     },
+     "saves": {
+      "score": 58,
+      "band": "above"
+     },
+     "views": {
+      "score": 63,
+      "band": "above"
+     },
+     "comments": {
+      "score": 55,
+      "band": "above"
+     }
+    },
+    "band": "above",
+    "score": 58,
+    "judgeRank": 8,
+    "kept": 1,
+    "flags": [],
+    "total": 53
+   },
+   {
+    "hook": "hidden dbt tricks you'll regret not using before your period",
+    "bracket": "from a girl with bpd",
+    "placement": "free",
+    "angle": "pre-period emotional dips",
+    "why": "a relatable body-and-mood moment, backed by a credential bracket",
+    "original": false,
+    "features": {
+     "send_to_someone": 3,
+     "relatable": 5,
+     "useful": 5,
+     "funny": 1,
+     "wholesome": 2,
+     "emotional_intensity": 4,
+     "surprise": 3,
+     "ad_feel": 1,
+     "text_amount": 3
+    },
+    "clear2s": 4,
+    "note": "Highly specific hormonal-swing moment with peer-credibility; 'from a girl with bpd' feels authentic",
+    "relative": {
+     "shares": {
+      "score": 52,
+      "band": "usual"
+     },
+     "saves": {
+      "score": 78,
+      "band": "above"
+     },
+     "views": {
+      "score": 62,
+      "band": "above"
+     },
+     "comments": {
+      "score": 42,
+      "band": "below"
+     }
+    },
+    "band": "above",
+    "score": 78,
+    "judgeRank": 1,
+    "kept": 1,
+    "flags": [
+     "faceless account claims to be her"
+    ],
+    "total": -4
+   }
+  ],
+  "reason": "Hook 8 keeps the original's charged 'hidden ... tricks you'll regret not using' wording and swaps in a concrete, recurring, relatable moment (before your period) with an authentic peer voice, making it the most save-worthy.",
+  "costUsd": 0.108
+ }
+]
