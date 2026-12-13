@@ -990,3 +990,7 @@ a.us-proof-item:active { transform: scale(0.98); }
 .us-sy-hook:disabled { opacity: .6; cursor: progress; }
 .us-sy-hook-t { font-weight: 500; line-height: 1.35; }
 .us-sy-hook-m { color: var(--us-text-3); font-size: 0.78rem; }
+
+.us-sy-mode { font-size: .8rem; line-height: 1.4; color: var(--us-text-3); margin: 0; }
+.us-sy-mode strong { font-weight: 600; color: var(--us-text); margin-right: .25rem; }
+.us-sy-mode.is-adapt strong { color: var(--us-warn); }

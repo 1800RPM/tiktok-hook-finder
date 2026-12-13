@@ -357,3 +357,12 @@ In-account percentile, 33 accounts. Built into the Studio on 2026-12-13:
 - A question as the slide-1 hook costs shares (-0.15, n 85 / 17 accounts). Hook Lab rule + lint flag "question hook".
 - Creators' original sounds vs label tracks: views +0.13 (n 127, thin). Not built yet.
 - No effect: posting hour, days between posts, caption length, caption question/CTA, slide-1 text length.
+
+## P9 Clone mode: copy 1:1, adapt or skip (2026-12-13)
+Trigger: the Tess clone of a Wattpad "ranking my top 5 books" post (`studio/images/clone-tess-7707816901157670157/vs_real.jpg`). The selfie copied well, but the payoff of the original lives in the real Wattpad screens and real books; our version became fake app screens with DBT text, and ugcformats gave only 3 of 7 slides, so the hook promised 5 skills and showed 2.
+The fit check now sets `fit.cloneMode`:
+- **clone** (faithful, slide by slide): slides are things we can own (selfies, flat-lays, objects, notes, simple text or Canva-style slides) and the visible slides carry the whole payoff.
+- **adapt** (remix with our own UGC shots, same hook shape and structure): most slides are screenshots of another app or platform (Wattpad, Spotify, Pinterest, Letterboxd, games), they rate or show real products, books, shows or places, or the payoff sits in slides we do not have (ugcformats gives at most 6 slides).
+- **skip**: the appeal only exists in the original (celebrity, fandom, real event, trend sound, a joke about that exact item).
+Also: a hook that names a number must get exactly that many items in our slides (remix prompt rule).
+First prompt version sent all 6 open ideas to adapt (missing slides alone counted). Tuned: clone is the default, swapping objects/covers/logos is normal clone work, missing slides only matter when the hook promises a count. Re-check of 6 open ideas ($0.50 for both runs): 2 clone (movie-poster fonts, best-friend notebook notes), 4 adapt (Canva UI + celebrity edits, Substack/Letterboxd screens, YouVersion plan screens, "6 categories" with 3 visible).

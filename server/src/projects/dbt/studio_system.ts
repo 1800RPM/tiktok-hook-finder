@@ -75,7 +75,7 @@ export const DEFAULT_ACCOUNTS = {
     ],
 };
 type Account = (typeof DEFAULT_ACCOUNTS.accounts)[number];
-async function loadAccounts(d: Deps) {
+export async function loadAccounts(d: Deps) {
     const j = await readJSON<any>(F.accounts(d), null);
     if (!j) return structuredClone(DEFAULT_ACCOUNTS);
     return { settings: { ...DEFAULT_ACCOUNTS.settings, ...(j.settings || {}) }, accounts: Array.isArray(j.accounts) && j.accounts.length ? j.accounts : structuredClone(DEFAULT_ACCOUNTS.accounts) };
@@ -166,21 +166,27 @@ async function profilePage(d: Deps, handle: string) {
 }
 
 const IDEA_CAP = 40;
-async function fitCheck(d: Deps, post: FetchedPost, lift: any, accounts: Account[]) {
+export async function fitCheck(d: Deps, post: FetchedPost, lift: any, accounts: Account[]) {
     const imgs = post.slides.slice(0, 4).flatMap((s, i) => [{ type: 'text', text: `Slide ${i + 1}:` }, { type: 'image', source: { type: 'base64', media_type: s.mime, data: s.buf.toString('base64') } }]);
     const accText = accounts.map((a) => `- "${a.id}" (${a.name}): ${a.character ? 'has a fixed character (Tess) in photos' : 'no person ever'}; formats: ${a.formats.join(', ')}. ${a.rules}`).join('\n');
     const prompt = `A TikTok photo carousel by @${post.handle}: ${post.plays} plays, ${post.shares} shares, ${post.saves} saves${lift?.shares ? `, ${lift.shares.toFixed(1)}x the account's usual share rate` : ''}. Caption: """${post.desc.slice(0, 300)}"""
 We run DBT-Mind (a DBT skills app for people with BPD and big emotions) and want to rebuild winning carousels in our own words for one of our TikTok accounts:
 ${accText}
-Decide if we can rebuild this post's FORMAT for DBT-Mind: same structure, new DBT/emotions content, room for one app slide, nothing that needs real other people, celebrities, a physical product we don't have, or copyrighted characters. Then sketch OUR version and rate it as a viewer would. Our version never uses BPD behaviour as the punchline (texting panic, rage, "i ruin everything"): use a universal feeling plus a weird real move instead.
+Decide if we can rebuild this post's FORMAT for DBT-Mind: same structure, new DBT/emotions content, room for one app slide, nothing that needs real other people, celebrities, a physical product we don't have, or copyrighted characters. Then pick the CLONE MODE (we see ${post.slides.length} of its ${post.slideCount || post.slides.length} slides):
+- "clone" (the default): we copy each slide's look 1:1 and only swap the things in it. Swapping objects, products, a book cover, a logo or a person for ours is normal clone work, and missing slides are fine when the slides we see already work as a post on their own.
+- "adapt": choose only when a 1:1 copy would look fake or empty: MOST slides are screenshots of another app or platform's interface (Wattpad, Spotify, Substack, Letterboxd, a game), so copying them means faking that app; or the hook promises a count or ranking ("top 5", "10 things") that the slides we see cannot deliver. We then keep hook shape and structure and make our own photos.
+- "skip": the appeal only exists in the original (a celebrity, a fandom, a real event, a trend sound, a joke about that exact item); "rebuildable" is then false.
+Then sketch OUR version and rate it as a viewer would. Our version never uses BPD behaviour as the punchline (texting panic, rage, "i ruin everything"): use a universal feeling plus a weird real move instead.
 Return ONLY one JSON object:
-{"rebuildable": true|false, "reason": "one short sentence", "account": "${accounts.map((a) => a.id).join('" | "')}", "accountWhy": "one short sentence",
+{"rebuildable": true|false, "reason": "one short sentence", "cloneMode": "clone" | "adapt" | "skip", "modeWhy": "one short sentence", "account": "${accounts.map((a) => a.id).join('" | "')}", "accountWhy": "one short sentence",
  "originalFormat": "...", "our_hook": "our slide 1 hook, lowercase, under 12 words, no app name", "our_outline": "slide roles in order, short",
  "format": one of tips_list | personal_story | relatable_meme | pov | quote_or_affirmation | product_showcase | before_after | love_or_relationship_note | question_or_quiz | other,
  "addressee": none | viewer_you | a_specific_person | group, "slides": number, ${FEATS.map((k) => `"${k}": 1-5`).join(', ')}}`;
     const { out, usd } = await claudeJSON(d, [...imgs, { type: 'text', text: prompt }], 'studio-scout-fit', 3000);
+    if (out.cloneMode === 'skip') out.rebuildable = false;
+    const cloneMode = out.rebuildable ? (out.cloneMode === 'adapt' ? 'adapt' : 'clone') : 'skip';
     const relative = out.rebuildable ? await relativeFor(d as any, out, Number(out.slides) || post.slideCount) : null;
-    return { fit: { rebuildable: !!out.rebuildable, reason: String(out.reason || ''), account: accounts.some((a) => a.id === out.account) ? out.account : accounts[0].id, accountWhy: String(out.accountWhy || ''), originalFormat: String(out.originalFormat || ''), ourHook: String(out.our_hook || ''), outline: String(out.our_outline || ''), format: out.format, relative }, usd };
+    return { fit: { rebuildable: !!out.rebuildable, reason: String(out.reason || ''), cloneMode, modeWhy: String(out.modeWhy || ''), account: accounts.some((a) => a.id === out.account) ? out.account : accounts[0].id, accountWhy: String(out.accountWhy || ''), originalFormat: String(out.originalFormat || ''), ourHook: String(out.our_hook || ''), outline: String(out.our_outline || ''), format: out.format, relative }, usd };
 }
 
 async function cacheSlides(d: Deps, post: FetchedPost) {
@@ -195,7 +201,7 @@ async function cacheSlides(d: Deps, post: FetchedPost) {
     }
     return files;
 }
-async function postFromCache(d: Deps, idea: any): Promise<FetchedPost> {
+export async function postFromCache(d: Deps, idea: any): Promise<FetchedPost> {
     const slides = [];
     for (const f of idea.slideFiles || []) {
         const buf = await readFile(path.join(d.OUTLIER_DIR, f));
@@ -491,7 +497,7 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     const goal = (idea.lift?.saves || 0) > (idea.lift?.shares || 0) ? 'saves' : 'shares';
 
     const post = await postFromCache(d, idea);
-    const { item } = await remixPost(d as any, { goal }, { account: remixAccount(acc), post, avoid, sounds, faithful: true });
+    const { item } = await remixPost(d as any, { goal }, { account: remixAccount(acc), post, avoid, sounds, faithful: idea.fit?.cloneMode !== 'adapt' });
     await logSpend(d, 'clone-text', item.costUsd || 0, 0, item.id);
     // Hook Lab runs while the images are made: 5 BPD versions of the copied post's hook to choose from.
     const hookJob = cloneHooks(d, item, post, goal, acc.id).catch((e) => ({ error: (e as Error).message }));

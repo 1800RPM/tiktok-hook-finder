@@ -80,6 +80,7 @@
                     <p class="us-sy-score is-${esc(rel?.band || 'usual')}">Our score: <strong>${esc(BAND[rel?.band] || 'not rated')}</strong>${rel ? ` <span class="us-num">(${g} ${rel.score})</span>` : ''}</p>
                     <p class="us-sy-hook">“${esc(i.fit?.ourHook || '')}”</p>
                     <p class="us-sy-why">${esc(i.fit?.originalFormat || '')} · from @${esc(i.handle)}</p>
+                    ${i.fit?.cloneMode ? `<p class="us-sy-mode is-${esc(i.fit.cloneMode)}" title="${esc(i.fit.modeWhy || '')}"><strong>${i.fit.cloneMode === 'adapt' ? 'Adapt' : 'Copy 1:1'}</strong> <span>${esc(i.fit.cloneMode === 'adapt' ? 'same hook and structure, our own photos' : 'same look, our pictures')}${i.fit.modeWhy ? ` · ${esc(i.fit.modeWhy)}` : ''}</span></p>` : ''}
                     ${i.boost?.why?.length ? `<p class="us-sy-boost${i.boost.pts < 0 ? ' is-down' : ''}">${icon(i.boost.pts < 0 ? 'x' : 'sparkle')}<span>${esc(i.boost.why.join(' · '))}</span></p>` : ''}
                     <div class="us-sy-actions">
                         <button type="button" class="us-btn us-btn-primary" data-sy-clone="${esc(i.id)}"${b ? ' disabled' : ''}>${icon(b ? 'refresh' : 'sparkle')}<span>${b ? esc(b) : 'Clone now · <span class="us-num">~$0.50</span>'}</span></button>

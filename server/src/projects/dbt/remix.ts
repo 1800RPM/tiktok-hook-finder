@@ -91,7 +91,7 @@ const recipeSchema = `Return ONLY one JSON object:
      "sound": {"search": ["...", "..."], "why": "..."},
      "caption": "...", "hashtags": ["#..."], "pinnedComment": "...", "sounds": [{"title": "...", "artist": "..."}],
      "beforePosting": ["check 1", "check 2", "More options > Content disclosure > Your brand is switched on"]}}}
-Keep the original's structure, slide count (max 8), pacing and look, but every line is new and about DBT skills / big emotions. The 3 hook options must differ in shape, not just wording.`;
+Keep the original's structure, slide count (max 8), pacing and look, but every line is new and about DBT skills / big emotions. The 3 hook options must differ in shape, not just wording. If a hook names a number ("5 skills", "top 3"), our slides must deliver exactly that many items.`;
 
 async function claude(d: Deps, content: any[]) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
