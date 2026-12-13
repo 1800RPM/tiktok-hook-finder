@@ -7,7 +7,7 @@
     const { esc, k, icon, mediaUrl, api } = S;
     const media = (p) => (p ? mediaUrl(p) : '');
     const BAND = { above: 'Above your usual', usual: 'About your usual', below: 'Below your usual' };
-    const STATUS = { ready: 'Ready', scheduled: 'Scheduled', processing: 'Sending', in_inbox: 'In TikTok inbox', live: 'Live', failed: 'Failed', draft: 'In TikTok inbox' };
+    const STATUS = { ready: 'Ready', review: 'Needs review', scheduled: 'Scheduled', processing: 'Sending', in_inbox: 'In TikTok inbox', live: 'Live', failed: 'Failed', draft: 'In TikTok inbox' };
 
     let root = null, st = null, err = null, loading = false;
     const pending = {};         // key -> text while this browser waits for a short request

@@ -474,7 +474,28 @@ async function faithfulImage(d: Deps, itemId: string, s: any, src: { mime: strin
     return { file: out.file as string, W: 1080, H: Math.round(1080 / r) };
 }
 
-// App slide: the uploaded app screenshot as a phone card on a blurred copy of the first photo.
+// App slide in the original's scene (audit 2026-12-13: the blurred phone card read as an ad wedged into a private
+// note; winners show the product lying in the same scene). Image 1 = the original slide the app slide replaces,
+// image 2 = our app screenshot. ~$0.06. Falls back to the card below if no screenshot is uploaded.
+async function sceneAppSlide(d: Deps, itemId: string, s: any, src: { mime: string; buf: Buffer }) {
+    const dir = path.join(d.OUTLIER_DIR, 'studio', 'system', 'app_screens');
+    const shots = (await readdir(dir).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort();
+    if (!shots.length) return null;
+    const meta = await sharp(src.buf).metadata();
+    const ratio = (meta.width || 3) / (meta.height || 4);
+    const [aspect, r] = ASPECT_LIST.reduce((b, a) => (Math.abs(a[1] - ratio) < Math.abs(b[1] - ratio) ? a : b));
+    const refs = [{ mimeType: 'image/jpeg', data: (await sharp(src.buf).jpeg({ quality: 90 }).toBuffer()).toString('base64') },
+        { mimeType: 'image/png', data: (await sharp(path.join(dir, shots[0])).png().toBuffer()).toString('base64') }];
+    const prompt = [
+        `Image 1 is a slide from a TikTok photo slideshow. Recreate the same real phone photo: same place, surface, fabric, light, colours, camera angle, framing and photo quality, as if the same person took it a minute later.`,
+        `The main object in image 1 (a product, book, journal, phone or app screen) becomes a modern smartphone lying or held in the same spot at the same size and angle, its screen showing exactly the app screen in image 2 (same layout, colours and words, slightly lit, a little reflection, seen at the photo's angle).`,
+        s.change ? `Also: ${s.change}.` : '',
+        `No person or face. Remove all other text, captions, stickers, logos, brand names and watermarks of image 1. No text overlay: the only writing is what is on the phone screen.`,
+    ].filter(Boolean).join('\n');
+    const out = await generateNanoBanana(d as any, { itemId, slide: s.n, aspectRatio: aspect, prompt, refImages: refs });
+    return { file: out.file as string, W: 1080, H: Math.round(1080 / r) };
+}
+// App slide (fallback): the uploaded app screenshot as a phone card on a blurred copy of the first photo.
 async function appSlide(d: Deps, bgFile: string | null, W = 1080, H = 1440) {
     const dir = path.join(d.OUTLIER_DIR, 'studio', 'system', 'app_screens');
     const shots = (await readdir(dir).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort();
@@ -529,8 +550,8 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     const place = await textPlacement(d, post).catch((e) => { console.warn('[system] text placement', (e as Error).message); return null; });
     if (place) {
         for (const s of item.recipe.slides as any[]) {
-            if (s.app || s.kind === 'app') continue;
             const p = place[(s.src || s.n) - 1];
+            if (s.app || s.kind === 'app') { if (p === 'none') s.text = ''; continue; } // the original's product slide had no text
             if (p === 'scene') s.textInImage = true;
             else if (p === 'overlay') s.textInImage = false;
         }
@@ -562,7 +583,9 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
                 let W = 1080, H = 1440;
                 if (src) { const m = await sharp(src.buf).metadata(); H = Math.round(1080 / ((m.width || 3) / (m.height || 4))); }
                 if (s.app || s.kind === 'app') {
-                    buf = await appSlide(d, firstPhoto, W, H);
+                    const g = src ? await sceneAppSlide(d, item.id, s, src) : null;
+                    if (g) { imgUsd += UGC_PHOTO_USD; buf = await readFile(path.join(d.OUTLIER_DIR, g.file)); W = g.W; H = g.H; s.inScene = true; }
+                    else buf = await appSlide(d, firstPhoto, W, H);
                     if (!buf) { out.push({ n: s.n, file: null, error: 'Upload an app screenshot under Accounts, then press Re-make images.' }); continue; }
                 } else {
                     if (!src) throw new Error('original slide missing');
@@ -572,7 +595,7 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
                     buf = await readFile(path.join(d.OUTLIER_DIR, g.file));
                     W = g.W; H = g.H;
                 }
-                const done = s.textInImage && !(s.app || s.kind === 'app') ? await sharp(buf).resize(W, H, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer() : await overlayStyled(buf, s.text, (s.app || s.kind === 'app') ? APP_TEXT(s.textStyle) : s.textStyle, W, H);
+                const done = s.textInImage && !(s.app || s.kind === 'app') ? await sharp(buf).resize(W, H, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer() : await overlayStyled(buf, s.text, (s.app || s.kind === 'app') && !s.inScene ? APP_TEXT(s.textStyle) : s.textStyle, W, H);
                 const f = path.join(fin, `slide-${s.n}.jpg`);
                 await writeFile(f, done);
                 let base: string | undefined;
@@ -606,14 +629,14 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
         if (x) { x.status = 'cloned'; x.cloneId = item.id; }
         await writeJSON(F.ideas(d), j);
         const q = await readJSON<any>(F.queue(d), { items: [] });
-        if (!q.items.some((i: any) => i.itemId === item.id)) q.items.push({ itemId: item.id, account: acc.id, status: 'ready', createdAt: new Date().toISOString() });
+        if (!q.items.some((i: any) => i.itemId === item.id)) q.items.push({ itemId: item.id, account: acc.id, status: item.faithful ? 'review' : 'ready', createdAt: new Date().toISOString() });
         await writeJSON(F.queue(d), q);
     });
     void queue;
     // Slide check before it counts as ready: leftover text/brands, missing change, Tess's face, faint text, AI errors.
     let qa: any = null;
     if (item.faithful) qa = await qaClone(d, item.id).catch((e) => { console.warn('[system] slide check', e.message); return null; });
-    if (item.faithful) await matchClone(d, item.id).catch((e) => console.warn('[system] match', e.message));
+    if (item.faithful) { const match = await matchClone(d, item.id).catch((e) => { console.warn('[system] match', e.message); return null; }); await setReadiness(d, item.id, qa, match); }
     return { itemId: item.id, finished, gate: item.gate, qa };
 }
 // Hook Lab for a clone: the copied post's slide 1 text (from the recipe) plus its image, our account's voice.
@@ -755,7 +778,7 @@ export async function remakeImages(d: Deps, itemId: string, onlyMissing = true) 
     await logSpend(d, 'clone-images', imgUsd, 0, itemId);
     it.finished.at = new Date().toISOString();
     await saveRemixField(d, itemId, { finished: it.finished });
-    if (post && imgUsd > 0) { await qaClone(d, itemId).catch((e) => console.warn('[system] slide check', e.message)); await matchClone(d, itemId).catch((e) => console.warn('[system] match', e.message)); }
+    if (post && imgUsd > 0) { const qa = await qaClone(d, itemId).catch((e) => { console.warn('[system] slide check', e.message); return null; }); const match = await matchClone(d, itemId).catch((e) => { console.warn('[system] match', e.message); return null; }); await setReadiness(d, itemId, qa, match); }
     return { finished: it.finished };
 }
 
@@ -768,6 +791,8 @@ async function faithfulSlide(d: Deps, it: any, s: any, post: FetchedPost, acc: A
     if (src) { const m = await sharp(src.buf).metadata(); H = Math.round(1080 / ((m.width || 3) / (m.height || 4))); }
     const anchorTop = s.n === 1 && !!it.hooks?.chosen;
     if (s.app || s.kind === 'app') {
+        const g = src ? await sceneAppSlide(d, it.id, fix ? { ...s, change: `${s.change || ''}. Also fix: ${fix}` } : s, src).catch((e) => { console.warn('[system] scene app slide', e.message); return null; }) : null;
+        if (g) return { done: await overlayStyled(await readFile(path.join(d.OUTLIER_DIR, g.file)), s.text, s.textStyle, g.W, g.H), usd: UGC_PHOTO_USD, base: undefined as Buffer | undefined };
         const buf = await appSlide(d, firstPhoto, W, H);
         return buf ? { done: await overlayStyled(buf, s.text, APP_TEXT(s.textStyle), W, H), usd: 0, base: undefined as Buffer | undefined } : null;
     }
@@ -841,7 +866,8 @@ export async function qaClone(d: Deps, itemId: string, autoFix = true) {
     const post = await postFromCache(d, idea);
     const { accounts } = await loadAccounts(d);
     const acc = accounts.find((a) => a.id === it.account) || accounts[0];
-    const ns = (it.recipe.slides as any[]).filter((s) => !(s.app || s.kind === 'app') && (it.finished.slides as any[]).some((x) => x.n === s.n && x.file)).map((s) => s.n);
+    // App slides are checked too since they are photographed in the original's scene (2026-12-13).
+    const ns = (it.recipe.slides as any[]).filter((s) => (it.finished.slides as any[]).some((x) => x.n === s.n && x.file)).map((s) => s.n);
     if (!ns.length) return null;
     await checkBudget(d, 0.06, 0);
     const first = await checkSlides(d, it, post, acc, ns);
@@ -950,6 +976,20 @@ export async function realismTest(d: Deps, photos: { n: number; buf: Buffer; per
     return { slides, caught, of: slides.length, rate: Math.round((caught / slides.length) * 100) / 100, usd };
 }
 
+// 2026-12-13: a fonts clone with 3 bad slides and match 6.2 still landed in Ready. A faithful clone is "ready" only when
+// the slide check left no bad slide and the match score passed; otherwise it waits as "review" (a person decides).
+async function setReadiness(d: Deps, itemId: string, qa: any, match: any) {
+    const bad = (qa?.slides || []).filter((x: any) => x.verdict === 'bad').map((x: any) => x.n);
+    const why = [!qa ? 'slide check did not run' : bad.length ? `slide check: bad slide ${bad.join(', ')}` : '', !match ? 'match did not run' : !match.pass ? `match ${match.similarity?.overall}/10` : ''].filter(Boolean).join(' · ');
+    await serial(async () => {
+        const q = await readJSON<any>(F.queue(d), { items: [] });
+        const e = q.items.find((x: any) => x.itemId === itemId);
+        if (!e || !['ready', 'review'].includes(e.status)) return;
+        e.status = why ? 'review' : 'ready';
+        if (why) e.reviewWhy = why; else delete e.reviewWhy;
+        await writeJSON(F.queue(d), q);
+    });
+}
 export async function matchClone(d: Deps, itemId: string) {
     const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
     if (!it?.finished) throw err('Clone not found', 404);
@@ -969,7 +1009,8 @@ export async function matchClone(d: Deps, itemId: string) {
     const real = null as Awaited<ReturnType<typeof realismTest>>; void photos; // no signal yet, see calibration note above
     const usd = sim.usd + (real?.usd || 0);
     const appNs = new Set((it.recipe.slides as any[]).filter((s) => s.app || s.kind === 'app').map((s) => s.n));
-    const low = sim.slides.filter((x) => x.score < SLIDE_MIN && !appNs.has(x.n)).map((x) => x.n);
+    void appNs; // since 2026-12-13 the app slide is photographed in the original's scene, so it counts like any slide
+    const low = sim.slides.filter((x) => x.score < SLIDE_MIN).map((x) => x.n);
     const match = {
         at: new Date().toISOString(), costUsd: Math.round(usd * 1000) / 1000,
         similarity: { ...sim, usd: undefined }, realism: real ? { ...real, usd: undefined } : null, lowSlides: low,
@@ -1229,7 +1270,7 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
             return d.sendJSON(bg(`more-${it.id}`, 'Making a new version… about 2 min', () => cloneIdea(d, it.ideaId, it.account)));
         }
         m = p.match(/^\/clones\/([\w-]+)\/qa$/);
-        if (m && method === 'POST') { const id = m[1], fix = (await body()).fix !== false; return d.sendJSON(bg(`qa-${id}`, 'Checking slides… about 1 min', async () => { const qa = await qaClone(d, id, fix); const match = await matchClone(d, id).catch(() => null); return { qa, match }; })); }
+        if (m && method === 'POST') { const id = m[1], fix = (await body()).fix !== false; return d.sendJSON(bg(`qa-${id}`, 'Checking slides… about 1 min', async () => { const qa = await qaClone(d, id, fix); const match = await matchClone(d, id).catch(() => null); await setReadiness(d, id, qa, match); return { qa, match }; })); }
         m = p.match(/^\/clones\/([\w-]+)\/(hooks|hook)$/);
         if (m && method === 'POST') {
             const id = m[1];
