@@ -993,3 +993,6 @@ a.us-proof-item:active { transform: scale(0.98); }
 
 .us-sy-mode { font-size: .8rem; line-height: 1.4; color: var(--us-text-3); margin: 0; }
 .us-sy-mode strong { font-weight: 600; color: var(--us-text); margin-right: .25rem; }
+.us-sy-match { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; font-size: 0.8rem; color: var(--us-text-3); margin: 0.25rem 0 0; }
+.us-sy-match strong { font-weight: 600; color: var(--us-good); }
+.us-sy-match.is-fail strong { color: var(--us-bad); }

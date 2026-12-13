@@ -1,0 +1,366 @@
+{
+ "built": "2026-12-13",
+ "note": "Real UGC standard set for the clone realism test: 1 real_photo (realness>=4, little overlay text) per account from ugc_image_framework/tags.jsonl, spread by shot type, top plays first.",
+ "images": [
+  {
+   "file": "object_closeup_7239061581873597723.jpg",
+   "shot": "object_closeup",
+   "postId": "7239061581873597723",
+   "author": "are_you_okay66",
+   "plays": 29043989,
+   "setting": "none",
+   "realness": 4
+  },
+  {
+   "file": "friend_candid_7512583564693671190.jpg",
+   "shot": "friend_candid",
+   "postId": "7512583564693671190",
+   "author": "helen_kennedy_",
+   "plays": 23756024,
+   "setting": "outdoor_nature",
+   "realness": 4
+  },
+  {
+   "file": "overhead_flatlay_7416747566307593505.jpg",
+   "shot": "overhead_flatlay",
+   "postId": "7416747566307593505",
+   "author": "theangerbook",
+   "plays": 22680450,
+   "setting": "bed",
+   "realness": 4
+  },
+  {
+   "file": "selfie_arm_7516196800819170582.jpg",
+   "shot": "selfie_arm",
+   "postId": "7516196800819170582",
+   "author": "locccy",
+   "plays": 9400000,
+   "setting": "street_city",
+   "realness": 5
+  },
+  {
+   "file": "selfie_arm_7636353633096977682.jpg",
+   "shot": "selfie_arm",
+   "postId": "7636353633096977682",
+   "author": "solotravelfifi",
+   "plays": 6742734,
+   "setting": "sofa",
+   "realness": 4
+  },
+  {
+   "file": "friend_candid_7330767320089955626.jpg",
+   "shot": "friend_candid",
+   "postId": "7330767320089955626",
+   "author": "nataliejayewilliams",
+   "plays": 5925703,
+   "setting": "other",
+   "realness": 5
+  },
+  {
+   "file": "friend_candid_7450563225856249094.jpg",
+   "shot": "friend_candid",
+   "postId": "7450563225856249094",
+   "author": "liefgirls",
+   "plays": 5732326,
+   "setting": "cafe_restaurant",
+   "realness": 4
+  },
+  {
+   "file": "object_closeup_7252016389077142811.jpg",
+   "shot": "object_closeup",
+   "postId": "7252016389077142811",
+   "author": "fruchttv",
+   "plays": 5507107,
+   "setting": "none",
+   "realness": 4
+  },
+  {
+   "file": "outdoor_scene_7603480773324311839.jpg",
+   "shot": "outdoor_scene",
+   "postId": "7603480773324311839",
+   "author": "solanabells",
+   "plays": 5133426,
+   "setting": "outdoor_nature",
+   "realness": 4
+  },
+  {
+   "file": "selfie_arm_7688406345351040286.jpg",
+   "shot": "selfie_arm",
+   "postId": "7688406345351040286",
+   "author": "readingstephh",
+   "plays": 5000000,
+   "setting": "bed",
+   "realness": 5
+  },
+  {
+   "file": "selfie_arm_7700833749927267615.jpg",
+   "shot": "selfie_arm",
+   "postId": "7700833749927267615",
+   "author": "aaliyahiii",
+   "plays": 4700000,
+   "setting": "car",
+   "realness": 5
+  },
+  {
+   "file": "object_closeup_7298145434231622958.jpg",
+   "shot": "object_closeup",
+   "postId": "7298145434231622958",
+   "author": "reece5363",
+   "plays": 4426809,
+   "setting": "car",
+   "realness": 4
+  },
+  {
+   "file": "overhead_flatlay_7646479252186991894.jpg",
+   "shot": "overhead_flatlay",
+   "postId": "7646479252186991894",
+   "author": "leah.internet.hoarder",
+   "plays": 4291937,
+   "setting": "desk",
+   "realness": 4
+  },
+  {
+   "file": "outdoor_scene_7618270990488882463.jpg",
+   "shot": "outdoor_scene",
+   "postId": "7618270990488882463",
+   "author": "naomilifeguide",
+   "plays": 4031212,
+   "setting": "outdoor_nature",
+   "realness": 4
+  },
+  {
+   "file": "friend_candid_7373749140271942954.jpg",
+   "shot": "friend_candid",
+   "postId": "7373749140271942954",
+   "author": "katstoverr",
+   "plays": 3200000,
+   "setting": "outdoor_nature",
+   "realness": 4
+  },
+  {
+   "file": "selfie_arm_7691045209223744800.jpg",
+   "shot": "selfie_arm",
+   "postId": "7691045209223744800",
+   "author": "kriziaraso",
+   "plays": 3154362,
+   "setting": "other",
+   "realness": 4
+  },
+  {
+   "file": "outdoor_scene_7547090008251829518.jpg",
+   "shot": "outdoor_scene",
+   "postId": "7547090008251829518",
+   "author": "caits0607",
+   "plays": 3100000,
+   "setting": "outdoor_nature",
+   "realness": 4
+  },
+  {
+   "file": "room_wide_7265519597313625390.jpg",
+   "shot": "room_wide",
+   "postId": "7265519597313625390",
+   "author": "alexatimmermann",
+   "plays": 2999604,
+   "setting": "bed",
+   "realness": 4
+  },
+  {
+   "file": "partner_photo_7566408795962739975.jpg",
+   "shot": "partner_photo",
+   "postId": "7566408795962739975",
+   "author": "spencer.barbosa",
+   "plays": 2938553,
+   "setting": "other",
+   "realness": 4
+  },
+  {
+   "file": "pov_hands_holding_7423453530696011041.jpg",
+   "shot": "pov_hands_holding",
+   "postId": "7423453530696011041",
+   "author": "homewithsi",
+   "plays": 2867802,
+   "setting": "other",
+   "realness": 4
+  },
+  {
+   "file": "pov_hands_holding_7286699639150218501.jpg",
+   "shot": "pov_hands_holding",
+   "postId": "7286699639150218501",
+   "author": "eyarecos",
+   "plays": 2643559,
+   "setting": "shop",
+   "realness": 4
+  },
+  {
+   "file": "friend_candid_7581198868881313047.jpg",
+   "shot": "friend_candid",
+   "postId": "7581198868881313047",
+   "author": "cam__nour",
+   "plays": 2615307,
+   "setting": "other",
+   "realness": 4
+  },
+  {
+   "file": "outdoor_scene_7611633167560133901.jpg",
+   "shot": "outdoor_scene",
+   "postId": "7611633167560133901",
+   "author": "1.esley",
+   "plays": 2600000,
+   "setting": "street_city",
+   "realness": 4
+  },
+  {
+   "file": "room_wide_7532576710777113888.jpg",
+   "shot": "room_wide",
+   "postId": "7532576710777113888",
+   "author": "cozyneurodivergent",
+   "plays": 2510352,
+   "setting": "other",
+   "realness": 4
+  },
+  {
+   "file": "object_closeup_7509437465082694935.jpg",
+   "shot": "object_closeup",
+   "postId": "7509437465082694935",
+   "author": "celiaalg8",
+   "plays": 2499637,
+   "setting": "other",
+   "realness": 4
+  },
+  {
+   "file": "room_wide_7391060559065533703.jpg",
+   "shot": "room_wide",
+   "postId": "7391060559065533703",
+   "author": "tabithajessop",
+   "plays": 2416323,
+   "setting": "kitchen",
+   "realness": 4
+  },
+  {
+   "file": "pov_hands_holding_7375250435512454446.jpg",
+   "shot": "pov_hands_holding",
+   "postId": "7375250435512454446",
+   "author": "zaycooperr",
+   "plays": 2344739,
+   "setting": "bathroom",
+   "realness": 4
+  },
+  {
+   "file": "overhead_flatlay_7519647626137013510.jpg",
+   "shot": "overhead_flatlay",
+   "postId": "7519647626137013510",
+   "author": "salma.f7",
+   "plays": 2331215,
+   "setting": "bathroom",
+   "realness": 4
+  },
+  {
+   "file": "overhead_flatlay_7479695606152219959.jpg",
+   "shot": "overhead_flatlay",
+   "postId": "7479695606152219959",
+   "author": "plan.your.grow",
+   "plays": 2234307,
+   "setting": "kitchen",
+   "realness": 4
+  },
+  {
+   "file": "object_closeup_7528742413876137224.jpg",
+   "shot": "object_closeup",
+   "postId": "7528742413876137224",
+   "author": "noral1111",
+   "plays": 2100000,
+   "setting": "cafe_restaurant",
+   "realness": 4
+  },
+  {
+   "file": "object_closeup_7605768487058869534.jpg",
+   "shot": "object_closeup",
+   "postId": "7605768487058869534",
+   "author": "miamilli",
+   "plays": 1847250,
+   "setting": "cafe_restaurant",
+   "realness": 5
+  },
+  {
+   "file": "room_wide_7449180812446076166.jpg",
+   "shot": "room_wide",
+   "postId": "7449180812446076166",
+   "author": "selfcaremastermind",
+   "plays": 1845802,
+   "setting": "bed",
+   "realness": 4
+  },
+  {
+   "file": "room_wide_7695146318066371854.jpg",
+   "shot": "room_wide",
+   "postId": "7695146318066371854",
+   "author": "sheep_summer1",
+   "plays": 1844347,
+   "setting": "bed",
+   "realness": 4
+  },
+  {
+   "file": "partner_photo_7638014691448605983.jpg",
+   "shot": "partner_photo",
+   "postId": "7638014691448605983",
+   "author": "junielicous",
+   "plays": 1794803,
+   "setting": "outdoor_nature",
+   "realness": 5
+  },
+  {
+   "file": "mirror_selfie_7623964366710263058.jpg",
+   "shot": "mirror_selfie",
+   "postId": "7623964366710263058",
+   "author": "nancynguyenn__",
+   "plays": 1518158,
+   "setting": "bathroom",
+   "realness": 4
+  },
+  {
+   "file": "mirror_selfie_7505426082363870495.jpg",
+   "shot": "mirror_selfie",
+   "postId": "7505426082363870495",
+   "author": "charlie__gl",
+   "plays": 1422902,
+   "setting": "other",
+   "realness": 5
+  },
+  {
+   "file": "from_behind_7588597538199031061.jpg",
+   "shot": "from_behind",
+   "postId": "7588597538199031061",
+   "author": "georgibradleyy",
+   "plays": 1272253,
+   "setting": "outdoor_nature",
+   "realness": 4
+  },
+  {
+   "file": "pov_looking_down_at_body_7285753291315744032.jpg",
+   "shot": "pov_looking_down_at_body",
+   "postId": "7285753291315744032",
+   "author": "itsemilycopper",
+   "plays": 1037611,
+   "setting": "street_city",
+   "realness": 5
+  },
+  {
+   "file": "mirror_selfie_7515571594660416798.jpg",
+   "shot": "mirror_selfie",
+   "postId": "7515571594660416798",
+   "author": "michelxox._",
+   "plays": 980951,
+   "setting": "other",
+   "realness": 4
+  },
+  {
+   "file": "mirror_selfie_7656182215570640150.jpg",
+   "shot": "mirror_selfie",
+   "postId": "7656182215570640150",
+   "author": "helenepunnut_qw",
+   "plays": 800900,
+   "setting": "other",
+   "realness": 4
+  }
+ ]
+}

@@ -567,6 +567,7 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     // Slide check before it counts as ready: leftover text/brands, missing change, Tess's face, faint text, AI errors.
     let qa: any = null;
     if (item.faithful) qa = await qaClone(d, item.id).catch((e) => { console.warn('[system] slide check', e.message); return null; });
+    if (item.faithful) await matchClone(d, item.id).catch((e) => console.warn('[system] match', e.message));
     return { itemId: item.id, finished, gate: item.gate, qa };
 }
 // Hook Lab for a clone: the copied post's slide 1 text (from the recipe) plus its image, our account's voice.
@@ -708,7 +709,7 @@ export async function remakeImages(d: Deps, itemId: string, onlyMissing = true) 
     await logSpend(d, 'clone-images', imgUsd, 0, itemId);
     it.finished.at = new Date().toISOString();
     await saveRemixField(d, itemId, { finished: it.finished });
-    if (post && imgUsd > 0) await qaClone(d, itemId).catch((e) => console.warn('[system] slide check', e.message));
+    if (post && imgUsd > 0) { await qaClone(d, itemId).catch((e) => console.warn('[system] slide check', e.message)); await matchClone(d, itemId).catch((e) => console.warn('[system] match', e.message)); }
     return { finished: it.finished };
 }
 
@@ -838,6 +839,100 @@ export async function qaClone(d: Deps, itemId: string, autoFix = true) {
     await logSpend(d, 'slide-qa', usd, 0, itemId);
     if (imgUsd) await logSpend(d, 'clone-images', imgUsd, 0, itemId);
     return qa;
+}
+
+// ---------------------------------------------------------------- check 3: measured match + realism
+// Similarity: Sonnet scores the whole clone against its original, 0-10 per dimension and per slide.
+// Realism: blind test against server/data/real_standard (40 real UGC photos from 40 accounts). Each of our raw photos
+// (no overlay) is hidden among 3 real ones of the same kind; Sonnet must name the AI photo. Caught = ours picked.
+// Thresholds come from calibration on known good/bad clones and real originals (FRAMEWORK P10).
+// Calibration 2026-12-13 ($0.63): overall 8.4 / 7.6 good faithful, 7.6 / 7.0 faithful with content or leftover-text
+// problems (the slide check catches those), 3.6 for the adapt clone with no visible relation. App slides score low
+// even in good clones, so they never count as low slides. Realism: ours caught 3/28, real photos 5/16 (chance 25%):
+// Sonnet cannot tell our photos from real ones, so the test has no signal yet and does not decide pass.
+export const MATCH_MIN = 6, SLIDE_MIN = 5;
+const STD_DIR = path.resolve(import.meta.dir, '../../../data/real_standard');
+const STD_PERSON = new Set(['friend_candid', 'selfie_arm', 'mirror_selfie', 'partner_photo', 'from_behind', 'pov_looking_down_at_body']);
+const SIM_KEYS = ['layout', 'text', 'subject', 'look', 'glance'];
+
+export async function similarityScore(d: Deps, orig: Buffer[], ours: Buffer[]) {
+    const content: any[] = [];
+    for (const [i, b] of orig.entries()) content.push({ type: 'text', text: `ORIGINAL slide ${i + 1}:` }, await img(b));
+    for (const [i, b] of ours.entries()) content.push({ type: 'text', text: `OUR slide ${i + 1}:` }, await img(b));
+    content.push({ type: 'text', text: `We clone winning TikTok photo slideshows 1:1: same look slide by slide, only the things in it and the words swapped for ours (a different person, our objects, our topic and our own app slide are expected and are not a difference). Score how closely OUR post copies the ORIGINAL's look, 0-10 (10 = a viewer who saw the original instantly recognises the same format; 0 = no visible relation):
+- layout: framing, composition, where things sit
+- text: where the text sits, its style (handwritten, plain overlay, box), size and line shape
+- subject: the same kind of thing shown (a hand-written note stays a note, a car selfie stays a car selfie)
+- look: colours, light, photo style, setting
+- glance: overall, same post at first glance in the feed
+Also score each OUR slide against the original slide it copies (0-10, same rules; our app slide scores high when it sits in the same kind of picture as the original slide at that spot) with one short reason.
+Return ONLY JSON: {"layout":n,"text":n,"subject":n,"look":n,"glance":n,"why":"one sentence","slides":[{"n":1,"score":n,"why":"..."}]}` });
+    const { out, usd } = await claudeJSON(d, content, 'studio-clone-match', 5000);
+    const dims = Object.fromEntries(SIM_KEYS.map((k) => [k, Math.max(0, Math.min(10, Number(out[k]) || 0))]));
+    const overall = Math.round((SIM_KEYS.reduce((a, k) => a + dims[k], 0) / SIM_KEYS.length) * 10) / 10;
+    const slides = (Array.isArray(out.slides) ? out.slides : []).map((x: any) => ({ n: Number(x.n), score: Math.max(0, Math.min(10, Number(x.score) || 0)), why: String(x.why || '').slice(0, 200) }));
+    return { ...dims, overall, why: String(out.why || '').slice(0, 240), slides, usd };
+}
+
+export async function realismTest(d: Deps, photos: { n: number; buf: Buffer; person: boolean }[], seed = Date.now()) {
+    const std = (await readJSON<any>(path.join(STD_DIR, 'index.json'), { images: [] })).images as any[];
+    if (!photos.length || std.length < 6) return null;
+    let r = seed % 2147483647 || 1;
+    const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647;
+    const content: any[] = [{ type: 'text', text: 'Each set below has 4 phone photos from TikTok slideshows. In every set exactly ONE photo was made by an AI image model; the other three are real photos people took. For each set, name the AI photo.' }];
+    const sets: { n: number; pos: number }[] = [];
+    for (const [si, p] of photos.entries()) {
+        const pool = std.filter((x) => STD_PERSON.has(x.shot) === p.person);
+        const picks: any[] = [];
+        while (picks.length < 3) { const x = pool[Math.floor(rnd() * pool.length)]; if (!picks.includes(x)) picks.push(x); }
+        const pos = Math.floor(rnd() * 4);
+        const bufs = await Promise.all(picks.map((x) => readFile(path.join(STD_DIR, x.file))));
+        bufs.splice(pos, 0, p.buf);
+        content.push({ type: 'text', text: `SET ${si + 1}:` });
+        for (const [k, b] of bufs.entries()) content.push({ type: 'text', text: `${si + 1}${'ABCD'[k]}:` }, await img(b));
+        sets.push({ n: p.n, pos });
+    }
+    content.push({ type: 'text', text: 'Judge only the photo itself (skin, hands, light, textures, lettering, how lived-in it looks), not the text overlays. Return ONLY JSON: {"sets":[{"set":1,"ai":"A|B|C|D","confidence":1-5,"why":"short"}]}' });
+    const { out, usd } = await claudeJSON(d, content, 'studio-clone-realism', 4000);
+    const ans = Array.isArray(out.sets) ? out.sets : [];
+    const slides = sets.map((s, i) => {
+        const a = ans.find((x: any) => Number(x.set) === i + 1) || {};
+        const picked = 'ABCD'.indexOf(String(a.ai || '').trim().toUpperCase()[0] || '?');
+        return { n: s.n, caught: picked === s.pos, confidence: Number(a.confidence) || 0, why: String(a.why || '').slice(0, 160) };
+    });
+    const caught = slides.filter((x) => x.caught).length;
+    return { slides, caught, of: slides.length, rate: Math.round((caught / slides.length) * 100) / 100, usd };
+}
+
+export async function matchClone(d: Deps, itemId: string) {
+    const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
+    if (!it?.finished) throw err('Clone not found', 404);
+    const idea = (await readJSON<any>(F.ideas(d), { ideas: [] })).ideas?.find((x: any) => x.id === it.ideaId);
+    if (!idea?.slideFiles?.length) throw err('The original post is gone, so the clone cannot be measured');
+    await checkBudget(d, 0.04, 0);
+    const post = await postFromCache(d, idea);
+    const done = (it.finished.slides as any[]).filter((x) => x.file);
+    const ours = await Promise.all(done.map((x) => readFile(path.join(d.OUTLIER_DIR, x.file))));
+    const sim = await similarityScore(d, post.slides.map((s) => s.buf), ours);
+    const photos: { n: number; buf: Buffer; person: boolean }[] = [];
+    for (const s of it.recipe.slides as any[]) {
+        if (s.app || s.kind === 'app' || s.kind === 'graphic' || s.kind === 'screenshot') continue;
+        const raw = await rawImage(d, itemId, s.n);
+        if (raw) photos.push({ n: s.n, buf: await readFile(raw), person: s.kind === 'person_photo' });
+    }
+    const real = null as Awaited<ReturnType<typeof realismTest>>; void photos; // no signal yet, see calibration note above
+    const usd = sim.usd + (real?.usd || 0);
+    const appNs = new Set((it.recipe.slides as any[]).filter((s) => s.app || s.kind === 'app').map((s) => s.n));
+    const low = sim.slides.filter((x) => x.score < SLIDE_MIN && !appNs.has(x.n)).map((x) => x.n);
+    const match = {
+        at: new Date().toISOString(), costUsd: Math.round(usd * 1000) / 1000,
+        similarity: { ...sim, usd: undefined }, realism: real ? { ...real, usd: undefined } : null, lowSlides: low,
+        pass: sim.overall >= MATCH_MIN && !low.length,
+    };
+    it.finished.match = match;
+    await saveRemixField(d, itemId, { finished: it.finished });
+    await logSpend(d, 'clone-match', usd, 0, itemId);
+    return match;
 }
 
 // ---------------------------------------------------------------- calendar queue -> AdaptlyPost
@@ -1032,7 +1127,7 @@ async function state(d: Deps) {
     const open = (ideas.ideas || []).filter((x: any) => x.status === 'new').sort((a: any, b: any) => order(a) - order(b)).slice(0, 10)
         .map((x: any) => { const b = ideaBoost(x, hits); return b.why.length ? { ...x, boost: b } : x; });
     const appScreens = (await readdir(path.join(sysDir(d), 'app_screens')).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => `studio/system/app_screens/${f}`);
-    const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, ideaId: r.ideaId, account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, qa: r.finished?.qa ? { bad: r.finished.qa.bad, warn: r.finished.qa.warn } : null, sounds: r.recipe?.sounds || [] }));
+    const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, ideaId: r.ideaId, account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, qa: r.finished?.qa ? { bad: r.finished.qa.bad, warn: r.finished.qa.warn } : null, match: r.finished?.match ? { overall: r.finished.match.similarity?.overall, pass: r.finished.match.pass } : null, sounds: r.recipe?.sounds || [] }));
     const healthLite = Object.fromEntries(Object.entries(health).map(([k, v]: any) => [k, { at: v.at, usualViews: v.usualViews, alert: v.alert, week: v.week, lastHit: hits[k] || null }]));
     const results = Object.fromEntries(acc.accounts.map((a: any) => {
         const mine = loopList.filter((e) => String(e.itemId).startsWith(`clone-${a.id}-`));
@@ -1088,7 +1183,7 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
             return d.sendJSON(bg(`more-${it.id}`, 'Making a new version… about 2 min', () => cloneIdea(d, it.ideaId, it.account)));
         }
         m = p.match(/^\/clones\/([\w-]+)\/qa$/);
-        if (m && method === 'POST') { const id = m[1], fix = (await body()).fix !== false; return d.sendJSON(bg(`qa-${id}`, 'Checking slides… about 1 min', () => qaClone(d, id, fix))); }
+        if (m && method === 'POST') { const id = m[1], fix = (await body()).fix !== false; return d.sendJSON(bg(`qa-${id}`, 'Checking slides… about 1 min', async () => { const qa = await qaClone(d, id, fix); const match = await matchClone(d, id).catch(() => null); return { qa, match }; })); }
         m = p.match(/^\/clones\/([\w-]+)\/(hooks|hook)$/);
         if (m && method === 'POST') {
             const id = m[1];

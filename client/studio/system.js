@@ -108,7 +108,7 @@
             return `<li><button type="button" class="us-sy-row" data-sy-open="${esc(c.id)}">
                 <span class="us-sy-thumb">${c.cover ? `<img src="${esc(media(c.cover))}" alt="" loading="lazy">` : ''}</span>
                 <span class="us-sy-rbody"><span class="us-sy-hook">${esc(c.hook || '')}</span>
-                <span class="us-sy-why">${chip(c.account)} · ${esc(STATUS[e.status] || 'Ready')}${when ? ` · ${esc(when)}` : ''}${c.missing ? ` · <span class="us-sy-warn">${c.missing} slide${c.missing > 1 ? 's' : ''} missing</span>` : ''}${c.qa?.bad ? ` · <span class="us-sy-bad">check ${c.qa.bad} slide${c.qa.bad > 1 ? 's' : ''}</span>` : ''}${c.lane ? ` · ${esc(c.lane)}` : ''}</span></span>
+                <span class="us-sy-why">${chip(c.account)} · ${esc(STATUS[e.status] || 'Ready')}${when ? ` · ${esc(when)}` : ''}${c.missing ? ` · <span class="us-sy-warn">${c.missing} slide${c.missing > 1 ? 's' : ''} missing</span>` : ''}${c.qa?.bad ? ` · <span class="us-sy-bad">check ${c.qa.bad} slide${c.qa.bad > 1 ? 's' : ''}</span>` : ''}${c.match && !c.match.pass ? ` · <span class="us-sy-bad">match ${c.match.overall}/10</span>` : ''}${c.lane ? ` · ${esc(c.lane)}` : ''}</span></span>
                 ${icon('chevron', 'us-t5-go')}
             </button></li>`;
         }).join('');
@@ -147,8 +147,17 @@
         const head = qa.bad ? `<span class="us-sy-bad">${qa.bad} slide${qa.bad > 1 ? 's' : ''} to fix by hand</span>` : qa.warn ? `<span class="us-sy-warn">${qa.warn} small issue${qa.warn > 1 ? 's' : ''}</span>` : '<span class="us-sy-good">All slides pass</span>';
         return `<section class="us-sy-qa"><h4>Slide check <span class="us-sy-why">${head}</span></h4>
             ${flagged.length ? `<ul class="us-sy-qalist">${flagged.map((x) => `<li class="is-${esc(x.verdict)}"><span class="us-num">${x.n}</span><span>${x.issues.length ? x.issues.map((i) => `<strong>${esc(QA_LABEL[i.kind] || i.kind)}:</strong> ${esc(i.note)}`).join('<br>') : 'Passes now.'}${x.remade ? `<em> Re-made once${x.before?.length ? ` (was: ${esc(x.before.map((i) => QA_LABEL[i.kind] || i.kind).join(', '))})` : ''}.</em>` : ''}${x.remakeError ? ` <span class="us-sy-warn">${esc(x.remakeError)}</span>` : ''}</span></li>`).join('')}</ul>` : ''}
-            <p class="us-sy-why us-num">Checked ${esc(new Date(qa.at).toLocaleString())} · $${Number(qa.costUsd || 0).toFixed(2)}</p>
+            ${matchLine(it.finished?.match)}
+            <p class="us-sy-why us-num">Checked ${esc(new Date(qa.at).toLocaleString())} · $${Number((qa.costUsd || 0) + (it.finished?.match?.costUsd || 0)).toFixed(2)}</p>
             ${btn('Check again · <span class="us-num">~$0.05</span>')}</section>`;
+    }
+
+    // Check 3: how closely the whole clone copies the original, 0-10 (pass at 6, see FRAMEWORK P10).
+    function matchLine(m) {
+        if (!m?.similarity) return '';
+        const sm = m.similarity, low = m.lowSlides || [];
+        return `<p class="us-sy-match ${m.pass ? 'is-pass' : 'is-fail'}"><strong class="us-num">Match ${sm.overall}/10</strong>
+            <span>${m.pass ? 'Looks like the original' : low.length && sm.overall >= 6 ? `Slide${low.length > 1 ? 's' : ''} ${low.join(', ')} drift from the original` : 'Not recognisable as the original'} · <span class="us-num">layout ${sm.layout} · text ${sm.text} · subject ${sm.subject} · look ${sm.look}</span>${sm.why ? ` · ${esc(sm.why)}` : ''}</span></p>`;
     }
 
     // 5 Hook Lab versions of the copied post's hook; picking one re-draws slide 1.
