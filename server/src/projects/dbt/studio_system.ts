@@ -453,7 +453,7 @@ async function faithfulImage(d: Deps, itemId: string, s: any, src: { mime: strin
     }
     const who = person ? (acc.character ? `Replace the person with the young woman in images 2 and 3: her face, hair and marks exactly as there. Keep the original's pose, body angle, framing and vibe. Her outfit is similar in style to image 1 but not the same piece.` : `Remove the person completely; the same scene stays, filled naturally where they stood.`) : '';
     const textRule = s.textInImage
-        ? `Replace all of image 1's text with exactly this text, in the same lettering, size, colour and position: "${String(s.text).replace(/"/g, "'")}". No other text.`
+        ? `Replace all of image 1's writing (handwriting, printed text, lettering) with exactly this text, written the same way: same handwriting or typeface, pen, size, colour, slant, position and line layout, as if the same person wrote it there: "${String(s.text).replace(/"/g, "'")}". Every word spelled exactly like that, nothing of the old writing left, no other text, no overlay.`
         : `Remove all on-screen text, captions, stickers, emojis and watermarks from image 1; leave the area as clean background (the text is added later).`;
     const prompt = [
         `Image 1 is a slide from a TikTok photo slideshow. Recreate it as closely as possible: same layout, composition, camera angle, framing, colours, lighting, graphic style and photo quality. It must look like the same creator made it.`,
@@ -481,6 +481,9 @@ async function appSlide(d: Deps, bgFile: string | null, W = 1080, H = 1440) {
 }
 
 const clonesDir = (d: Deps, id: string) => path.join(d.OUTLIER_DIR, 'studio', 'images', id, 'finished');
+// App slide text sits above the phone card, never on it.
+const APP_TEXT = (t: any) => ({ ...(t || {}), y: 0.09, box: null, outline: 'shadow', color: '#ffffff' });
+
 export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     const ideas = await readJSON<any>(F.ideas(d), { ideas: [] });
     const idea = (ideas.ideas || []).find((x: any) => x.id === ideaId);
@@ -526,7 +529,7 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
                     buf = await readFile(path.join(d.OUTLIER_DIR, g.file));
                     W = g.W; H = g.H;
                 }
-                const done = s.textInImage ? await sharp(buf).resize(W, H, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer() : await overlayStyled(buf, s.text, s.textStyle, W, H);
+                const done = s.textInImage ? await sharp(buf).resize(W, H, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer() : await overlayStyled(buf, s.text, (s.app || s.kind === 'app') ? APP_TEXT(s.textStyle) : s.textStyle, W, H);
                 const f = path.join(fin, `slide-${s.n}.jpg`);
                 await writeFile(f, done);
                 let base: string | undefined;
@@ -723,7 +726,7 @@ async function faithfulSlide(d: Deps, it: any, s: any, post: FetchedPost, acc: A
     const anchorTop = s.n === 1 && !!it.hooks?.chosen;
     if (s.app || s.kind === 'app') {
         const buf = await appSlide(d, firstPhoto, W, H);
-        return buf ? { done: await overlayStyled(buf, s.text, s.textStyle, W, H), usd: 0, base: undefined as Buffer | undefined } : null;
+        return buf ? { done: await overlayStyled(buf, s.text, APP_TEXT(s.textStyle), W, H), usd: 0, base: undefined as Buffer | undefined } : null;
     }
     if (!src) throw new Error('original slide missing');
     const g = await faithfulImage(d, it.id, fix ? { ...s, change: `${s.change || 'nothing else'}. Also fix: ${fix}` } : s, src, acc);

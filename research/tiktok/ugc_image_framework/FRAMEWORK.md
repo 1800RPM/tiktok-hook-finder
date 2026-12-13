@@ -374,3 +374,8 @@ Standard set: `server/data/real_standard/` = 40 real UGC photos, one per account
 Calibration ($0.63, `studio/system/match_calibration*.json`):
 - Match: good faithful clones 8.4 (Tess mirror/aisle) and 7.6 (Faceless Canva); faithful clones with content or leftover-text problems 7.6 (Wattpad) and 7.0 (notebook); the adapt clone with no visible relation 3.6. So the score catches "not a clone", not leftovers or wrong content: those stay with the slide check. App slides score 2-4 even in good clones.
 - Realism: our clones caught 3 of 28 times, real photos 5 of 16 (chance 25 %). Sonnet cannot tell our photos from real ones, so the test has no signal and does not decide pass. Needs a stronger detector or a known-AI control set before it counts.
+
+## P11 Text that belongs to the picture stays in the picture (2026-12-13)
+Trigger: Faceless notebook clone (@theangerbook source): handwriting stayed on the page and our white overlay sat on top; one automatic re-make could not fix it because the recipe never asked for the writing to change (textInImage was only allowed for "graphic" slides).
+Now: `textInImage` is true for any non-app slide whose text is part of the scene (handwriting on a note/page/book, printed prompts, signs, whiteboards, designed lettering). Nano Banana rewrites that writing in the same handwriting/typeface, pen, size, slant and position; we overlay nothing. Handwritten texts read like a private note about big feelings; printed prompt + handwritten answer stay two parts. Overlay text only where the original's text is a TikTok overlay. App slide text now sits at the top (y 0.09) so it never covers the phone card.
+Recipe test on the same post ($0.11): slides 1 and 3 came back textInImage, slide 3 = new printed prompt + handwritten answer.
