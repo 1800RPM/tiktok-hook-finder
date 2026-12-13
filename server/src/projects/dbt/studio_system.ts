@@ -557,7 +557,10 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
         await writeJSON(F.queue(d), q);
     });
     void queue;
-    return { itemId: item.id, finished, gate: item.gate };
+    // Slide check before it counts as ready: leftover text/brands, missing change, Tess's face, faint text, AI errors.
+    let qa: any = null;
+    if (item.faithful) qa = await qaClone(d, item.id).catch((e) => { console.warn('[system] slide check', e.message); return null; });
+    return { itemId: item.id, finished, gate: item.gate, qa };
 }
 // Hook Lab for a clone: the copied post's slide 1 text (from the recipe) plus its image, our account's voice.
 async function cloneHooks(d: Deps, item: any, post: FetchedPost, goal: string, account: string) {
@@ -667,10 +670,23 @@ export async function remakeImages(d: Deps, itemId: string, onlyMissing = true) 
     const slides = it.finished.slides as any[];
     const firstPhoto = (await readdir(path.join(d.OUTLIER_DIR, 'studio', 'images', itemId)).catch(() => [] as string[])).filter((f) => /^slide-1-.*\.(jpe?g|png)$/i.test(f)).sort().pop();
     let imgUsd = 0;
+    // Faithful clones re-make from the original slide (before 2026-12-13 this fell back to the free photo path, AUDIT.md).
+    const idea = it.faithful ? (await readJSON<any>(F.ideas(d), { ideas: [] })).ideas?.find((x: any) => x.id === it.ideaId) : null;
+    const post = idea ? await postFromCache(d, idea) : null;
     for (const s of it.recipe.slides) {
         const cur = slides.find((x) => x.n === s.n);
         if (onlyMissing && cur?.file) continue;
         await checkBudget(d, UGC_PHOTO_USD, 0);
+        if (post) {
+            try {
+                const res = await faithfulSlide(d, it, s, post, acc, firstPhoto ? `studio/images/${itemId}/${firstPhoto}` : null);
+                if (!res) { if (cur) cur.error = 'No app screenshot uploaded yet.'; continue; }
+                imgUsd += res.usd;
+                const saved = await saveSlide(d, itemId, s.n, res.done, res.base);
+                if (cur) { Object.assign(cur, saved); delete cur.error; } else slides.push({ n: s.n, ...saved });
+            } catch (e) { if (cur) cur.error = (e as Error).message; }
+            continue;
+        }
         try {
             let buf: Buffer | null;
             if (s.app) buf = await appSlide(d, firstPhoto ? `studio/images/${itemId}/${firstPhoto}` : null);
@@ -685,7 +701,136 @@ export async function remakeImages(d: Deps, itemId: string, onlyMissing = true) 
     await logSpend(d, 'clone-images', imgUsd, 0, itemId);
     it.finished.at = new Date().toISOString();
     await saveRemixField(d, itemId, { finished: it.finished });
+    if (post && imgUsd > 0) await qaClone(d, itemId).catch((e) => console.warn('[system] slide check', e.message));
     return { finished: it.finished };
+}
+
+// ---------------------------------------------------------------- slide check (AUDIT.md gap 1)
+// One faithful slide: picture from the original slide + our text in the original's style. `fix` is the checker's note
+// after a failed check and is added to the image model's change line.
+async function faithfulSlide(d: Deps, it: any, s: any, post: FetchedPost, acc: Account, firstPhoto: string | null, fix?: string) {
+    const src = post.slides[Math.min(post.slides.length, s.src || s.n) - 1];
+    let W = 1080, H = 1440;
+    if (src) { const m = await sharp(src.buf).metadata(); H = Math.round(1080 / ((m.width || 3) / (m.height || 4))); }
+    const anchorTop = s.n === 1 && !!it.hooks?.chosen;
+    if (s.app || s.kind === 'app') {
+        const buf = await appSlide(d, firstPhoto, W, H);
+        return buf ? { done: await overlayStyled(buf, s.text, s.textStyle, W, H), usd: 0, base: undefined as Buffer | undefined } : null;
+    }
+    if (!src) throw new Error('original slide missing');
+    const g = await faithfulImage(d, it.id, fix ? { ...s, change: `${s.change || 'nothing else'}. Also fix: ${fix}` } : s, src, acc);
+    const buf = await readFile(path.join(d.OUTLIER_DIR, g.file));
+    const done = s.textInImage ? await sharp(buf).resize(g.W, g.H, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer() : await overlayStyled(buf, s.text, s.textStyle, g.W, g.H, anchorTop);
+    const base = s.n === 1 && !s.textInImage ? await sharp(buf).resize(g.W, g.H, { fit: 'cover' }).jpeg({ quality: 92 }).toBuffer() : undefined;
+    return { done, usd: UGC_PHOTO_USD, base };
+}
+async function saveSlide(d: Deps, itemId: string, n: number, done: Buffer, base?: Buffer) {
+    const fin = clonesDir(d, itemId);
+    await mkdir(fin, { recursive: true });
+    const f = path.join(fin, `slide-${n}.jpg`);
+    await writeFile(f, done);
+    const out: { file: string; base?: string } = { file: path.relative(d.OUTLIER_DIR, f).replace(/\\/g, '/') };
+    if (base) { const bf = path.join(fin, 'slide-1-base.jpg'); await writeFile(bf, base); out.base = path.relative(d.OUTLIER_DIR, bf).replace(/\\/g, '/'); }
+    return out;
+}
+const rawImage = async (d: Deps, itemId: string, n: number) => {
+    const dir = path.join(d.OUTLIER_DIR, 'studio', 'images', itemId);
+    const f = (await readdir(dir).catch(() => [] as string[])).filter((x) => new RegExp(`^slide-${n}-.*\\.(jpe?g|png)$`, 'i').test(x)).sort().pop();
+    return f ? path.join(dir, f) : null;
+};
+const small = (buf: Buffer) => sharp(buf).rotate().resize({ width: 512, withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer();
+const img = async (buf: Buffer) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: (await small(buf)).toString('base64') } });
+
+const QA_KINDS = ['leftover_text', 'brand_or_mascot', 'change_missing', 'face_drift', 'faint_text', 'wrong_text', 'artifact'];
+async function checkSlides(d: Deps, it: any, post: FetchedPost, acc: Account, ns: number[]) {
+    const content: any[] = [];
+    const slides = it.recipe.slides.filter((s: any) => ns.includes(s.n));
+    if (acc.character && slides.some((s: any) => s.kind === 'person_photo')) {
+        const fw = path.resolve(d.OUTLIER_DIR, '..', 'ugc_image_framework', 'persona_tess');
+        const kit = await readJSON<any>(path.join(fw, 'kit.json'), {});
+        if (kit.refs?.selfie) content.push({ type: 'text', text: 'Reference: our persona Tess (every person in our person photos must be her).' }, await img(await readFile(path.join(fw, kit.refs.selfie))));
+    }
+    for (const s of slides) {
+        const cur = (it.finished.slides as any[]).find((x) => x.n === s.n);
+        const src = post.slides[Math.min(post.slides.length, s.src || s.n) - 1];
+        if (!cur?.file || !src) continue;
+        content.push({ type: 'text', text: `Slide ${s.n} (${s.kind || 'photo'}${s.textInImage ? ', text drawn into the picture' : ''}). Requested change: ${s.change || 'none'}. Our text: "${String(s.text || '').replace(/\n/g, ' / ')}"\nORIGINAL:` },
+            await img(src.buf), { type: 'text', text: `OURS (slide ${s.n}, finished, our text on it):` }, await img(await readFile(path.join(d.OUTLIER_DIR, cur.file))));
+    }
+    content.push({ type: 'text', text: `We cloned a winning TikTok photo slideshow for our account "${acc.name}" (${acc.character ? 'our persona Tess appears in the person photos; the reference shows her' : 'faceless: no person or face may appear'}). For each slide the ORIGINAL comes first, then OURS. Check every OURS slide like a strict editor before it gets posted. Copying the original's composition, layout and style is wanted: never flag that.
+Issue kinds:
+- leftover_text: text, a caption, sticker, @handle or watermark from the original still visible in ours (our own text is fine)
+- brand_or_mascot: a logo, app icon, brand name, mascot or cartoon character from the original still in ours
+- change_missing: the requested change was not made, or ours is nearly identical to the original where it should differ
+- face_drift: on a person photo the woman does not look like the reference (face, hair, age), or any person appears on a faceless account
+- faint_text: our text is hard to read in 1 second (low contrast, busy background, cut off) or covers a face
+- wrong_text: text drawn into the picture differs from our text or is misspelled
+- artifact: visible AI errors: warped hands or fingers, melted objects, gibberish lettering, doubled limbs
+verdict "bad" = a viewer notices it in 1 second or it breaks a rule (leftover handle/brand, wrong person); "warn" = small; "ok" = nothing. Notes are short, concrete (what and where), written as an instruction an image model can follow to fix it.
+Return ONLY JSON: {"slides":[{"n":1,"verdict":"ok|warn|bad","issues":[{"kind":"${QA_KINDS.join('|')}","note":"..."}]}]}` });
+    const { out, usd } = await claudeJSON(d, content, 'studio-slide-qa', 3000);
+    const res = (Array.isArray(out.slides) ? out.slides : []).filter((x: any) => ns.includes(Number(x.n))).map((x: any) => {
+        const issues = (Array.isArray(x.issues) ? x.issues : []).filter((i: any) => QA_KINDS.includes(i?.kind)).map((i: any) => ({ kind: i.kind, note: String(i.note || '').slice(0, 240) }));
+        const verdict = ['ok', 'warn', 'bad'].includes(x.verdict) ? x.verdict : issues.length ? 'warn' : 'ok';
+        return { n: Number(x.n), verdict: issues.length ? verdict : 'ok', issues };
+    });
+    return { slides: res as { n: number; verdict: string; issues: { kind: string; note: string }[]; remade?: boolean; before?: any; remakeError?: string }[], usd };
+}
+
+// Checks all photo slides of a clone (about $0.04); a "bad" slide is made again once with the checker's note
+// ($0.06 per slide), faint text alone is re-drawn with an outline for free; then only those slides are checked again.
+export async function qaClone(d: Deps, itemId: string, autoFix = true) {
+    const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
+    if (!it?.finished) throw err('Clone not found', 404);
+    const idea = (await readJSON<any>(F.ideas(d), { ideas: [] })).ideas?.find((x: any) => x.id === it.ideaId);
+    if (!idea?.slideFiles?.length) throw err('The original post is gone, so the slides cannot be checked');
+    const post = await postFromCache(d, idea);
+    const { accounts } = await loadAccounts(d);
+    const acc = accounts.find((a) => a.id === it.account) || accounts[0];
+    const ns = (it.recipe.slides as any[]).filter((s) => !(s.app || s.kind === 'app') && (it.finished.slides as any[]).some((x) => x.n === s.n && x.file)).map((s) => s.n);
+    if (!ns.length) return null;
+    await checkBudget(d, 0.06, 0);
+    const first = await checkSlides(d, it, post, acc, ns);
+    let usd = first.usd, imgUsd = 0;
+    const results = new Map(first.slides.map((x) => [x.n, x]));
+    const fixed: number[] = [];
+    if (autoFix && it.faithful) {
+        const firstPhoto = await rawImage(d, itemId, 1);
+        for (const x of first.slides.filter((y) => y.verdict === 'bad')) {
+            const s = (it.recipe.slides as any[]).find((y) => y.n === x.n);
+            const cur = (it.finished.slides as any[]).find((y) => y.n === x.n);
+            if (!s || !cur) continue;
+            try {
+                const raw = await rawImage(d, itemId, s.n);
+                if (x.issues.every((i) => i.kind === 'faint_text') && !s.textInImage && raw) {
+                    const m = await sharp(cur ? path.join(d.OUTLIER_DIR, cur.file) : raw).metadata();
+                    s.textStyle = s.textStyle?.box ? { ...s.textStyle, box: '#ffffff', color: '#111111' } : { ...(s.textStyle || {}), outline: 'black', color: '#ffffff' };
+                    Object.assign(cur, await saveSlide(d, itemId, s.n, await overlayStyled(await readFile(raw), s.text, s.textStyle, m.width || 1080, m.height || 1440, s.n === 1 && !!it.hooks?.chosen)));
+                } else {
+                    await checkBudget(d, UGC_PHOTO_USD, 0);
+                    const res = await faithfulSlide(d, it, s, post, acc, firstPhoto ? path.relative(d.OUTLIER_DIR, firstPhoto).replace(/\\/g, '/') : null, x.issues.map((i) => i.note).join('; '));
+                    if (!res) continue;
+                    imgUsd += res.usd;
+                    Object.assign(cur, await saveSlide(d, itemId, s.n, res.done, res.base));
+                }
+                delete cur.error;
+                fixed.push(s.n);
+            } catch (e) { x.remakeError = (e as Error).message; }
+        }
+        if (fixed.length) {
+            const again = await checkSlides(d, it, post, acc, fixed);
+            usd += again.usd;
+            for (const y of again.slides) results.set(y.n, { ...y, remade: true, before: results.get(y.n)?.issues || [] });
+        }
+    }
+    const list = [...results.values()].sort((a, b) => a.n - b.n);
+    const qa = { at: new Date().toISOString(), costUsd: Math.round((usd + imgUsd) * 1000) / 1000, slides: list, bad: list.filter((x) => x.verdict === 'bad').length, warn: list.filter((x) => x.verdict === 'warn').length };
+    it.finished.qa = qa;
+    if (fixed.length) it.finished.at = qa.at;
+    await saveRemixField(d, itemId, { finished: it.finished, recipe: it.recipe });
+    await logSpend(d, 'slide-qa', usd, 0, itemId);
+    if (imgUsd) await logSpend(d, 'clone-images', imgUsd, 0, itemId);
+    return qa;
 }
 
 // ---------------------------------------------------------------- calendar queue -> AdaptlyPost
@@ -880,7 +1025,7 @@ async function state(d: Deps) {
     const open = (ideas.ideas || []).filter((x: any) => x.status === 'new').sort((a: any, b: any) => order(a) - order(b)).slice(0, 10)
         .map((x: any) => { const b = ideaBoost(x, hits); return b.why.length ? { ...x, boost: b } : x; });
     const appScreens = (await readdir(path.join(sysDir(d), 'app_screens')).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => `studio/system/app_screens/${f}`);
-    const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, ideaId: r.ideaId, account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, sounds: r.recipe?.sounds || [] }));
+    const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, ideaId: r.ideaId, account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, qa: r.finished?.qa ? { bad: r.finished.qa.bad, warn: r.finished.qa.warn } : null, sounds: r.recipe?.sounds || [] }));
     const healthLite = Object.fromEntries(Object.entries(health).map(([k, v]: any) => [k, { at: v.at, usualViews: v.usualViews, alert: v.alert, week: v.week, lastHit: hits[k] || null }]));
     const results = Object.fromEntries(acc.accounts.map((a: any) => {
         const mine = loopList.filter((e) => String(e.itemId).startsWith(`clone-${a.id}-`));
@@ -927,7 +1072,7 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
                 return d.sendJSON({ ok: true });
             }
             const acc = (await body()).account, id = m[1];
-            return d.sendJSON(bg(`clone-${id}`, 'Making slides… about 2 min', () => cloneIdea(d, id, acc)));
+            return d.sendJSON(bg(`clone-${id}`, 'Making and checking slides… about 3 min', () => cloneIdea(d, id, acc)));
         }
         m = p.match(/^\/clones\/([\w-]+)\/more$/);
         if (m && method === 'POST') {
@@ -935,6 +1080,8 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
             if (!it?.ideaId) throw err('Clone not found', 404);
             return d.sendJSON(bg(`more-${it.id}`, 'Making a new version… about 2 min', () => cloneIdea(d, it.ideaId, it.account)));
         }
+        m = p.match(/^\/clones\/([\w-]+)\/qa$/);
+        if (m && method === 'POST') { const id = m[1], fix = (await body()).fix !== false; return d.sendJSON(bg(`qa-${id}`, 'Checking slides… about 1 min', () => qaClone(d, id, fix))); }
         m = p.match(/^\/clones\/([\w-]+)\/(hooks|hook)$/);
         if (m && method === 'POST') {
             const id = m[1];

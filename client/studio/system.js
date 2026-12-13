@@ -107,7 +107,7 @@
             return `<li><button type="button" class="us-sy-row" data-sy-open="${esc(c.id)}">
                 <span class="us-sy-thumb">${c.cover ? `<img src="${esc(media(c.cover))}" alt="" loading="lazy">` : ''}</span>
                 <span class="us-sy-rbody"><span class="us-sy-hook">${esc(c.hook || '')}</span>
-                <span class="us-sy-why">${chip(c.account)} · ${esc(STATUS[e.status] || 'Ready')}${when ? ` · ${esc(when)}` : ''}${c.missing ? ` · <span class="us-sy-warn">${c.missing} slide${c.missing > 1 ? 's' : ''} missing</span>` : ''}${c.lane ? ` · ${esc(c.lane)}` : ''}</span></span>
+                <span class="us-sy-why">${chip(c.account)} · ${esc(STATUS[e.status] || 'Ready')}${when ? ` · ${esc(when)}` : ''}${c.missing ? ` · <span class="us-sy-warn">${c.missing} slide${c.missing > 1 ? 's' : ''} missing</span>` : ''}${c.qa?.bad ? ` · <span class="us-sy-bad">check ${c.qa.bad} slide${c.qa.bad > 1 ? 's' : ''}</span>` : ''}${c.lane ? ` · ${esc(c.lane)}` : ''}</span></span>
                 ${icon('chevron', 'us-t5-go')}
             </button></li>`;
         }).join('');
@@ -132,6 +132,22 @@
             }).join('')}</div>`).join('')}
             <p class="us-sy-why">Times in ${esc(tz)} (US peak). Mix: ${total ? Math.round(((lanes.proven || 0) / total) * 100) : 0}% proven, aim for 80%.</p>
         </div>`;
+    }
+
+    // Slide check: Sonnet compares each slide with the original; bad slides were already re-made once.
+    const QA_LABEL = { leftover_text: 'original text left', brand_or_mascot: 'brand or mascot left', change_missing: 'change missing', face_drift: 'face looks off', faint_text: 'text hard to read', wrong_text: 'wrong text', artifact: 'AI error' };
+    const qaOf = (it, n) => (it.finished?.qa?.slides || []).find((x) => x.n === n);
+    const qaClass = (it, n) => { const v = qaOf(it, n)?.verdict; return v === 'bad' ? 'is-qa-bad' : v === 'warn' ? 'is-qa-warn' : ''; };
+    function slideCheck(id, it) {
+        const qa = it.finished?.qa, running = busy[`qa-${id}`];
+        const btn = (label) => `<button type="button" class="us-btn" data-sy-qa="${esc(id)}"${running ? ' disabled' : ''}>${icon('refresh')}<span>${running ? esc(running) : label}</span></button>`;
+        if (!qa) return `<section class="us-sy-qa"><h4>Slide check</h4><p class="us-sy-why">Not checked yet. Compares every slide with the original and re-makes bad ones once.</p>${btn('Check slides · <span class="us-num">~$0.05</span>')}</section>`;
+        const flagged = qa.slides.filter((x) => x.verdict !== 'ok' || x.remade);
+        const head = qa.bad ? `<span class="us-sy-bad">${qa.bad} slide${qa.bad > 1 ? 's' : ''} to fix by hand</span>` : qa.warn ? `<span class="us-sy-warn">${qa.warn} small issue${qa.warn > 1 ? 's' : ''}</span>` : '<span class="us-sy-good">All slides pass</span>';
+        return `<section class="us-sy-qa"><h4>Slide check <span class="us-sy-why">${head}</span></h4>
+            ${flagged.length ? `<ul class="us-sy-qalist">${flagged.map((x) => `<li class="is-${esc(x.verdict)}"><span class="us-num">${x.n}</span><span>${x.issues.length ? x.issues.map((i) => `<strong>${esc(QA_LABEL[i.kind] || i.kind)}:</strong> ${esc(i.note)}`).join('<br>') : 'Passes now.'}${x.remade ? `<em> Re-made once${x.before?.length ? ` (was: ${esc(x.before.map((i) => QA_LABEL[i.kind] || i.kind).join(', '))})` : ''}.</em>` : ''}${x.remakeError ? ` <span class="us-sy-warn">${esc(x.remakeError)}</span>` : ''}</span></li>`).join('')}</ul>` : ''}
+            <p class="us-sy-why us-num">Checked ${esc(new Date(qa.at).toLocaleString())} · $${Number(qa.costUsd || 0).toFixed(2)}</p>
+            ${btn('Check again · <span class="us-num">~$0.05</span>')}</section>`;
     }
 
     // 5 Hook Lab versions of the copied post's hook; picking one re-draws slide 1.
@@ -165,7 +181,8 @@
         return `<button type="button" class="us-link" data-sy-back>${icon('back')} All clones</button>
             <header class="us-sy-head"><h3>${esc(it.recipe?.slides?.[0]?.text || it.name)}</h3>
                 <p>${chip(c.account)} · Our score: <strong class="us-sy-score is-${esc(g.band || 'usual')}">${esc(BAND[g.band] || '–')}</strong>${rel ? ` <span class="us-num">(${esc(it.goal)} ${rel.score})</span>` : ''} · ${esc(STATUS[e.status] || 'Ready')}${e.scheduledAt ? ` ${esc(new Date(e.scheduledAt).toLocaleString())}` : ''}${e.error ? ` · <span class="us-sy-warn">${esc(e.error)}</span>` : ''}</p></header>
-            <ol class="us-sy-strip">${slides.map((s) => `<li>${s.file ? `<a href="${esc(media(s.file))}" target="_blank" rel="noopener"><img src="${esc(media(s.file))}&amp;t=${esc(it.finished.at)}" alt="Slide ${s.n}" loading="lazy"></a>` : `<span class="us-sy-miss">${esc(s.error || 'No image')}</span>`}<span class="us-num">${s.n}</span></li>`).join('')}</ol>
+            <ol class="us-sy-strip">${slides.map((s) => `<li class="${qaClass(it, s.n)}">${s.file ? `<a href="${esc(media(s.file))}" target="_blank" rel="noopener"><img src="${esc(media(s.file))}&amp;t=${esc(it.finished.at)}" alt="Slide ${s.n}" loading="lazy"></a>` : `<span class="us-sy-miss">${esc(s.error || 'No image')}</span>`}<span class="us-num">${s.n}</span></li>`).join('')}</ol>
+            ${slideCheck(id, it)}
             ${hookPicker(id, it)}
             <div class="us-sy-two">
                 <section><h4>Caption</h4><p class="us-sy-cap">${esc(caption)}</p><button type="button" class="us-btn" data-sy-copy="${esc(caption)}">${icon('copy')}<span>Copy</span></button></section>
@@ -233,7 +250,7 @@
         if ((b = d('[data-sy-view]'))) { view = b.dataset.syView; openClone = null; if (view === 'accounts' && !pubAccounts) loadPub(); draw(); return; }
         if ((b = d('[data-sy-clone]'))) {
             const id = b.dataset.syClone, acc = root.querySelector(`[data-sy-acc="${id}"]`)?.value;
-            job(`clone-${id}`, 'Making slides… about 2 min', `/studio/system/ideas/${id}/clone`, { account: acc }, async (r) => { await S.state.refresh('top5s'); await load(); view = 'ready'; openClone = r?.itemId || null; });
+            job(`clone-${id}`, 'Making and checking slides… about 3 min', `/studio/system/ideas/${id}/clone`, { account: acc }, async (r) => { await S.state.refresh('top5s'); await load(); view = 'ready'; openClone = r?.itemId || null; });
             return;
         }
         if ((b = d('[data-sy-skip]'))) { const id = b.dataset.sySkip; run(`skip-${id}`, '…', () => api(`/studio/system/ideas/${id}/dismiss`, { method: 'POST', body: {} })); return; }
@@ -245,6 +262,7 @@
         if ((b = d('[data-sy-unsch]'))) { const id = b.dataset.syUnsch; if (confirm('Remove from the queue? A draft already sent to TikTok stays in the inbox.')) run(`unsch-${id}`, '…', () => api(`/studio/system/queue/${id}/unschedule`, { method: 'POST', body: {} })); return; }
         if ((b = d('[data-sy-remake]'))) { const id = b.dataset.syRemake; job(`rm-${id}`, 'Making images…', `/studio/system/queue/${id}/remake`, {}, async () => { await S.state.refresh('top5s'); await load(); }); return; }
         if ((b = d('[data-sy-more]'))) { const id = b.dataset.syMore; job(`more-${id}`, 'Making a new version… about 2 min', `/studio/system/clones/${id}/more`, {}, async (r) => { await S.state.refresh('top5s'); await load(); view = 'ready'; openClone = r?.itemId || null; }); return; }
+        if ((b = d('[data-sy-qa]'))) { const id = b.dataset.syQa; job(`qa-${id}`, 'Checking slides… about 1 min', `/studio/system/clones/${id}/qa`, {}, async () => { await S.state.refresh('top5s'); await load(); }); return; }
         if ((b = d('[data-sy-hooks]'))) { const id = b.dataset.syHooks; job(`hooks-${id}`, 'Writing 5 hooks… about 1 min', `/studio/system/clones/${id}/hooks`, {}, async () => { await S.state.refresh('top5s'); await load(); }); return; }
         if ((b = d('[data-sy-hook]'))) { const id = b.dataset.syHook; job(`hook-${id}`, 'Putting the hook on slide 1…', `/studio/system/clones/${id}/hook`, { i: Number(b.dataset.i) }, async () => { await S.state.refresh('top5s'); await load(); }); return; }
         if ((b = d('[data-sy-copy]'))) { navigator.clipboard?.writeText(b.dataset.syCopy); b.querySelector('span').textContent = 'Copied'; return; }
