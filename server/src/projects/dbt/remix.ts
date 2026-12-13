@@ -18,6 +18,11 @@ type Deps = { sendJSON: (data: any, status?: number) => Response; OUTLIER_DIR: s
 
 const MODEL = 'claude-sonnet-5-5';
 const MAX_REWRITES = 2;
+// Content audit 2026-12-13 (studio_content_audit/REPORT.md): these words made our notebook clone abstract ("loud" 3x).
+const VAGUE = ['loud', 'too much', 'big feelings', 'feel everything', 'a lot going on', 'heavy', 'intense', 'overwhelming', 'messy'];
+// Printed prompts copied from the original (ALL-CAPS lines, "say out loud") are not our words, so they are skipped.
+const ownWords = (t: string) => String(t || '').split('\n').filter((l) => l.trim() && l !== l.toUpperCase()).join('\n').replace(/out loud/gi, '');
+const vagueHits = (texts: string[]) => VAGUE.filter((w) => texts.some((t) => new RegExp(`\\b${w}\\b`, 'i').test(ownWords(t))));
 const studioDir = (d: Deps) => path.join(d.OUTLIER_DIR, 'studio');
 const remixFile = (d: Deps) => path.join(studioDir(d), 'remixes.json');
 
@@ -63,6 +68,8 @@ export async function fetchPost(d: Deps, url: string) {
 const VOICE = `Voice rules (hard):
 - lowercase TikTok voice, short lines, slide 1 hook under 12 words; no app name, no emojis in the hook
 - never a BPD behaviour as a punchline ("texting panic", "rage", "i ruin everything"); the BPD feeling sits with the person, not as stigma
+- vulnerability is wanted: a quiet, honest confession of a universal fear (being left, being "a lot", not being the favourite) is not stigma; winners say the scary sentence plainly
+- concrete beats abstract: every slide carries one thing a reader can picture or keep (2am, the heater in the car, a named skill, a real step); never the vague words ${VAGUE.join(', ')}; no therapy-speak ("hold space", "validate", "journey", "healing")
 - no fake discovery ("i found this app", "my friend showed me"): the founder built dbt-mind, say "i built this one" if the app is named
 - the app appears at most once, as one slide that looks like the others (or a native mention), never on slide 1, never in the hook
 - no promises to cure or fix; only claims that match the app facts below
@@ -75,7 +82,7 @@ const FAITHFUL = (a: RemixAccount) => `FAITHFUL CLONE: our post must look like t
  "src": the original slide number it copies,
  "kind": "person_photo" | "object_photo" | "graphic" (designed/illustrated slide, e.g. Canva layout, cartoon, collage) | "screenshot" | "app",
  "change": what to change in that slide's picture so it is ours while EVERYTHING else stays (layout, framing, pose, colours, style, light). Name the replaced things concretely (e.g. "the deodorant cans become a cold-water glass, an ice pack and a stress ball, same arrangement"; "the two Minion cut-outs become a calm cartoon cloud before and after"). ${a.character ? 'In person photos the person becomes Tess (our persona); keep the pose, framing and vibe; her outfit may be similar in style, not identical.' : 'This account never shows a person: in person photos the person is removed and the same scene/objects stay, or a hand or object takes the place.'} Never keep the original's brand names, app icons, logos, @handles or watermarks.
- "origText": the original's on-screen text of that slide, verbatim,
+ "origText": REQUIRED: the original's text of that slide, verbatim, including handwriting and printed prompts (prompt / answer); "" only if the slide has no text at all,
  "text": our text: same length, line breaks and shape as origText (a rating line stays a rating line, a title stays a title),
  "textInImage": true whenever the original's text is PART OF THE PICTURE: handwriting on a note, page or book, printed text on paper or an object, a sign, a whiteboard, or the lettering of a designed graphic. Then the image model rewrites that writing in the picture itself with our text, in the same handwriting or lettering, and we add nothing on top. For handwriting our text reads like a real person's private note about big feelings (BPD/DBT, never a BPD-behaviour punchline), fits the same space and keeps the same line breaks; a printed prompt plus a handwritten answer stay two parts (prompt line, empty line, answer). false only when the original's text is a TikTok-style overlay sitting on top of the photo.
  "textStyle": {"y": vertical centre of the text block, 0 top to 1 bottom, "color": "#hex", "outline": "none"|"shadow"|"black", "box": null or "#hex" (TikTok text background), "size": "s"|"m"|"l", "align": "center"|"left"} as in the original (if the slide has several text blocks, describe the main one and put the others into "text" on new lines only if they sit together).
@@ -93,11 +100,11 @@ const recipeSchema = `Return ONLY one JSON object:
      "beforePosting": ["check 1", "check 2", "More options > Content disclosure > Your brand is switched on"]}}}
 Keep the original's structure, slide count (max 8), pacing and look, but every line is new and about DBT skills / big emotions. The 3 hook options must differ in shape, not just wording. If a hook names a number ("5 skills", "top 3"), our slides must deliver exactly that many items.`;
 
-async function claude(d: Deps, content: any[]) {
+async function claude(d: Deps, content: any[], attempt = 1): Promise<any> {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': d.ANTHROPIC_API_KEY!, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: MODEL, max_tokens: 10000, messages: [{ role: 'user', content }] }),
+        body: JSON.stringify({ model: MODEL, max_tokens: 16000, messages: [{ role: 'user', content }] }),
         signal: AbortSignal.timeout(180000),
     });
     const j: any = await r.json();
@@ -105,7 +112,11 @@ async function claude(d: Deps, content: any[]) {
     logClaudeUsage('studio-remix', j);
     const txt = String(j.content?.find((c: any) => c.type === 'text')?.text || '');
     let out: any;
-    try { out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch { throw Object.assign(new Error('Remix returned no readable recipe. Try again.'), { status: 502 }); }
+    try { out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch {
+        console.warn('[remix] unreadable recipe, stop', j.stop_reason, 'attempt', attempt);
+        if (attempt < 2) return claude(d, content, attempt + 1);
+        throw Object.assign(new Error('Remix returned no readable recipe. Try again.'), { status: 502 });
+    }
     return { out, usd: ((Number(j.usage?.input_tokens) || 0) * 3 + (Number(j.usage?.output_tokens) || 0) * 15) / 1e6 };
 }
 
@@ -113,7 +124,7 @@ const KINDS = new Set(['person_photo', 'object_photo', 'graphic', 'screenshot', 
 const cleanItem = (it: any, faithful = false) => {
     const r = it?.recipe || {};
     const slides = (Array.isArray(r.slides) ? r.slides : []).slice(0, 8).map((s: any, i: number) => ({ n: i + 1, text: String(s?.text || ''), image: String(s?.image || ''), ...(s?.app ? { app: true } : {}), ...(s?.shot && !s?.app ? { shot: String(s.shot).toUpperCase().slice(0, 1) } : {}),
-        ...(faithful ? { src: Math.max(1, Math.round(Number(s?.src) || i + 1)), kind: KINDS.has(s?.kind) ? s.kind : 'object_photo', change: String(s?.change || s?.image || ''), origText: String(s?.origText || ''), textInImage: s?.textInImage === true && s?.kind !== 'app', textStyle: s?.textStyle && typeof s.textStyle === 'object' ? s.textStyle : null } : {}) }));
+        ...(faithful ? { src: Math.max(1, Math.round(Number(s?.src) || i + 1)), kind: KINDS.has(s?.kind) ? s.kind : 'object_photo', change: String(s?.change || s?.image || ''), origText: String(s?.origText || ''), textInImage: s?.textInImage === true && s?.kind !== 'app' && !s?.app, textStyle: s?.textStyle && typeof s.textStyle === 'object' ? s.textStyle : null } : {}) }));
     const options = (r.textOnScreen?.options || []).map(String).filter(Boolean).slice(0, 3);
     if (slides.length < 2 || options.length < 2) throw Object.assign(new Error('Remix returned an incomplete recipe. Try again.'), { status: 502 });
     if (slides[0].app) delete slides[0].app; // the app is never slide 1
@@ -137,7 +148,46 @@ async function gate(d: Deps, id: string, item: any, goal: string) {
     const best = c.variants.find((v: any) => v.label === (c.agree ? c.modelPick : c.judgePick || c.modelPick)) || c.variants[0];
     const band = best.relative?.[goal]?.band || 'usual';
     const bad = (best.flags || []).filter((f: any) => f.level === 'bad');
-    return { pass: band !== 'below' && !bad.length, bestIndex: c.variants.indexOf(best), band, flags: best.flags || [], reason: c.reason, agree: c.agree, relative: best.relative, costUsd: c.costUsd };
+    // Audit 2026-12-13: "usual" passed 86% of the time, so only "above" passes now.
+    return { pass: band === 'above' && !bad.length, bestIndex: c.variants.indexOf(best), band, flags: best.flags || [], reason: c.reason, agree: c.agree, relative: best.relative, costUsd: c.costUsd };
+}
+
+// --- 3b. content check (audit 2026-12-13: the notebook clone passed every check with copy rated 0.5-1/10) ---
+// Judges OUR words against the ORIGINAL's slides before any image is made. Anchors come from the audit: the original
+// notebook post (9/10), our failed clone of it (1/10) and the niche rewrite V1 (9/10). ~$0.03-0.05 per call.
+const CONTENT_DIMS = ['mechanism', 'specific', 'truth', 'payoff', 'voice', 'appFit'];
+export const CONTENT_MIN = 7, CONTENT_DIM_MIN = 5;
+export async function contentCheck(d: Deps, post: { slides: { buf: Buffer; mime: string }[]; desc?: string }, recipe: any) {
+    const slides = (recipe.slides || []) as any[];
+    const vague = vagueHits(slides.map((s) => s.text || ''));
+    const content: any[] = post.slides.flatMap((s, i) => [{ type: 'text', text: `ORIGINAL slide ${i + 1}:` }, { type: 'image', source: { type: 'base64', media_type: s.mime, data: s.buf.toString('base64') } }]);
+    content.push({ type: 'text', text: `The ORIGINAL above is a winning TikTok photo slideshow (caption: """${String(post.desc || '').slice(0, 300)}"""). We cloned it 1:1 for DBT-Mind (a DBT skills app for people with BPD and big emotions); pictures copy the original, only the words change. OUR words, slide by slide:
+${slides.map((s) => `${s.n}.${s.app || s.kind === 'app' ? ` [app slide: a phone showing our app, in place of original slide ${s.src || s.n}]` : ''}${s.textInImage ? ' [written in the picture]' : ''} "${String(s.text || '').replace(/\n/g, ' / ')}"`).join('\n')}
+Caption: "${String(recipe.caption || '').slice(0, 300)}"
+${vague.length ? `Vague words found by our lint: ${vague.join(', ')}.` : ''}
+
+Judge OUR words like a strict TikTok editor who has seen thousands of winners. Score 0-10 each:
+- mechanism: does ours keep the original's emotional engine (why people send/save it: a love test, a scary confession with an exception, a keepable list, a reveal)? Same structure with the engine gone = 2.
+- specific: does every slide carry one concrete thing a reader can picture or keep (a time, an object, a named skill, a real step)? Abstract feeling words and therapy-speak = low.
+- truth: does it sound like a real person said the scary sentence plainly? Universal fears (being left, being too much) said honestly are good; a BPD behaviour as a punchline (texting panic, rage, "i ruin everything") = 0.
+- payoff: does the last slide pay off exactly what slide 1 and any printed prompt promise?
+- voice: native lowercase TikTok voice, no ad tone, no therapy-speak, no greeting-card filler.
+- appFit: does the app slide feel like part of the post (an item in the list, the tool that makes the content, or the phone in the scene) rather than an ad wedged into it? If the original slide it replaces is itself a product or app slide (e.g. the product lying in the scene with no text), an app slide with no text or a short line is exactly as natural: score it like the original's. A short honest "i built this" line is allowed by our rules; judge the rest.
+Anchors (a notebook "send this to your best friend" post: hook slide, journal object, handwritten page under the printed prompt "WRITE DOWN WHAT YOU'RE TOO SCARED TO SAY OUT LOUD"):
+- 9/10 the original: "if you love your best friend send this to her" + "i don't care who leaves me, just please not you." (love test, scary confession, one exception, said plainly)
+- 9/10 our rewrite: "send this to the friend / who picks up at 2am." + "my head says everyone / leaves eventually. / you're the only one / it's been wrong about." (concrete 2am, BPD-true fear, exception)
+- 1/10 our failed clone: "send this to the friend who stayed when it got loud" + "you stayed when it got loud. you never made me feel like too much. thank you. i noticed." (sender admits being a burden, abstract "loud", past-tense thank-you card, the scary prompt is never paid off)
+overall = your honest 0-10 for "would this get sent/saved like the original", not an average. For every slide below 7, write one concrete rewrite instruction (what to say instead, not "make it better").
+Return ONLY JSON: {"scores":{${CONTENT_DIMS.map((k) => `"${k}":0`).join(',')}},"overall":0,"why":"one sentence","slides":[{"n":1,"score":0,"fix":"..."}]}` });
+    const r = await claude(d, content);
+    const o = r.out || {};
+    const scores: Record<string, number> = {};
+    for (const k of CONTENT_DIMS) scores[k] = Math.max(0, Math.min(10, Number(o.scores?.[k]) || 0));
+    if (vague.length) scores.specific = Math.min(scores.specific, 6);
+    const overall = Math.max(0, Math.min(10, Number(o.overall) || 0));
+    const fixes = (Array.isArray(o.slides) ? o.slides : []).map((x: any) => ({ n: Number(x.n), score: Number(x.score) || 0, fix: String(x.fix || '').slice(0, 300) })).filter((x: any) => x.n && x.score < 7 && x.fix);
+    const pass = overall >= CONTENT_MIN && Object.values(scores).every((v) => v >= CONTENT_DIM_MIN) && !vague.length;
+    return { pass, overall, scores, why: String(o.why || '').slice(0, 300), fixes, vague, usd: r.usd, at: new Date().toISOString() };
 }
 
 export type RemixAccount = { id: string; name: string; character: string | null; rules: string; shots: string[] };
@@ -187,7 +237,7 @@ Rewrite the recipe so it fixes this, keeping the original's structure${opts.fait
 ${JSON.stringify(item)}
 ${VOICE}
 ${recipeSchema}`;
-        const next = await claude(d, [{ type: 'text', text: intro }, { type: 'text', text: fb }]);
+        const next = await claude(d, [...imgContent, { type: 'text', text: intro }, { type: 'text', text: fb }]);
         usd += next.usd;
         item = cleanItem(next.out.item, opts.faithful);
         g = await gate(d, id, item, goal);
@@ -195,8 +245,34 @@ ${recipeSchema}`;
         rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass });
     }
     // Put the winning hook first, so slide 1 and the picked option match.
-    const hooks = item.recipe.textOnScreen.options;
-    if (g.bestIndex > 0) { const [w] = hooks.splice(g.bestIndex, 1); hooks.unshift(w); item.recipe.slides[0].text = hooks[0]; }
+    const putBest = () => { const hooks = item.recipe.textOnScreen.options; if (g.bestIndex > 0) { const [w] = hooks.splice(g.bestIndex, 1); hooks.unshift(w); item.recipe.slides[0].text = hooks[0]; g.bestIndex = 0; } };
+    putBest();
+    // Content check on faithful clones: judged against the original's slides; one rewrite with its notes if it fails.
+    let content: any = null;
+    if (opts.faithful) {
+        content = await contentCheck(d, post, item.recipe);
+        usd += content.usd;
+        if (!content.pass) {
+            const fb = `An editor compared your words with the ORIGINAL slides above and scored them ${content.overall}/10 (${Object.entries(content.scores).map(([k, v]) => `${k} ${v}`).join(', ')}): ${content.why}
+${content.vague.length ? `Remove these vague words: ${content.vague.join(', ')}.\n` : ''}Fix per slide:
+- ${content.fixes.map((f: any) => `slide ${f.n}: ${f.fix}`).join('\n- ') || 'see the scores'}
+Rewrite the recipe: keep the original's emotional engine, one concrete picture per slide, the scary sentence said plainly, and a last slide that pays off slide 1. Keep every faithful-clone field (src, kind, change, origText, textInImage, textStyle) for every slide. Your last version:
+${JSON.stringify(item)}
+${VOICE}
+${recipeSchema}`;
+            const next = await claude(d, [...imgContent, { type: 'text', text: intro }, { type: 'text', text: fb }]);
+            usd += next.usd;
+            const prev = content;
+            item = cleanItem(next.out.item, opts.faithful);
+            g = await gate(d, id, item, goal);
+            usd += g.costUsd;
+            rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass, content: true });
+            putBest();
+            content = await contentCheck(d, post, item.recipe);
+            usd += content.usd;
+            content.before = { overall: prev.overall, scores: prev.scores, why: prev.why };
+        }
+    }
 
     let cover: string | null = null;
     if (post.slides[0]) {
@@ -211,6 +287,7 @@ ${recipeSchema}`;
         original: { handle: `@${post.handle}`, url: post.url, plays: post.plays, sharePct: post.plays ? Math.round((post.shares / post.plays) * 10000) / 100 : null, savePct: post.plays ? Math.round((post.saves / post.plays) * 10000) / 100 : null, followers: post.followers, cover, whatHappens: `${analysis.structure || ''}${analysis.whyItWorks ? ` · ${analysis.whyItWorks}` : ''}` },
         analysis, recipe: item.recipe,
         gate: { pass: g.pass, band: g.band, relative: g.relative, flags: g.flags, reason: g.reason, agree: g.agree, rounds },
+        ...(content ? { content } : {}),
         costUsd: Math.round(usd * 10000) / 10000,
     };
     await saveRemixes(d, [...existing.filter((x) => x.id !== id), out]);

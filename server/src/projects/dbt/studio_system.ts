@@ -18,7 +18,7 @@ import os from 'os';
 import { mkdir, readFile, writeFile, rename, readdir, appendFile } from 'fs/promises';
 import sharp from 'sharp';
 import { logClaudeUsage } from '../../claude_usage';
-import { fetchPost, remixPost, loadRemixes, type RemixAccount, type FetchedPost } from './remix';
+import { fetchPost, remixPost, loadRemixes, contentCheck, CONTENT_MIN, type RemixAccount, type FetchedPost } from './remix';
 import { relativeFor, addLoopEntry, loopReport, scorePost, FEATS } from './post_scorer';
 import { generateUgcPhoto } from './ugc_photo';
 import { generateNanoBanana } from './nano_banana';
@@ -172,21 +172,25 @@ export async function fitCheck(d: Deps, post: FetchedPost, lift: any, accounts: 
     const prompt = `A TikTok photo carousel by @${post.handle}: ${post.plays} plays, ${post.shares} shares, ${post.saves} saves${lift?.shares ? `, ${lift.shares.toFixed(1)}x the account's usual share rate` : ''}. Caption: """${post.desc.slice(0, 300)}"""
 We run DBT-Mind (a DBT skills app for people with BPD and big emotions) and want to rebuild winning carousels in our own words for one of our TikTok accounts:
 ${accText}
-Decide if we can rebuild this post's FORMAT for DBT-Mind: same structure, new DBT/emotions content, room for one app slide, nothing that needs real other people, celebrities, a physical product we don't have, or copyrighted characters. Then decide if a 1:1 CLONE works (we see ${post.slides.length} of its ${post.slideCount || post.slides.length} slides). We only post 1:1 clones: same look slide by slide, only the things in it swapped.
+First answer two questions, honestly and before anything else (2026-12-13: a Canva font list passed as "clone" because only the look was judged, and the copy had fake movie titles and no fonts):
+1. VALUE: what does a viewer get from this post (keepable info, a feeling to send, a laugh, a reveal)? Does that value SURVIVE when the topic becomes DBT skills / big emotions? If the payoff is the topic itself (font names, recipes, outfits, travel spots, book or product picks, editing tricks, a specific app's features), it does not survive: our version would keep only the look and lose why people saved it. Then "topicTransfers" is false.
+2. APP: where does DBT-Mind sit naturally? Only "slot" (the original already has an app, tool, journal or product slot that does a job like ours: a self-help tool in a list, the journal the note is written in, a phone screen in the scene) or "none". A post about fonts, design, food or fashion has no natural place for a DBT app: "none".
+Then decide if we can rebuild this post's FORMAT for DBT-Mind: same structure, new DBT/emotions content, room for one app slide, nothing that needs real other people, celebrities, a physical product we don't have, or copyrighted characters. Then decide if a 1:1 CLONE works (we see ${post.slides.length} of its ${post.slideCount || post.slides.length} slides). We only post 1:1 clones: same look slide by slide, only the things in it swapped.
 - "clone": swapping objects, products, a book cover, a logo or the person for ours keeps it recognisable, and the slides we see already work as a post on their own (missing slides are fine then).
 - "skip" (then "rebuildable" is false): MOST slides are screenshots of another app or platform's interface (Wattpad, Spotify, Substack, Letterboxd, Canva, a game), so a copy means faking that app; or the hook promises a count or ranking ("top 5", "10 things") that the slides we see cannot deliver; or the appeal only exists in the original (a celebrity, a fandom, a real event, a trend sound, a joke about that exact item).
 Then sketch OUR version and rate it as a viewer would. Our version never uses BPD behaviour as the punchline (texting panic, rage, "i ruin everything"): use a universal feeling plus a weird real move instead.
 Return ONLY one JSON object:
-{"rebuildable": true|false, "reason": "one short sentence", "cloneMode": "clone" | "skip", "modeWhy": "one short sentence", "account": "${accounts.map((a) => a.id).join('" | "')}", "accountWhy": "one short sentence",
+{"value": "what the viewer gets, one short sentence", "topicTransfers": true|false, "appLink": "slot" | "none", "appWhere": "where our app sits, or why nowhere", "rebuildable": true|false, "reason": "one short sentence", "cloneMode": "clone" | "skip", "modeWhy": "one short sentence", "account": "${accounts.map((a) => a.id).join('" | "')}", "accountWhy": "one short sentence",
  "originalFormat": "...", "our_hook": "our slide 1 hook, lowercase, under 12 words, no app name", "our_outline": "slide roles in order, short",
  "format": one of tips_list | personal_story | relatable_meme | pov | quote_or_affirmation | product_showcase | before_after | love_or_relationship_note | question_or_quiz | other,
  "addressee": none | viewer_you | a_specific_person | group, "slides": number, ${FEATS.map((k) => `"${k}": 1-5`).join(', ')}}`;
     const { out, usd } = await claudeJSON(d, [...imgs, { type: 'text', text: prompt }], 'studio-scout-fit', 3000);
     if (out.cloneMode === 'skip') out.rebuildable = false;
+    if (out.topicTransfers !== true || out.appLink !== 'slot') { out.rebuildable = false; out.modeWhy = out.topicTransfers !== true ? `The value is the topic itself: ${out.value || ''}` : `No natural place for our app: ${out.appWhere || ''}`; }
     if (out.cloneMode !== 'clone') out.rebuildable = false;
     const cloneMode = out.rebuildable ? 'clone' : 'skip';
     const relative = out.rebuildable ? await relativeFor(d as any, out, Number(out.slides) || post.slideCount) : null;
-    return { fit: { rebuildable: !!out.rebuildable, reason: String(out.reason || ''), cloneMode, modeWhy: String(out.modeWhy || ''), account: accounts.some((a) => a.id === out.account) ? out.account : accounts[0].id, accountWhy: String(out.accountWhy || ''), originalFormat: String(out.originalFormat || ''), ourHook: String(out.our_hook || ''), outline: String(out.our_outline || ''), format: out.format, relative }, usd };
+    return { fit: { rebuildable: !!out.rebuildable, reason: String(out.reason || ''), cloneMode, modeWhy: String(out.modeWhy || ''), value: String(out.value || ''), topicTransfers: out.topicTransfers === true, appLink: out.appLink === 'slot' ? 'slot' : 'none', appWhere: String(out.appWhere || ''), account: accounts.some((a) => a.id === out.account) ? out.account : accounts[0].id, accountWhy: String(out.accountWhy || ''), originalFormat: String(out.originalFormat || ''), ourHook: String(out.our_hook || ''), outline: String(out.our_outline || ''), format: out.format, relative }, usd };
 }
 
 async function cacheSlides(d: Deps, post: FetchedPost) {
@@ -481,6 +485,19 @@ async function appSlide(d: Deps, bgFile: string | null, W = 1080, H = 1440) {
 }
 
 const clonesDir = (d: Deps, id: string) => path.join(d.OUTLIER_DIR, 'studio', 'images', id, 'finished');
+// Where each original slide's text lives: "scene" = written or printed in the picture (handwriting, paper, sign,
+// designed lettering), "overlay" = TikTok-style text on top, "none" = no text. One Sonnet call, ~$0.01.
+async function textPlacement(d: Deps, post: FetchedPost): Promise<string[]> {
+    const content: any[] = [];
+    for (const [i, sl] of post.slides.entries()) content.push({ type: 'text', text: `Slide ${i + 1}:` }, await img(sl.buf));
+    content.push({ type: 'text', text: `For each slide of this TikTok photo slideshow, where is its main text? "scene" = it is physically part of the picture: handwriting on paper, a note, a book page, printed text on an object or page, a sign, a whiteboard, or the lettering of a designed graphic. "overlay" = typed TikTok text added on top of the photo afterwards. "none" = no text. Return ONLY JSON: {"slides":["scene|overlay|none", ...]} with one entry per slide in order.` });
+    const { out, usd } = await claudeJSON(d, content, 'studio-text-placement', 800);
+    await logSpend(d, 'clone-text', usd, 0, post.id);
+    const arr = Array.isArray(out.slides) ? out.slides.map((x: any) => (['scene', 'overlay', 'none'].includes(x) ? x : 'none')) : [];
+    if (arr.length !== post.slides.length) throw new Error(`expected ${post.slides.length} answers, got ${arr.length}`);
+    return arr;
+}
+
 // App slide text sits above the phone card, never on it.
 const APP_TEXT = (t: any) => ({ ...(t || {}), y: 0.09, box: null, outline: 'shadow', color: '#ffffff' });
 
@@ -503,6 +520,28 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     const post = await postFromCache(d, idea);
     const { item } = await remixPost(d as any, { goal }, { account: remixAccount(acc), post, avoid, sounds, faithful: true });
     await logSpend(d, 'clone-text', item.costUsd || 0, 0, item.id);
+    // The recipe's textInImage flag is not reliable (2026-12-13: the same notebook post came back true once, false once),
+    // so a separate look at the original decides where each slide's text lives. Scene text is re-written in the picture.
+    const place = await textPlacement(d, post).catch((e) => { console.warn('[system] text placement', (e as Error).message); return null; });
+    if (place) {
+        for (const s of item.recipe.slides as any[]) {
+            if (s.app || s.kind === 'app') continue;
+            const p = place[(s.src || s.n) - 1];
+            if (p === 'scene') s.textInImage = true;
+            else if (p === 'overlay') s.textInImage = false;
+        }
+        item.placement = place;
+    }
+    // Content check (remix.ts) failed twice: no images are made (saves ~$0.06 per slide); the idea waits for review.
+    if (item.content && !item.content.pass) {
+        await serial(async () => {
+            const j = await readJSON<any>(F.ideas(d), { ideas: [] });
+            const x = (j.ideas || []).find((i: any) => i.id === ideaId);
+            if (x) { x.status = 'review'; x.cloneId = item.id; x.contentFail = { overall: item.content.overall, why: item.content.why }; }
+            await writeJSON(F.ideas(d), j);
+        });
+        return { itemId: item.id, finished: null, gate: item.gate, content: item.content, qa: null, stopped: `Copy scored ${item.content.overall}/10 (needs ${CONTENT_MIN}): ${item.content.why}` };
+    }
     // Hook Lab runs while the images are made: 5 BPD versions of the copied post's hook to choose from.
     const hookJob = cloneHooks(d, item, post, goal, acc.id).catch((e) => ({ error: (e as Error).message }));
 
@@ -529,7 +568,7 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
                     buf = await readFile(path.join(d.OUTLIER_DIR, g.file));
                     W = g.W; H = g.H;
                 }
-                const done = s.textInImage ? await sharp(buf).resize(W, H, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer() : await overlayStyled(buf, s.text, (s.app || s.kind === 'app') ? APP_TEXT(s.textStyle) : s.textStyle, W, H);
+                const done = s.textInImage && !(s.app || s.kind === 'app') ? await sharp(buf).resize(W, H, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer() : await overlayStyled(buf, s.text, (s.app || s.kind === 'app') ? APP_TEXT(s.textStyle) : s.textStyle, W, H);
                 const f = path.join(fin, `slide-${s.n}.jpg`);
                 await writeFile(f, done);
                 let base: string | undefined;
@@ -556,7 +595,7 @@ export async function cloneIdea(d: Deps, ideaId: string, accountId?: string) {
     await logSpend(d, 'clone-images', imgUsd, 0, item.id);
     const finished = { at: new Date().toISOString(), slides: out, imagesUsd: Math.round(imgUsd * 100) / 100 };
     const hooks: any = await hookJob;
-    await saveRemixField(d, item.id, { finished, hooks: { ...hooks, current: item.recipe.slides[0]?.text || '' }, account: acc.id, ideaId, lane: Math.max(idea.lift?.shares || 0, idea.lift?.saves || 0) >= 5 ? 'proven' : 'experiment' });
+    await saveRemixField(d, item.id, { finished, recipe: item.recipe, ...(item.placement ? { placement: item.placement } : {}), hooks: { ...hooks, current: item.recipe.slides[0]?.text || '' }, account: acc.id, ideaId, lane: Math.max(idea.lift?.shares || 0, idea.lift?.saves || 0) >= 5 ? 'proven' : 'experiment' });
     await serial(async () => {
         const j = await readJSON<any>(F.ideas(d), { ideas: [] });
         const x = (j.ideas || []).find((i: any) => i.id === ideaId);

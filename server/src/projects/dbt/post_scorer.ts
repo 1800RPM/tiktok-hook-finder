@@ -127,7 +127,7 @@ async function readImage(d: Deps, rel: string) {
     } catch { return null; }
 }
 
-async function askClaude(d: Deps, content: any[], tag: string) {
+async function askClaude(d: Deps, content: any[], tag: string, attempt = 1): Promise<{ out: any; costUsd: number }> {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': d.ANTHROPIC_API_KEY!, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -138,7 +138,11 @@ async function askClaude(d: Deps, content: any[], tag: string) {
     logClaudeUsage(tag, j);
     const txt = String(j.content?.find((c: any) => c.type === 'text')?.text || '');
     let out: any;
-    try { out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch { throw Object.assign(new Error('The scorer returned no readable result. Try again.'), { status: 502 }); }
+    try { out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch {
+        console.warn(`[scorer] unreadable ${tag}, stop ${j.stop_reason}, attempt ${attempt}, text: ${txt.slice(0, 200).replace(/\s+/g, ' ')}`);
+        if (attempt < 2) return askClaude(d, content, tag, attempt + 1);
+        throw Object.assign(new Error('The scorer returned no readable result. Try again.'), { status: 502 });
+    }
     const costUsd = ((Number(j.usage?.input_tokens) || 0) * 3 + (Number(j.usage?.output_tokens) || 0) * 15) / 1e6;
     return { out, costUsd: Math.round(costUsd * 10000) / 10000 };
 }
