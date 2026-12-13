@@ -63,6 +63,9 @@ export const DEFAULT_ACCOUNTS = {
         maxNewAuthors: 40,
         // ugcformats.com library (daily import, ugcf_library/carousels.jsonl): proven app carousels with slide images.
         ugcfPerScan: 25, ugcfMinSaveRatePct: 1, ugcfMinViewsPerFollower: 10,
+        // 2026-12-13: 8 of 9 ugcformats ideas were design/AI/travel listicles whose value is the topic itself (fit check
+        // P13), so only topics that can carry a feeling or a self-help tool reach the fit check.
+        ugcfTopics: ['Self-improvement', 'Wellness', 'Health', 'Social', 'AI companions', 'Dating', 'Screen time', 'Faith', 'Astrology', 'Period tracking'] as string[],
         jobsHost: 'DESKTOP-A5BEBUD', // the 24/7 server laptop; other machines never run the timed jobs
     },
     accounts: [
@@ -303,7 +306,8 @@ async function ugcfPost(row: any): Promise<FetchedPost> {
 export async function runUgcf(d: Deps, settings: any, accounts: Account[], known: Set<string>) {
     const rows = (await readFile(ugcfLib(d), 'utf8').catch(() => '')).split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
     const done = new Set<string>(await readJSON<string[]>(ugcfDone(d), []));
-    const pick = rows.filter((r: any) => !done.has(r.id) && !known.has(r.id) && (r.views || 0) >= settings.minPlays && r.slides?.length
+    const topics = new Set<string>(settings.ugcfTopics?.length ? settings.ugcfTopics : DEFAULT_ACCOUNTS.settings.ugcfTopics);
+    const pick = rows.filter((r: any) => !done.has(r.id) && !known.has(r.id) && topics.has(r.topic) && (r.views || 0) >= settings.minPlays && r.slides?.length
         && ((r.saveRatePct || 0) >= settings.ugcfMinSaveRatePct || (r.viewsPerFollower || 0) >= settings.ugcfMinViewsPerFollower))
         .sort((a: any, b: any) => (b.saveRatePct || 0) - (a.saveRatePct || 0)).slice(0, settings.ugcfPerScan || 25);
     let added = 0;

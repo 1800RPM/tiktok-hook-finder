@@ -3,7 +3,7 @@
 Paste this file into a Claude Code session (desktop app, Code tab) that runs ON THE LAPTOP (desktop-a5bebud), in the repo folder (C:\apps\tiktok-hook-finder, or wherever the laptop's checkout is).
 
 ## What it is
-The Studio slideshow scout uses proven app carousels from ugcformats.com. Its connector shows 100 different posts a day, so a daily task pulls the next 100 (app carousels, sorted by saves) and `research/tiktok/ugc_image_framework/ugcf_library/append.mjs` appends them to `carousels.jsonl` and pushes only that folder to `origin master`. It works in its own worktree next to the repo (`<repo>_ugcf_push`), so the laptop's main checkout stays clean and `deploy/pull-deploy.ps1` keeps pulling. The owner approved this auto-push on 2026-12-12.
+The Studio slideshow scout uses proven app carousels from ugcformats.com. Its connector shows 100 different posts a day, so a daily task pulls the next 100 (filters from state.json "query"; since 2026-12-13 emotional/self-help topics, sorted by saves) and `research/tiktok/ugc_image_framework/ugcf_library/append.mjs` appends them to `carousels.jsonl` and pushes only that folder to `origin master`. It works in its own worktree next to the repo (`<repo>_ugcf_push`), so the laptop's main checkout stays clean and `deploy/pull-deploy.ps1` keeps pulling. The owner approved this auto-push on 2026-12-12.
 
 ## Steps
 1. Check the laptop can push: in the repo run `git fetch origin && git push --dry-run origin HEAD:refs/heads/ugcf-push-test`. If it asks for credentials, stop and ask the owner to sign in to GitHub on the laptop (`gh auth login`). Do not enter credentials yourself.
@@ -15,7 +15,7 @@ The Studio slideshow scout uses proven app carousels from ugcformats.com. Its co
 ## Task prompt (copy, replace REPO)
 Daily import of proven app carousels from ugcformats.com into the DBT-Mind Studio scout library. Repo: REPO. Do only these steps, no other changes, and reply with one line at the end.
 1. Run `git -C REPO fetch -q origin master` and read the file `research/tiktok/ugc_image_framework/ugcf_library/state.json` from origin/master with `git -C REPO show origin/master:research/tiktok/ugc_image_framework/ugcf_library/state.json`. Take its "offset" (0 if missing). If offset >= total, reply "library complete" and stop.
-2. Call the ugc-formats tool search_posts twice: type "carousel", brand_type "app", sort "saves", limit 50; offset = that offset, then offset + 50. Context: "daily import of proven app carousels into a slideshow idea scout". Never more than these two calls.
+2. Call the ugc-formats tool search_posts twice with exactly the filters in state.json's "query" object (pass every key as given, e.g. type, topics, sort), limit 50; offset = that offset, then offset + 50. Context: "daily import of proven app carousels into a slideshow idea scout". Never more than these two calls.
 3. Save each answer exactly as returned (the JSON with total, offset, returned, posts) to `%TEMP%/ugcf_import/page1.json` and `page2.json`. Do not shorten or edit it.
 4. Run `node REPO/research/tiktok/ugc_image_framework/ugcf_library/append.mjs <page1.json> <page2.json>`. It commits and pushes only that folder from its own worktree (approved by the owner). Run no other git command and do not edit the main checkout.
 5. If the connector says the daily limit is reached or the script fails, reply with the exact error line and stop. Never print keys or tokens.
