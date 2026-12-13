@@ -1085,6 +1085,39 @@ async function unschedule(d: Deps, itemId: string) {
     return { ok: true };
 }
 
+// Review screen (system.js): a person looked at a "review" clone side by side with its original.
+// Approve: it may be scheduled like any ready clone. Reject: out of the queue; remix and images stay for reference.
+async function approveClone(d: Deps, itemId: string) {
+    const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
+    if (!it?.finished) throw err('Clone not found', 404);
+    return serial(async () => {
+        const q = await readJSON<any>(F.queue(d), { items: [] });
+        let e = q.items.find((x: any) => x.itemId === itemId);
+        if (e && !['ready', 'review'].includes(e.status)) throw err(`Already ${e.status}`);
+        if (!e) { e = { itemId, account: it.account, createdAt: new Date().toISOString() }; q.items.push(e); }
+        if (e.reviewWhy) e.approvedOver = e.reviewWhy;
+        delete e.reviewWhy;
+        Object.assign(e, { status: 'ready', approvedAt: new Date().toISOString() });
+        await writeJSON(F.queue(d), q);
+        return { ok: true, entry: e };
+    });
+}
+async function rejectClone(d: Deps, itemId: string) {
+    const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
+    if (!it) throw err('Clone not found', 404);
+    return serial(async () => {
+        const q = await readJSON<any>(F.queue(d), { items: [] });
+        const e = q.items.find((x: any) => x.itemId === itemId);
+        if (e && !['ready', 'review'].includes(e.status)) throw err(`Already ${e.status}; remove it from the queue instead`);
+        q.items = q.items.filter((x: any) => x.itemId !== itemId);
+        await writeJSON(F.queue(d), q);
+        const j = await readJSON<any>(F.ideas(d), { ideas: [] });
+        const x = (j.ideas || []).find((i: any) => i.id === it.ideaId);
+        if (x) { x.status = 'rejected'; x.rejectedClones = [...new Set([...(x.rejectedClones || []), itemId])]; x.rejectedAt = new Date().toISOString(); await writeJSON(F.ideas(d), j); }
+        return { ok: true };
+    });
+}
+
 // ---------------------------------------------------------------- results + health (daily)
 const norm = (t: string) => String(t || '').toLowerCase().replace(/🎵.*$/s, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 export async function runResults(d: Deps) {
@@ -1214,7 +1247,9 @@ async function state(d: Deps) {
     const open = (ideas.ideas || []).filter((x: any) => x.status === 'new').sort((a: any, b: any) => order(a) - order(b)).slice(0, 10)
         .map((x: any) => { const b = ideaBoost(x, hits); return b.why.length ? { ...x, boost: b } : x; });
     const appScreens = (await readdir(path.join(sysDir(d), 'app_screens')).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => `studio/system/app_screens/${f}`);
-    const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, ideaId: r.ideaId, account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, qa: r.finished?.qa ? { bad: r.finished.qa.bad, warn: r.finished.qa.warn } : null, match: r.finished?.match ? { overall: r.finished.match.similarity?.overall, pass: r.finished.match.pass } : null, sounds: r.recipe?.sounds || [] }));
+    const ideaById = new Map((ideas.ideas || []).map((i: any) => [i.id, i]));
+    // orig: the original's cached slides, for the side-by-side review screen; rejected clones drop out of the lists.
+    const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, ideaId: r.ideaId, orig: (ideaById.get(r.ideaId) as any)?.slideFiles || [], rejected: ((ideaById.get(r.ideaId) as any)?.rejectedClones || []).includes(r.id), account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, qa: r.finished?.qa ? { bad: r.finished.qa.bad, warn: r.finished.qa.warn } : null, match: r.finished?.match ? { overall: r.finished.match.similarity?.overall, pass: r.finished.match.pass } : null, sounds: r.recipe?.sounds || [] }));
     const healthLite = Object.fromEntries(Object.entries(health).map(([k, v]: any) => [k, { at: v.at, usualViews: v.usualViews, alert: v.alert, week: v.week, lastHit: hits[k] || null }]));
     const results = Object.fromEntries(acc.accounts.map((a: any) => {
         const mine = loopList.filter((e) => String(e.itemId).startsWith(`clone-${a.id}-`));
@@ -1278,6 +1313,8 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
             const b = await body();
             return d.sendJSON(bg(`hook-${id}`, 'Putting the hook on slide 1…', () => pickHook(d, id, b)));
         }
+        m = p.match(/^\/queue\/([\w-]+)\/(approve|reject)$/);
+        if (m && method === 'POST') return d.sendJSON(m[2] === 'approve' ? await approveClone(d, m[1]) : await rejectClone(d, m[1]));
         m = p.match(/^\/queue\/([\w-]+)\/(schedule|unschedule|remake)$/);
         if (m && method === 'POST') {
             if (m[2] === 'schedule') return d.sendJSON(await scheduleItem(d, m[1], (await body()).when));

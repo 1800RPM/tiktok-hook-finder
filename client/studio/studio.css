@@ -996,3 +996,46 @@ a.us-proof-item:active { transform: scale(0.98); }
 .us-sy-match { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; font-size: 0.8rem; color: var(--us-text-3); margin: 0.25rem 0 0; }
 .us-sy-match strong { font-weight: 600; color: var(--us-good); }
 .us-sy-match.is-fail strong { color: var(--us-bad); }
+
+/* Needs review (system.js reviewDetail): original and ours side by side, every check with its reasons */
+.us-sy-row .us-sy-thumb + .us-sy-thumb { margin-left: -6px; }
+.us-sy-rv-wait { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--us-r-in); border-left: 3px solid var(--us-bad); background: var(--us-surface-2); font-size: 0.86rem; line-height: 1.45; color: var(--us-text); }
+.us-sy-rv-wait svg { flex: none; width: 1rem; height: 1rem; margin-top: 2px; color: var(--us-bad); }
+.us-sy-rv-sum { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.us-sy-rv-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--us-line); border-radius: var(--us-r-in); background: var(--us-surface); }
+.us-sy-rv-tile strong { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; color: var(--us-text); }
+.us-sy-rv-tile.is-pass strong { color: var(--us-good); }
+.us-sy-rv-tile.is-fail { border-color: var(--us-bad); }
+.us-sy-rv-tile.is-fail strong { color: var(--us-bad); }
+.us-sy-rv-pairs { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.us-sy-rv-pair { display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 14px; padding: 10px; border: 1px solid var(--us-line); border-left: 3px solid var(--us-good); border-radius: var(--us-r-out); background: var(--us-surface); }
+.us-sy-rv-pair.is-warn { border-left-color: var(--us-warn); }
+.us-sy-rv-pair.is-bad { border-left-color: var(--us-bad); }
+.us-sy-rv-imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-self: start; }
+.us-sy-rv-imgs figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.us-sy-rv-imgs a, .us-sy-rv-imgs .us-sy-miss { display: block; aspect-ratio: 3 / 4; border-radius: var(--us-r-in); overflow: hidden; background: var(--us-surface-2); }
+.us-sy-rv-imgs img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity var(--us-dur) var(--us-ease); }
+.us-sy-rv-imgs a:hover img { opacity: 0.88; }
+.us-sy-rv-imgs a:focus-visible { outline: none; box-shadow: var(--us-focus); }
+.us-sy-rv-imgs figcaption { font-size: 0.72rem; color: var(--us-text-3); }
+.us-sy-rv-notes { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.us-sy-rv-notes p { margin: 0; }
+.us-sy-rv-n { display: flex; gap: 8px; align-items: baseline; font-size: 0.84rem; font-weight: 600; }
+.us-sy-rv-text { white-space: pre-line; font-weight: 500; line-height: 1.4; color: var(--us-text); max-width: 60ch; text-wrap: pretty; }
+.us-sy-rv-notes .us-sy-qalist { margin: 2px 0 0; }
+.us-sy-qalist li.is-ok { border-left-color: var(--us-good); }
+.us-sy-rv-dims { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; font-size: 0.8rem; color: var(--us-text-2); }
+.us-sy-rv-dims strong { font-weight: 600; color: var(--us-text); }
+.us-sy-rv-dims .us-sy-bad strong { color: var(--us-bad); }
+.us-sy-rv-p { margin: 0 0 6px; font-size: 0.86rem; line-height: 1.5; color: var(--us-text-2); max-width: 72ch; }
+.us-sy-rv-bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px -4px 0; padding: 10px 4px calc(10px + env(safe-area-inset-bottom)); background: var(--us-surface); border-top: 1px solid var(--us-line); }
+.us-sy-rv-reject { margin-left: auto; color: var(--us-bad); }
+.us-sy-rv-reject:hover:not(:disabled) { border-color: var(--us-bad); }
+@media (max-width: 640px) {
+    .us-sy-rv-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .us-sy-rv-pair { grid-template-columns: 1fr; }
+    .us-sy-rv-bar .us-btn { flex: 1 1 auto; justify-content: center; }
+    .us-sy-rv-reject { margin-left: 0; }
+}
+/* The hook-picker button style shares the .us-sy-hook name; inside list rows it is plain text. */
+.us-sy-row .us-sy-hook, .us-sy-body .us-sy-hook, .us-sy-head .us-sy-hook { width: auto; display: block; padding: 0; border: 0; background: none; cursor: inherit; }

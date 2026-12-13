@@ -14,8 +14,9 @@
     let busy = {};              // pending + jobs the server reports as running (recomputed in draw)
     const watching = {};        // job key -> { since, done(result) } for background jobs started here
     let pollTimer = null;
-    let view = 'ideas';         // ideas | ready | results | accounts
+    let view = 'ideas';         // ideas | review | ready | results | accounts
     let openClone = null;       // clone id shown in detail
+    let openReview = null;      // clone id shown side by side with its original
     let pubAccounts = null;     // AdaptlyPost accounts for the picker
 
     const accById = (id) => (st?.accounts || []).find((a) => a.id === id) || { id, name: id, color: '#888' };
@@ -58,7 +59,8 @@
     function topBar() {
         const s = st.spend || {}, set = st.settings || {};
         const alerts = Object.entries(st.health || {}).filter(([, h]) => h.alert);
-        const tabs = [['ideas', `Ideas · ${st.ideas.length}`], ['ready', `Ready to post · ${st.clones.filter((c) => !isLive(c.id)).length}`], ['results', 'Results'], ['accounts', 'Accounts']];
+        const nRev = reviewIds().length;
+        const tabs = [['ideas', `Ideas · ${st.ideas.length}`], ['review', `Needs review · ${nRev}`], ['ready', `Ready to post · ${st.clones.filter((c) => !c.rejected && !isLive(c.id)).length}`], ['results', 'Results'], ['accounts', 'Accounts']];
         return `<div class="us-sy-top">
             <div class="us-seg" role="tablist" aria-label="Slideshow system">${tabs.map(([v, l]) => `<button type="button" class="us-seg-btn${view === v ? ' is-on' : ''}" role="tab" aria-selected="${view === v}" data-sy-view="${v}">${esc(l)}</button>`).join('')}</div>
             <p class="us-sy-spend us-num" title="Monthly cap, set under Accounts">$${(s.usd || 0).toFixed(2)} of $${set.monthlyUsd} · ${s.credits || 0} of ${set.monthlyCredits} credits this month</p>
@@ -100,9 +102,10 @@
     }
 
     function readyView() {
+        if (openReview) return reviewDetail(openReview);
         if (openClone) return cloneDetail(openClone);
         const q = Object.fromEntries((st.queue || []).map((x) => [x.itemId, x]));
-        const rows = st.clones.slice().reverse().map((c) => {
+        const rows = st.clones.filter((c) => !c.rejected).reverse().map((c) => {
             const e = q[c.id] || {};
             const when = e.scheduledAt ? new Date(e.scheduledAt).toLocaleString([], { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
             return `<li><button type="button" class="us-sy-row" data-sy-open="${esc(c.id)}">
@@ -200,12 +203,109 @@
                     <p class="us-sy-why">TikTok's API cannot attach a sound to photo posts. Before you publish the draft: Add sound → search the first title.</p></section>
             </div>
             <div class="us-sy-actions">
-                ${e.status && e.status !== 'ready' ? `<button type="button" class="us-btn" data-sy-unsch="${esc(id)}">Remove from queue</button>`
+                ${e.status === 'review' ? `<button type="button" class="us-btn us-btn-primary" data-sy-review="${esc(id)}">${icon('image')}<span>Review side by side</span></button>`
+                    : e.status && e.status !== 'ready' ? `<button type="button" class="us-btn" data-sy-unsch="${esc(id)}">Remove from queue</button>`
                     : `<button type="button" class="us-btn us-btn-primary" data-sy-sch="${esc(id)}"${sch || c.missing || !acc.adaptlyAccountId ? ' disabled' : ''}>${icon('arrow')}<span>${sch ? esc(sch) : acc.adaptlyAccountId ? 'Schedule · next free slot' : `Link ${esc(acc.name)} under Accounts first`}</span></button>`}
                 ${c.missing ? `<button type="button" class="us-btn" data-sy-remake="${esc(id)}"${rm ? ' disabled' : ''}>${icon('refresh')}<span>${rm ? esc(rm) : `Re-make ${c.missing} missing`}</span></button>` : ''}
                 <button type="button" class="us-btn" data-sy-more="${esc(id)}"${more ? ' disabled' : ''}>${icon('plus')}<span>${more ? esc(more) : 'Make another like this · <span class="us-num">~$0.50</span>'}</span></button>
+                ${e.status !== 'review' && c.orig?.length ? `<button type="button" class="us-link" data-sy-review="${esc(id)}">Compare with original</button>` : ''}
             </div>
             <details class="us-sy-more"><summary>More details</summary><p>The full recipe: analysis, hook options, scorer, compare, posted link.</p><button type="button" class="us-btn" data-sy-recipe="${esc(id)}">Open full recipe</button></details>`;
+    }
+
+    // ---------- needs review: original and ours side by side, every check with its reasons, one decision ----------
+    const qOf = (id) => (st.queue || []).find((x) => x.itemId === id) || {};
+    const reviewIds = () => st.clones.filter((c) => !c.rejected && qOf(c.id).status === 'review').map((c) => c.id);
+    const CONTENT_DIMS = [['mechanism', 'why it works'], ['specific', 'specific'], ['truth', 'true to BPD'], ['payoff', 'payoff'], ['voice', 'voice'], ['appFit', 'app fit']];
+    const VERDICT = { ok: 'Slide check passes', warn: 'Small issue', bad: 'Bad slide' };
+
+    function reviewView() {
+        if (openReview) return reviewDetail(openReview);
+        const row = (c) => {
+            const e = qOf(c.id);
+            return `<li><button type="button" class="us-sy-row" data-sy-review="${esc(c.id)}">
+                <span class="us-sy-thumb">${c.orig?.[0] ? `<img src="${esc(media(c.orig[0]))}" alt="" loading="lazy">` : ''}</span>
+                <span class="us-sy-thumb">${c.cover ? `<img src="${esc(media(c.cover))}" alt="" loading="lazy">` : ''}</span>
+                <span class="us-sy-rbody"><span class="us-sy-hook">${esc(c.hook || '')}</span>
+                <span class="us-sy-why">${chip(c.account)}${e.reviewWhy ? ` · <span class="us-sy-bad">${esc(e.reviewWhy)}</span>` : ' · passed all checks'}</span></span>
+                ${icon('chevron', 'us-t5-go')}
+            </button></li>`;
+        };
+        const rev = reviewIds().map((id) => st.clones.find((c) => c.id === id)).reverse();
+        const ready = st.clones.filter((c) => !c.rejected && qOf(c.id).status === 'ready').reverse();
+        return `<header class="us-sy-head"><h3>Needs review</h3><p>Clones the machine was not sure about: a bad slide or a weak match with the original. Look at each next to the original, then approve, re-make or reject.</p></header>
+            ${rev.length ? `<ul class="us-sy-list">${rev.map(row).join('')}</ul>` : `<div class="us-empty"><h3>Nothing to review</h3><p>Every finished clone passed its checks.</p></div>`}
+            ${ready.length ? `<details class="us-sy-more"><summary>Passed all checks · ${ready.length}</summary><p>Already ready. Open one to compare it with the original anyway.</p><ul class="us-sy-list">${ready.map(row).join('')}</ul></details>` : ''}`;
+    }
+
+    function reviewDetail(id) {
+        const c = st.clones.find((x) => x.id === id);
+        const it = (S.state.top5s?.items || []).find((x) => x.id === id);
+        const back = `<button type="button" class="us-link" data-sy-back>${icon('back')} ${view === 'review' ? 'Needs review' : 'All clones'}</button>`;
+        if (!c || !it) return `${back}<p class="us-sy-why">Loading…</p>`;
+        const e = qOf(id), fin = it.finished || {}, qa = fin.qa, m = fin.match, sm = m?.similarity, ct = it.content;
+        const g = it.gate || {}, rel = g.relative?.[it.goal];
+        const recipe = it.recipe?.slides || [];
+        const ours = (fin.slides || []).slice().sort((a, b) => a.n - b.n);
+        const canAct = !e.status || ['ready', 'review'].includes(e.status);
+        const ap = busy[`ap-${id}`], rj = busy[`rj-${id}`], fx = busy[`qa-${id}`];
+        const bad = qa?.slides?.filter((x) => x.verdict === 'bad').length || 0;
+
+        const tile = (label, value, ok, sub) => `<li class="us-sy-rv-tile ${ok == null ? '' : ok ? 'is-pass' : 'is-fail'}"><span class="us-sy-why">${label}</span><strong class="us-num">${value}</strong><span class="us-sy-why">${sub}</span></li>`;
+        const sum = `<ul class="us-sy-rv-sum" aria-label="Check results">
+            ${tile('Copy check', ct ? `${ct.overall}/10` : '–', ct ? !!ct.pass : null, ct ? (ct.pass ? 'passes' : 'fails') : 'not run')}
+            ${tile('Slide check', qa ? (qa.bad ? `${qa.bad} bad` : qa.warn ? `${qa.warn} warn` : 'all ok') : '–', qa ? !qa.bad : null, qa ? `${qa.slides.length} slides checked` : 'not run')}
+            ${tile('Match', sm ? `${sm.overall}/10` : '–', m ? !!m.pass : null, m ? (m.pass ? 'looks like the original' : m.lowSlides?.length ? `slide ${m.lowSlides.join(', ')} below 5` : 'below 6') : 'not run')}
+            ${tile('Our score', esc(BAND[g.band] || '–'), g.band ? g.band !== 'below' : null, rel ? `${esc(it.goal)} ${rel.score}` : 'no gate')}
+        </ul>`;
+
+        const pairs = ours.map((s) => {
+            const r = recipe.find((x) => x.n === s.n) || {};
+            const src = c.orig?.[(r.src || s.n) - 1];
+            const q = qaOf(it, s.n), ms = sm?.slides?.find((x) => x.n === s.n), fix = (ct?.fixes || []).find((x) => x.n === s.n);
+            const isApp = r.app || r.kind === 'app';
+            const where = isApp ? 'app slide' : r.textInImage ? 'written in the picture' : 'text overlay';
+            return `<li class="us-sy-rv-pair${q?.verdict === 'bad' ? ' is-bad' : q?.verdict === 'warn' ? ' is-warn' : ''}">
+                <div class="us-sy-rv-imgs">
+                    <figure>${src ? `<a href="${esc(media(src))}" target="_blank" rel="noopener"><img src="${esc(media(src))}" alt="Original slide ${r.src || s.n}" loading="lazy"></a>` : '<span class="us-sy-miss">Original missing</span>'}<figcaption>Original ${r.src || s.n}</figcaption></figure>
+                    <figure>${s.file ? `<a href="${esc(media(s.file))}" target="_blank" rel="noopener"><img src="${esc(media(s.file))}&amp;t=${esc(fin.at || '')}" alt="Our slide ${s.n}" loading="lazy"></a>` : `<span class="us-sy-miss">${esc(s.error || 'No image')}</span>`}<figcaption>Ours ${s.n}</figcaption></figure>
+                </div>
+                <div class="us-sy-rv-notes">
+                    <p class="us-sy-rv-n"><span class="us-num">Slide ${s.n}</span> <span class="us-sy-why">${where}</span></p>
+                    ${r.text ? `<p class="us-sy-rv-text">${esc(r.text)}</p>` : '<p class="us-sy-why">No text on this slide.</p>'}
+                    ${r.origText ? `<p class="us-sy-why">Original said: “${esc(r.origText.replace(/\s*\n\s*/g, ' / '))}”</p>` : ''}
+                    <ul class="us-sy-qalist">
+                        ${q ? `<li class="is-${esc(q.verdict)}"><span><strong>${esc(VERDICT[q.verdict] || q.verdict)}</strong>${q.issues.length ? `<br>${q.issues.map((i) => `<strong>${esc(QA_LABEL[i.kind] || i.kind)}:</strong> ${esc(i.note)}`).join('<br>')}` : ''}${q.remade ? `<em> Re-made once${q.before?.length ? ` (was: ${esc(q.before.map((i) => QA_LABEL[i.kind] || i.kind).join(', '))})` : ''}.</em>` : ''}${q.remakeError ? ` <span class="us-sy-warn">${esc(q.remakeError)}</span>` : ''}</span></li>` : ''}
+                        ${ms ? `<li class="${ms.score < 5 ? 'is-bad' : ms.score < 7 ? 'is-warn' : 'is-ok'}"><span><strong class="us-num">Match ${ms.score}/10</strong> ${esc(ms.why)}</span></li>` : ''}
+                        ${fix ? `<li class="is-warn"><span><strong>Copy fix <span class="us-num">(${fix.score}/10)</span>:</strong> ${esc(fix.fix)}</span></li>` : ''}
+                    </ul>
+                </div>
+            </li>`;
+        }).join('');
+
+        const dims = ct?.scores ? `<p class="us-sy-rv-dims">${CONTENT_DIMS.map(([k2, l]) => `<span class="${ct.scores[k2] < 6 ? 'us-sy-bad' : ''}">${esc(l)} <strong class="us-num">${ct.scores[k2] ?? '–'}</strong></span>`).join('')}</p>` : '';
+        const content = ct ? `<section class="us-sy-res"><h4>Copy check <span class="us-sy-why us-num">${ct.overall}/10 · ${ct.pass ? '<span class="us-sy-good">passes</span>' : '<span class="us-sy-bad">fails</span>'}</span></h4>
+            ${dims}<p class="us-sy-rv-p">${esc(ct.why || '')}</p>
+            ${ct.vague?.length ? `<p class="us-sy-warn">Vague: ${esc(ct.vague.join(' · '))}</p>` : ''}
+            ${ct.before ? `<p class="us-sy-why">First draft scored <span class="us-num">${ct.before.overall}/10</span> and was rewritten once: ${esc(ct.before.why || '')}</p>` : ''}</section>` : '';
+        const match = sm ? `<section class="us-sy-res"><h4>Match with the original <span class="us-sy-why us-num">${sm.overall}/10 · ${m.pass ? '<span class="us-sy-good">passes (6+)</span>' : '<span class="us-sy-bad">fails (needs 6+, no slide below 5)</span>'}</span></h4>
+            <p class="us-sy-rv-dims">${['layout', 'text', 'subject', 'look', 'glance'].map((k2) => `<span class="${sm[k2] < 6 ? 'us-sy-bad' : ''}">${k2} <strong class="us-num">${sm[k2]}</strong></span>`).join('')}</p>
+            <p class="us-sy-rv-p">${esc(sm.why || '')}</p></section>` : '';
+        const caption = `${it.recipe?.caption || ''} ${(it.recipe?.hashtags || []).join(' ')}`.trim();
+
+        return `${back}
+            <header class="us-sy-head"><h3>${esc(recipe[0]?.text || it.name)}</h3>
+                <p>${chip(c.account)} · ${esc(STATUS[e.status] || (e.status ? e.status : 'Not in the queue'))}${e.approvedAt ? ` · approved ${esc(new Date(e.approvedAt).toLocaleDateString())}` : ''}</p></header>
+            ${e.reviewWhy ? `<p class="us-sy-rv-wait" role="status">${icon('x')}<span><strong>Why it waits:</strong> ${esc(e.reviewWhy)}</span></p>` : ''}
+            ${sum}
+            <ol class="us-sy-rv-pairs">${pairs}</ol>
+            ${content}${match}
+            <section class="us-sy-res"><h4>Caption</h4><p class="us-sy-cap">${esc(caption || 'No caption in the recipe.')}</p></section>
+            ${canAct ? `<div class="us-sy-rv-bar">
+                <button type="button" class="us-btn us-btn-primary" data-sy-approve="${esc(id)}"${ap || e.status === 'ready' || c.missing ? ' disabled' : ''}>${icon('check')}<span>${ap ? esc(ap) : e.status === 'ready' ? 'Approved' : c.missing ? `${c.missing} slide${c.missing > 1 ? 's' : ''} missing` : 'Approve'}</span></button>
+                ${bad || !qa ? `<button type="button" class="us-btn" data-sy-qa="${esc(id)}"${fx ? ' disabled' : ''}>${icon('refresh')}<span>${fx ? esc(fx) : qa ? `Re-make ${bad} bad slide${bad > 1 ? 's' : ''} · <span class="us-num">~$${(0.05 + bad * 0.06).toFixed(2)}</span>` : 'Check slides · <span class="us-num">~$0.05</span>'}</span></button>` : ''}
+                <button type="button" class="us-btn us-sy-rv-reject" data-sy-reject="${esc(id)}"${rj ? ' disabled' : ''}>${icon('x')}<span>${rj ? esc(rj) : 'Reject'}</span></button>
+            </div>` : `<p class="us-sy-why">${esc(STATUS[e.status] || e.status)}: approve and reject only work before scheduling.</p>`}`;
     }
 
     function resultsView() {
@@ -249,7 +349,7 @@
         if (!root) return;
         busy = { ...Object.fromEntries(Object.entries(st?.running || {}).map(([key, v]) => [key, v.label])), ...pending };
         if (!st) { root.innerHTML = err ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(err)}</span></p>` : '<p class="us-sy-why">Loading the slideshow system…</p>'; return; }
-        const body = view === 'ready' ? readyView() : view === 'results' ? resultsView() : view === 'accounts' ? accountsView() : ideasView();
+        const body = view === 'review' ? reviewView() : view === 'ready' ? readyView() : view === 'results' ? resultsView() : view === 'accounts' ? accountsView() : ideasView();
         root.innerHTML = topBar() + body;
     }
 
@@ -257,7 +357,7 @@
     function onClick(e) {
         const t = e.target, d = (sel) => t.closest(sel);
         let b;
-        if ((b = d('[data-sy-view]'))) { view = b.dataset.syView; openClone = null; if (view === 'accounts' && !pubAccounts) loadPub(); draw(); return; }
+        if ((b = d('[data-sy-view]'))) { view = b.dataset.syView; openClone = null; openReview = null; if (view === 'accounts' && !pubAccounts) loadPub(); draw(); return; }
         if ((b = d('[data-sy-clone]'))) {
             const id = b.dataset.syClone, acc = root.querySelector(`[data-sy-acc="${id}"]`)?.value;
             job(`clone-${id}`, 'Making and checking slides… about 3 min', `/studio/system/ideas/${id}/clone`, { account: acc }, async (r) => { await S.state.refresh('top5s'); await load(); view = 'ready'; openClone = r?.itemId || null; });
@@ -267,7 +367,10 @@
         if (d('[data-sy-scout]')) { job('scout', 'Scanning accounts… about 3 min', '/studio/system/scout', {}, load); return; }
         if (d('[data-sy-results]')) { job('results', 'Checking accounts…', '/studio/system/results', {}, load); return; }
         if ((b = d('[data-sy-open]'))) { openClone = b.dataset.syOpen; draw(); return; }
-        if (d('[data-sy-back]')) { openClone = null; draw(); return; }
+        if (d('[data-sy-back]')) { if (openReview) openReview = null; else openClone = null; draw(); window.scrollTo?.(0, 0); return; }
+        if ((b = d('[data-sy-review]'))) { openReview = b.dataset.syReview; draw(); window.scrollTo?.(0, 0); return; }
+        if ((b = d('[data-sy-approve]'))) { const id = b.dataset.syApprove; run(`ap-${id}`, 'Approving…', async () => { await api(`/studio/system/queue/${id}/approve`, { method: 'POST', body: {} }); if (view === 'review') openReview = null; }); return; }
+        if ((b = d('[data-sy-reject]'))) { const id = b.dataset.syReject; if (confirm('Reject this clone? It leaves the queue; the slides stay saved.')) run(`rj-${id}`, 'Rejecting…', async () => { await api(`/studio/system/queue/${id}/reject`, { method: 'POST', body: {} }); openReview = null; if (openClone === id) openClone = null; }); return; }
         if ((b = d('[data-sy-sch]'))) { const id = b.dataset.sySch; run(`sch-${id}`, 'Uploading slides…', () => api(`/studio/system/queue/${id}/schedule`, { method: 'POST', body: {} })); return; }
         if ((b = d('[data-sy-unsch]'))) { const id = b.dataset.syUnsch; if (confirm('Remove from the queue? A draft already sent to TikTok stays in the inbox.')) run(`unsch-${id}`, '…', () => api(`/studio/system/queue/${id}/unschedule`, { method: 'POST', body: {} })); return; }
         if ((b = d('[data-sy-remake]'))) { const id = b.dataset.syRemake; job(`rm-${id}`, 'Making images…', `/studio/system/queue/${id}/remake`, {}, async () => { await S.state.refresh('top5s'); await load(); }); return; }
