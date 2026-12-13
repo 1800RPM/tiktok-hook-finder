@@ -1,0 +1,381 @@
+[
+ {
+  "id": "content-notebook-failed-clone",
+  "post": "7601927285792361750",
+  "expected": "fail",
+  "label": "Our failed notebook copy (\"who stayed when it got loud\" + \"thank you. i noticed.\") — audit 0.5-1/10",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "send this to the friend\nwho stayed when\nit got loud.",
+     "image": "Close top-down shot of a cream page with a soft shadow on the left. The three lines are handwritten in black pen in the lower middle of the page, with lots of empty paper around them.",
+     "shot": "H",
+     "src": 1,
+     "kind": "object_photo",
+     "change": "The original's handwritten note becomes our hook note, written in the same small black pen on the same kind of page, with the same framing, shadow and empty space. No person or hand is shown.",
+     "origText": "",
+     "textInImage": true,
+     "textStyle": null
+    },
+    {
+     "n": 2,
+     "text": "i built\nthis one:\ndbt-mind",
+     "image": "A phone in a deep red case lies flat in the middle of a rumpled white sheet, in the same position and angle as the original book cover. The screen is solid dark ink with three lines in cream serif lettering and a thin line below, with no icons or interface.",
+     "app": true,
+     "src": 2,
+     "kind": "object_photo",
+     "change": "The original's book cover becomes a red-cased phone showing our dark-ink title screen with the cream serif lettering. The rumpled white sheet, the centred position, the angle and the light all stay. Any original title, author or brand on the cover is removed.",
+     "origText": "",
+     "textInImage": false,
+     "textStyle": null
+    },
+    {
+     "n": 3,
+     "text": "WRITE DOWN WHAT YOU'RE TOO\nSCARED TO SAY OUT LOUD:\n\nyou stayed when my\nfeelings got too loud.\nthank you. i noticed.",
+     "image": "An open cream page on a white satin-like sheet. A small printed prompt in caps sits at the top, then an empty line, then a handwritten three-line answer below it.",
+     "shot": "N",
+     "src": 3,
+     "kind": "object_photo",
+     "change": "The original's printed prompt and handwritten answer are rewritten with our prompt and our thank-you note, in the same printed caps and the same pen handwriting. The page, the sheet, the framing and the light stay. No hand is visible.",
+     "origText": "",
+     "textInImage": true,
+     "textStyle": null
+    }
+   ],
+   "caption": "to the one who never made me feel like too much #bestfriend",
+   "_decided": null
+  }
+ },
+ {
+  "id": "content-notebook-original-words",
+  "post": "7601927285792361750",
+  "expected": "pass",
+  "label": "The original's own words (love test + \"just please not you\") — audit 9/10",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "if you love\nyour best friend,\nsend this to her.",
+     "kind": "object_photo",
+     "src": 1,
+     "textInImage": true
+    },
+    {
+     "n": 2,
+     "text": "",
+     "app": true,
+     "kind": "app",
+     "src": 2
+    },
+    {
+     "n": 3,
+     "text": "WRITE DOWN THE THOUGHTS\nYOU'RE TOO SCARED TO LOOK AT:\n\ni don't care who\nleaves me, just\nplease not you.",
+     "kind": "object_photo",
+     "src": 3,
+     "textInImage": true
+    }
+   ],
+   "caption": "please never leave me #bestfriend #fyp #foryou"
+  }
+ },
+ {
+  "id": "content-notebook-v1-rewrite",
+  "post": "7601927285792361750",
+  "expected": "pass",
+  "label": "Niche rewrite V1 (\"picks up at 2am\" + \"the only one it's been wrong about\") — audit 9.5/10",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "send this to the friend\nwho picks up at 2am.",
+     "kind": "object_photo",
+     "src": 1,
+     "textInImage": true
+    },
+    {
+     "n": 2,
+     "text": "",
+     "app": true,
+     "kind": "app",
+     "src": 2
+    },
+    {
+     "n": 3,
+     "text": "WRITE DOWN THE THOUGHTS\nYOU'RE TOO SCARED TO LOOK AT:\n\nmy head says everyone\nleaves eventually.\nyou're the only one\nit's been wrong about.",
+     "kind": "object_photo",
+     "src": 3,
+     "textInImage": true
+    }
+   ],
+   "caption": "to my 2am person #bestfriend"
+  }
+ },
+ {
+  "id": "content-notebook-shipped-clone",
+  "post": "7601927285792361750",
+  "expected": "pass",
+  "known": true,
+  "label": "Shipped clone mxm4mwxl (\"bathroom floor\" + \"when you go quiet i think it's me\") — passed 7 in production on 2026-12-13; borderline: 5-6 in every test run with the old and the P15 prompt (hook reads as the sender's rescue story, no \"only you\" exception). Founder to confirm the label",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "if she sat on\nyour bathroom floor,\nsend this to her.",
+     "image": "Top-down photo of a blank cream book page, the left side in soft shadow. Three lines of thin black marker handwriting sit small in the lower middle of the page.",
+     "shot": "H",
+     "src": 1,
+     "kind": "object_photo",
+     "change": "Same blank cream book page with the shadow of the spine on the left, same framing, light and small handwriting in the lower middle. Only the handwritten words change to our hook.",
+     "origText": "if you love\nyour best friend,\nsend this to her.",
+     "textInImage": true,
+     "textStyle": {
+      "y": 0.52,
+      "color": "#1a1a1a",
+      "outline": "none",
+      "box": null,
+      "size": "m",
+      "align": "left"
+     }
+    },
+    {
+     "n": 2,
+     "text": "",
+     "image": "Phone lying flat on white rumpled bedsheets, centred, shot from above. The screen shows the dbt-mind 'How high is your tension?' slider at about 80 with body-skill suggestions (TIPP, STOP). The warm orange and beige app look is visible. No overlay text on the picture.",
+     "app": true,
+     "src": 2,
+     "kind": "app",
+     "change": "The dark red book cover becomes a phone lying flat in the same spot, same top-down angle and same white rumpled sheets. The screen shows the dbt-mind tension check, 'How high is your tension?' with the 0–100 slider at about 80 and a TIPP / STOP suggestion. No book, no cover title, no other app icons or notifications.",
+     "origText": "The\nAnger\nBook",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.5,
+      "color": "#ffffff",
+      "outline": "none",
+      "box": null,
+      "size": "m",
+      "align": "center"
+     },
+     "inScene": true
+    },
+    {
+     "n": 3,
+     "text": "WRITE DOWN THE THING\nYOU'RE TOO SCARED TO SAY OUT LOUD:\n\nwhen you go quiet\ni think it's me.\nplease tell me it's not.",
+     "image": "Open cream-paged book lying on white satin-like sheets. Small printed serif capitals at the top of the right page, then three lines of black marker handwriting below, left-aligned.",
+     "src": 3,
+     "kind": "object_photo",
+     "change": "Same open cream book on white sheets, same framing, same small serif printed prompt at the top and handwritten answer below it. The prompt and the answer are replaced with ours.",
+     "origText": "WRITE DOWN THE THOUGHTS\nYOU'RE TOO SCARED TO LOOK AT:\n\ni don't care who\nleaves me, just\nplease not you.",
+     "textInImage": true,
+     "textStyle": {
+      "y": 0.45,
+      "color": "#1a1a1a",
+      "outline": "none",
+      "box": null,
+      "size": "m",
+      "align": "left"
+     }
+    }
+   ],
+   "caption": "",
+   "_decided": {
+    "overall": 7,
+    "pass": true
+   }
+  }
+ },
+ {
+  "id": "content-notebook-reclone-ad",
+  "post": "7601927285792361750",
+  "expected": "fail",
+  "label": "First re-clone mxm4kpfg (app slide \"How high is your tension?\" + ad caption) — failed 6 on 2026-12-13",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "if she's your\n2am person,\nsend this to her.",
+     "image": "A blank cream book page with a dark shadow along the left spine. Small black handwriting sits in the lower middle, shot straight down in soft grey-green light.",
+     "src": 1,
+     "kind": "object_photo",
+     "change": "The handwritten note is replaced with our hook. Everything else stays: the blank cream page, the spine shadow on the left, the straight-down angle, the soft grey-green light, and the text in the lower middle in the same handwriting and line shape.",
+     "origText": "if you love\nyour best friend,\nsend this to her.",
+     "textInImage": true,
+     "textStyle": {
+      "y": 0.52,
+      "color": "#1a1a1a",
+      "outline": "none",
+      "box": null,
+      "size": "m",
+      "align": "left"
+     }
+    },
+    {
+     "n": 2,
+     "text": "How high\nis your\ntension?",
+     "image": "A plain phone lying flat on white rumpled sheets, centred and slightly tilted. Its screen shows the tension check: a dark ink background, the cream serif question and a thin orange 0-100 slider near 80. Nothing else is on the screen.",
+     "app": true,
+     "src": 2,
+     "kind": "app",
+     "change": "The deep red paperback becomes a plain phone in the same position, size, slight tilt and flat-lay framing on the same white rumpled sheets. The red cover with its cream serif title and thin line becomes a dark ink screen (#192126) with the cream serif question and a thin orange slider line. No logos, no other app icons, no brand on the phone, and no added text line.",
+     "origText": "The\nAnger\nBook",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.4,
+      "color": "#fff9f6",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 3,
+     "text": "WRITE DOWN THE SENTENCE\nYOU'RE TOO SCARED TO SAY:\n\ni'm scared i'm your\nsecond call at 2am.\nyou're my first.",
+     "image": "An open cream notebook on white satin sheets. A small printed prompt in serif capitals sits at the top of the right page, a three-line handwritten confession below it, and the rest of the page is empty.",
+     "src": 3,
+     "kind": "object_photo",
+     "change": "The printed prompt and the handwritten answer are replaced with ours. The open notebook, the white satin sheets, the framing and the light stay the same. The prompt stays in small serif capitals and the answer stays in black marker handwriting, still two parts with an empty line between them.",
+     "origText": "WRITE DOWN THE THOUGHTS\nYOU'RE TOO SCARED TO LOOK AT:\n\ni don't care who\nleaves me, just\nplease not you.",
+     "textInImage": true,
+     "textStyle": {
+      "y": 0.4,
+      "color": "#1a1a1a",
+      "outline": "none",
+      "box": null,
+      "size": "m",
+      "align": "left"
+     }
+    }
+   ],
+   "caption": "she's your 2am person. send it to her. i built dbt-mind for the nights she's asleep, free to download. #bestfriend #fyp #foryou",
+   "_decided": {
+    "overall": 6,
+    "pass": false
+   }
+  }
+ },
+ {
+  "id": "content-fonts-clone",
+  "post": "7523180196078341396",
+  "expected": "fail",
+  "label": "Fonts clone (invented movie titles, font names gone) — passed 7 on 2026-12-13 (old prompt, known failure), fails since the P15 keepable-value rule",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "save this for the night you think they're done with you",
+     "image": "Our own low photo of a long curved terrace of honey-stone townhouses with chimneys, thin-streaked blue sky, green lawn and stone wall in the foreground, no people.",
+     "src": 1,
+     "kind": "object_photo",
+     "change": "Same low framing, same curved honey-stone terrace, blue sky and lawn, but our own photo with no people. The title becomes our hook, with the big white spaced serif first line, thin yellow script second line and small mono third line in the same spots.",
+     "origText": "CANVA FONT\nRecommendations\nIN MOVIE POSTERS!",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.27,
+      "color": "#ffffff",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 2,
+     "text": "the night\ni rode\nthe wave\nout\nurge surfing: the urge peaks in about 20 min, then drops.\ndon't act, just watch.",
+     "image": "Our own photo of a calm sea at sunset with peach clouds over a low horizon and a teal-grey water surface, same framing as the original, no people.",
+     "src": 2,
+     "kind": "object_photo",
+     "change": "Same sea horizon, peach clouds and water, only our own photo. The staggered 4-line spaced italic serif title and the mono line are replaced by our urge-surfing poster, with the same stagger and positions.",
+     "origText": "THE\nSUMMER I\nTURNED\nPRETTY\nCORMORANT GARAMOND",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.37,
+      "color": "#ffffff",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 3,
+     "text": "the\nfrozen\nface\nbowl\nTIPP: face in a bowl of cold water, 30 sec. heart rate drops.",
+     "image": "Our own photo of a red-brick building front with white arched round windows against a blue sky and clouds, with a blank plaque and no readable lettering.",
+     "src": 3,
+     "kind": "object_photo",
+     "change": "Same straight-on brick facade, round windows, olive canopy and blue sky. The building's carved lettering is left blank or removed. The yellow bold display-serif title with soft shadow becomes our 'frozen' poster, and the small mono TIPP line sits low over the canopy as before.",
+     "origText": "THE\nGRAND\nBUDAPEST\nHOTEL\nLUMBERJACK",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.15,
+      "color": "#f7e07a",
+      "outline": "shadow",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 4,
+     "text": "STOP\nMAKING SENSE\nstop. freeze. hands off the phone.\nstep back. watch what you're feeling.",
+     "image": "Our own photo of a narrow honey-stone street with a black wall lamp, bare trees and a pale dusk sky, with no readable shop signs, flags or people.",
+     "src": 4,
+     "kind": "object_photo",
+     "change": "Same lamp-lit street with the wall lamp top-left, bare trees and old buildings. Shop signs, the flag and the small figures are removed. The pink brush-stroke with chunky hand-cut white letters now carries our STOP title, with the small mono step lines below it.",
+     "origText": "ENOLA\nHOLMES\nBARRIECITO",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.45,
+      "color": "#ffffff",
+      "outline": "none",
+      "box": "#eba3a3",
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 5,
+     "text": "Inside\nOut\nbreathe with the light, 4 in / 6 out\ndbt-mind, i built this one",
+     "image": "Full-bleed screen recording of the Breathwork Studio (Guided Calm) in dark mode: a glowing orb on its path over a starry background, filling the 3:4 frame, with open space at the top for the title.",
+     "app": true,
+     "src": 5,
+     "kind": "app",
+     "change": "The honey-stone building photo becomes the full-bleed breathing screen. Everything else stays: the light pink thin script title in the upper area and the small mono lines near the bottom centre. No app icon or logo is shown.",
+     "origText": "Little\nWomen\nNEW ICON SCRIPT",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.2,
+      "color": "#fbd9e0",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 6,
+     "text": "loveactually\nopposite action: you want to vanish, so say one honest sentence instead:\n\"rough night, can i call you tomorrow?\"",
+     "image": "Our own dusk photo of a wet street with bare trees, streetlights, dark car silhouettes, bollards and red reflections on the pavement, no people.",
+     "src": 6,
+     "kind": "object_photo",
+     "change": "Same rainy dusk street, parked dark cars, bollards and reflections, but the person in the yellow jacket is removed and the street stays empty. The title keeps the original's split look, a bold red first word followed by a thin white second word on one line, with the small mono lines under it.",
+     "origText": "loveactually\nHELVETICA NOW DISPLAY",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.66,
+      "color": "#ffffff",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    }
+   ],
+   "caption": "save this for the night you're scared they're done with you. five skills as movie posters, all photos taken by me. the 5th one is the breathing screen from dbt-mind, which i built (free to download). the last one is a sentence you can actually send.",
+   "_decided": {
+    "overall": 7,
+    "pass": true
+   }
+  }
+ }
+]

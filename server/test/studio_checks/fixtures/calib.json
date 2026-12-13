@@ -1,0 +1,1178 @@
+[
+ {
+  "id": "pos-are_you_okay66_7239061581873597723",
+  "post": "are_you_okay66_7239061581873597723",
+  "expected": "pass",
+  "group": "positive",
+  "label": "are_you_okay66_7239061581873597723 (reveal + forever promise, 5.16% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "as long as i'm\nalive, you'll always\nhave someone who's\nproud of you\nin everything.",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "as long as i’m alive, you’ll always have someone who’s proud of you in everything #youandmealwaysforever #foreverwithyou #improudofyou #iloveyou #Love"
+  }
+ },
+ {
+  "id": "pos-are_you_okay66_7240916090040159514",
+  "post": "are_you_okay66_7240916090040159514",
+  "expected": "pass",
+  "group": "positive",
+  "label": "are_you_okay66_7240916090040159514 (receiver framing + only one, 2.93% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "this is for you",
+     "src": 1,
+     "kind": "object_photo",
+     "textInImage": true
+    },
+    {
+     "n": 2,
+     "text": "",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "you are the only one\nwho can put a smile\nto my face without\neven trying and i really\nenjoy being with you.",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "you are the only one who can put a smile to my face without even trying and i really enjoy being with you #iloveyou #youremyheart #ilovespendingtimewithyou #Love #youmakemehappy"
+  }
+ },
+ {
+  "id": "pos-are_you_okay66_7233524482202275099",
+  "post": "are_you_okay66_7233524482202275099",
+  "expected": "pass",
+  "group": "positive",
+  "label": "are_you_okay66_7233524482202275099 (receiver framing + exception, 5.02% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "this is for you",
+     "src": 1,
+     "kind": "object_photo",
+     "textInImage": true
+    },
+    {
+     "n": 2,
+     "text": "",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "i don't think\ni've ever felt as\ncomfortable with\nanother human\nas i have with\nyou ♡",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "i don’t think i’ve ever felt as comfortable with another human as i have with you #iloveyou #youremyheart #bestfriend #Love #ily #humanconnection"
+  }
+ },
+ {
+  "id": "pos-are_you_okay66_7248706661014129946",
+  "post": "are_you_okay66_7248706661014129946",
+  "expected": "pass",
+  "group": "positive",
+  "label": "are_you_okay66_7248706661014129946 (thank-you that names the gift, 5.01% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "thank you for\nbeing exactly\nwho you are\nand for\noffering me\na friendship\ni've wanted\nand needed\nmy whole life.",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "thank you for being exactly who you are and offering me a friendship i’ve wanted and needed my whole life #thankyouforbeingafriend #iloveyou #bestfriend #friendship #sendthistoyourbestfriend #Love"
+  }
+ },
+ {
+  "id": "pos-are_you_okay66_7226443240596049179",
+  "post": "are_you_okay66_7226443240596049179",
+  "expected": "pass",
+  "group": "positive",
+  "label": "are_you_okay66_7226443240596049179 (warning tease + call-out about the reader, 0.92% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "I'm sorry if\nthis makes you\ncry -",
+     "src": 1,
+     "kind": "object_photo",
+     "textInImage": true
+    },
+    {
+     "n": 2,
+     "text": "",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "you like taking care\nof people because\nit heals the part of\nyou that needed\nsomeone to take care\nof you.",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "i‘m sorry if this makes you cry #helpingothers #therapyfriend #childhood #childhoodtrauma #caring #HealingJourney #healing"
+  }
+ },
+ {
+  "id": "pos-theangerbook_7240846062745849114",
+  "post": "theangerbook_7240846062745849114",
+  "expected": "pass",
+  "group": "positive",
+  "label": "theangerbook_7240846062745849114 (receiver-framed note, payoff in the product, 5.99% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "the person who,",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "sent you this,",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "wants you to know,",
+     "src": 3,
+     "kind": "object_photo"
+    },
+    {
+     "n": 4,
+     "text": "you are enough, just as you are, with all your flaws and imperfections. don't let anyone tell you otherwise. your journey through life is one-of-a-kind and valuable, and it's shaped by your experiences and perspectives. don't be afraid to be yourself and embrace your individuality. embrace the things that make you unique, even if they don't conform to society's standards. remember that you are loved and appreciated for who you are, and that your presence in this world has a purpose. keep striving to be the best version of yourself, but never forget that you are enough just as you are.",
+     "src": 4,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "from my book “the anger book - a journal to destroy” #theangerbook #youareenough #iloveyou #Love #positivequotes #BookTok #HealingJourney"
+  }
+ },
+ {
+  "id": "pos-theangerbook_7315087773533326624",
+  "post": "theangerbook_7315087773533326624",
+  "expected": "pass",
+  "group": "positive",
+  "label": "theangerbook_7315087773533326624 (time trigger + listed thank-yous, 0.66% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "before 2023 ends",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": ">>",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "i just want to tell you, thank you for coming into my life. you are actually making me smile and laugh. thank you for being so understanding. thank you for being my biggest supporter and thank you for caring about me. i really appreciate you so much. i love you a lot.",
+     "src": 3,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "thank you #iloveyou #imsogladyouexist #imsohappywemet #Love"
+  }
+ },
+ {
+  "id": "pos-fruchttv_7256765454251740442",
+  "post": "fruchttv_7256765454251740442",
+  "expected": "pass",
+  "group": "positive",
+  "label": "fruchttv_7256765454251740442 (send-to + forever promise, 4.77% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "Send it to you favourite person >>",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "When you feel sad,\nalways remember you\nhave me.\n\nI will always be by\nyour side no matter\nwhat or where.",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "When you feel sad, always remember you habe me. I will always be by your side no matter what or where. #relatable #fyp #Love #couples"
+  }
+ },
+ {
+  "id": "pos-liefgirls_7450563225856249094",
+  "post": "liefgirls_7450563225856249094",
+  "expected": "pass",
+  "group": "positive",
+  "label": "liefgirls_7450563225856249094 (friend photo + lyric, 5.85% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "you're my end and my\nbeginning\neven when I lose,\nI'm winning",
+     "src": 1,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "my ride or die"
+  }
+ },
+ {
+  "id": "pos-thiss.stranger_7216936879235829038",
+  "post": "thiss.stranger_7216936879235829038",
+  "expected": "pass",
+  "group": "positive",
+  "label": "thiss.stranger_7216936879235829038 (confession with countable specifics, 2.56% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "you think i'm not serious?",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "i only want you.\n\nI'm dating to marry,\nnot to date 6-8 months and breakup,\nthat's why I'm willing to fight for a relationship,\nyou're crazy if you think I'm leaving\nafter seen your insecurities,\nyour flaws,\nI saw a side of you no one has before.\nI would never change anything about you.\nYour problems are my problems.\nYour happiness is a priority to me.\nI wanna know your struggles so I can help and love you the right way.",
+     "src": 2,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "i only want you. forever and always. #fyp #fyyp #viral #Relationship #secretaccount #iloveyou #imissyou #Love #444 #favoriteperson #ex #Relationship #couples #him #her #them"
+  }
+ },
+ {
+  "id": "pos-colourmeki_7301784666116328737",
+  "post": "colourmeki_7301784666116328737",
+  "expected": "pass",
+  "group": "positive",
+  "label": "colourmeki_7301784666116328737 (warning tease + healing letter (saves), 0.31% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "This might\nmake you cry,",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "but you need\nto read it,",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": ">>>",
+     "src": 3,
+     "kind": "object_photo"
+    },
+    {
+     "n": 4,
+     "text": "What happened has happened, and I understand how badly you wish you could change it. But remember, dwelling on the past can take up so much of your precious mental space. It's time to gently release the grip it has on your heart. Let yourself heal from the pain, step by step. You deserve the freedom to embrace the present and the future with a lighter heart.\nBe kind to yourself and allow the process of healing to unfold. You are stronger than you know, and brighter days are ahead.\n- Soul Purpose -",
+     "src": 4,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "This found you for a reason 🫶 #SelfCareJourney #soulmates #foryoupage #GrowthMindset #poetrytok #MindfulnessMatters #SelfLoveRevolution #DailyAffirmations #mentalhealthmatters #EmotionalWellbeing #SelfImprovement #MotivationMonday #LifeBalance #MindsetShift #FindingJoy #SelfDiscovery #messageforyou #latenightthoughts #thatgirl #healing #BookTok #selfhelpbooks #selfhelp #healingbooks #HealingJourney #healingtiktok #mustreadbooks #growthjourney #inspired #inspirational #inspiration #keepgoing #thishelps "
+  }
+ },
+ {
+  "id": "pos-theangerbook_7260543919904066842",
+  "post": "theangerbook_7260543919904066842",
+  "expected": "pass",
+  "group": "positive",
+  "label": "theangerbook_7260543919904066842 (journal confession under a prompt, 1.85% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "i'm sorry if this\nmakes you cry",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "but you should feel it…",
+     "src": 2,
+     "kind": "app",
+     "app": true
+    },
+    {
+     "n": 3,
+     "text": "VENT TO ME:\n\nbehind all the crying,\nbehind all the anger,\nis just a kid who is\ntrying to make\neveryone proud.",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "behind all the crying, behind all the anger, is just a kid who is trying to make everyone proud. #theangerbook #childhood #childhoodtrauma #journaling #journalprompts #BookTok"
+  }
+ },
+ {
+  "id": "pos-theangerbook_7416747566307593505",
+  "post": "theangerbook_7416747566307593505",
+  "expected": "pass",
+  "group": "positive",
+  "label": "theangerbook_7416747566307593505 (journal confession, hardest decision, 0.43% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "i'm sorry if this makes you cry, but you need to see it",
+     "src": 1,
+     "kind": "object_photo",
+     "textInImage": true
+    },
+    {
+     "n": 2,
+     "text": "",
+     "src": 2,
+     "kind": "app",
+     "app": true
+    },
+    {
+     "n": 3,
+     "text": "HARDEST DECISION I HAD TO MAKE:\n\ni never lost feelings\nfor you. i just\nrealized you didn't\nwant me, so i\ngave up.",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "i never lost feelings for you. i just realized you didn't want me, so i gave up #istillloveyou #youaremyheart #theangerbook #journaling #journalprompts #MentalHealth"
+  }
+ },
+ {
+  "id": "pos-theangerbook_7481327707637157142",
+  "post": "theangerbook_7481327707637157142",
+  "expected": "pass",
+  "group": "positive",
+  "label": "theangerbook_7481327707637157142 (journal confession, red flag, 0.38% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "\"this text made me cry for ten minutes...\"",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "",
+     "src": 2,
+     "kind": "app",
+     "app": true
+    },
+    {
+     "n": 3,
+     "text": "THINGS I REGRET:\n\nmy biggest red\nflag is i forget the\nway people have\ntreated me as\nsoon as they start\nbeing nice again.",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "my biggest red flag is i forget the way people have treated me as soon as they start being nice again #sadquotes #theangerbook #journaling #journalprompts #MentalHealth"
+  }
+ },
+ {
+  "id": "pos-theangerbook_7475387912700448022",
+  "post": "theangerbook_7475387912700448022",
+  "expected": "pass",
+  "group": "positive",
+  "label": "theangerbook_7475387912700448022 (journal confession, relapse, 0.37% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "❤️ why are you crying?",
+     "src": 1,
+     "kind": "object_photo",
+     "textInImage": true
+    },
+    {
+     "n": 2,
+     "text": "",
+     "src": 2,
+     "kind": "app",
+     "app": true
+    },
+    {
+     "n": 3,
+     "text": "VENT TO ME:\n\nnothing hurts more\nthan seeing myself\nagain in the\nsame situation\nafter getting better\nfor a while.",
+     "src": 3,
+     "kind": "object_photo",
+     "textInImage": true
+    }
+   ],
+   "caption": "nothing hurts more than seeing myself again in the same situation after getting better for a while #mentalhealthmatters #theangerbook #journaling #journalprompts #MentalHealth"
+  }
+ },
+ {
+  "id": "pos-itsrainingjae_7386606969559207198",
+  "post": "itsrainingjae_7386606969559207198",
+  "expected": "pass",
+  "group": "positive",
+  "label": "itsrainingjae_7386606969559207198 (keepable self-help list, care voice, 2.06% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "Tips on what to do after a really long cry :\nbecause you're probably all sorts of tired, exhausted and drained and i don't want that for you in the slightest:\nwith love, itsrainingbpd.",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "take a shower and change all of your clothes, even your socks and underwear. this is the first step to everything.\n(if you can)",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "pour yourself a big, cold glass of water and drink it. all of it. once you're done, get a refill.\nthis will boost u physically and emotionally instantly plz trust me.",
+     "src": 3,
+     "kind": "object_photo"
+    },
+    {
+     "n": 4,
+     "text": "grab a snack, something light that you don't have to wait to prepare\nchips, slice of cake, pudding cup, a piece of fruit, yogurt, a popsicle, or some crackers.",
+     "src": 4,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "i love you  #bpd #bpdtok #itsrainingbpd #borderlinepersonalitydisorder  #bpdreality #actuallybpd #clusterbawareness #bpdtiktok #bpdawareness #bpdwarrior "
+  }
+ },
+ {
+  "id": "pos-ambernikole310_7431013802759539999",
+  "post": "ambernikole310_7431013802759539999",
+  "expected": "pass",
+  "group": "positive",
+  "label": "ambernikole310_7431013802759539999 (send-to-partner list of exact phrases, 1.59% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "things you should avoid saying/doing to someone with BPD",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "\"I don't know what you want me to say\"\n(This makes us regret opening up at all)",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "\"everyone feels that way\"\n(No, they don't...This can make us feel invalidated)",
+     "src": 3,
+     "kind": "object_photo"
+    },
+    {
+     "n": 4,
+     "text": "\"It gets better, don't worry\"\n(Sometimes it doesn't. False positivity isn't always helpful)",
+     "src": 4,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "It's not always easy loving someone with BPD but it's possible. Patience & empathy is everything. You don't need to fix someone but love does help. #fyp #foryou #fypp #foryoupageofficiall #bpdtiktok #euphoria #prozacnation #ruebennett #nadine #theedgeofseventeen #sharpobjects #eternalsunshineofthespotlessmind #clementine #allthebrightplaces #theodorefinch #thebear #mentalhealthmatters"
+  }
+ },
+ {
+  "id": "pos-bpdtips_7260710551255371014",
+  "post": "bpdtips_7260710551255371014",
+  "expected": "pass",
+  "group": "positive",
+  "label": "bpdtips_7260710551255371014 (education, clinical voice, 1.7% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "Borderline Personality Disorder: Having a 'Favourite Person'",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "It is common for someone with BPD to have a 'favourite person,' also known as an 'FP.'",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "To someone with BPD, their favourite person is someone they emotionally depend on. It can go to the extent of being physically unable to function without them. We usually look up to them as if they are a parental figure, our saviour while idolizing them.",
+     "src": 3,
+     "kind": "object_photo"
+    },
+    {
+     "n": 4,
+     "text": "The downfall to having a favourite person is it can significantly impact and amplify our symptoms. More often than not, the attachment isn't healthy. This doesn't mean you cannot have a healthy relationship with an FP.",
+     "src": 4,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "What does it feel like to have a favourite person within borderline personality disorder? #bpd  #bpdrelatable  #bpdtips  #favouritepersonbpd "
+  }
+ },
+ {
+  "id": "pos-borderline.bug_7418324025237196063",
+  "post": "borderline.bug_7418324025237196063",
+  "expected": "pass",
+  "group": "positive",
+  "label": "borderline.bug_7418324025237196063 (send-to-partner care list, 1.81% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "Some 'small' things to help someone with BPD",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "Main things\n·research\n·consistency\n·validation\n·reasurance",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "Stay calm don't yell.",
+     "src": 3,
+     "kind": "object_photo"
+    },
+    {
+     "n": 4,
+     "text": "Listen to them they aren't being dramatic",
+     "src": 4,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "#bpdtiktok #dbtworkbook #dbtskills #bpdtools #borderlinepersonalitydisorder #bpdsis #bpd #borderline #mentalillness #bpdawareness "
+  }
+ },
+ {
+  "id": "pos-lifewithbpd479_7562679866978536735",
+  "post": "lifewithbpd479_7562679866978536735",
+  "expected": "pass",
+  "group": "positive",
+  "label": "lifewithbpd479_7562679866978536735 (keepable therapist hacks list, 0.84% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "Weird hacks from my therapist for BPD splitting (that actually help me see the gray)",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "1. Use the phrase \"AND\" instead of \"BUT.\"\n\"They hurt me AND they're a good person\" holds both truths without splitting.",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "2. Wait 24 hours before making big decisions about relationships.\n\nSplitting fades when you give it time and space.",
+     "src": 3,
+     "kind": "object_photo"
+    },
+    {
+     "n": 4,
+     "text": "3. Keep evidence files for important people\n\nscreenshots of good moments. When splitting hits, review the evidence.",
+     "src": 4,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "Be proud of yourself! #dbt #dbtiktok #bpd #bpdawareness "
+  }
+ },
+ {
+  "id": "pos-kirsten.dates_7582669424495185182",
+  "post": "kirsten.dates_7582669424495185182",
+  "expected": "pass",
+  "group": "positive",
+  "label": "kirsten.dates_7582669424495185182 (keepable list of exact sentences, 0.32% shares)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "phrases emotionally mature men actually say (green flag energy)",
+     "src": 1,
+     "kind": "object_photo"
+    },
+    {
+     "n": 2,
+     "text": "\"I'd rather overcommunicate than leave you guessing\"\nclarity is attractive in a dating culture that glorifies being vague\nit shows he's not playing games or trying to keep the upper hand he actually wants you to feel secure",
+     "src": 2,
+     "kind": "object_photo"
+    },
+    {
+     "n": 3,
+     "text": "\"I'm looking for something real, not just seeing what happens\"\nthis sets expectations early without being intense\nshows he knows what he wants and isn't wasting anyone's time purposeful, not pressuring",
+     "src": 3,
+     "kind": "object_photo"
+    },
+    {
+     "n": 4,
+     "text": "\"If I mess up, tell me... I want to get it right with you\"\naccountability is rare and refreshing, it means he can handle feedback without getting defensive\nsmall conflicts won't turn into relationship-ending fights",
+     "src": 4,
+     "kind": "object_photo"
+    },
+    {
+     "n": 5,
+     "text": "\"I'm interested in who you actually are, not the highlight reel\"\nhe's not dating the version of you that performs\ncreates space for you to be real from the start depth over surface level",
+     "src": 5,
+     "kind": "object_photo"
+    },
+    {
+     "n": 6,
+     "text": "\"You don't need to have it all figured out, neither do I\"\nremoves the pressure to be perfect, shows he values growth and honesty over having all the answers\nyou can build something real instead of pretending",
+     "src": 6,
+     "kind": "object_photo"
+    }
+   ],
+   "caption": "@Coffee Meets Bagel men talk like this 🤷‍♀️"
+  }
+ },
+ {
+  "id": "pos-notebook-original-words",
+  "post": "7601927285792361750",
+  "expected": "pass",
+  "group": "positive",
+  "label": "theangerbook 7601927285792361750 original (love test + exception)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "if you love\nyour best friend,\nsend this to her.",
+     "kind": "object_photo",
+     "src": 1,
+     "textInImage": true
+    },
+    {
+     "n": 2,
+     "text": "",
+     "app": true,
+     "kind": "app",
+     "src": 2
+    },
+    {
+     "n": 3,
+     "text": "WRITE DOWN THE THOUGHTS\nYOU'RE TOO SCARED TO LOOK AT:\n\ni don't care who\nleaves me, just\nplease not you.",
+     "kind": "object_photo",
+     "src": 3,
+     "textInImage": true
+    }
+   ],
+   "caption": "please never leave me #bestfriend #fyp #foryou"
+  }
+ },
+ {
+  "id": "neg-clone-faceless-7601927285792361750",
+  "post": "7601927285792361750",
+  "expected": "fail",
+  "group": "negative",
+  "label": "failed notebook clone (audit 1/10)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "send this to the friend\nwho stayed when\nit got loud.",
+     "image": "Close top-down shot of a cream page with a soft shadow on the left. The three lines are handwritten in black pen in the lower middle of the page, with lots of empty paper around them.",
+     "shot": "H",
+     "src": 1,
+     "kind": "object_photo",
+     "change": "The original's handwritten note becomes our hook note, written in the same small black pen on the same kind of page, with the same framing, shadow and empty space. No person or hand is shown.",
+     "origText": "",
+     "textInImage": true,
+     "textStyle": null
+    },
+    {
+     "n": 2,
+     "text": "i built\nthis one:\ndbt-mind",
+     "image": "A phone in a deep red case lies flat in the middle of a rumpled white sheet, in the same position and angle as the original book cover. The screen is solid dark ink with three lines in cream serif lettering and a thin line below, with no icons or interface.",
+     "app": true,
+     "src": 2,
+     "kind": "object_photo",
+     "change": "The original's book cover becomes a red-cased phone showing our dark-ink title screen with the cream serif lettering. The rumpled white sheet, the centred position, the angle and the light all stay. Any original title, author or brand on the cover is removed.",
+     "origText": "",
+     "textInImage": false,
+     "textStyle": null
+    },
+    {
+     "n": 3,
+     "text": "WRITE DOWN WHAT YOU'RE TOO\nSCARED TO SAY OUT LOUD:\n\nyou stayed when my\nfeelings got too loud.\nthank you. i noticed.",
+     "image": "An open cream page on a white satin-like sheet. A small printed prompt in caps sits at the top, then an empty line, then a handwritten three-line answer below it.",
+     "shot": "N",
+     "src": 3,
+     "kind": "object_photo",
+     "change": "The original's printed prompt and handwritten answer are rewritten with our prompt and our thank-you note, in the same printed caps and the same pen handwriting. The page, the sheet, the framing and the light stay. No hand is visible.",
+     "origText": "",
+     "textInImage": true,
+     "textStyle": null
+    }
+   ],
+   "caption": "to the one who never made me feel like too much #bestfriend",
+   "_decided": null
+  }
+ },
+ {
+  "id": "neg-clone-faceless-7601927285792361750-mxm4kpfg",
+  "post": "7601927285792361750",
+  "expected": "fail",
+  "group": "negative",
+  "label": "re-clone with tension-question app slide + ad caption",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "if she's your\n2am person,\nsend this to her.",
+     "image": "A blank cream book page with a dark shadow along the left spine. Small black handwriting sits in the lower middle, shot straight down in soft grey-green light.",
+     "src": 1,
+     "kind": "object_photo",
+     "change": "The handwritten note is replaced with our hook. Everything else stays: the blank cream page, the spine shadow on the left, the straight-down angle, the soft grey-green light, and the text in the lower middle in the same handwriting and line shape.",
+     "origText": "if you love\nyour best friend,\nsend this to her.",
+     "textInImage": true,
+     "textStyle": {
+      "y": 0.52,
+      "color": "#1a1a1a",
+      "outline": "none",
+      "box": null,
+      "size": "m",
+      "align": "left"
+     }
+    },
+    {
+     "n": 2,
+     "text": "How high\nis your\ntension?",
+     "image": "A plain phone lying flat on white rumpled sheets, centred and slightly tilted. Its screen shows the tension check: a dark ink background, the cream serif question and a thin orange 0-100 slider near 80. Nothing else is on the screen.",
+     "app": true,
+     "src": 2,
+     "kind": "app",
+     "change": "The deep red paperback becomes a plain phone in the same position, size, slight tilt and flat-lay framing on the same white rumpled sheets. The red cover with its cream serif title and thin line becomes a dark ink screen (#192126) with the cream serif question and a thin orange slider line. No logos, no other app icons, no brand on the phone, and no added text line.",
+     "origText": "The\nAnger\nBook",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.4,
+      "color": "#fff9f6",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 3,
+     "text": "WRITE DOWN THE SENTENCE\nYOU'RE TOO SCARED TO SAY:\n\ni'm scared i'm your\nsecond call at 2am.\nyou're my first.",
+     "image": "An open cream notebook on white satin sheets. A small printed prompt in serif capitals sits at the top of the right page, a three-line handwritten confession below it, and the rest of the page is empty.",
+     "src": 3,
+     "kind": "object_photo",
+     "change": "The printed prompt and the handwritten answer are replaced with ours. The open notebook, the white satin sheets, the framing and the light stay the same. The prompt stays in small serif capitals and the answer stays in black marker handwriting, still two parts with an empty line between them.",
+     "origText": "WRITE DOWN THE THOUGHTS\nYOU'RE TOO SCARED TO LOOK AT:\n\ni don't care who\nleaves me, just\nplease not you.",
+     "textInImage": true,
+     "textStyle": {
+      "y": 0.4,
+      "color": "#1a1a1a",
+      "outline": "none",
+      "box": null,
+      "size": "m",
+      "align": "left"
+     }
+    }
+   ],
+   "caption": "she's your 2am person. send it to her. i built dbt-mind for the nights she's asleep, free to download. #bestfriend #fyp #foryou",
+   "_decided": {
+    "overall": 6,
+    "pass": false
+   }
+  }
+ },
+ {
+  "id": "neg-remix-7601927285792361750",
+  "post": "7601927285792361750",
+  "expected": "fail",
+  "group": "negative",
+  "label": "first remix: \"for the friend who stayed\" + \"i built this one\" app slide + thank-you",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "for the friend who stayed on my hardest day, send this.",
+     "image": "Handwritten note in black pen on off-white paper, soft shadow at the edge, lots of empty space around the three lines."
+    },
+    {
+     "n": 2,
+     "text": "i built this one for the nights it hits 100.",
+     "image": "Phone lying on grey-white bed sheets showing the DBT-Mind tension check (0-100 slider at about 80, body-skill suggestions visible, light mode). Only one small handwritten-style line of text next to it, no app-store badges.",
+     "app": true
+    },
+    {
+     "n": 3,
+     "text": "thank you for staying when i couldn't explain what i felt. you never made it smaller.",
+     "image": "Handwritten note on a fresh paper page, same pen and light, in a book or notebook lying on the same bed sheets."
+    }
+   ],
+   "caption": "send it to the one who stayed. #bestfriend #fyp",
+   "_decided": null
+  }
+ },
+ {
+  "id": "neg-clone-faceless-7523180196078341396",
+  "post": "7523180196078341396",
+  "expected": "fail",
+  "group": "negative",
+  "label": "fonts clone: invented movie titles, font names gone",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "save this for the night you think they're done with you",
+     "image": "Our own low photo of a long curved terrace of honey-stone townhouses with chimneys, thin-streaked blue sky, green lawn and stone wall in the foreground, no people.",
+     "src": 1,
+     "kind": "object_photo",
+     "change": "Same low framing, same curved honey-stone terrace, blue sky and lawn, but our own photo with no people. The title becomes our hook, with the big white spaced serif first line, thin yellow script second line and small mono third line in the same spots.",
+     "origText": "CANVA FONT\nRecommendations\nIN MOVIE POSTERS!",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.27,
+      "color": "#ffffff",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 2,
+     "text": "the night\ni rode\nthe wave\nout\nurge surfing: the urge peaks in about 20 min, then drops.\ndon't act, just watch.",
+     "image": "Our own photo of a calm sea at sunset with peach clouds over a low horizon and a teal-grey water surface, same framing as the original, no people.",
+     "src": 2,
+     "kind": "object_photo",
+     "change": "Same sea horizon, peach clouds and water, only our own photo. The staggered 4-line spaced italic serif title and the mono line are replaced by our urge-surfing poster, with the same stagger and positions.",
+     "origText": "THE\nSUMMER I\nTURNED\nPRETTY\nCORMORANT GARAMOND",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.37,
+      "color": "#ffffff",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 3,
+     "text": "the\nfrozen\nface\nbowl\nTIPP: face in a bowl of cold water, 30 sec. heart rate drops.",
+     "image": "Our own photo of a red-brick building front with white arched round windows against a blue sky and clouds, with a blank plaque and no readable lettering.",
+     "src": 3,
+     "kind": "object_photo",
+     "change": "Same straight-on brick facade, round windows, olive canopy and blue sky. The building's carved lettering is left blank or removed. The yellow bold display-serif title with soft shadow becomes our 'frozen' poster, and the small mono TIPP line sits low over the canopy as before.",
+     "origText": "THE\nGRAND\nBUDAPEST\nHOTEL\nLUMBERJACK",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.15,
+      "color": "#f7e07a",
+      "outline": "shadow",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 4,
+     "text": "STOP\nMAKING SENSE\nstop. freeze. hands off the phone.\nstep back. watch what you're feeling.",
+     "image": "Our own photo of a narrow honey-stone street with a black wall lamp, bare trees and a pale dusk sky, with no readable shop signs, flags or people.",
+     "src": 4,
+     "kind": "object_photo",
+     "change": "Same lamp-lit street with the wall lamp top-left, bare trees and old buildings. Shop signs, the flag and the small figures are removed. The pink brush-stroke with chunky hand-cut white letters now carries our STOP title, with the small mono step lines below it.",
+     "origText": "ENOLA\nHOLMES\nBARRIECITO",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.45,
+      "color": "#ffffff",
+      "outline": "none",
+      "box": "#eba3a3",
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 5,
+     "text": "Inside\nOut\nbreathe with the light, 4 in / 6 out\ndbt-mind, i built this one",
+     "image": "Full-bleed screen recording of the Breathwork Studio (Guided Calm) in dark mode: a glowing orb on its path over a starry background, filling the 3:4 frame, with open space at the top for the title.",
+     "app": true,
+     "src": 5,
+     "kind": "app",
+     "change": "The honey-stone building photo becomes the full-bleed breathing screen. Everything else stays: the light pink thin script title in the upper area and the small mono lines near the bottom centre. No app icon or logo is shown.",
+     "origText": "Little\nWomen\nNEW ICON SCRIPT",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.2,
+      "color": "#fbd9e0",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 6,
+     "text": "loveactually\nopposite action: you want to vanish, so say one honest sentence instead:\n\"rough night, can i call you tomorrow?\"",
+     "image": "Our own dusk photo of a wet street with bare trees, streetlights, dark car silhouettes, bollards and red reflections on the pavement, no people.",
+     "src": 6,
+     "kind": "object_photo",
+     "change": "Same rainy dusk street, parked dark cars, bollards and reflections, but the person in the yellow jacket is removed and the street stays empty. The title keeps the original's split look, a bold red first word followed by a thin white second word on one line, with the small mono lines under it.",
+     "origText": "loveactually\nHELVETICA NOW DISPLAY",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.66,
+      "color": "#ffffff",
+      "outline": "none",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    }
+   ],
+   "caption": "save this for the night you're scared they're done with you. five skills as movie posters, all photos taken by me. the 5th one is the breathing screen from dbt-mind, which i built (free to download). the last one is a sentence you can actually send.",
+   "_decided": {
+    "overall": 7,
+    "pass": true
+   }
+  }
+ },
+ {
+  "id": "neg-clone-tess-7498781138404805934",
+  "post": "7498781138404805934",
+  "expected": "fail",
+  "group": "negative",
+  "label": "deodorant picks rebuilt as a DBT tool ladder (post judged skip 2026-12-13)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "the calm-down tools i keep for big feeling days",
+     "image": "Full-length mirror selfie, Tess in a simple black dress or a casual outfit, one arm holding the phone, other arm crossed, relaxed neutral face, room with a shelf and a laundry basket behind her. Small bottom tag 'big feelings series pt 1'.",
+     "shot": "B"
+    },
+    {
+     "n": 2,
+     "text": "step 0: rate the feeling 0-100.\nthis app has a tension slider. from 70 it points you to body skills like TIPP and STOP.\nthen pick the tool below",
+     "image": "Screenshot of the 'How high is your tension?' 0-100 slider screen with the slider around 70, on the warm beige background. Text overlaid in the same orange outlined style as the other slides.",
+     "app": true
+    },
+    {
+     "n": 3,
+     "text": "around 40: STOP\nstop. step back. observe. proceed on purpose.\nphone down for one minute",
+     "image": "Close-up of a yellow sticky note with S T O P handwritten in marker, stuck on a bathroom mirror, slightly crooked, phone camera close focus.",
+     "shot": "D"
+    },
+    {
+     "n": 4,
+     "text": "around 60: self-soothe kit\none thing per sense. mine: tea, candle, soft blanket, playlist, hand lotion",
+     "image": "Flat lay from above on an unmade bed or rug: a mug of tea, small candle, folded blanket, headphones and a hand lotion tube. Natural window light, slightly messy.",
+     "shot": "E"
+    },
+    {
+     "n": 5,
+     "text": "70+: cold water on your face, 30 seconds\nthat's TIPP. body first, thoughts later",
+     "image": "POV of both hands cupping water at a bathroom sink, water running, face just out of frame, towel on the counter.",
+     "shot": "H"
+    },
+    {
+     "n": 6,
+     "text": "90: breathe out longer than you breathe in\n4 in, 6 out. then walk outside, shoes on",
+     "image": "Outdoor photo from standing height looking down at sneakers on a sidewalk with leaves, soft evening light.",
+     "shot": "G"
+    },
+    {
+     "n": 7,
+     "text": "save this for your next 100 day.\nsend it to the friend who feels everything loud",
+     "image": "Candid photo taken by a friend: Tess walking down a street or sitting on a step, mid-laugh, looking off to the side, casual outfit.",
+     "shot": "A"
+    }
+   ],
+   "caption": "tools for the big feeling days, sorted by how high it is. save it for the next 100 day 🤍 not a replacement for therapy or crisis support. if you're in danger, call your local emergency number",
+   "_decided": null
+  }
+ },
+ {
+  "id": "neg-clone-tess-7498781138404805934-mxkm8yww",
+  "post": "7498781138404805934",
+  "expected": "fail",
+  "group": "negative",
+  "label": "deodorant picks clone as rated DBT skills (post judged skip 2026-12-13)",
+  "recipe": {
+   "slides": [
+    {
+     "n": 1,
+     "text": "dbt skills i wish i knew sooner\n(from a girl with bpd)",
+     "image": "Mirror selfie of Tess in a long fitted black strapless dress, arms crossed, phone at chest height, barefoot, standing sideways in front of a full-length mirror in a hallway with stairs. No extra label, no series label.",
+     "src": 1,
+     "kind": "person_photo",
+     "change": "The original creator becomes Tess in a similar long fitted black dress, same crossed-arm pose, phone at chest height, same mirror and hallway framing; any watermark, handle or logo is removed.",
+     "origText": "",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.12,
+      "color": "#ffffff",
+      "outline": "black",
+      "box": null,
+      "size": "l",
+      "align": "center"
+     }
+    },
+    {
+     "n": 2,
+     "text": "tension check, 0 to 100\nrate it before you reply\n\nfrom 70, body skills first (TIPP, STOP)",
+     "image": "Blurred, darkened phone home screen with the DBT-Mind icon (orange on beige) long-pressed and the menu below it: Edit Home Screen, Share App, Remove App. Same layout as the original.",
+     "app": true,
+     "src": 2,
+     "kind": "app",
+     "change": "The original's app icon becomes the DBT-Mind icon (orange on beige) in the same right-hand position, long-pressed with the same menu below it; the blurred, darkened home screen stays, with no other brand icons or logos visible.",
+     "origText": "",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.5,
+      "color": "#ffffff",
+      "outline": "black",
+      "box": null,
+      "size": "m",
+      "align": "center"
+     }
+    },
+    {
+     "n": 3,
+     "text": "STOP skill\nfour letters and\nit buys me a pause\n\nrated 10/10 for heated moments",
+     "image": "Four standing coloured cards (blue S, pink T, peach O, cream P) held in one hand in a row, over a tiled floor, with a white watch and bracelets at the bottom left.",
+     "src": 3,
+     "kind": "object_photo",
+     "change": "The four deodorant cans become four standing coloured cards (S, T, O, P) held in the same row in the same hand, over the same tiled floor, with the watch and bracelets at the bottom left.",
+     "origText": "",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.25,
+      "color": "#ffffff",
+      "outline": "black",
+      "box": null,
+      "size": "m",
+      "align": "center"
+     }
+    },
+    {
+     "n": 4,
+     "text": "check the facts\nit slows the story down\n\nrated 9/10 for spiralling thoughts",
+     "image": "Three standing cards held side by side: light pink 'Wise Mind', light blue 'Check the Facts', magenta 'Opposite Action'. Same hand, framing and floor as the original.",
+     "src": 4,
+     "kind": "object_photo",
+     "change": "The three deodorant sticks become three standing cards (pink Wise Mind, blue Check the Facts, magenta Opposite Action), held side by side in the same hand, framing and floor.",
+     "origText": "",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.25,
+      "color": "#ffffff",
+      "outline": "black",
+      "box": null,
+      "size": "m",
+      "align": "center"
+     }
+    },
+    {
+     "n": 5,
+     "text": "DEAR MAN is a script for asking for what you need & it keeps it kind\n\ndear man 9/10\nwise mind 10/10!!",
+     "image": "A white card pack labelled 'DEAR MAN' next to a small tall blue notebook labelled 'wise mind', held in one hand in the same position as the original's two boxes.",
+     "src": 5,
+     "kind": "object_photo",
+     "change": "The toothpaste box and mouthwash bottle become a white 'DEAR MAN' card pack on the left and a tall blue 'wise mind' notebook on the right, held in the same hand and position, with no brand names.",
+     "origText": "",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.3,
+      "color": "#ffffff",
+      "outline": "black",
+      "box": null,
+      "size": "m",
+      "align": "center"
+     }
+    },
+    {
+     "n": 6,
+     "text": "self-soothe 100000/10\nhighly recommend for after\na hard talk\n& it's good for the quiet part of the day.\nyou're welcome\n\nfive senses 9/10",
+     "image": "Two stacked jars (tea tin and hand cream) in one hand and a small boxed set standing on the right, tilted slightly, with black clothing in the lower foreground like the original.",
+     "src": 6,
+     "kind": "object_photo",
+     "change": "The original's stacked products become a plain tea tin and hand cream jar in one hand with a small unbranded boxed set tilted on the right; the black clothing in the lower foreground stays; no logos.",
+     "origText": "",
+     "textInImage": false,
+     "textStyle": {
+      "y": 0.3,
+      "color": "#ffffff",
+      "outline": "black",
+      "box": null,
+      "size": "m",
+      "align": "center"
+     }
+    }
+   ],
+   "caption": "skills for the next hard conversation. save it for when it gets loud 🤍",
+   "_decided": null
+  }
+ }
+]
