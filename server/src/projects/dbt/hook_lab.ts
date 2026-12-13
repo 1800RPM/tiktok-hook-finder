@@ -58,6 +58,7 @@ const RULES = `Hook rules for DBT-Mind (hard):
 - a hook word like weird / bizarre / tiny / physical must be something the slides can keep for every point
 - never a BPD behaviour as the topic or punchline: texting panic, "ok." texts, rage, "i ruin everything", splitting on people, "didn't text back"; the feeling sits with the person, not as stigma
 - no stock clichés as the whole topic: dry texts, favorite person, 0 to 100, "i'm fine"
+- never a question as the hook: a statement, list title or pov (a question on slide 1 costs shares, -0.15 percentile across 85 posts in 17 accounts); turn "do you ever…?" into "things i do when…"
 - no clinical labels in the hook (splitting, FP, dysregulation, emotional dysregulation), no persona labels (lover girl, overthinker), no 2am/3am framing
 - no clickbait words (insane, unthinkable, shocking), no "bestie", no therapy-speak, no emojis, no app name
 - never "part 2", "pt 1", "series": every post stands alone
@@ -80,7 +81,10 @@ const LINT: [RegExp, string][] = [
     [/saved my life/i, '"saved my life" (suicide-adjacent)'],
     [/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u, 'emoji'],
 ];
-const lint = (h: string, b?: string | null) => [...LINT.filter(([re]) => re.test(`${h} ${b || ''}`)).map(([, why]) => why), ...(words(h).length > 14 ? ['main line too long'] : []), ];
+// SIGNALS.md 2026-12-12: a question on slide 1 costs shares (in-account percentile -0.15, n 85 posts / 17 accounts). Only the main line counts.
+const AUX = 'do|does|did|is|are|am|can|could|would|should|have|has|will';
+export const isQuestion = (h: string) => /\?/.test(h) || new RegExp(`^((${AUX}|ever)\\s|(why|what|how|who|where|when)\\s+(${AUX})\\b)`, 'i').test(h.trim());
+const lint = (h: string, b?: string | null) => [...LINT.filter(([re]) => re.test(`${h} ${b || ''}`)).map(([, why]) => why), ...(words(h).length > 14 ? ['main line too long'] : []), ...(isQuestion(h) ? ['question hook (costs shares)'] : [])];
 
 // Share of the original's template words (everything that is not a slot) our version keeps.
 const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);

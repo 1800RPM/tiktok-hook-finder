@@ -875,6 +875,9 @@ a.us-proof-item:active { transform: scale(0.98); }
 .us-sy-score.is-below strong, strong.us-sy-score.is-below, span.us-sy-score.is-below { color: var(--us-bad); }
 .us-sy-hook { font-weight: 600; color: var(--us-text); line-height: 1.35; }
 .us-sy-why { color: var(--us-text-3); font-size: 0.8rem; }
+.us-sy-boost { display: flex; align-items: center; gap: 0.35rem; color: var(--us-accent); font-size: 0.78rem; font-weight: 500; }
+.us-sy-boost svg { width: 0.85rem; height: 0.85rem; flex: none; }
+.us-sy-boost.is-down { color: var(--us-text-3); }
 .us-sy-warn { color: var(--us-warn); }
 .us-sy-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; align-items: center; }
 .us-sy-actions .us-sy-pick { width: auto; flex: 0 0 auto; min-height: 34px; padding: 0 8px; }

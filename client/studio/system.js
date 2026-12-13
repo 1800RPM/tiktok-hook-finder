@@ -80,6 +80,7 @@
                     <p class="us-sy-score is-${esc(rel?.band || 'usual')}">Our score: <strong>${esc(BAND[rel?.band] || 'not rated')}</strong>${rel ? ` <span class="us-num">(${g} ${rel.score})</span>` : ''}</p>
                     <p class="us-sy-hook">“${esc(i.fit?.ourHook || '')}”</p>
                     <p class="us-sy-why">${esc(i.fit?.originalFormat || '')} · from @${esc(i.handle)}</p>
+                    ${i.boost?.why?.length ? `<p class="us-sy-boost${i.boost.pts < 0 ? ' is-down' : ''}">${icon(i.boost.pts < 0 ? 'x' : 'sparkle')}<span>${esc(i.boost.why.join(' · '))}</span></p>` : ''}
                     <div class="us-sy-actions">
                         <button type="button" class="us-btn us-btn-primary" data-sy-clone="${esc(i.id)}"${b ? ' disabled' : ''}>${icon(b ? 'refresh' : 'sparkle')}<span>${b ? esc(b) : 'Clone now · <span class="us-num">~$0.50</span>'}</span></button>
                         <select class="us-input us-sy-pick" data-sy-acc="${esc(i.id)}" aria-label="Account for this clone">${st.accounts.map((a) => `<option value="${esc(a.id)}"${a.id === i.fit?.account ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select>

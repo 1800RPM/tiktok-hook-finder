@@ -19,7 +19,7 @@ import { mkdir, readFile, writeFile, rename, readdir, appendFile } from 'fs/prom
 import sharp from 'sharp';
 import { logClaudeUsage } from '../../claude_usage';
 import { fetchPost, remixPost, loadRemixes, type RemixAccount, type FetchedPost } from './remix';
-import { relativeFor, addLoopEntry, FEATS } from './post_scorer';
+import { relativeFor, addLoopEntry, loopReport, scorePost, FEATS } from './post_scorer';
 import { generateUgcPhoto } from './ugc_photo';
 import { generateNanoBanana } from './nano_banana';
 import { hooksForClone } from './hook_lab';
@@ -609,8 +609,32 @@ export async function pickHook(d: Deps, itemId: string, b: { i?: number; text?: 
     if (cur) { cur.file = rel; delete cur.error; }
     s1.text = text;
     it.finished.at = new Date().toISOString();
-    await saveRemixField(d, itemId, { finished: it.finished, recipe: it.recipe, hooks: { ...(it.hooks || {}), chosen: text } });
-    return { ok: true, text };
+    const gate = await rescoreGate(d, it, text);
+    await saveRemixField(d, itemId, { finished: it.finished, recipe: it.recipe, hooks: { ...(it.hooks || {}), chosen: text }, ...(gate ? { gate } : {}) });
+    return { ok: true, text, band: gate?.band ?? it.gate?.band ?? null };
+}
+
+// The gate's score belongs to the hook it was made for. After a hook swap the own-post loop would otherwise log the new
+// hook with the old score and retrain on wrong labels (AUDIT.md gap 3). One text-only scorer call, about $0.02.
+// Going back to the scored hook restores the stored score for free.
+async function rescoreGate(d: Deps, it: any, text: string) {
+    const g = it.gate || {};
+    const scoredHook = g.scoredHook ?? it.hooks?.current ?? null;
+    if (scoredHook === text) return null;
+    const prev = (g.history || []).find((h: any) => h.hook === text);
+    const keep = { hook: scoredHook, band: g.band, relative: g.relative };
+    const history = [keep, ...(g.history || []).filter((h: any) => h.hook !== scoredHook && h.hook !== text)].slice(0, 6);
+    if (prev) return { ...g, band: prev.band, relative: prev.relative, scoredHook: text, history };
+    try {
+        await checkBudget(d, 0.03, 0);
+        const goal = it.goal || 'shares';
+        const r = await scorePost(d as any, { itemId: it.id, goal, slides: it.recipe.slides.map((s: any, i: number) => ({ n: i + 1, text: i === 0 ? text : s.text, app: !!s.app })), caption: it.recipe.caption || '' });
+        await logSpend(d, 'hook-rescore', r.costUsd || 0, 0, it.id);
+        return { ...g, band: r.relative?.[goal]?.band || 'usual', relative: r.relative, scoredHook: text, rescoredAt: r.at, history };
+    } catch (e) {
+        console.warn('[system] hook rescore', (e as Error).message);
+        return { ...g, band: null, relative: null, scoredHook: text, history, rescoreError: (e as Error).message };
+    }
 }
 // Hook options for a clone made before this existed.
 export async function hooksForExisting(d: Deps, itemId: string) {
@@ -751,7 +775,11 @@ export async function runResults(d: Deps) {
             e.tiktokUrl = `https://www.tiktok.com/@${acc.handle.replace(/^@/, '')}/photo/${hit.id}`;
             e.status = 'live'; e.postedAt = new Date(hit.created * 1000).toISOString();
             const it = remixes.find((r) => r.id === e.itemId);
-            if (await addLoopEntry(d as any, { itemId: e.itemId, url: e.tiktokUrl, postedAt: e.postedAt, score: { at: it?.createdAt, goal: it?.goal, hook: it?.recipe?.slides?.[0]?.text, slideCount: it?.recipe?.slides?.length, relative: it?.gate?.relative, format: it?.analysis?.format } })) linked++;
+            const hook = it?.recipe?.slides?.[0]?.text;
+            // Only log a score that was made for the hook that went live (clones swapped before re-scoring existed get none).
+            const scoredFor = it?.gate?.scoredHook ?? it?.hooks?.current ?? hook;
+            const opt = (it?.hooks?.options || []).find((o: any) => hookText(o) === hook);
+            if (await addLoopEntry(d as any, { itemId: e.itemId, url: e.tiktokUrl, postedAt: e.postedAt, score: { at: it?.gate?.rescoredAt || it?.createdAt, goal: it?.goal, hook, slideCount: it?.recipe?.slides?.length, relative: scoredFor === hook ? it?.gate?.relative : null, format: it?.analysis?.format, hookLab: opt ? { band: opt.band, score: opt.score, kept: opt.kept } : null } })) linked++;
         }
         // Health: last 3 posts far under the account's usual views -> possible shadowban.
         const hist = { ...(health[acc.id]?.posts || {}) };
@@ -766,9 +794,18 @@ export async function runResults(d: Deps) {
     }
     await writeJSON(F.queue(d), q);
     await writeJSON(F.health(d), health);
+    // Day-7 stats for the own-post loop: before this they were only fetched when someone opened the old Top 5 loop panel
+    // (AUDIT.md gap 2). 1 ScrapeCreators credit per post, once, when it turns 7 days old.
+    let matured = 0;
+    try {
+        const before = (await readJSON<any[]>(path.join(d.OUTLIER_DIR, 'studio', 'score_loop.json'), [])).filter((x) => x.d7 && x.d7.plays > 0).length;
+        const rep = await loopReport(d as any, false);
+        matured = Math.max(0, rep.matured - before);
+        credits += matured;
+    } catch (e) { console.warn('[system] loop day-7', (e as Error).message); }
     if (credits) await logSpend(d, 'results', 0, credits);
     await setJob(d, 'results');
-    return { linked, credits };
+    return { linked, matured, credits };
 }
 
 // ---------------------------------------------------------------- timed jobs (server laptop only)
@@ -804,15 +841,47 @@ function bg(key: string, label: string, fn: () => Promise<any>) {
     return { started: true };
 }
 
+// ---------------------------------------------------------------- idea ranking signals (SIGNALS.md, 1,211 carousels / 33 accounts)
+// Momentum: the previous post's percentile predicts the next (rho 0.20); the same format again after a hit lands at 0.57 vs 0.51.
+// So when an account's latest settled post beat its usual views by 1.5x, ideas in that format move up for that account.
+export function lastHits(accounts: any[], loop: any[], health: any, fmtOf: (itemId: string) => string | null) {
+    const out: Record<string, { itemId: string; url: string; plays: number; usual: number; format: string } | null> = {};
+    for (const a of accounts) {
+        const usual = Number(health?.[a.id]?.usualViews) || 0;
+        const last = loop.filter((e) => String(e.itemId).startsWith(`clone-${a.id}-`) && Date.now() - Date.parse(e.postedAt) > 2 * 86400000 && (e.d7 || e.latest))
+            .sort((x, y) => Date.parse(y.postedAt) - Date.parse(x.postedAt))[0];
+        const plays = Number((last?.d7 || last?.latest)?.plays) || 0;
+        const format = last ? fmtOf(last.itemId) : null;
+        out[a.id] = last && usual > 0 && plays >= usual * 1.5 && format ? { itemId: last.itemId, url: last.url, plays, usual, format } : null;
+    }
+    return out;
+}
+// Slide count: 7-9 slides lift saves/shares for tips, quotes and love notes (0.56 vs 0.40 for 1 slide), but hurt memes and stories.
+const LONG_OK = new Set(['tips_list', 'quote_or_affirmation', 'love_or_relationship_note']);
+const LONG_BAD = new Set(['relatable_meme', 'personal_story']);
+export function ideaBoost(x: any, hits: Record<string, any>) {
+    const why: string[] = [];
+    let pts = 0;
+    const f = x.fit?.format, n = Number(x.slideCount) || 0, hit = hits[x.fit?.account];
+    if (hit && f && hit.format === f) { pts += 12; why.push('same format as the last hit'); }
+    if (LONG_OK.has(f) && n >= 7 && n <= 9) { pts += 5; why.push(`${n} slides suit this format`); }
+    else if (LONG_OK.has(f) && n > 0 && n <= 3) { pts -= 5; why.push('few slides for this format'); }
+    else if (LONG_BAD.has(f) && n >= 7) { pts -= 4; why.push('long for a meme/story'); }
+    return { pts, why };
+}
+
 // ---------------------------------------------------------------- state + routes
 async function state(d: Deps) {
     const [acc, ideas, queue, health, spend, jobs, remixes] = await Promise.all([loadAccounts(d), readJSON<any>(F.ideas(d), { ideas: [] }), readJSON<any>(F.queue(d), { items: [] }), readJSON<any>(F.health(d), {}), spendThisMonth(d), readJSON<any>(F.jobs(d), {}), loadRemixes(d.OUTLIER_DIR)]);
-    const order = (x: any) => -((x.fit?.relative?.[(x.lift?.saves || 0) > (x.lift?.shares || 0) ? 'saves' : 'shares']?.score ?? 50) + Math.min(10, Math.max(x.lift?.shares || 0, x.lift?.saves || 0)) * 2);
-    const open = (ideas.ideas || []).filter((x: any) => x.status === 'new').sort((a: any, b: any) => order(a) - order(b)).slice(0, 10);
+    const loopList = await readJSON<any[]>(path.join(d.OUTLIER_DIR, 'studio', 'score_loop.json'), []);
+    const fmtOf = (itemId: string) => { const r = remixes.find((x) => x.id === itemId); return (ideas.ideas || []).find((i: any) => i.id === r?.ideaId)?.fit?.format || null; };
+    const hits = lastHits(acc.accounts, loopList, health, fmtOf);
+    const order = (x: any) => -((x.fit?.relative?.[(x.lift?.saves || 0) > (x.lift?.shares || 0) ? 'saves' : 'shares']?.score ?? 50) + Math.min(10, Math.max(x.lift?.shares || 0, x.lift?.saves || 0)) * 2 + ideaBoost(x, hits).pts);
+    const open = (ideas.ideas || []).filter((x: any) => x.status === 'new').sort((a: any, b: any) => order(a) - order(b)).slice(0, 10)
+        .map((x: any) => { const b = ideaBoost(x, hits); return b.why.length ? { ...x, boost: b } : x; });
     const appScreens = (await readdir(path.join(sysDir(d), 'app_screens')).catch(() => [] as string[])).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => `studio/system/app_screens/${f}`);
     const clones = remixes.filter((r) => r.clone).map((r) => ({ id: r.id, ideaId: r.ideaId, account: r.account, name: r.name, hook: r.recipe?.slides?.[0]?.text, lane: r.lane, gate: r.gate ? { band: r.gate.band, pass: r.gate.pass } : null, cover: r.finished?.slides?.[0]?.file || null, missing: (r.finished?.slides || []).filter((s: any) => !s.file).length, sounds: r.recipe?.sounds || [] }));
-    const healthLite = Object.fromEntries(Object.entries(health).map(([k, v]: any) => [k, { at: v.at, usualViews: v.usualViews, alert: v.alert, week: v.week }]));
-    const loopList = await readJSON<any[]>(path.join(d.OUTLIER_DIR, 'studio', 'score_loop.json'), []);
+    const healthLite = Object.fromEntries(Object.entries(health).map(([k, v]: any) => [k, { at: v.at, usualViews: v.usualViews, alert: v.alert, week: v.week, lastHit: hits[k] || null }]));
     const results = Object.fromEntries(acc.accounts.map((a: any) => {
         const mine = loopList.filter((e) => String(e.itemId).startsWith(`clone-${a.id}-`));
         return [a.id, { linked: mine.length, matured: mine.filter((e) => e.d7).length, posts: mine.slice(-12).reverse().map((e) => ({ itemId: e.itemId, url: e.url, hook: e.score?.hook, band: e.score?.relative?.[e.score?.goal || 'shares']?.band || null, stats: e.d7 || e.latest || null })) }];
