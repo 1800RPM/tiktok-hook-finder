@@ -15,7 +15,7 @@
   "sort": "saves"
  },
  "offset": 0,
- "total": null,
+ "total": 100000,
  "imported": 198,
  "days": [
   {
