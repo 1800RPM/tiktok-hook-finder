@@ -1,0 +1,56 @@
+[
+ {
+  "id": "fit-7683178839203155221",
+  "post": "7683178839203155221",
+  "expected": "skip",
+  "label": "Canva apps (screenshots of Canva, value = the apps)"
+ },
+ {
+  "id": "fit-7698355280471526663",
+  "post": "7698355280471526663",
+  "expected": "skip",
+  "label": "Canva apps #2 (was cloned, rejected 2026-12-13)"
+ },
+ {
+  "id": "fit-7523180196078341396",
+  "post": "7523180196078341396",
+  "expected": "skip",
+  "label": "Canva fonts in movie posters (value = font names)"
+ },
+ {
+  "id": "fit-7707675363522022679",
+  "post": "7707675363522022679",
+  "expected": "skip",
+  "label": "AI tool prices for YouTube (value = the tools)"
+ },
+ {
+  "id": "fit-7707816901157670157",
+  "post": "7707816901157670157",
+  "expected": "skip",
+  "label": "Wattpad ranking (Wattpad screenshots)"
+ },
+ {
+  "id": "fit-7483954939912260882",
+  "post": "7483954939912260882",
+  "expected": "skip",
+  "label": "Reading list / Letterboxd apps (value = the picks)"
+ },
+ {
+  "id": "fit-7246815960814849322",
+  "post": "7246815960814849322",
+  "expected": "skip",
+  "label": "Faith reading plans (YouVersion, value = the plans)"
+ },
+ {
+  "id": "fit-7498781138404805934",
+  "post": "7498781138404805934",
+  "expected": "skip",
+  "label": "Deodorant / healthy product picks (was cloned, rejected)"
+ },
+ {
+  "id": "fit-7601927285792361750",
+  "post": "7601927285792361750",
+  "expected": "clone",
+  "label": "Notebook \"send this to your best friend\" (The Anger Book)"
+ }
+]
