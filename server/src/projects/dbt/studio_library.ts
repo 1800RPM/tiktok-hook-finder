@@ -28,7 +28,7 @@ export type LibPost = {
     id: string; url: string; handle: string; desc: string; plays: number; shares: number; likes: number; created: number;
     usual: number; lift: number; cover: string | null; foundAt: string; checkedAt: string;
     tags: null | { topic: string; hookType: string; format: string; hook: string; niche: boolean; fit: number; appRole: 'none' | 'item' | 'hero'; why: string;
-        v?: number; creator?: boolean; driver?: 'share' | 'save' | 'both' | 'neither'; raw?: boolean; needsOthers?: boolean; direction?: boolean };
+        v?: number; creator?: boolean; driver?: 'share' | 'save' | 'both' | 'neither'; raw?: boolean; needsOthers?: boolean; look?: string; direction?: boolean };
     ideaId?: string; ideaStatus?: string;
 };
 type Lib = { posts: LibPost[] };
@@ -41,7 +41,11 @@ type LibStateT = { checked: Record<string, string>; day: string; today: number; 
 const SEED = ['softfocus.help', 'somethingaboutlife21', 'yourleft_toenail1', 'lovedinuniverses', 'sushilvrr11', 'annamariaach_', 'heather.xoxo', 'healinghereera',
     'sarahealz', 'gymwithlevin', 'eyemindspirit', 'sweetbutpsy08', 'looooking3', 'relationship.unlocked', 'unraveling.minds', 'lifewteens_', 'kellybrooksbank', 'krustylal', 'corpseprize', 'lifewithbpd479'];
 // needsOthers (2026-12-14 review): couple photos can't be cloned, Tess has no partner and Faceless shows no one.
-const directionOf = (t: NonNullable<LibPost['tags']>) => t.niche && t.creator === true && t.raw === true && t.needsOthers !== true && t.appRole !== 'hero' && t.fit >= 3 && t.driver !== 'neither';
+// look (2026-12-14, owner): "pretty woman or couple photo + hook + tips" is the Vent Now network look; it shows up in every
+// search, we copied it in the web app and it flopped. Saturated looks never count as our direction.
+export const LIB_LOOKS = ['photo_tips', 'meme', 'doodle', 'handwriting', 'screenshot', 'text_page', 'collage', 'photo_story', 'other'] as const;
+const SATURATED = new Set(['photo_tips']);
+const directionOf = (t: NonNullable<LibPost['tags']>) => t.niche && t.creator === true && t.raw === true && t.needsOthers !== true && t.appRole !== 'hero' && t.fit >= 3 && t.driver !== 'neither' && !!t.look && !SATURATED.has(t.look);
 export const isSeed = (h: string) => SEED.includes(h);
 
 // Every handle the Studio knows, so the library grows with the scout's pool.
@@ -93,13 +97,14 @@ Return ONLY JSON: {"topic": ${LIB_TOPICS.map((t) => `"${t}"`).join('|')}, "hookT
  "driver": "share" (people send it to a friend or partner) | "save" (people keep it to use later) | "both" | "neither" (pure entertainment or an ad),
  "raw": true if it looks handmade by a person (phone photo, TikTok text, meme image, doodle, simple notes), false if it looks designed (branded template, polished graphic, studio shot),
  "needsOthers": true if copying it needs a real second person we don't have (a partner, friends, family, kids in the photos), false if one woman alone, hands, objects, places or text pages are enough,
+ "look": "photo_tips" (an aesthetic photo of a pretty woman, a couple or a moody scene with an overlay hook, then tip or text slides: the common advice-slideshow look) | "meme" (meme images, emoji faces, reaction pictures) | "doodle" (hand drawings, crude sketches) | "handwriting" (handwritten notes, journal pages) | "screenshot" (notes app, chats, tweets, comments) | "text_page" (plain text on a flat page, no photo) | "collage" (cut-outs, stickers, scrapbook, mixed images) | "photo_story" (ordinary phone photos that tell a story, no tips) | "other",
  "why": "max 12 words: what makes it work"}` });
     const { out, usd } = await claudeJSON(d, content, 'studio-library-tag', 1500);
     p.tags = {
         topic: (LIB_TOPICS as readonly string[]).includes(out.topic) ? out.topic : 'other', hookType: (LIB_HOOKS as readonly string[]).includes(out.hookType) ? out.hookType : 'other',
         format: String(out.format || 'other'), hook: String(out.hook || '').slice(0, 200), niche: out.niche === true, fit: Math.max(1, Math.min(5, Math.round(Number(out.fit) || 1))),
         appRole: ['item', 'hero'].includes(out.appRole) ? out.appRole : 'none', why: String(out.why || '').slice(0, 120),
-        v: 2, creator: out.creator === true, driver: ['share', 'save', 'both'].includes(out.driver) ? out.driver : 'neither', raw: out.raw === true, needsOthers: out.needsOthers === true,
+        v: 2, creator: out.creator === true, driver: ['share', 'save', 'both'].includes(out.driver) ? out.driver : 'neither', raw: out.raw === true, needsOthers: out.needsOthers === true, look: (LIB_LOOKS as readonly string[]).includes(out.look) ? out.look : 'other',
     };
     p.tags.direction = directionOf(p.tags);
     return usd;
@@ -107,7 +112,7 @@ Return ONLY JSON: {"topic": ${LIB_TOPICS.map((t) => `"${t}"`).join('|')}, "hookT
 
 let runningTick = false;
 /** One chunk: up to `max` accounts, oldest-checked first. Returns what it did; stops early when the free list refuses. */
-export async function runLibrary(d: Deps, max = LIB_PER_TICK) {
+export async function runLibrary(d: Deps, max = LIB_PER_TICK, ignoreDayCap = false) {
     if (runningTick) return { skipped: 'already running' };
     runningTick = true;
     try {
@@ -116,7 +121,7 @@ export async function runLibrary(d: Deps, max = LIB_PER_TICK) {
         const st = await readJSON<LibStateT>(libState(d), { checked: {}, day: '', today: 0, runs: [] });
         const day = new Date().toISOString().slice(0, 10);
         if (st.day !== day) { st.day = day; st.today = 0; }
-        const room = Math.min(max, perDay - st.today);
+        const room = ignoreDayCap ? max : Math.min(max, perDay - st.today);
         if (room <= 0) return { skipped: `daily limit of ${perDay} accounts reached` };
         await checkBudget(d, room * 2 * TAG_USD, 0);
         const handles = (await knownHandles(d)).sort((a, b) => (st.checked[a] || '').localeCompare(st.checked[b] || '')).slice(0, room);
@@ -155,7 +160,7 @@ export async function runLibrary(d: Deps, max = LIB_PER_TICK) {
             try { usd += await tagPost(d, p, buf ? { buf, mime: f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : 'image/jpeg' } : null); } catch (e) { console.warn('[library] retag', p.id, (e as Error).message); }
         }
         lib.posts = [...fresh, ...lib.posts].slice(0, LIB_CAP);
-        lib.posts.forEach((x) => { if (x.tags?.v === 2 && x.tags.needsOthers === undefined) x.tags.v = 1; }); // re-tag next run for needsOthers
+        lib.posts.forEach((x) => { if (x.tags?.v === 2 && x.tags.look === undefined) x.tags.v = 1; }); // re-tag next run for the newest fields
         await writeJSON(libFile(d), lib);
         st.runs = [{ at: new Date().toISOString(), accounts, found, updated, usd: Math.round(usd * 1000) / 1000, ...(stop ? { stop } : {}) }, ...(st.runs || [])].slice(0, 60);
         await writeJSON(libState(d), st);
@@ -182,14 +187,15 @@ export async function checkLibraryPost(d: Deps, id: string) {
 }
 
 // New creators for the library: ScrapeCreators top search (1 credit per query; Monid's free search has no photo posts).
-// Authors of photo posts with 10k+ plays from the last 120 days are kept in library_state.found and read like any account.
+// Authors of photo posts with 10k+ plays from the last 2 years (search/top returns few and mostly old photo posts; the
+// account's latest posts decide whether it still makes outliers) are kept in library_state.found and read like any account.
 export async function findLibraryAuthors(d: Deps, queries: string[]) {
     await checkBudget(d, 0, queries.length);
     const st = await readJSON<any>(libState(d), { checked: {}, day: '', today: 0, runs: [] });
     const known = new Set(await knownHandles(d));
     const now = Date.now() / 1000, added: string[] = [];
     for (const q of queries) {
-        try { for (const v of await searchTop(d, q)) if (v.plays >= 10000 && (now - v.created) / 86400 <= 120 && !known.has(v.handle)) { known.add(v.handle); added.push(v.handle); } }
+        try { for (const v of await searchTop(d, q)) if (v.plays >= 10000 && (now - v.created) / 86400 <= 730 && !known.has(v.handle)) { known.add(v.handle); added.push(v.handle); } }
         catch (e) { console.warn('[library] search', q, (e as Error).message); }
     }
     st.found = [...new Set([...(st.found || []), ...added])];
@@ -202,7 +208,7 @@ export async function findLibraryAuthors(d: Deps, queries: string[]) {
 export async function retagLibrary(d: Deps, max = 60) {
     const lib = await readJSON<Lib>(libFile(d), { posts: [] });
     let usd = 0, n = 0;
-    for (const p of lib.posts.filter((x) => x.tags?.v !== 2 || x.tags.needsOthers === undefined).slice(0, max)) {
+    for (const p of lib.posts.filter((x) => x.tags?.v !== 2 || x.tags.look === undefined).slice(0, max)) {
         const f = p.cover ? path.join(d.OUTLIER_DIR, p.cover) : '';
         const buf = f ? await readFile(f).catch(() => null) : null;
         try { usd += await tagPost(d, p, buf ? { buf, mime: f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : 'image/jpeg' } : null); n++; } catch (e) { console.warn('[library] retag', p.id, (e as Error).message); }

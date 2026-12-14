@@ -69,8 +69,8 @@ export const DEFAULT_ACCOUNTS = {
         ugcfTopics: ['Self-improvement', 'Wellness', 'Health', 'Social', 'AI companions', 'Dating', 'Screen time', 'Faith', 'Astrology', 'Period tracking'] as string[],
         // Slideshow library (studio_library.ts): free account lists, outliers = libMinPlays+ plays and libMinLift x the account's median.
         libPerDay: 80, libMinPlays: 10000, libMinLift: 3,
-        // 2026-12-14: the laptop's library tick is paused (libAuto false) while we tune the library on the main PC; both share Monid's free limit.
-        libAuto: false,
+        // Library tick on the server laptop (paused for a few hours on 2026-12-14 while tuning on the main PC; both share Monid's free limit).
+        libAuto: true,
         jobsHost: 'DESKTOP-A5BEBUD', // the 24/7 server laptop; other machines never run the timed jobs
     },
     accounts: [

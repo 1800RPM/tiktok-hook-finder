@@ -354,6 +354,7 @@
     }
     const TOPIC = { bpd_mental_health: 'Mental health', anxiety_overthinking: 'Anxiety', healing_self_love: 'Healing', relationships_love: 'Love', friendship: 'Friendship', dating: 'Dating', family: 'Family', self_improvement: 'Self-improvement', psychology_facts: 'Psychology', faith: 'Faith', lifestyle: 'Lifestyle', other: 'Other' };
     const HOOK = { list: 'List', story: 'Story', pov: 'POV', confession: 'Confession', send_to: 'Send to someone', advice: 'Advice', question: 'Question', meme: 'Meme', quote: 'Quote', other: 'Other' };
+    const LOOK = { photo_tips: 'photo + tips', meme: 'meme', doodle: 'doodle', handwriting: 'handwriting', screenshot: 'screenshot', text_page: 'text page', collage: 'collage', photo_story: 'photo story', other: 'other look' };
     const liftTxt = (x) => (x >= 100 ? '100×+' : `${x >= 10 ? Math.round(x) : x.toFixed(1)}×`);
     function libraryView() {
         if (!lib) return libErr ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(libErr)}</span></p>` : '<p class="us-sy-why">Loading the library…</p>';
@@ -373,7 +374,7 @@
                 <a class="us-sy-cover" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Open on TikTok">${p.cover ? `<img src="${esc(media(p.cover))}" alt="" loading="lazy">` : ''}<span class="us-sy-stat us-num">${k(p.plays)} plays · ${liftTxt(p.lift)} usual</span></a>
                 <div class="us-sy-body">
                     <p class="us-lib-hook">${esc(t.hook || p.desc.slice(0, 90) || '(no text)')}</p>
-                    <p class="us-lib-tags"><span>${esc(TOPIC[t.topic] || t.topic)}</span><span>${esc(HOOK[t.hookType] || t.hookType)}</span>${t.appRole !== 'none' ? `<span>app: ${esc(t.appRole === 'item' ? 'one item' : 'main subject')}</span>` : ''}${t.driver && t.driver !== 'neither' ? `<span>${t.driver === 'both' ? 'shares + saves' : t.driver === 'share' ? 'shares' : 'saves'}</span>` : ''}${t.v === 2 && !t.creator ? '<span>brand</span>' : ''}<span class="us-num">fit ${t.fit}/5</span></p>
+                    <p class="us-lib-tags"><span>${esc(TOPIC[t.topic] || t.topic)}</span><span>${esc(HOOK[t.hookType] || t.hookType)}</span>${t.appRole !== 'none' ? `<span>app: ${esc(t.appRole === 'item' ? 'one item' : 'main subject')}</span>` : ''}${t.driver && t.driver !== 'neither' ? `<span>${t.driver === 'both' ? 'shares + saves' : t.driver === 'share' ? 'shares' : 'saves'}</span>` : ''}${t.v === 2 && !t.creator ? '<span>brand</span>' : ''}${t.look ? `<span>${esc(LOOK[t.look] || t.look)}</span>` : ''}<span class="us-num">fit ${t.fit}/5</span></p>
                     <p class="us-sy-why">${esc(t.why)} · @${esc(p.handle)}</p>
                     ${state}
                     <div class="us-sy-actions">${p.ideaStatus ? '' : `<button type="button" class="us-btn us-btn-primary" data-lib-check="${esc(p.id)}"${b ? ' disabled' : ''}>${icon(b ? 'refresh' : 'sparkle')}<span>${b ? esc(b) : 'Check for cloning · <span class="us-num">1 credit</span>'}</span></button>`}</div>
