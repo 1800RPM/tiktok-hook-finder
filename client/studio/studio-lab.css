@@ -513,6 +513,52 @@ textarea.us-lb-input { resize: vertical; field-sizing: content; min-height: 64px
 .us-pub-issues li.is-warn { color: #f3cd85; }
 .us-pub-issues li strong { font-weight: 700; }
 
+/* ---- reference panel + skip test (spec v5) ---- */
+.us-lab-ref {
+    display: flex; gap: 12px; align-items: flex-start;
+    margin-top: 12px; padding: 12px;
+    border-radius: var(--radius-md); border: 1px solid var(--us-line);
+    background: var(--bg-elevated, rgba(255, 255, 255, 0.03));
+}
+.us-lab-ref.is-skeleton, .us-lab-ref.is-empty { align-items: center; }
+.us-lab-ref-sk-cover { width: 72px; height: 112px; border-radius: var(--radius-sm); flex-shrink: 0; }
+.us-lab-ref-sk-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.us-lab-ref-missing { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 0.82rem; line-height: 1.5; color: var(--text-secondary); }
+.us-lab-ref-missing .us-lb-ic { width: 15px; height: 15px; margin-top: 2px; color: #f3cd85; }
+.us-lab-ref-media { flex-shrink: 0; }
+.us-lab-ref-cover {
+    display: block; width: 72px; height: 112px; object-fit: cover;
+    border-radius: var(--radius-sm); border: 1px solid var(--us-line); background: var(--bg-card);
+}
+.us-lab-ref-cover.is-none { display: grid; place-items: center; font-size: 0.7rem; color: var(--text-muted); }
+.us-lab-ref-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.us-lab-ref-k { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 0.78rem; color: var(--text-muted); }
+.us-lab-ref-open { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--accent-cyan); text-decoration: none; font-weight: 600; }
+.us-lab-ref-open:hover { text-decoration: underline; }
+.us-lab-ref-open .us-lb-ic { width: 13px; height: 13px; }
+.us-lab-ref-hook { margin: 0; font-size: 0.92rem; font-weight: 600; line-height: 1.4; color: var(--text-primary); text-wrap: pretty; }
+.us-lab-ref-mechonly { margin: 0; font-size: 0.8rem; font-weight: 600; color: #f3cd85; }
+.us-lab-ref-mech { margin: 0; font-size: 0.82rem; line-height: 1.5; color: var(--text-secondary); }
+.us-lab-ref-stats { margin: 0; font-size: 0.78rem; color: var(--text-muted); }
+.us-lab-ref-frames {
+    display: block; width: 100%; max-height: 86px; object-fit: contain; object-position: left;
+    border-radius: var(--radius-sm); border: 1px solid var(--us-line); background: var(--bg-card);
+}
+.us-lab-skiptest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+.us-lab-skip-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 32px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--us-line); background: transparent; color: var(--text-secondary);
+    font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    transition: border-color 0.2s var(--us-ease), color 0.2s var(--us-ease), background 0.2s var(--us-ease);
+}
+.us-lab-skip-btn .us-lb-ic { width: 15px; height: 15px; }
+.us-lab-skip-btn:hover { border-color: var(--border-hover); color: var(--text-primary); }
+.us-lab-skip-btn:active { transform: translateY(1px) scale(0.98); }
+.us-lab-skip-btn.is-watch.is-on { color: #7ce0b8; border-color: rgba(124, 224, 184, 0.5); background: rgba(124, 224, 184, 0.1); }
+.us-lab-skip-btn.is-skip.is-on { color: #ff9bb6; border-color: rgba(255, 155, 182, 0.5); background: rgba(255, 155, 182, 0.1); }
+.us-lab-skip-hint { margin: 0; font-size: 0.8rem; line-height: 1.5; color: #f3cd85; }
+
 /* ================= responsive ================= */
 @media (max-width: 900px) {
     .us-lab-gen { grid-template-columns: 1fr; gap: 16px; }
@@ -529,6 +575,9 @@ textarea.us-lb-input { resize: vertical; field-sizing: content; min-height: 64px
     .us-lab-card { padding: 14px; }
     .us-lab-card-body { grid-template-columns: 1fr; }
     .us-lab-preview { flex-direction: row; align-items: flex-end; }
+    .us-lab-ref { flex-direction: column; }
+    .us-lab-ref-cover { width: 64px; height: 100px; }
+    .us-lab-ref-open { margin-left: 0; }
     .us-lb-head > .us-lb-btn span { display: none; }
     .us-sh-stage { padding: 16px; border-radius: var(--radius-lg); }
     .us-sh-qr { flex-direction: column; align-items: stretch; }

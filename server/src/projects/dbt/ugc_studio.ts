@@ -60,6 +60,13 @@ const loadVariants = async (deps: Deps) => {
     const d = await readJson<any>(path.join(studioDir(deps), 'variants.json'), { variants: [] });
     return Array.isArray(d?.variants) ? d.variants : [];
 };
+// Evidence rows (studio/evidence.json, Phase 0 of the script-lab revamp). Shape: SCRIPT_LAB_REVAMP_PLAN.md.
+const loadEvidence = async (deps: Deps): Promise<any[]> => {
+    const d = await readJson<any>(path.join(studioDir(deps), 'evidence.json'), []);
+    return Array.isArray(d) ? d : Array.isArray(d?.evidence) ? d.evidence : [];
+};
+const evidenceIdsOf = (evidence: any[]) => new Set(evidence.map((e: any) => String(e?.id)));
+const isMechanicOnly = (e: any) => (Array.isArray(e?.fitsUs?.blockers) ? e.fitsUs.blockers : []).some((b: any) => /fake.?discovery/i.test(s(b)));
 const saveVariants = (deps: Deps, variants: any[]) => writeJsonAtomic(path.join(studioDir(deps), 'variants.json'), { variants });
 const loadPosts = async (deps: Deps) => {
     const d = await readJson<any>(path.join(studioDir(deps), 'posts.json'), { posts: [] });
@@ -122,11 +129,18 @@ const words = (t: string) => s(t).replace(/#\w+/g, '').split(/\s+/).filter((w) =
 const hashtagsIn = (t: string) => (s(t).match(/#[\p{L}\p{N}_]+/gu) || []).map((h) => h.toLowerCase());
 const short = (t: string) => (t.length > 60 ? t.slice(0, 57) + '...' : t);
 
-export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[] }): { ok: boolean; issues: Issue[] } {
+export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string }, opts?: { evidenceIds?: Set<string> }): { ok: boolean; issues: Issue[] } {
     const issues: Issue[] = [];
     const add = (rule: string, severity: 'block' | 'warn', text: string) => {
         if (!issues.some((i) => i.rule === rule && i.text === text)) issues.push({ rule, severity, text });
     };
+    // Evidence rule (spec v5): every variant hangs off one proof in evidence.json.
+    // Only checked when the caller passes the known evidence ids (server routes do).
+    if (opts?.evidenceIds) {
+        const rid = s(v.referenceId);
+        if (!rid) add('no-reference', 'block', 'No reference: the variant needs a referenceId pointing at a proof in evidence.json (evidence rule, spec v5).');
+        else if (!opts.evidenceIds.has(rid)) add('no-reference', 'block', `referenceId "${rid}" is not a row in evidence.json.`);
+    }
     const timeline: TextBlock[] = Array.isArray(v.textTimeline) ? v.textTimeline.filter((b) => b && typeof b === 'object') : [];
     const hook = s(v.hook);
     const caption = s(v.caption);
@@ -325,7 +339,7 @@ async function callClaude(apiKey: string, system: string, messages: { role: 'use
     throw new Error('Anthropic is overloaded. Try again in a minute.');
 }
 
-function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string }) {
+function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string> }) {
     const at = nowIso();
     const timeline: TextBlock[] = (Array.isArray(raw?.textTimeline) ? raw.textTimeline : [])
         .map((b: any) => ({ from: n(b?.from), to: n(b?.to), text: s(b?.text), role: s(b?.role) || 'beat' }))
@@ -347,9 +361,10 @@ function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: stri
         caption, pinnedComment: s(raw?.pinnedComment), hashtags,
         axis: s(raw?.axis) || extra.axis || undefined,
         seedPostId: extra.seedPostId || undefined,
+        referenceId: extra.referenceId || undefined,
         notes: s(raw?.notes) || undefined,
     };
-    v.lint = lintVariant(v);
+    v.lint = lintVariant(v, extra.evidenceIds ? { evidenceIds: extra.evidenceIds } : undefined);
     return v;
 }
 
@@ -364,6 +379,24 @@ async function generateVariants(deps: Deps, body: any) {
     if (!format) throw Object.assign(new Error(`Unknown format "${formatId}"`), { status: 404 });
 
     const existing = (await loadVariants(deps)).filter((v: any) => v.formatId === formatId);
+
+    // Evidence rule (spec v5): each variant adapts ONE proof from the format's references.
+    const evidence = await loadEvidence(deps);
+    const evidenceIds = evidenceIdsOf(evidence);
+    const byId = new Map(evidence.map((e: any) => [String(e.id), e]));
+    const refs = (Array.isArray(format.references) ? format.references : []).map((id: any) => byId.get(String(id))).filter(Boolean);
+    if (!refs.length) {
+        throw Object.assign(new Error(`"${s(format.name) || formatId}" has no evidence references — a format without proofs in evidence.json does not generate variants (evidence rule, spec v5).`), { status: 400 });
+    }
+    // Fake-discovery-blocked rows prove the mechanic but their wording is banned (UWG): keep them
+    // out of the prompt's wording examples. Only if ALL refs are mechanic-only do we fall back.
+    const wordingRefs = refs.filter((e: any) => !isMechanicOnly(e));
+    const pool = wordingRefs.length ? wordingRefs : refs;
+    // Rotate: least-used by existing variants first, then by reference order; no repeats until the pool wraps.
+    const useCount = new Map<string, number>();
+    for (const v of existing) if (s(v.referenceId)) useCount.set(s(v.referenceId), (useCount.get(s(v.referenceId)) || 0) + 1);
+    const rotated = pool.slice().sort((a: any, b: any) => (useCount.get(String(a.id)) || 0) - (useCount.get(String(b.id)) || 0));
+
     let seed: { post: any; variant: any } | null = null;
     if (s(body?.seedPostId)) {
         const post = (await loadPosts(deps)).find((p: any) => p.id === s(body.seedPostId));
@@ -382,12 +415,32 @@ Hook: ${s(seed.variant?.hook) || '(unknown)'}
 ${seed.variant ? `Skill: ${s(seed.variant.skill)} · axis it tested: ${s(seed.variant.axis)}\nTimeline: ${JSON.stringify(seed.variant.textTimeline || [])}` : ''}`;
     })() : '';
 
+    // One reference per variant (rotated). The block mirrors seedBlock: the proof the variant adapts.
+    const assigned = Array.from({ length: count }, (_, i) => rotated[i % rotated.length]);
+    const refStats = (e: any) => {
+        const st = e?.stats || {};
+        return [
+            st.plays ? `${Math.round(st.plays / 1000)}k plays` : null,
+            st.sharePct != null ? `${st.sharePct} % shares` : null,
+            st.savePct != null ? `${st.savePct} % saves` : null,
+        ].filter(Boolean).join(', ') || 'no stats';
+    };
+    const referenceBlock = `REFERENCES (living proofs from evidence.json). Each variant adapts its own numbered reference: keep the hook MECHANIC (why it stops the scroll), swap the topic/noun to DBT skills, BPD feelings and our app, and write honest-founder wording. Never copy the reference text, never imitate fake-discovery framing.
+${assigned.map((e: any, i: number) => {
+        const mechanicOnly = isMechanicOnly(e);
+        return `Variant ${i + 1} → reference ${s(e.id)} (@${s(e.handle)} · ${refStats(e)} · demo: ${s(e.demoType)} · voice: ${s(e.voice)})
+  mechanic: ${s(e.hookMechanic)}${mechanicOnly
+            ? '\n  (mechanic only: the original wording is fake-discovery and banned — invent honest-founder wording with the same mechanic)'
+            : `\n  original hook (do NOT copy, adapt the mechanic): "${s(e.hookText)}"`}`;
+    }).join('\n')}`;
+
     const appFacts = (await Bun.file(path.join(studioDir(deps), 'APP_FACTS.md')).text().catch(() => '')).trim();
     const system = [
         'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
         PERSONA, HARD_RULES, formatBrief(format),
         appFacts ? `APP FACTS (only show or claim what is listed here; exact screen names):\n${appFacts}` : '',
         existing.length ? `HOOKS ALREADY USED FOR THIS FORMAT (do not repeat or lightly reword):\n${existing.slice(-40).map((v: any) => `- ${s(v.hook)}`).join('\n')}` : '',
+        referenceBlock,
         seedBlock,
         VARIANT_SCHEMA,
     ].filter(Boolean).join('\n\n');
@@ -411,10 +464,10 @@ ${seed.variant ? `Skill: ${s(seed.variant.skill)} · axis it tested: ${s(seed.va
     }
     if (!rawList.length) throw new Error('Claude did not return any variants.');
 
-    const meta = { seedPostId: seed?.post?.id, axis: axis || undefined, skill: skill || undefined };
     const out: any[] = [];
     const seen = new Set(existing.map((v: any) => hookKey(v.hook)));
-    for (const raw of rawList.slice(0, count)) {
+    for (const [idx, raw] of rawList.slice(0, count).entries()) {
+        const meta = { seedPostId: seed?.post?.id, axis: axis || undefined, skill: skill || undefined, referenceId: String(assigned[idx % assigned.length].id), evidenceIds };
         let v = normaliseVariant(raw, formatId, meta);
         const dup = seen.has(hookKey(v.hook));
         if (!v.lint.ok || dup) {
@@ -730,9 +783,26 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
 
         if (cleanPath === '/studio/media' && (method === 'GET' || method === 'HEAD')) return await serveMedia(req, url, deps);
 
+        // ---- evidence (spec v5): all rows, or a format's references in their playbook order
+        if (cleanPath === '/studio/evidence' && method === 'GET') {
+            const evidence = await loadEvidence(deps);
+            const fid = s(url.searchParams.get('formatId'));
+            if (!fid) return sendJSON({ evidence });
+            const { formats } = await loadFormats(deps);
+            const f = formats.find((x: any) => x.id === fid);
+            if (!f) return sendJSON({ error: `Unknown format "${fid}"` }, 404);
+            const byId = new Map(evidence.map((e: any) => [String(e.id), e]));
+            return sendJSON({
+                formatId: fid,
+                hookMechanic: s(f.hookMechanic) || null,
+                evidenceNote: s(f.evidenceNote) || null,
+                evidence: (Array.isArray(f.references) ? f.references : []).map((id: any) => byId.get(String(id))).filter(Boolean),
+            });
+        }
+
         if (cleanPath === '/studio/lint' && method === 'POST') {
             const body = await readBody(req);
-            return sendJSON(lintVariant(body || {}));
+            return sendJSON(lintVariant(body || {}, { evidenceIds: evidenceIdsOf(await loadEvidence(deps)) }));
         }
 
         // ---- batch posting checks (nestyme port)
@@ -815,6 +885,7 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
         const vm = cleanPath.match(/^\/studio\/variants\/([\w-]+)$/);
         if (vm && method === 'PUT') {
             const patch = await readBody(req);
+            const evidenceIds = evidenceIdsOf(await loadEvidence(deps));
             const variant = await withLock('variants', async () => {
                 const all = await loadVariants(deps);
                 const i = all.findIndex((v: any) => v.id === vm[1]);
@@ -822,7 +893,7 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 // publish is server-owned (written by /studio/publish), the rest merges in
                 const { id: _i, createdAt: _c, lint: _l, publish: _p, ...rest } = patch || {};
                 const next = { ...all[i], ...rest, id: all[i].id, createdAt: all[i].createdAt, updatedAt: nowIso() };
-                next.lint = lintVariant(next);
+                next.lint = lintVariant(next, { evidenceIds });
                 all[i] = next;
                 await saveVariants(deps, all);
                 return next;

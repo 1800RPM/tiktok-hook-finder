@@ -26,6 +26,9 @@
         alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>',
         refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
         trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM12 13v4M8 21h8M16 6h3a2 2 0 0 1-2 4M8 6H5a2 2 0 0 0 2 4"/>',
+        eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
+        eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.3A11.6 11.6 0 0 1 12 5.5c6.5 0 10 6.5 10 6.5a17.4 17.4 0 0 1-3.4 4.2M6.5 6.7C3.6 8.6 2 12 2 12s3.5 6.5 10 6.5c1.4 0 2.7-.3 3.9-.8"/>',
+        ext: '<path d="M14 4h6v6M20 4L10 14"/><path d="M20 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h6"/>',
     };
     const ic = (n, cls = '') => `<svg class="us-lb-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
@@ -55,6 +58,7 @@
     let fallbackFormats = [];
     let formatsError = null;
     const cache = new Map();   // formatId -> { status: 'loading'|'ok'|'error', list, error }
+    const evCache = new Map(); // formatId -> { status: 'loading'|'ok'|'error', list, byId, hookMechanic, evidenceNote, error }
     const drafts = new Map();  // variantId -> editable copy
     const dirty = new Set();
     const fresh = new Set();
@@ -95,6 +99,30 @@
         }
         if (formatId === view.formatId) { renderFilter(); renderList(); }
     }
+
+    // Evidence references (spec v5): the proofs behind the current format, keyed by evidence id.
+    const mediaRel = (p) => (!p ? '' : /^studio\//.test(p) ? p : `studio/${p}`);
+    async function loadEvidence(formatId, { force = false } = {}) {
+        if (!formatId) return;
+        const prev = evCache.get(formatId);
+        if (prev && !force && prev.status !== 'error') return;
+        evCache.set(formatId, { status: 'loading', list: prev?.list || [], byId: prev?.byId || new Map() });
+        try {
+            const j = await S.api(`/studio/evidence?formatId=${encodeURIComponent(formatId)}`);
+            const list = asList(j, 'evidence');
+            evCache.set(formatId, {
+                status: 'ok', list, byId: new Map(list.map((e) => [String(e.id), e])),
+                hookMechanic: j.hookMechanic || '', evidenceNote: j.evidenceNote || '',
+            });
+        } catch (e) {
+            evCache.set(formatId, { status: 'error', list: [], byId: new Map(), error: e.message });
+        }
+        if (formatId === view.formatId) renderList();
+    }
+    const evidenceOf = (d) => {
+        const c = evCache.get(view.formatId);
+        return { c, row: d.referenceId && c?.byId ? c.byId.get(String(d.referenceId)) : null };
+    };
 
     const draftOf = (v) => {
         if (!drafts.has(v.id)) drafts.set(v.id, clone(v));
@@ -281,6 +309,53 @@
 
     const copyBtn = (key, label = 'Copy') => `<button type="button" class="us-lb-copy" data-copy="${key}">${ic('copy')}<span class="us-lb-copy-label">${label}</span></button>`;
 
+    // Reference panel (spec v5): the proof this variant adapts, side by side with the script.
+    function refPanelHtml(d) {
+        const { c, row: e } = evidenceOf(d);
+        if (!c || c.status === 'loading') {
+            return `<div class="us-lab-ref is-skeleton" aria-hidden="true"><div class="us-lb-sk us-lab-ref-sk-cover"></div><div class="us-lab-ref-sk-lines"><div class="us-lb-sk" style="width:45%;height:12px"></div><div class="us-lb-sk" style="width:88%;height:12px"></div><div class="us-lb-sk" style="width:66%;height:12px"></div></div></div>`;
+        }
+        if (c.status === 'error') {
+            return `<div class="us-lab-ref is-empty"><p class="us-lb-error">${ic('alert')}<span>Reference did not load: ${esc(c.error || '')}</span><button type="button" class="us-lb-link" data-act="ev-retry">Retry</button></p></div>`;
+        }
+        if (!d.referenceId) {
+            return `<div class="us-lab-ref is-empty"><p class="us-lab-ref-missing">${ic('alert')}<span>No reference linked. This variant predates the evidence rule — write new variants instead; each one adapts a proof.</span></p></div>`;
+        }
+        if (!e) {
+            return `<div class="us-lab-ref is-empty"><p class="us-lab-ref-missing">${ic('alert')}<span>Reference ${esc(d.referenceId)} is not in this format's evidence.</span></p></div>`;
+        }
+        const st = e.stats || {};
+        const stats = [
+            st.plays ? `${S.k(st.plays)} plays` : null,
+            st.savePct != null ? `${st.savePct} % saves` : null,
+            st.sharePct != null ? `${st.sharePct} % shares` : null,
+            e.lengthSec ? `${e.lengthSec} s` : null,
+            e.postedAt ? esc(e.postedAt) : null,
+        ].filter(Boolean).join(' · ');
+        const verdict = d.skipTest?.verdict;
+        const mechanicOnly = (e.fitsUs?.blockers || []).some((b) => /fake.?discovery/i.test(String(b)));
+        return `<section class="us-lab-ref" aria-label="Reference this variant adapts">
+            <div class="us-lab-ref-media">
+                ${e.cover ? `<img class="us-lab-ref-cover" src="${esc(S.mediaUrl(mediaRel(e.cover)))}" alt="Reference cover" loading="lazy">` : '<div class="us-lab-ref-cover is-none">no cover</div>'}
+            </div>
+            <div class="us-lab-ref-body">
+                <p class="us-lab-ref-k"><span class="us-lb-chip is-accent">reference</span><span>@${esc(e.handle || '')}${e.app ? ` · ${esc(e.app)}` : ''} · ${esc(e.archetype || '')}</span>${e.url ? `<a class="us-lab-ref-open" href="${esc(e.url)}" target="_blank" rel="noopener">open ${ic('ext')}</a>` : ''}</p>
+                ${mechanicOnly
+                    ? '<p class="us-lab-ref-mechonly">mechanic only — the original wording is fake-discovery, banned for us</p>'
+                    : e.hookText ? `<p class="us-lab-ref-hook">“${esc(e.hookText)}”</p>` : ''}
+                ${e.hookMechanic ? `<p class="us-lab-ref-mech">${esc(e.hookMechanic)}</p>` : ''}
+                <p class="us-lab-ref-stats us-lb-tab">${stats}</p>
+                ${e.frames ? `<img class="us-lab-ref-frames" src="${esc(S.mediaUrl(mediaRel(e.frames)))}" alt="First seconds of the reference, frame strip" loading="lazy">` : ''}
+                <div class="us-lab-skiptest" role="group" aria-label="Would you watch this variant yourself?">
+                    <span class="us-lb-label">Honest check:</span>
+                    <button type="button" class="us-lab-skip-btn is-watch${verdict === 'watch' ? ' is-on' : ''}" data-act="watch" aria-pressed="${verdict === 'watch'}">${ic('eye')}<span>would watch</span></button>
+                    <button type="button" class="us-lab-skip-btn is-skip${verdict === 'skip' ? ' is-on' : ''}" data-act="skip" aria-pressed="${verdict === 'skip'}">${ic('eyeOff')}<span>would skip</span></button>
+                </div>
+                ${verdict === 'skip' && d.status !== 'dropped' ? `<p class="us-lab-skip-hint">You would skip it yourself — <button type="button" class="us-lb-link" data-act="skip-drop">set it to dropped</button> or rewrite the hook.</p>` : ''}
+            </div>
+        </section>`;
+    }
+
     function cardHtml(v) {
         const d = draftOf(v);
         const isDirty = dirty.has(v.id);
@@ -305,6 +380,7 @@
             <label class="us-lb-sr" for="us-hook-${esc(v.id)}">Hook</label>
             <textarea id="us-hook-${esc(v.id)}" class="us-lab-hook" rows="1" data-f="hook">${esc(d.hook)}</textarea>
             <div data-lint>${lintHtml(d)}</div>
+            <div data-ref>${refPanelHtml(d)}</div>
             <div class="us-lab-card-body">
                 <div class="us-lab-preview">
                     <div class="us-lab-phone${showSafe.has(v.id) ? ' show-safe' : ''}" data-phone>
@@ -393,7 +469,7 @@
             const v = findVariant(id); if (!v) return;
             const d = draftOf(v);
             try {
-                const j = await S.api('/studio/lint', jsonOpts('POST', { hook: d.hook, textTimeline: d.textTimeline, caption: captionFull(d), pinnedComment: d.pinnedComment, shots: d.shots }));
+                const j = await S.api('/studio/lint', jsonOpts('POST', { hook: d.hook, textTimeline: d.textTimeline, caption: captionFull(d), pinnedComment: d.pinnedComment, shots: d.shots, referenceId: d.referenceId }));
                 d.lint = { ok: !!j.ok, issues: j.issues || [] };
                 refreshCardChrome(id);
             } catch { /* keep the last lint; saving re-lints on the server */ }
@@ -428,6 +504,26 @@
             if (err) { err.hidden = false; err.textContent = `Save failed: ${e.message}`; }
             refreshCardChrome(id);
             return false;
+        }
+    }
+
+    // Would-watch / would-skip: an honest one-tap self test, stored as skipTest on the variant.
+    async function saveSkip(id, verdict) {
+        const v = findVariant(id); if (!v) return;
+        const d = draftOf(v);
+        const next = d.skipTest?.verdict === verdict ? null : { verdict, at: new Date().toISOString() };
+        d.skipTest = next;
+        rerenderCard(id);
+        try {
+            const j = await S.api(`/studio/variants/${encodeURIComponent(id)}`, jsonOpts('PUT', { skipTest: next }));
+            const stored = findVariant(id);
+            if (stored && j.variant) Object.assign(stored, { skipTest: j.variant.skipTest ?? null, updatedAt: j.variant.updatedAt });
+            if (!dirty.has(id) && j.variant?.lint) { d.lint = j.variant.lint; refreshCardChrome(id); }
+        } catch (e) {
+            d.skipTest = v.skipTest || null;
+            rerenderCard(id);
+            const err = cardEl(id)?.querySelector('[data-cerr]');
+            if (err) { err.hidden = false; err.textContent = `Could not save the check: ${e.message}`; }
         }
     }
 
@@ -527,9 +623,10 @@
         if (act === 'seed-clear') { view.seedPostId = null; renderSeed(); return; }
         if (act === 'reload') {
             fallbackFormats = []; formatsError = null;
-            ensureFormats().then(() => { if (!view.formatId) view.formatId = formats()[0]?.id || null; renderAll(); loadVariants(view.formatId); });
+            ensureFormats().then(() => { if (!view.formatId) view.formatId = formats()[0]?.id || null; renderAll(); loadVariants(view.formatId); loadEvidence(view.formatId, { force: true }); });
             return;
         }
+        if (act === 'ev-retry') { loadEvidence(view.formatId, { force: true }); return; }
         if (!id) return;
         const v = findVariant(id); if (!v) return;
         const d = draftOf(v);
@@ -550,6 +647,8 @@
             card.querySelector('[data-tl]').innerHTML = timelineHtml(d);
             markDirty(id, true);
         } else if (act === 'save') save(id);
+        else if (act === 'watch' || act === 'skip') saveSkip(id, act);
+        else if (act === 'skip-drop') { d.status = 'dropped'; save(id); }
         else if (act === 'del') { confirmDelete.add(id); rerenderCard(id); cardEl(id)?.querySelector('[data-act="del-no"]')?.focus(); }
         else if (act === 'del-no') { confirmDelete.delete(id); rerenderCard(id); }
         else if (act === 'del-yes') remove(id);
@@ -601,6 +700,7 @@
         view.formatId = id; view.axis = ''; view.filter = 'all';
         renderRail(); renderGen(); renderFilter(); renderList();
         loadVariants(id, { quiet: cache.has(id) });
+        loadEvidence(id);
     }
 
     function applyCtx(ctx = {}) {
@@ -624,6 +724,7 @@
             applyCtx(ctx);
             renderAll();
             loadVariants(view.formatId);
+            loadEvidence(view.formatId);
             startTicker();
         },
         async onShow(ctx) {
@@ -633,6 +734,7 @@
             applyCtx(ctx);
             renderAll();
             loadVariants(view.formatId, { quiet: before === view.formatId && cache.has(view.formatId) });
+            loadEvidence(view.formatId);
             startTicker();
         },
     });
