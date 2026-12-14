@@ -28,7 +28,7 @@ export type LibPost = {
     id: string; url: string; handle: string; desc: string; plays: number; shares: number; likes: number; created: number;
     usual: number; lift: number; cover: string | null; foundAt: string; checkedAt: string;
     tags: null | { topic: string; hookType: string; format: string; hook: string; niche: boolean; fit: number; appRole: 'none' | 'item' | 'hero'; why: string;
-        v?: number; creator?: boolean; driver?: 'share' | 'save' | 'both' | 'neither'; raw?: boolean; needsOthers?: boolean; look?: string; direction?: boolean };
+        v?: number; creator?: boolean; driver?: 'share' | 'save' | 'both' | 'neither'; raw?: boolean; needsOthers?: boolean; look?: string; quality?: number; english?: boolean; direction?: boolean };
     ideaId?: string; ideaStatus?: string;
 };
 type Lib = { posts: LibPost[] };
@@ -43,9 +43,12 @@ const SEED = ['softfocus.help', 'somethingaboutlife21', 'yourleft_toenail1', 'lo
 // needsOthers (2026-12-14 review): couple photos can't be cloned, Tess has no partner and Faceless shows no one.
 // look (2026-12-14, owner): "pretty woman or couple photo + hook + tips" is the Vent Now network look; it shows up in every
 // search, we copied it in the web app and it flopped. Saturated looks never count as our direction.
+// 2026-12-14 (owner): fit 4+ only; fit-3 posts from the 300 fill were mostly big but off-topic filler.
 export const LIB_LOOKS = ['photo_tips', 'meme', 'doodle', 'handwriting', 'screenshot', 'text_page', 'collage', 'photo_story', 'other'] as const;
 const SATURATED = new Set(['photo_tips']);
-const directionOf = (t: NonNullable<LibPost['tags']>) => t.niche && t.creator === true && t.raw === true && t.needsOthers !== true && t.appRole !== 'hero' && t.fit >= 3 && t.driver !== 'neither' && !!t.look && !SATURATED.has(t.look);
+// 2026-12-14 (owner): any niche works if the format carries over to BPD/DBT; batch 1 from mental-health searches looked low
+// quality, so 'niche' now means 'the format transfers' and a viewer quality score of 4+ is required.
+const directionOf = (t: NonNullable<LibPost['tags']>) => t.niche && t.english !== false && (t.quality ?? 5) >= 4 && t.creator === true && t.raw === true && t.needsOthers !== true && t.appRole !== 'hero' && t.fit >= 4 && t.driver !== 'neither' && !!t.look && !SATURATED.has(t.look);
 export const isSeed = (h: string) => SEED.includes(h);
 
 // Every handle the Studio knows, so the library grows with the scout's pool.
@@ -90,7 +93,9 @@ async function tagPost(d: Deps, p: LibPost, img: { buf: Buffer; mime: string } |
 We run DBT-Mind, a DBT skills app for people with BPD and big emotions, and copy winning carousels 1:1 in our own words. Tag the post.
 Return ONLY JSON: {"topic": ${LIB_TOPICS.map((t) => `"${t}"`).join('|')}, "hookType": ${LIB_HOOKS.map((t) => `"${t}"`).join('|')},
  "format": "tips_list"|"personal_story"|"relatable_meme"|"pov"|"quote_or_affirmation"|"product_showcase"|"before_after"|"love_or_relationship_note"|"question_or_quiz"|"other",
- "hook": "the text on the cover, verbatim, '' if none", "niche": true if the post carries a feeling, a relationship moment or a self-help tool (it could be about big emotions), false if its value is the topic itself (fashion, food, travel, fonts, a product),
+ "hook": "the text on the cover, verbatim, '' if none", "niche": true if the FORMAT carries over to big emotions / DBT skills from ANY niche (study, fitness, money, beauty, apps...): the structure and the payoff survive when the topic becomes BPD/DBT, e.g. "5 apps that fixed my sleep" -> "5 tools that calm a spiral", a habit list, a confession, a send-to-someone note. false if the payoff IS the topic itself (font names, recipes, outfits, travel spots, a product's features) so a DBT version keeps only the look,
+ "english": true if the on-screen text and caption are English, false for any other language,
+ "quality": 1-5 as a demanding viewer: does slide 1 stop the scroll, is it clear, clever or beautiful in its own way, would people save or send it (5 = strong, 3 = average filler, 1 = weak),
  "fit": 1-5 how easily we could copy it 1:1 for DBT-Mind with the app as one natural item (5 = obvious slot, 1 = impossible),
  "appRole": "none" (no app or product in the post) | "item" (an app or product is one item or one line among others) | "hero" (the post is about one app or product),
  "creator": true if an ordinary person made it (their life, their voice), false if a brand or business account made it to sell,
@@ -104,7 +109,7 @@ Return ONLY JSON: {"topic": ${LIB_TOPICS.map((t) => `"${t}"`).join('|')}, "hookT
         topic: (LIB_TOPICS as readonly string[]).includes(out.topic) ? out.topic : 'other', hookType: (LIB_HOOKS as readonly string[]).includes(out.hookType) ? out.hookType : 'other',
         format: String(out.format || 'other'), hook: String(out.hook || '').slice(0, 200), niche: out.niche === true, fit: Math.max(1, Math.min(5, Math.round(Number(out.fit) || 1))),
         appRole: ['item', 'hero'].includes(out.appRole) ? out.appRole : 'none', why: String(out.why || '').slice(0, 120),
-        v: 2, creator: out.creator === true, driver: ['share', 'save', 'both'].includes(out.driver) ? out.driver : 'neither', raw: out.raw === true, needsOthers: out.needsOthers === true, look: (LIB_LOOKS as readonly string[]).includes(out.look) ? out.look : 'other',
+        v: 2, creator: out.creator === true, driver: ['share', 'save', 'both'].includes(out.driver) ? out.driver : 'neither', raw: out.raw === true, needsOthers: out.needsOthers === true, look: (LIB_LOOKS as readonly string[]).includes(out.look) ? out.look : 'other', quality: Math.max(1, Math.min(5, Math.round(Number(out.quality) || 1))), english: out.english !== false,
     };
     p.tags.direction = directionOf(p.tags);
     return usd;
@@ -216,4 +221,55 @@ export async function retagLibrary(d: Deps, max = 60) {
     await writeJSON(libFile(d), lib);
     if (usd) await logSpend(d, 'library-tag', usd, 0, `${n} library posts tagged again`);
     return { n, usd };
+}
+
+// Search batch (2026-12-14): ScrapeCreators search/top pages straight into the library, for growing it fast in QA batches.
+// Each page (1 credit) returns ~30 posts, of which only 2-3 are carousels now (October 2026: ~17). The result carries the
+// author's follower count, so "outlier" here = 30k+ plays and 3x+ plays per follower (no account read needed).
+export async function searchBatch(d: Deps, queries: string[], opts: { pages?: number; maxCredits?: number; stopAfter?: number; perQuery?: number; minPlays?: number } = {}) {
+    if (!d.SCRAPE_CREATORS_API_KEY) throw Object.assign(new Error('SCRAPE_CREATORS_API_KEY is not set'), { status: 500 });
+    const pages = opts.pages || 2, maxCredits = opts.maxCredits || 40, stopAfter = opts.stopAfter || 10;
+    await checkBudget(d, maxCredits * 0.02, maxCredits);
+    const lib = await readJSON<Lib>(libFile(d), { posts: [] });
+    const have = new Set(lib.posts.map((p) => p.id));
+    const now = Date.now() / 1000, at = new Date().toISOString();
+    let credits = 0, usd = 0, carousels = 0, outliers = 0, passed = 0;
+    const fresh: LibPost[] = [];
+    const perQuery = opts.perQuery || 2, minPlays = opts.minPlays || 100000;
+    outer: for (const q of queries) {
+        let cursor = '', qPassed = 0;
+        for (let pg = 0; pg < pages && qPassed < perQuery; pg++) {
+            if (credits >= maxCredits || passed >= stopAfter) break outer;
+            const r = await fetch(`https://api.scrapecreators.com/v1/tiktok/search/top?query=${encodeURIComponent(q)}${cursor ? `&cursor=${cursor}` : ''}`, { headers: { 'x-api-key': d.SCRAPE_CREATORS_API_KEY }, signal: AbortSignal.timeout(45000) });
+            credits++;
+            const j: any = await r.json().catch(() => ({}));
+            cursor = String(j.cursor || '');
+            for (const v of ((j.items || j.aweme_list || []) as any[]).map((x) => x.aweme_info || x)) {
+                if (!(v.content_type === 'multi_photo' || v.image_post_info)) continue;
+                carousels++;
+                const id = String(v.aweme_id || v.id || ''), handle = String(v.author?.unique_id || '');
+                if (!id || !handle || have.has(id)) continue;
+                have.add(id);
+                const plays = +v.statistics?.play_count || 0, followers = +v.author?.follower_count || 0;
+                const created = typeof v.create_time === 'number' ? v.create_time : (Date.parse(v.create_time) / 1000 || 0);
+                const lift = plays / Math.max(followers, 1000);
+                if (qPassed >= perQuery || passed >= stopAfter) break;
+                if (plays < minPlays || lift < 3 || (created && (now - created) / 86400 > 365)) continue;
+                outliers++;
+                const coverUrl = v.image_post_info?.images?.[0]?.display_image?.url_list?.[0] || v.video?.cover?.url_list?.[0] || v.video?.origin_cover?.url_list?.[0];
+                const p: LibPost = { id, url: `https://www.tiktok.com/@${handle}/photo/${id}`, handle, desc: String(v.desc || '').slice(0, 500), plays, shares: +v.statistics?.share_count || 0,
+                    likes: +v.statistics?.digg_count || 0, created, usual: followers, lift: Math.round(lift * 10) / 10, cover: null, foundAt: at, checkedAt: at, tags: null, via: `search: ${q}` } as any;
+                const img = coverUrl ? await saveCover(d, id, coverUrl) : null;
+                p.cover = img?.rel || null;
+                try { usd += await tagPost(d, p, img); } catch (e) { console.warn('[library] tag', id, (e as Error).message); }
+                fresh.push(p);
+                if (p.tags?.direction) { passed++; qPassed++; }
+            }
+            if (!cursor) break;
+        }
+    }
+    lib.posts = [...fresh, ...lib.posts].slice(0, LIB_CAP);
+    await writeJSON(libFile(d), lib);
+    await logSpend(d, 'library-search-batch', usd, credits, `${carousels} carousels, ${outliers} outliers, ${passed} passed`);
+    return { credits, usd: Math.round(usd * 1000) / 1000, carousels, outliers, passed, ids: fresh.filter((p) => p.tags?.direction).map((p) => p.id) };
 }
