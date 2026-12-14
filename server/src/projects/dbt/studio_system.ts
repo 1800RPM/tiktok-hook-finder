@@ -24,13 +24,14 @@ import { generateUgcPhoto } from './ugc_photo';
 import { generateNanoBanana } from './nano_banana';
 import { hooksForClone } from './hook_lab';
 import { monidRun, monidKey } from '../../monid';
+import { runLibrary, libraryState, checkLibraryPost } from './studio_library';
 import { listPublishAccounts, createTikTokDraft, getDraftStatus, listScheduledTimes, uploadSlideImage } from '../../publish';
 
-type Deps = { sendJSON: (data: any, status?: number) => Response; OUTLIER_DIR: string; ANTHROPIC_API_KEY?: string; SCRAPE_CREATORS_API_KEY?: string; GEMINI_API_KEY?: string };
+export type Deps = { sendJSON: (data: any, status?: number) => Response; OUTLIER_DIR: string; ANTHROPIC_API_KEY?: string; SCRAPE_CREATORS_API_KEY?: string; GEMINI_API_KEY?: string };
 
 const MODEL = 'claude-sonnet-5-5';
 const UGC_PHOTO_USD = 0.06;
-const sysDir = (d: Deps) => path.join(d.OUTLIER_DIR, 'studio', 'system');
+export const sysDir = (d: Deps) => path.join(d.OUTLIER_DIR, 'studio', 'system');
 const F = {
     accounts: (d: Deps) => path.join(sysDir(d), 'accounts.json'),
     ideas: (d: Deps) => path.join(sysDir(d), 'ideas.json'),
@@ -41,8 +42,8 @@ const F = {
     jobs: (d: Deps) => path.join(sysDir(d), 'jobs.json'),
     pool: (d: Deps) => path.join(sysDir(d), 'scout_pool.json'),
 };
-const readJSON = async <T>(p: string, fb: T): Promise<T> => { try { return JSON.parse(await readFile(p, 'utf8')); } catch { return fb; } };
-async function writeJSON(p: string, data: any) { await mkdir(path.dirname(p), { recursive: true }); await writeFile(p + '.tmp', JSON.stringify(data, null, 1)); await rename(p + '.tmp', p); }
+export const readJSON = async <T>(p: string, fb: T): Promise<T> => { try { return JSON.parse(await readFile(p, 'utf8')); } catch { return fb; } };
+export async function writeJSON(p: string, data: any) { await mkdir(path.dirname(p), { recursive: true }); await writeFile(p + '.tmp', JSON.stringify(data, null, 1)); await rename(p + '.tmp', p); }
 let lock: Promise<any> = Promise.resolve();
 const serial = <T>(fn: () => Promise<T>): Promise<T> => { const run = lock.then(fn); lock = run.catch(() => undefined); return run; };
 const err = (msg: string, status = 400) => Object.assign(new Error(msg), { status });
@@ -66,6 +67,8 @@ export const DEFAULT_ACCOUNTS = {
         // 2026-12-13: 8 of 9 ugcformats ideas were design/AI/travel listicles whose value is the topic itself (fit check
         // P13), so only topics that can carry a feeling or a self-help tool reach the fit check.
         ugcfTopics: ['Self-improvement', 'Wellness', 'Health', 'Social', 'AI companions', 'Dating', 'Screen time', 'Faith', 'Astrology', 'Period tracking'] as string[],
+        // Slideshow library (studio_library.ts): free account lists, outliers = libMinPlays+ plays and libMinLift x the account's median.
+        libPerDay: 80, libMinPlays: 10000, libMinLift: 3,
         jobsHost: 'DESKTOP-A5BEBUD', // the 24/7 server laptop; other machines never run the timed jobs
     },
     accounts: [
@@ -98,11 +101,11 @@ async function spendThisMonth(d: Deps) {
     } catch { /* none yet */ }
     return { usd: Math.round(usd * 100) / 100, credits };
 }
-async function logSpend(d: Deps, kind: string, usd: number, credits: number, note = '') {
+export async function logSpend(d: Deps, kind: string, usd: number, credits: number, note = '') {
     await mkdir(sysDir(d), { recursive: true });
     await appendFile(F.spend(d), JSON.stringify({ at: new Date().toISOString(), kind, usd: Math.round(usd * 10000) / 10000, credits, note }) + '\n');
 }
-async function checkBudget(d: Deps, needUsd: number, needCredits: number) {
+export async function checkBudget(d: Deps, needUsd: number, needCredits: number) {
     const { settings } = await loadAccounts(d);
     const s = await spendThisMonth(d);
     if (s.usd + needUsd > settings.monthlyUsd) throw err(`Monthly budget reached ($${s.usd} of $${settings.monthlyUsd}). Raise it under Accounts → Budget.`, 402);
@@ -110,7 +113,7 @@ async function checkBudget(d: Deps, needUsd: number, needCredits: number) {
 }
 
 // ---------------------------------------------------------------- claude helper
-async function claudeJSON(d: Deps, content: any[], tag: string, maxTokens = 4000) {
+export async function claudeJSON(d: Deps, content: any[], tag: string, maxTokens = 4000) {
     if (!d.ANTHROPIC_API_KEY) throw err('ANTHROPIC_API_KEY is missing', 500);
     const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST', headers: { 'x-api-key': d.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -127,7 +130,7 @@ async function claudeJSON(d: Deps, content: any[], tag: string, maxTokens = 4000
 // ---------------------------------------------------------------- scout
 // History per handle (posts seen with stats), seeded from the research timelines, so lift has a real baseline.
 type HistPost = { id: string; plays: number; shares: number; saves: number | null; created: number; carousel: boolean };
-async function loadHist(d: Deps): Promise<Record<string, Record<string, HistPost>>> {
+export async function loadHist(d: Deps): Promise<Record<string, Record<string, HistPost>>> {
     const h = await readJSON<Record<string, Record<string, HistPost>>>(F.hist(d), {});
     if (Object.keys(h).length) return h;
     const seed = await readJSON<Record<string, any[]>>(path.join(d.OUTLIER_DIR, '..', 'ugc_image_framework', 'timelines', 'posts.json'), {});
@@ -147,13 +150,13 @@ function liftOf(hist: Record<string, HistPost>, p: HistPost) {
 
 // An account's latest 10 posts, normalised. Monid's free list first (views, shares, no saves, no slide count;
 // 50 calls/hour, 200/day shared), ScrapeCreators (1 credit, with saves) when Monid is missing or refuses.
-type ListPost = { id: string; desc: string; created: number; plays: number; shares: number; saves: number | null; carousel: boolean; slides: number | null };
+type ListPost = { id: string; desc: string; created: number; plays: number; shares: number; saves: number | null; carousel: boolean; slides: number | null; likes?: number; thumb?: string };
 export async function accountPosts(d: Deps, handle: string, freeOnly = false): Promise<{ posts: ListPost[]; credit: number }> {
     if (monidKey()) {
         try {
             const o = await monidRun('sft', '/free/tiktok/videos', { handle });
             const vids: any[] = o?.videos || [];
-            return { credit: 0, posts: vids.map((v) => ({ id: String(v.id), desc: String(v.text || ''), created: Date.parse(v.postedAt) / 1000 || 0, plays: +v.views || 0, shares: +v.shares || 0, saves: null, carousel: /\/photo\//.test(String(v.url || '')), slides: null })) };
+            return { credit: 0, posts: vids.map((v) => ({ id: String(v.id), desc: String(v.text || ''), created: Date.parse(v.postedAt) / 1000 || 0, plays: +v.views || 0, shares: +v.shares || 0, saves: null, carousel: /\/photo\//.test(String(v.url || '')), slides: null, likes: +v.likes || 0, thumb: v.thumbnailUrl ? String(v.thumbnailUrl) : undefined })) };
         } catch (e) { if (/404/.test((e as Error).message)) return { credit: 0, posts: [] }; console.warn('[system] monid list', handle, (e as Error).message); }
     }
     if (freeOnly) throw new Error('free list unavailable');
@@ -373,7 +376,7 @@ export async function runScout(d: Deps) {
     return { ugcformats: ugcf, searched: disc.searched, newAuthors: disc.authors, joinedPool: disc.joined, scanned: handles.length, pool: pool.size, hits: hits.length, added, credits };
 }
 
-export async function scoutLink(d: Deps, url: string) {
+export async function scoutLink(d: Deps, url: string, source = 'link') {
     if (!/^https?:\/\/(www\.|vm\.|vt\.|m\.)?tiktok\.com\//i.test(url)) throw err('A TikTok post URL is required');
     await checkBudget(d, 0.05, 1);
     const { accounts } = await loadAccounts(d);
@@ -382,7 +385,7 @@ export async function scoutLink(d: Deps, url: string) {
     const hist = await loadHist(d);
     const hp: HistPost = { id: post.id, plays: post.plays, shares: post.shares, saves: post.saves, created: Date.now() / 1000, carousel: true };
     const lift = hist[post.handle] ? liftOf(hist[post.handle], hp) : null;
-    return addIdea(d, post, lift, 'link', accounts);
+    return addIdea(d, post, lift, source, accounts);
 }
 
 // ---------------------------------------------------------------- clone: recipe + images + text overlay
@@ -1188,6 +1191,7 @@ export function startSystemJobs(d: Deps) {
             const age = (k: string) => (j[k] ? Date.now() - Date.parse(j[k]) : Infinity);
             if (age('results') > 20 * 3600000) await runResults(d).catch((e) => console.warn('[system] results job', e.message));
             if (age('scout') > (settings.scoutEveryDays || 7) * 86400000) await runScout(d).catch((e) => console.warn('[system] scout job', e.message));
+            await runLibrary(d).catch((e) => console.warn('[system] library job', e.message));
         } catch (e) { console.warn('[system] jobs', (e as Error).message); }
     };
     setTimeout(tick, 60000);
@@ -1278,6 +1282,10 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
         if (p === '/publish-accounts' && method === 'GET') return d.sendJSON({ accounts: (await listPublishAccounts()).filter((a) => a.service === 'tiktok') });
         if (p === '/scout' && method === 'POST') return d.sendJSON(bg('scout', 'Scanning accounts… about 3 min', () => runScout(d)));
         if (p === '/scout/link' && method === 'POST') { const u = String((await body()).url || '').trim(); return d.sendJSON(bg('link', 'Checking the link… about 30 s', () => scoutLink(d, u))); }
+        if (p === '/library' && method === 'GET') return d.sendJSON(await libraryState(d));
+        if (p === '/library/run' && method === 'POST') return d.sendJSON(bg('library', 'Reading 20 accounts… about 2 min', () => runLibrary(d)));
+        let lm = p.match(/^\/library\/(\d+)\/check$/);
+        if (lm && method === 'POST') { const id = lm[1]; return d.sendJSON(bg(`lib-${id}`, 'Checking the post… about 30 s', () => checkLibraryPost(d, id))); }
         if (p === '/results' && method === 'POST') return d.sendJSON(bg('results', 'Checking accounts…', () => runResults(d)));
         if (p === '/app-screen' && method === 'POST') {
             const buf = Buffer.from(await req.arrayBuffer());

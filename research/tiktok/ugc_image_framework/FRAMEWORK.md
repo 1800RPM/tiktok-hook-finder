@@ -418,3 +418,17 @@ What changed in `contentCheck` (rubric and pass rule unchanged):
 3. Data-driven fixes from the first calibration (winners 2/22): "specific" accepts one plain, big sentence in a note as the concrete thing (the original notebook line scored spec 4-5 before); wordless slides are part of the engine; no mark-down for wording close to the original or for not naming DBT/the app; no app slide = appFit on the caption; an empty app slide in the original's product place does not break the flow; a hook that picks the friend by something flattering and concrete is as good as an unconditional one.
 Cost: $5.88 of Sonnet 5.5 in total (Part A 3 runs $1.17, calibration 7 runs $4.55 of which 2 with the old prompt, content-only rerun $0.17, retries included). No images.
 Not verified: production sends full-size slides, so scores can differ by about 1 point; the rewrite loop (`remixPost` faithful) was not rerun with the new prompt; calibration positives are identity cases (our words = theirs), which test false fails, not how well a real rewrite is judged.
+
+## P16. Own slideshow library from free account lists (2026-12-14)
+
+Why: the owner scrolled ugcformats' app carousels and found them brand posts where the app is the hero, not our style (the post useful on its own, the app one item). Paid libraries (Mentis, Genviral, Volume) do the same thing we can do for free.
+
+How (`server/src/projects/dbt/studio_library.ts`, Studio → Slideshows → Library):
+- Monid's free search returns videos only (P7), so discovery is per account: every account the Studio knows (scout pool, scout history, idea authors, extra handles). The weekly scout search keeps growing that pool.
+- The server laptop reads 20 accounts per 30-minute tick, oldest-checked first, at most `libPerDay` 80 a day (the free limit is 50/hour, 200/day, shared with the tracker).
+- Outlier = carousel with 10k+ plays and 3x+ the median views of the account's other latest posts. Posts younger than 2 days are left out of the median (they pulled it down: first runs showed 2,000x+ lifts).
+- The free list's `thumbnailUrl` (slide 1) is saved locally because the signed link expires after about 2 weeks. Some covers are HEIC (signed, no other format): ffmpeg converts them, since Claude, sharp and Chrome can't read HEIC.
+- Claude tags each new outlier from the cover and caption (~$0.005): topic, hook type, format, hook text, niche (carries a feeling or a self-help tool), fit 1–5, app role (none / item / hero), why it works. The app role from the cover alone is mostly "none"; the full fit check decides.
+- "Check for cloning" runs the normal scout link check (1 credit + fit check) and turns the post into an idea.
+
+First runs (main PC, 33 accounts, $0.11): 21 outliers, 18 tagged as fitting us. Topics: healing, self-improvement, love. "Ways to help your mental health" (1.3M plays) passed the full fit check as copy 1:1.

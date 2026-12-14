@@ -1039,3 +1039,20 @@ a.us-proof-item:active { transform: scale(0.98); }
 }
 /* The hook-picker button style shares the .us-sy-hook name; inside list rows it is plain text. */
 .us-sy-row .us-sy-hook, .us-sy-body .us-sy-hook, .us-sy-head .us-sy-hook { width: auto; display: block; padding: 0; border: 0; background: none; cursor: inherit; }
+
+/* Slideshow library (system.js libraryView) */
+.us-lib-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.us-lib-bar .us-seg { margin-top: 0; }
+.us-lib-bar select.us-input { width: auto; min-height: 36px; padding: 0 10px; }
+.us-lib-hook { font-weight: 600; color: var(--us-text); line-height: 1.35; text-wrap: pretty; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.us-lib-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.us-lib-tags span { padding: 1px 7px; border-radius: 6px; border: 1px solid var(--us-line); color: var(--us-text-2); font-size: 0.72rem; }
+.us-lib-state { display: flex; gap: 6px; align-items: flex-start; color: var(--us-text-3); font-size: 0.78rem; }
+.us-lib-state .us-ico { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 2px; }
+.us-lib-state.is-good { color: var(--us-good); }
+.us-lib-more { margin: 16px auto 0; display: flex; }
+@media (max-width: 640px) {
+    .us-lib-bar select.us-input { flex: 1 1 40%; }
+    .us-sy-top .us-seg { flex-wrap: wrap; }
+    .us-sy-top .us-seg-btn { flex: 1 1 30%; white-space: nowrap; }
+}

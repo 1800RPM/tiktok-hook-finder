@@ -14,7 +14,9 @@
     let busy = {};              // pending + jobs the server reports as running (recomputed in draw)
     const watching = {};        // job key -> { since, done(result) } for background jobs started here
     let pollTimer = null;
-    let view = 'ideas';         // ideas | review | ready | results | accounts
+    let view = 'ideas';         // ideas | library | review | ready | results | accounts
+    let lib = null, libErr = null, libShown = 24;
+    const libF = { scope: 'niche', topic: '', hook: '', sort: 'fit' };
     let openClone = null;       // clone id shown in detail
     let openReview = null;      // clone id shown side by side with its original
     let pubAccounts = null;     // AdaptlyPost accounts for the picker
@@ -60,7 +62,7 @@
         const s = st.spend || {}, set = st.settings || {};
         const alerts = Object.entries(st.health || {}).filter(([, h]) => h.alert);
         const nRev = reviewIds().length;
-        const tabs = [['ideas', `Ideas · ${st.ideas.length}`], ['review', `Needs review · ${nRev}`], ['ready', `Ready to post · ${st.clones.filter((c) => !c.rejected && !isLive(c.id)).length}`], ['results', 'Results'], ['accounts', 'Accounts']];
+        const tabs = [['ideas', `Ideas · ${st.ideas.length}`], ['library', `Library${lib ? ` · ${lib.posts.length}` : ''}`], ['review', `Needs review · ${nRev}`], ['ready', `Ready to post · ${st.clones.filter((c) => !c.rejected && !isLive(c.id)).length}`], ['results', 'Results'], ['accounts', 'Accounts']];
         return `<div class="us-sy-top">
             <div class="us-seg" role="tablist" aria-label="Slideshow system">${tabs.map(([v, l]) => `<button type="button" class="us-seg-btn${view === v ? ' is-on' : ''}" role="tab" aria-selected="${view === v}" data-sy-view="${v}">${esc(l)}</button>`).join('')}</div>
             <p class="us-sy-spend us-num" title="Monthly cap, set under Accounts">$${(s.usd || 0).toFixed(2)} of $${set.monthlyUsd} · ${s.credits || 0} of ${set.monthlyCredits} credits this month</p>
@@ -345,11 +347,56 @@
             </section>`;
     }
 
+    // ---------- library: outlier carousels from creators in our niche (studio_library.ts) ----------
+    async function loadLib() {
+        try { lib = await api('/studio/system/library'); libErr = null; } catch (e) { libErr = e.message; }
+        draw();
+    }
+    const TOPIC = { bpd_mental_health: 'Mental health', anxiety_overthinking: 'Anxiety', healing_self_love: 'Healing', relationships_love: 'Love', friendship: 'Friendship', dating: 'Dating', family: 'Family', self_improvement: 'Self-improvement', psychology_facts: 'Psychology', faith: 'Faith', lifestyle: 'Lifestyle', other: 'Other' };
+    const HOOK = { list: 'List', story: 'Story', pov: 'POV', confession: 'Confession', send_to: 'Send to someone', advice: 'Advice', question: 'Question', meme: 'Meme', quote: 'Quote', other: 'Other' };
+    const liftTxt = (x) => (x >= 100 ? '100×+' : `${x >= 10 ? Math.round(x) : x.toFixed(1)}×`);
+    function libraryView() {
+        if (!lib) return libErr ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(libErr)}</span></p>` : '<p class="us-sy-why">Loading the library…</p>';
+        const all = lib.posts.filter((p) => p.tags);
+        let list = all.filter((p) => (libF.scope === 'all' || (p.tags.niche && p.tags.fit >= 3)) && (!libF.topic || p.tags.topic === libF.topic) && (!libF.hook || p.tags.hookType === libF.hook));
+        if (libF.sort === 'lift') list = [...list].sort((a, b) => b.lift - a.lift);
+        else if (libF.sort === 'plays') list = [...list].sort((a, b) => b.plays - a.plays);
+        else if (libF.sort === 'new') list = [...list].sort((a, b) => b.created - a.created);
+        const count = (key, v) => all.filter((p) => p.tags[key] === v).length;
+        const opt = (map, key, cur) => Object.entries(map).filter(([v]) => count(key, v)).map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${esc(l)} · ${count(key, v)}</option>`).join('');
+        const lr = busy.library, last = lib.runs?.[0];
+        const cards = list.slice(0, libShown).map((p) => {
+            const t = p.tags, b = busy[`lib-${p.id}`];
+            const state = p.ideaStatus === 'new' ? `<p class="us-lib-state is-good">${icon('sparkle')}<span>In Ideas: copy 1:1</span></p>`
+                : p.ideaStatus ? `<p class="us-lib-state">${icon('x')}<span>Checked: ${esc(p.ideaWhy || 'skipped')}</span></p>` : '';
+            return `<li class="us-sy-card">
+                <a class="us-sy-cover" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Open on TikTok">${p.cover ? `<img src="${esc(media(p.cover))}" alt="" loading="lazy">` : ''}<span class="us-sy-stat us-num">${k(p.plays)} plays · ${liftTxt(p.lift)} usual</span></a>
+                <div class="us-sy-body">
+                    <p class="us-lib-hook">${esc(t.hook || p.desc.slice(0, 90) || '(no text)')}</p>
+                    <p class="us-lib-tags"><span>${esc(TOPIC[t.topic] || t.topic)}</span><span>${esc(HOOK[t.hookType] || t.hookType)}</span>${t.appRole !== 'none' ? `<span>app: ${esc(t.appRole === 'item' ? 'one item' : 'main subject')}</span>` : ''}<span class="us-num">fit ${t.fit}/5</span></p>
+                    <p class="us-sy-why">${esc(t.why)} · @${esc(p.handle)}</p>
+                    ${state}
+                    <div class="us-sy-actions">${p.ideaStatus ? '' : `<button type="button" class="us-btn us-btn-primary" data-lib-check="${esc(p.id)}"${b ? ' disabled' : ''}>${icon(b ? 'refresh' : 'sparkle')}<span>${b ? esc(b) : 'Check for cloning · <span class="us-num">1 credit</span>'}</span></button>`}</div>
+                </div>
+            </li>`;
+        }).join('');
+        return `<header class="us-sy-head"><h3>Slideshow library</h3><p>Carousels that beat their creator's usual views by 3× or more, from ${lib.accounts} accounts we follow. The server laptop reads 20 accounts every 30 minutes for free (${lib.today} of 80 today); the list grows as the weekly scout adds accounts.${last ? ` Last run: ${last.accounts} accounts, ${last.found} new.` : ''}</p></header>
+            <div class="us-lib-bar">
+                <div class="us-seg" role="group" aria-label="Which posts">${[['niche', 'Fits us'], ['all', 'All']].map(([v, l]) => `<button type="button" class="us-seg-btn${libF.scope === v ? ' is-on' : ''}" aria-pressed="${libF.scope === v}" data-lib-scope="${v}">${l}</button>`).join('')}</div>
+                <select class="us-input" data-lib-f="topic" aria-label="Topic"><option value="">All topics</option>${opt(TOPIC, 'topic', libF.topic)}</select>
+                <select class="us-input" data-lib-f="hook" aria-label="Hook type"><option value="">All hook types</option>${opt(HOOK, 'hookType', libF.hook)}</select>
+                <select class="us-input" data-lib-f="sort" aria-label="Sort">${[['fit', 'Best fit'], ['lift', 'Most above usual'], ['plays', 'Most plays'], ['new', 'Newest']].map(([v, l]) => `<option value="${v}"${libF.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+                <button type="button" class="us-btn" data-lib-run${lr ? ' disabled' : ''}>${icon('refresh')}<span>${lr ? esc(lr) : 'Read 20 more · <span class="us-num">free</span>'}</span></button>
+            </div>
+            <p class="us-sy-why us-num">${list.length} of ${all.length} posts</p>
+            ${cards ? `<ul class="us-sy-grid">${cards}</ul>${list.length > libShown ? `<button type="button" class="us-btn us-lib-more" data-lib-more>Show 24 more</button>` : ''}` : `<div class="us-empty"><h3>Nothing here yet</h3><p>${all.length ? 'No post matches these filters.' : 'Press “Read 20 more” to start the library.'}</p></div>`}`;
+    }
+
     function draw() {
         if (!root) return;
         busy = { ...Object.fromEntries(Object.entries(st?.running || {}).map(([key, v]) => [key, v.label])), ...pending };
         if (!st) { root.innerHTML = err ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(err)}</span></p>` : '<p class="us-sy-why">Loading the slideshow system…</p>'; return; }
-        const body = view === 'review' ? reviewView() : view === 'ready' ? readyView() : view === 'results' ? resultsView() : view === 'accounts' ? accountsView() : ideasView();
+        const body = view === 'library' ? libraryView() : view === 'review' ? reviewView() : view === 'ready' ? readyView() : view === 'results' ? resultsView() : view === 'accounts' ? accountsView() : ideasView();
         root.innerHTML = topBar() + body;
     }
 
@@ -357,7 +404,11 @@
     function onClick(e) {
         const t = e.target, d = (sel) => t.closest(sel);
         let b;
-        if ((b = d('[data-sy-view]'))) { view = b.dataset.syView; openClone = null; openReview = null; if (view === 'accounts' && !pubAccounts) loadPub(); draw(); return; }
+        if ((b = d('[data-sy-view]'))) { view = b.dataset.syView; openClone = null; openReview = null; if (view === 'accounts' && !pubAccounts) loadPub(); if (view === 'library') loadLib(); draw(); return; }
+        if ((b = d('[data-lib-scope]'))) { libF.scope = b.dataset.libScope; libShown = 24; draw(); return; }
+        if (d('[data-lib-more]')) { libShown += 24; draw(); return; }
+        if (d('[data-lib-run]')) { job('library', 'Reading 20 accounts… about 2 min', '/studio/system/library/run', {}, loadLib); return; }
+        if ((b = d('[data-lib-check]'))) { const id = b.dataset.libCheck; job(`lib-${id}`, 'Checking the post… about 30 s', `/studio/system/library/${id}/check`, {}, async () => { await load(); await loadLib(); }); return; }
         if ((b = d('[data-sy-clone]'))) {
             const id = b.dataset.syClone, acc = root.querySelector(`[data-sy-acc="${id}"]`)?.value;
             job(`clone-${id}`, 'Making and checking slides… about 3 min', `/studio/system/ideas/${id}/clone`, { account: acc }, async (r) => { await S.state.refresh('top5s'); await load(); view = 'ready'; openClone = r?.itemId || null; });
@@ -404,6 +455,8 @@
         }
     }
     function onChange(e) {
+        const sel = e.target.closest('[data-lib-f]');
+        if (sel) { libF[sel.dataset.libF] = sel.value; libShown = 24; draw(); return; }
         const inp = e.target.closest('[data-sy-screen]');
         if (!inp?.files?.[0]) return;
         const file = inp.files[0];
