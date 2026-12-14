@@ -7,6 +7,8 @@ import { loadRemixes } from './remix';
 import path from 'path';
 import { promises as fsp } from 'fs';
 import { logClaudeUsage } from '../../claude_usage';
+import { createTikTokDraft, validateTikTokDraft, uploadVideoFile, getDraftStatus } from '../../publish';
+import { renderFinalCheck } from './ugc_render';
 
 type Deps = {
     sendJSON: (data: any, status?: number) => Response;
@@ -113,6 +115,8 @@ const HEALING_PROMISES: RegExp[] = [
 ];
 const TALK_TO_CAMERA = /\b(talk(ing)?\s+(to|into)\s+(the\s+)?camera|voice[-\s]?over|lip[-\s]?sync|speak(ing)?\s+to\s+(the\s+)?camera|talking\s+head)\b/i;
 const APP_NAME = /\bdbt[\s-]?mind\b/i;
+// Shots that show the app's screen (a screen recording, not a phone in hand from outside).
+const APP_SCREEN_SHOT = /(screen[\s-]?(record(ing)?|rec\b|capture)|screenshot|app[\s-]?(ui|screen|demo)|recording\s+of|\bui\b|\bdemo\b)/i;
 
 const words = (t: string) => s(t).replace(/#\w+/g, '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 const hashtagsIn = (t: string) => (s(t).match(/#[\p{L}\p{N}_]+/gu) || []).map((h) => h.toLowerCase());
@@ -200,6 +204,29 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
         if (Number.isFinite(y) && (y < 0.15 || y > 0.75)) add('safe-zone', 'warn', `Text block ${i + 1} sits outside the safe zone (top 15 % / bottom 25 %).`);
         if (Number.isFinite(x) && x > 0.88) add('safe-zone', 'warn', `Text block ${i + 1} reaches into the right 12 % (TikTok buttons).`);
     });
+
+    // Step captions (nestyme port): a demo that cuts between 2+ app screens with one static
+    // text block on top reads as random scrolling. One caption per screen instead.
+    const shotList = Array.isArray(v.shots) ? v.shots : [];
+    let shotStart = 0;
+    const screenSpans: { from: number; to: number }[] = [];
+    for (const sh of shotList) {
+        const sec = Math.max(0, n(sh?.sec));
+        const label = `${s(sh?.what)} ${s(sh?.framing)} ${s(sh?.tip)}`;
+        if (APP_SCREEN_SHOT.test(label)) screenSpans.push({ from: shotStart, to: shotStart + sec });
+        shotStart += sec;
+    }
+    if (screenSpans.length >= 2 && timeline.length) {
+        const demoFrom = screenSpans[0]!.from;
+        const demoTo = screenSpans[screenSpans.length - 1]!.to;
+        const during = timeline.filter((b) => n(b.from) < demoTo && n(b.to) > demoFrom);
+        // a block counts as static over the demo when it covers 2+ of the screens
+        const staticBlock = during.find((b) => screenSpans.filter((sp) => n(b.from) <= sp.from + 0.3 && n(b.to) >= sp.to - 0.3).length >= 2);
+        if (staticBlock || during.length <= 1) {
+            add('step-captions', 'warn',
+                `The demo cuts between ${screenSpans.length} app screens (${demoFrom.toFixed(0)}-${demoTo.toFixed(0)} s) while ${staticBlock ? `one text block ("${short(s(staticBlock.text))}") stays on top` : 'at most one text block runs'}. That reads as random scrolling: give each screen its own caption in the textTimeline (a big main line, role "beat", plus a smaller sub line).`);
+        }
+    }
 
     return { ok: !issues.some((i) => i.severity === 'block'), issues };
 }
@@ -536,6 +563,111 @@ async function refreshPost(deps: Deps, id: string) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Batch posting checks (nestyme port): across everything that still waits to be posted.
+// Captions AND pinned comments unique; app name once per caption, worded differently each time;
+// hashtag sets rotate; max 1 emoji; no "link in bio" / engagement bait; no caps lock.
+// ---------------------------------------------------------------------------------------------
+type BatchIssue = { variantId: string; rule: string; severity: 'block' | 'warn'; text: string };
+
+const EMOJI_RE = /\p{Extended_Pictographic}/gu;
+const ENGAGEMENT_BAIT: [RegExp, string][] = [
+    [/\blink\s+in\s+(my\s+|the\s+)?bio\b/i, '"link in bio"'],
+    [/\bfollow\s+(me\s+|us\s+)?(for|if|to)\b/i, 'follow bait'],
+    [/\blike\s+(this\s+|the\s+video\s+)?(if|for)\b/i, 'like bait'],
+    [/\btag\s+(a|someone|your)\b/i, 'tag bait'],
+    [/\bshare\s+(this|it)\s+(if|with)\b/i, 'share bait'],
+    [/\bcomment\s+(below|down\s+below|if)\b/i, 'comment bait'],
+];
+
+const normText = (t: string) => s(t).toLowerCase().replace(/[^\p{L}\p{N}# ]/gu, ' ').replace(/\s+/g, ' ').trim();
+const tagSetKey = (v: any) => [...new Set((Array.isArray(v?.hashtags) ? v.hashtags : []).map((h: any) => s(h).replace(/^#+/, '').toLowerCase()).filter(Boolean))].sort().join(' ');
+
+/** Caption as it will be posted: text plus the hashtags that are not already in it. */
+function captionFullOf(v: any): string {
+    const cap = s(v?.caption);
+    const tags = (Array.isArray(v?.hashtags) ? v.hashtags : [])
+        .map((t: any) => (s(t).startsWith('#') ? s(t) : `#${s(t)}`))
+        .filter((t: string) => t.length > 1 && !cap.toLowerCase().includes(t.toLowerCase()));
+    return [cap, tags.join(' ')].filter(Boolean).join(' ').trim();
+}
+
+/** How the app name is worded: 3 words either side of each "dbt-mind", name masked. */
+function nameWordings(caption: string): string[] {
+    // the hyphen would be split by normText, so the name becomes one token first
+    const words = normText(caption.replace(/#[\p{L}\p{N}_]+/gu, ' ').replace(/dbt[\s-]?mind/gi, 'dbtmind')).split(' ').filter(Boolean);
+    const out: string[] = [];
+    words.forEach((w, i) => {
+        if (w !== 'dbtmind') return;
+        out.push([...words.slice(Math.max(0, i - 3), i), '<name>', ...words.slice(i + 1, i + 4)].join(' '));
+    });
+    return out;
+}
+
+export function batchCheck(variants: any[], posts: any[]): { ok: boolean; issues: BatchIssue[]; checked: string[] } {
+    const issues: BatchIssue[] = [];
+    const add = (variantId: string, rule: string, severity: 'block' | 'warn', text: string) => issues.push({ variantId, rule, severity, text });
+    const open = variants.filter((v: any) => ['idea', 'ready', 'filmed', 'edited'].includes(s(v.status)) && (s(v.caption) || s(v.pinnedComment)));
+    const posted = variants.filter((v: any) => s(v.status) === 'posted');
+    const label = (v: any) => `"${s(v.hook).slice(0, 40) || v.id}"`;
+
+    // The most recently posted variant's hashtag set: the next post must not repeat it.
+    const lastPosted = [...posts]
+        .filter((p: any) => p.variantId)
+        .sort((a: any, b: any) => Date.parse(b.postedAt || 0) - Date.parse(a.postedAt || 0))
+        .map((p: any) => posted.find((v: any) => v.id === p.variantId))
+        .find(Boolean);
+    const lastPostedTags = lastPosted ? tagSetKey(lastPosted) : '';
+
+    for (const v of open) {
+        const caption = captionFullOf(v);
+        const pinned = s(v.pinnedComment);
+        const capKey = normText(caption);
+        const pinKey = normText(pinned);
+
+        // 1. unique captions and pinned comments, also against what is already posted
+        for (const other of [...open, ...posted]) {
+            if (other.id === v.id) continue;
+            const otherWhere = other.status === 'posted' ? `the posted variant ${label(other)}` : `variant ${label(other)}`;
+            if (capKey && capKey === normText(captionFullOf(other))) add(v.id, 'caption-dup', 'block', `The caption repeats ${otherWhere}. Every caption in the batch must be unique.`);
+            if (pinKey && pinKey === normText(other.pinnedComment)) add(v.id, 'pinned-dup', 'block', `The pinned comment repeats ${otherWhere}. Every pinned comment must be unique.`);
+        }
+
+        // 2. app name exactly once per caption (hashtags do not count), worded differently each time
+        const plainName = (caption.replace(/#[\p{L}\p{N}_]+/gu, '').match(/\bdbt[\s-]?mind\b/gi) || []).length;
+        if (plainName === 0) add(v.id, 'app-name-count', 'warn', 'The caption never names dbt-mind (outside hashtags). The name belongs in the caption once.');
+        else if (plainName > 1) add(v.id, 'app-name-count', 'warn', `The caption names dbt-mind ${plainName} times. Once is the rule.`);
+        const wordings = nameWordings(caption);
+        for (const other of [...open, ...posted]) {
+            if (other.id === v.id) continue;
+            const otherWordings = nameWordings(captionFullOf(other));
+            if (wordings.some((w) => otherWordings.includes(w))) {
+                add(v.id, 'app-name-wording', 'warn', `The app-name mention is worded like in ${label(other)}. Say it differently each post.`);
+                break;
+            }
+        }
+
+        // 3. hashtag sets rotate
+        const tags = tagSetKey(v);
+        if (tags && tags === lastPostedTags) add(v.id, 'hashtag-rotation', 'warn', 'This hashtag set is exactly the one on the last posted video. Rotate: swap at least one tag.');
+        const twin = open.find((o: any) => o.id !== v.id && tagSetKey(o) === tags && tags);
+        if (twin) add(v.id, 'hashtag-rotation', 'warn', `Variant ${label(twin)} uses the identical hashtag set. Vary the sets inside the batch.`);
+
+        // 4. max 1 emoji
+        const emojiCount = ((caption + ' ' + pinned).match(EMOJI_RE) || []).length;
+        if (emojiCount > 1) add(v.id, 'emoji', 'warn', `${emojiCount} emojis across caption and pinned comment. One at most, usually zero.`);
+
+        // 5. no engagement bait, no caps lock
+        for (const [re, what] of ENGAGEMENT_BAIT) {
+            const m = (caption + ' ' + pinned).match(re);
+            if (m) add(v.id, 'engagement-bait', 'block', `${what} ("${m[0]}") in the caption or pinned comment. TikTok downranks it and it breaks the honest voice.`);
+        }
+        const caps = caption.replace(/#[\p{L}\p{N}_]+/gu, '').match(/\b[A-Z]{4,}\b/);
+        if (caps) add(v.id, 'caps-lock', 'warn', `"${caps[0]}" is caps lock. Lowercase reads native.`);
+    }
+    return { ok: !issues.some((i) => i.severity === 'block'), issues, checked: open.map((v: any) => v.id) };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Media
 // ---------------------------------------------------------------------------------------------
 const MIME: Record<string, string> = {
@@ -603,6 +735,73 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             return sendJSON(lintVariant(body || {}));
         }
 
+        // ---- batch posting checks (nestyme port)
+        if (cleanPath === '/studio/batch-check' && method === 'GET') {
+            const [variants, posts] = await Promise.all([loadVariants(deps), loadPosts(deps)]);
+            return sendJSON(batchCheck(variants, posts));
+        }
+
+        // ---- publish: Studio render -> Supabase Storage -> AdaptlyPost TikTok draft
+        const pub = cleanPath.match(/^\/studio\/publish\/([\w-]+)$/);
+        if (pub && method === 'GET') {
+            const v = (await loadVariants(deps)).find((x: any) => x.id === pub[1]);
+            if (!v) return sendJSON({ error: 'Variant not found' }, 404);
+            let draft: any = null;
+            if (v.publish?.draftId) {
+                try { draft = await getDraftStatus(v.publish.draftId); } catch (e: any) { draft = { status: 'unknown', error: e?.message || 'status unavailable' }; }
+            }
+            return sendJSON({ publish: v.publish || null, draft });
+        }
+        if (pub && method === 'POST') {
+            const body = await readBody(req);
+            const dryRun = body?.dryRun === true;
+            const force = body?.force === true;
+            const accountId = s(body?.accountId);
+            if (!accountId) return sendJSON({ error: 'accountId is required (pick a TikTok account)' }, 400);
+            const [variants, posts] = await Promise.all([loadVariants(deps), loadPosts(deps)]);
+            const v = variants.find((x: any) => x.id === pub[1]);
+            if (!v) return sendJSON({ error: 'Variant not found' }, 404);
+            const finalFile = path.join(studioDir(deps), 'renders', v.id, 'final.mp4');
+            if (!(await fsp.stat(finalFile).catch(() => null))) return sendJSON({ error: 'No finished render. Render the video first.' }, 400);
+            // Privacy gate: an app-screen render only leaves the house after the final.mp4 frame check.
+            const gate = renderFinalCheck({ OUTLIER_DIR: deps.OUTLIER_DIR }, v.id, v);
+            if (!gate.ok) {
+                return sendJSON({
+                    error: gate.stale
+                        ? 'The render changed since the last privacy check. Frame-check the new final.mp4 first.'
+                        : 'Privacy gate: frame-check the rendered final.mp4 before publishing.',
+                    finalCheck: gate,
+                }, 400);
+            }
+            const issues = batchCheck(variants, posts).issues.filter((i) => i.variantId === v.id);
+            const blocks = issues.filter((i) => i.severity === 'block');
+            if (blocks.length && !force) return sendJSON({ error: `Batch checks block this post: ${blocks[0]!.text}`, issues }, 400);
+            let scheduledAt: string | undefined;
+            if (s(body?.scheduledAt)) {
+                const d = new Date(body.scheduledAt);
+                if (Number.isNaN(d.getTime()) || d.getTime() < Date.now() - 60000) return sendJSON({ error: 'scheduledAt must be a future time' }, 400);
+                scheduledAt = d.toISOString();
+            }
+            const caption = captionFullOf(v).slice(0, 2200);
+            const publicUrl = await uploadVideoFile(`studio/${v.id}.mp4`, finalFile);
+            if (dryRun) {
+                const r = await validateTikTokDraft({ accountId, caption, imageUrls: [publicUrl], video: true, scheduledAt });
+                return sendJSON({ ok: true, dryRun: true, valid: r.valid, issues });
+            }
+            const post = await createTikTokDraft({ accountId, caption, imageUrls: [publicUrl], video: true, scheduledAt });
+            await withLock('variants', async () => {
+                const all = await loadVariants(deps);
+                const x = all.find((y: any) => y.id === v.id);
+                if (x) {
+                    x.publish = { draftId: post.id, accountId, at: nowIso(), ...(scheduledAt ? { scheduledAt } : {}) };
+                    x.updatedAt = nowIso();
+                    await saveVariants(deps, all);
+                }
+            });
+            console.log(`[Studio] published variant ${v.id} to AdaptlyPost draft ${post.id}${scheduledAt ? ` (scheduled ${scheduledAt})` : ''}`);
+            return sendJSON({ ok: true, post, issues });
+        }
+
         // ---- variants
         if (cleanPath === '/studio/variants' && method === 'GET') {
             const fid = s(url.searchParams.get('formatId'));
@@ -620,7 +819,8 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 const all = await loadVariants(deps);
                 const i = all.findIndex((v: any) => v.id === vm[1]);
                 if (i < 0) return null;
-                const { id: _i, createdAt: _c, lint: _l, ...rest } = patch || {};
+                // publish is server-owned (written by /studio/publish), the rest merges in
+                const { id: _i, createdAt: _c, lint: _l, publish: _p, ...rest } = patch || {};
                 const next = { ...all[i], ...rest, id: all[i].id, createdAt: all[i].createdAt, updatedAt: nowIso() };
                 next.lint = lintVariant(next);
                 all[i] = next;

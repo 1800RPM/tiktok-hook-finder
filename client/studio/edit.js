@@ -17,6 +17,10 @@
         render: '<path d="M4 5h16v11H4zM9 20h6M12 16v4"/><path d="M10 8.5l4 2-4 2z"/>',
         right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
         music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+        grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+        shield: '<path d="M12 3l7 2.8v5.4c0 4.3-2.9 7.3-7 8.8-4.1-1.5-7-4.5-7-8.8V5.8z"/><path d="M9.3 12.2l2 2 3.6-4.2"/>',
+        send: '<path d="M21 3L10.5 13.5"/><path d="M21 3l-6.8 17.4-3.7-6.9L3.6 9.8z"/>',
+        x: '<path d="M6 6l12 12M18 6L6 18"/>',
     };
     const ic = (n, cls = '') => `<svg class="us-lb-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
     const asList = (x, key) => (Array.isArray(x) ? x : (x && Array.isArray(x[key]) ? x[key] : []));
@@ -77,10 +81,23 @@
                 opts: { burnText: false, appClip: guessAppMode(formatOf(v)), appStartSec: '' },
                 render: { status: 'idle', progress: 0 },
                 posted: JSON.parse(sessionStorage.getItem(`us-postcheck-${id}`) || '{}'),
+                // contact-sheet take picker + privacy flagging, per clip
+                tools: {
+                    main: { mode: null, frames: null, pickIn: null, pickOut: null, reason: '', flags: new Set(), big: false, busy: false, note: null },
+                    app: { mode: null, frames: null, pickIn: null, pickOut: null, reason: '', flags: new Set(), big: false, busy: false, note: null },
+                },
+                // privacy re-check of the rendered final.mp4
+                final: { frames: null, big: false, busy: false, note: null },
+                // batch checks + AdaptlyPost publishing
+                pub: { accountId: localStorage.getItem('us-pub-account') || '', scheduledAt: '', busy: false, result: null, error: null, draft: null },
             });
         }
         return per.get(id);
     }
+
+    // shared across variants
+    let pubAccounts = null, pubAccountsErr = null, pubAccountsLoading = false;
+    let batch = null, batchState = 'idle';
 
     async function loadVariants() {
         if (loadState === 'loading') return;
@@ -101,7 +118,7 @@
             const s = st(id);
             s.render = { ...s.render, ...j, error: j.error || null };
             if (j.status === 'running') schedulePoll(id);
-            if (j.status === 'done') await markEdited(id);
+            if (j.status === 'done') { await markEdited(id); if (id === variantId) ensurePubData(); }
         } catch (e) {
             if (st(id).render.status === 'running') { st(id).render = { status: 'error', progress: 0, error: e.message }; }
         }
@@ -133,6 +150,191 @@
         } catch { /* status is cosmetic here; render result still shows */ }
     }
 
+    // ---- take picker + privacy flags (contact sheets from /studio/frames) ----
+    const r2 = (x) => Math.round(num(x) * 100) / 100;
+    const privacyWindows = (v, slot) => (Array.isArray(v?.privacy?.flags) ? v.privacy.flags : []).filter((f) => (f.slot || 'app') === slot);
+
+    async function saveVariantPatch(patch) {
+        const v = variant(); if (!v) return null;
+        const j = await S.api(`/studio/variants/${encodeURIComponent(v.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+        const i = variants.findIndex((x) => x.id === v.id);
+        if (i >= 0 && j.variant) variants[i] = j.variant;
+        S.state?.refresh?.('variants')?.catch?.(() => {});
+        return j.variant;
+    }
+
+    function openTool(slot, mode) {
+        const tool = st().tools[slot];
+        if (tool.mode === mode) { tool.mode = null; paintTools(slot); return; }
+        tool.mode = mode; tool.note = null;
+        const v = variant();
+        if (mode === 'takes' && tool.pickIn == null && v?.takes?.[slot]) {
+            tool.pickIn = num(v.takes[slot].inSec); tool.pickOut = num(v.takes[slot].outSec); tool.reason = String(v.takes[slot].reason || '');
+        }
+        paintTools(slot);
+        // takes: a frame every 0.5 s; privacy: 8 fps, every frame counts
+        if (!tool.frames || tool.frames.fps !== (mode === 'privacy' ? 8 : 2)) loadFrames(slot, mode === 'privacy' ? 8 : 2);
+    }
+
+    async function loadFrames(slot, fps) {
+        const v = variant(); if (!v) return;
+        const tool = st(v.id).tools[slot];
+        tool.frames = { state: 'loading' };
+        paintTools(slot);
+        try {
+            const j = await S.api(`/studio/frames/${encodeURIComponent(v.id)}`, { method: 'POST', body: { source: 'upload', slot, fps } });
+            tool.frames = { state: 'ok', fps: j.fps, durationSec: j.durationSec, frames: j.frames || [] };
+            if (tool.mode === 'privacy') initFlagsFromVariant(v, slot);
+        } catch (e) { tool.frames = { state: 'error', error: e.message }; }
+        if (v.id === variantId) paintTools(slot);
+    }
+
+    function initFlagsFromVariant(v, slot) {
+        const tool = st(v.id).tools[slot];
+        const fr = tool.frames; if (fr?.state !== 'ok') return;
+        tool.flags = new Set();
+        const windows = privacyWindows(v, slot);
+        fr.frames.forEach((f, i) => {
+            if (windows.some((w) => num(w.from) < f.t + 1 / fr.fps && f.t < num(w.to))) tool.flags.add(i);
+        });
+    }
+
+    async function saveTake(slot) {
+        const v = variant(); const tool = st().tools[slot];
+        if (!v || tool.pickIn == null || tool.pickOut == null || !(tool.pickOut > tool.pickIn)) { tool.note = { kind: 'error', text: 'Pick an in and an out frame first (click two frames).' }; paintTools(slot); return; }
+        tool.busy = true; paintTools(slot);
+        try {
+            const takes = { ...(v.takes || {}) };
+            takes[slot] = { inSec: r2(tool.pickIn), outSec: r2(tool.pickOut), ...(tool.reason.trim() ? { reason: tool.reason.trim().slice(0, 200) } : {}) };
+            await saveVariantPatch({ takes });
+            tool.note = { kind: 'ok', text: `Saved: the render uses ${fmtSec(tool.pickIn)}-${fmtSec(tool.pickOut)} s of this clip.` };
+        } catch (e) { tool.note = { kind: 'error', text: `Could not save: ${e.message}` }; }
+        tool.busy = false; paintTools(slot);
+    }
+
+    async function clearTake(slot) {
+        const v = variant(); const tool = st().tools[slot];
+        tool.busy = true; paintTools(slot);
+        try {
+            const takes = { ...(v.takes || {}) };
+            delete takes[slot];
+            await saveVariantPatch({ takes });
+            tool.pickIn = null; tool.pickOut = null; tool.reason = '';
+            tool.note = { kind: 'ok', text: 'Cleared: the render uses the whole clip again.' };
+        } catch (e) { tool.note = { kind: 'error', text: `Could not save: ${e.message}` }; }
+        tool.busy = false; paintTools(slot);
+    }
+
+    async function savePrivacy(slot, nothingUnsafe) {
+        const v = variant(); const tool = st().tools[slot];
+        const fr = tool.frames;
+        if (!v || (!nothingUnsafe && fr?.state !== 'ok')) return;
+        tool.busy = true; paintTools(slot);
+        try {
+            let windows = [];
+            if (!nothingUnsafe && tool.flags.size) {
+                const step = 1 / fr.fps;
+                const idx = [...tool.flags].sort((a, b) => a - b);
+                for (const i of idx) {
+                    const t = fr.frames[i].t;
+                    const last = windows[windows.length - 1];
+                    if (last && i - last._i <= 1) { last.to = r2(t + step + 0.06); last._i = i; }
+                    else windows.push({ slot, from: r2(Math.max(0, t - 0.06)), to: r2(t + step + 0.06), _i: i });
+                }
+                windows.forEach((w) => delete w._i);
+            }
+            const others = (Array.isArray(v.privacy?.flags) ? v.privacy.flags : []).filter((f) => (f.slot || 'app') !== slot);
+            await saveVariantPatch({ privacy: { ...(v.privacy || {}), flags: [...others, ...windows], sourceReviewedAt: new Date().toISOString() } });
+            if (nothingUnsafe) tool.flags = new Set();
+            tool.note = { kind: 'ok', text: windows.length ? `Saved: ${windows.length} unsafe window${windows.length > 1 ? 's' : ''} will be cut out of the render.` : 'Saved: nothing unsafe in this clip.' };
+        } catch (e) { tool.note = { kind: 'error', text: `Could not save: ${e.message}` }; }
+        tool.busy = false; paintTools(slot);
+    }
+
+    // ---- privacy re-check of the rendered final.mp4 ----
+    async function loadFinalFrames() {
+        const v = variant(); if (!v) return;
+        const fin = st().final;
+        fin.frames = { state: 'loading' };
+        paintRender();
+        try {
+            const j = await S.api(`/studio/frames/${encodeURIComponent(v.id)}`, { method: 'POST', body: { source: 'final', fps: 8 } });
+            fin.frames = { state: 'ok', fps: j.fps, durationSec: j.durationSec, frames: j.frames || [] };
+        } catch (e) { fin.frames = { state: 'error', error: e.message }; }
+        paintRender();
+    }
+
+    async function approveFinal() {
+        const v = variant(); if (!v) return;
+        const fin = st().final;
+        fin.busy = true; paintRender();
+        try {
+            await saveVariantPatch({ privacy: { flags: [], ...(v.privacy || {}), finalReviewedAt: new Date().toISOString() } });
+            fin.note = null;
+            await fetchRender(v.id);
+        } catch (e) { fin.note = { kind: 'error', text: `Could not save: ${e.message}` }; }
+        fin.busy = false; paintRender();
+    }
+
+    // ---- batch checks + AdaptlyPost publishing ----
+    async function loadBatch(force) {
+        if (batchState === 'loading' || (batch && !force)) return;
+        batchState = 'loading'; paintRender();
+        try { batch = await S.api('/studio/batch-check'); batchState = 'ok'; }
+        catch (e) { batch = { error: e.message }; batchState = 'error'; }
+        paintRender();
+    }
+
+    async function loadAccounts() {
+        if (pubAccountsLoading || pubAccounts) return;
+        pubAccountsLoading = true;
+        try {
+            const j = await S.api('/publish/channels');
+            pubAccounts = (j.channels || []).filter((c) => c.service === 'tiktok');
+            pubAccountsErr = null;
+        } catch (e) { pubAccountsErr = e.message; }
+        pubAccountsLoading = false;
+        paintRender();
+    }
+
+    async function loadDraft(id = variantId) {
+        const v = variants.find((x) => x.id === id);
+        if (!v?.publish?.draftId) return;
+        try {
+            const j = await S.api(`/studio/publish/${encodeURIComponent(id)}`);
+            st(id).pub.draft = j.draft || null;
+        } catch { /* status is cosmetic */ }
+        if (id === variantId) paintRender();
+    }
+
+    function ensurePubData() {
+        loadBatch();
+        loadAccounts();
+        if (variant()?.publish && !st().pub.draft) loadDraft();
+    }
+
+    async function doPublish(dryRun) {
+        const v = variant(); const p = st().pub;
+        if (!v || p.busy) return;
+        if (!p.accountId) { p.error = 'Pick the TikTok account first.'; p.result = null; paintRender(); return; }
+        p.busy = true; p.error = null; p.result = null; paintRender();
+        try {
+            const body = { accountId: p.accountId, dryRun };
+            if (p.scheduledAt) body.scheduledAt = new Date(p.scheduledAt).toISOString();
+            const j = await S.api(`/studio/publish/${encodeURIComponent(v.id)}`, { method: 'POST', body });
+            p.result = dryRun
+                ? { kind: 'ok', text: 'Dry run passed: AdaptlyPost accepts this post (nothing was created).' }
+                : { kind: 'ok', text: `Sent: TikTok draft ${j.post?.id || ''} is on its way to the inbox${p.scheduledAt ? ` (scheduled)` : ''}.` };
+            if (!dryRun) {
+                const i = variants.findIndex((x) => x.id === v.id);
+                if (i >= 0) variants[i] = { ...variants[i], publish: { draftId: j.post?.id, accountId: p.accountId, at: new Date().toISOString() } };
+                loadDraft(v.id);
+            }
+            loadBatch(true);
+        } catch (e) { p.error = e.message; }
+        p.busy = false; paintRender();
+    }
+
     // ---- upload with progress (XHR, fetch has no upload progress) ----
     function upload(slot, file) {
         const v = variant(); if (!v || !file) return;
@@ -148,9 +350,13 @@
         xhr.upload.onprogress = (e) => { if (e.lengthComputable) { s.uploads[slot].progress = e.loaded / e.total; paintDrop(slot, true); } };
         xhr.onload = () => {
             let j = {}; try { j = JSON.parse(xhr.responseText); } catch { /* keep empty */ }
-            if (xhr.status >= 200 && xhr.status < 300 && j.ok !== false) s.uploads[slot] = { ...s.uploads[slot], state: 'done', progress: 1, ...j };
+            if (xhr.status >= 200 && xhr.status < 300 && j.ok !== false) {
+                s.uploads[slot] = { ...s.uploads[slot], state: 'done', progress: 1, ...j };
+                // a new clip voids any previous contact sheet of it
+                s.tools[slot].frames = null;
+            }
             else s.uploads[slot] = { ...s.uploads[slot], state: 'error', error: j.error || `HTTP ${xhr.status}` };
-            paintDrop(slot); paintOptions(); paintRender();
+            paintDrop(slot); paintTools(slot); paintOptions(); paintRender();
         };
         xhr.onerror = () => { s.uploads[slot] = { ...s.uploads[slot], state: 'error', error: 'Network error. Is the API running?' }; paintDrop(slot); };
         xhr.send(file);
@@ -168,6 +374,76 @@
         else inner = `${ic('alert', 'us-ed-drop-ic')}<span class="us-ed-drop-title">${title}: upload failed</span><span class="us-ed-drop-sub">${esc(u.error)}</span><span class="us-ed-drop-sub">Drop or tap to try again.</span>`;
         return `<label class="us-ed-drop is-${u?.state || 'empty'}" data-drop="${slot}">
             <input type="file" accept="video/*" data-file="${slot}" class="us-lb-sr">${inner}</label>`;
+    }
+
+    // ---- take picker + privacy panels ----
+    function noteHtml(note) {
+        if (!note) return '';
+        return note.kind === 'error' ? `<p class="us-lb-error">${ic('alert')}<span>${esc(note.text)}</span></p>` : `<p class="us-tk-ok">${ic('check')}<span>${esc(note.text)}</span></p>`;
+    }
+
+    function gridHtml(fr, mode, selState, big) {
+        if (!fr || fr.state === 'loading') return `<div class="us-tk-grid${big ? ' is-big' : ''}" aria-hidden="true">${Array.from({ length: 8 }, () => '<div class="us-lb-sk us-tk-sk"></div>').join('')}</div>`;
+        if (fr.state === 'error') return `<p class="us-lb-error">${ic('alert')}<span>${esc(fr.error)}</span></p>`;
+        if (!fr.frames.length) return '<p class="us-ed-hint">No frames came back. Is the clip readable?</p>';
+        return `<div class="us-tk-grid${big ? ' is-big' : ''}" role="listbox" aria-label="${mode === 'privacy' ? 'Frames; click to flag unsafe ones' : 'Frames; click in and out'}">${fr.frames.map((f, i) => {
+            let cls = '';
+            if (mode === 'privacy') cls = selState.flags.has(i) ? ' is-flag' : '';
+            else if (selState.pickIn != null) {
+                if (f.t === selState.pickIn) cls = ' is-in';
+                else if (selState.pickOut != null && f.t > selState.pickIn && f.t < selState.pickOut) cls = ' is-sel';
+            }
+            return `<button type="button" class="us-tk-f${cls}" data-frame="${i}" title="${f.t.toFixed(2)} s">
+                <img src="${S.mediaUrl(f.file)}" alt="Frame at ${f.t.toFixed(1)} s" loading="lazy">
+                <span class="us-tk-t">${f.t.toFixed(1)}</span>
+            </button>`;
+        }).join('')}</div>`;
+    }
+
+    function panelHtml(slot) {
+        const tool = st().tools[slot];
+        const fr = tool.frames;
+        const head = `<div class="us-lb-row"><p class="us-lb-label">${tool.mode === 'privacy' ? `${esc(slot === 'app' ? 'App recording' : 'Main clip')} · privacy check (8 fps)` : `${esc(slot === 'app' ? 'App recording' : 'Main clip')} · pick the best take`}</p>
+            <span class="us-tk-headbtns">
+                <button type="button" class="us-lb-toggle" data-act="tk-big" data-slot="${slot}" aria-pressed="${tool.big}">${tool.big ? 'Smaller' : 'Bigger'} frames</button>
+                <button type="button" class="us-lb-icon-btn is-small" data-act="tk-close" data-slot="${slot}" aria-label="Close">${ic('x')}</button>
+            </span></div>`;
+        let controls;
+        if (tool.mode === 'privacy') {
+            const n = tool.flags.size;
+            controls = `<p class="us-ed-hint">Click every frame that shows <strong>diary-card entries, vent texts, crisis contacts or real names</strong>. Flagged windows are cut out of the render and spliced.</p>
+                <div class="us-tk-row">
+                    <button type="button" class="us-lb-btn is-primary is-small" data-act="priv-save" data-slot="${slot}"${tool.busy || fr?.state !== 'ok' ? ' disabled' : ''}>${ic('shield')}<span>${n ? `Save ${n} flagged frame${n > 1 ? 's' : ''}` : 'Save (no flags)'}</span></button>
+                    <button type="button" class="us-lb-btn is-ghost is-small" data-act="priv-none" data-slot="${slot}"${tool.busy ? ' disabled' : ''}>Nothing unsafe</button>
+                </div>`;
+        } else {
+            controls = `<p class="us-ed-hint">Only the best 2-3 s survive: click the <strong>in</strong> frame, then the <strong>out</strong> frame. Prefer the take where the emotion is already in frame 1, eyes to camera, clean background.</p>
+                <div class="us-tk-row">
+                    <label class="us-lb-field"><span class="us-lb-label">In (s)</span><input class="us-lb-input us-lb-tab" type="number" min="0" step="0.1" data-tk="in" data-slot="${slot}" value="${tool.pickIn != null ? esc(String(tool.pickIn)) : ''}"></label>
+                    <label class="us-lb-field"><span class="us-lb-label">Out (s)</span><input class="us-lb-input us-lb-tab" type="number" min="0" step="0.1" data-tk="out" data-slot="${slot}" value="${tool.pickOut != null ? esc(String(tool.pickOut)) : ''}"></label>
+                    <label class="us-lb-field is-grow"><span class="us-lb-label">Why this take (one line)</span><input class="us-lb-input" data-tk="reason" data-slot="${slot}" value="${esc(tool.reason)}" placeholder="e.g. emotion already in frame 1, no squint"></label>
+                </div>
+                <div class="us-tk-row">
+                    <button type="button" class="us-lb-btn is-primary is-small" data-act="tk-save" data-slot="${slot}"${tool.busy ? ' disabled' : ''}>${ic('check')}<span>Use ${tool.pickIn != null && tool.pickOut != null ? `${fmtSec(tool.pickIn)}-${fmtSec(tool.pickOut)} s` : 'this pick'}</span></button>
+                    ${variant()?.takes?.[slot] ? `<button type="button" class="us-lb-btn is-ghost is-small" data-act="tk-clear" data-slot="${slot}"${tool.busy ? ' disabled' : ''}>Use the whole clip</button>` : ''}
+                </div>`;
+        }
+        return `<div class="us-tk-panel" data-tk-mode="${tool.mode}" data-slot="${slot}">${head}${gridHtml(fr, tool.mode, tool, tool.big)}${controls}${noteHtml(tool.note)}</div>`;
+    }
+
+    function toolsHtml(slot) {
+        const s = st(); const v = variant(); if (!v) return '';
+        const u = s.uploads[slot];
+        const take = v.takes?.[slot];
+        const windows = privacyWindows(v, slot);
+        const hasClip = u?.state === 'done' || take || windows.length || v.privacy?.sourceReviewedAt;
+        if (!hasClip && slot === 'app') return '';
+        const tool = s.tools[slot];
+        return `<div class="us-tk-bar">
+                <button type="button" class="us-lb-btn is-ghost is-small" data-act="tk-open" data-tool="takes" data-slot="${slot}" aria-pressed="${tool.mode === 'takes'}">${ic('grid')}<span>Pick take</span>${take ? `<span class="us-tk-tag us-lb-tab">${fmtSec(take.inSec)}-${fmtSec(take.outSec)} s</span>` : ''}</button>
+                <button type="button" class="us-lb-btn is-ghost is-small" data-act="tk-open" data-tool="privacy" data-slot="${slot}" aria-pressed="${tool.mode === 'privacy'}">${ic('shield')}<span>Privacy check</span>${windows.length ? `<span class="us-tk-tag is-flag us-lb-tab">${windows.length} cut${windows.length > 1 ? 's' : ''}</span>` : ''}</button>
+            </div>
+            ${tool.mode ? panelHtml(slot) : ''}`;
     }
 
     function optionsHtml() {
@@ -212,16 +488,68 @@
         return [cap.trim(), tags.join(' ')].filter(Boolean).join(' ');
     };
 
+    function finalGateHtml() {
+        const s = st(); const fin = s.final; const gate = s.render.finalCheck || {};
+        return `<section class="us-tk-panel us-tk-final" aria-label="Privacy gate">
+            <div class="us-lb-row"><p class="us-lb-label">${ic('shield')} Privacy gate: check the rendered video</p>
+                ${fin.frames?.state === 'ok' ? `<button type="button" class="us-lb-toggle" data-act="fin-big" aria-pressed="${fin.big}">${fin.big ? 'Smaller' : 'Bigger'} frames</button>` : ''}</div>
+            <p class="us-ed-hint">${gate.stale ? 'The video was rendered again since the last check. ' : ''}A cut can still flash a frame, so the finished video gets the same 8 fps frame check as the sources before the posting steps unlock.</p>
+            ${fin.frames ? gridHtml(fin.frames, 'view', {}, fin.big) : `<div class="us-tk-row"><button type="button" class="us-lb-btn is-secondary" data-act="fin-extract">${ic('grid')}<span>Extract frames (8 fps)</span></button></div>`}
+            ${fin.frames?.state === 'ok' ? `<div class="us-tk-row">
+                <button type="button" class="us-lb-btn is-primary" data-act="fin-approve"${fin.busy ? ' disabled' : ''}>${ic('check')}<span>All safe, unlock posting</span></button>
+                <p class="us-ed-hint">Found something? Flag the window on the source clip above (Privacy check) and render again.</p>
+            </div>` : ''}
+            ${noteHtml(fin.note)}
+        </section>`;
+    }
+
+    function publishHtml() {
+        const v = variant(); const s = st(); const p = s.pub;
+        const mine = (batch?.issues || []).filter((i) => i.variantId === v.id);
+        const blocks = mine.filter((i) => i.severity === 'block').length;
+        const others = (batch?.issues || []).length - mine.length;
+        let checksBody;
+        if (batchState === 'loading' || batchState === 'idle') checksBody = '<div class="us-lb-sk" style="height:38px"></div>';
+        else if (batch?.error) checksBody = `<p class="us-lb-error">${ic('alert')}<span>Batch check failed: ${esc(batch.error)}</span></p>`;
+        else if (!mine.length) checksBody = `<p class="us-tk-ok">${ic('check')}<span>Caption, pinned comment, hashtags and app-name wording pass the batch checks${others > 0 ? ` (${others} issue${others > 1 ? 's' : ''} on other open variants, see their cards in the Script lab)` : ''}.</span></p>`;
+        else checksBody = `<ul class="us-pub-issues">${mine.map((i) => `<li class="is-${i.severity === 'block' ? 'block' : 'warn'}">${ic('alert')}<span><strong>${esc(i.rule)}</strong> ${esc(i.text)}</span></li>`).join('')}</ul>`;
+        const accounts = pubAccounts || [];
+        const draft = p.draft;
+        return `<section class="us-pub" aria-label="Publish">
+            <div class="us-lb-row"><p class="us-lb-label">${ic('send')} Batch checks + TikTok draft (AdaptlyPost)</p>
+                <button type="button" class="us-lb-copy" data-act="batch-reload">Re-check</button></div>
+            ${checksBody}
+            <div class="us-pub-row">
+                <label class="us-lb-field us-pub-acc"><span class="us-lb-label">TikTok account</span>
+                    <select class="us-lb-input" data-pub="accountId">
+                        <option value="">${pubAccountsErr ? 'Accounts failed to load' : pubAccounts === null ? 'Loading accounts…' : accounts.length ? 'Pick an account' : 'No TikTok account connected'}</option>
+                        ${accounts.map((a) => `<option value="${esc(a.id)}"${a.id === p.accountId ? ' selected' : ''}>@${esc(a.name)}${a.needsReconnect ? ' (reconnect in AdaptlyPost)' : ''}</option>`).join('')}
+                    </select></label>
+                <label class="us-lb-field"><span class="us-lb-label">Deliver at (optional)</span><input class="us-lb-input us-lb-tab" type="datetime-local" data-pub="scheduledAt" value="${esc(p.scheduledAt)}"></label>
+            </div>
+            <div class="us-tk-row">
+                <button type="button" class="us-lb-btn is-ghost is-small" data-act="pub-dry"${p.busy ? ' disabled' : ''}>Dry run</button>
+                <button type="button" class="us-lb-btn is-primary is-small" data-act="pub-send"${p.busy || blocks ? ' disabled' : ''}>${ic('send')}<span>${p.busy ? 'Sending…' : 'Send as TikTok draft'}</span></button>
+                ${blocks ? '<p class="us-ed-hint">Fix the blocking issues in the Script lab first.</p>' : '<p class="us-ed-hint">Arrives in the TikTok inbox as a draft; sound and final check happen in the app.</p>'}
+            </div>
+            ${p.error ? `<p class="us-lb-error">${ic('alert')}<span>${esc(p.error)}</span></p>` : ''}
+            ${p.result ? noteHtml(p.result) : ''}
+            ${v.publish ? `<p class="us-ed-hint us-lb-tab">Sent ${new Date(v.publish.at).toLocaleString()} · draft ${esc(v.publish.draftId || '')}${v.publish.scheduledAt ? ` · scheduled ${new Date(v.publish.scheduledAt).toLocaleString()}` : ''}${draft ? ` · status: ${esc(draft.status)}${draft.error ? ` (${esc(draft.error)})` : ''}` : ''}</p>` : ''}
+        </section>`;
+    }
+
     function resultHtml() {
         const v = variant(); const s = st(); const r = s.render;
         if (r.status !== 'done' || !r.file) return '';
         const src = /^https?:/.test(r.file) ? r.file : S.mediaUrl(r.file);
         const poster = r.preview ? (/^https?:/.test(r.preview) ? r.preview : S.mediaUrl(r.preview)) : '';
         const doneN = POST_CHECKS.filter(([k]) => s.posted[k]).length;
+        const gate = r.finalCheck;
+        const gated = gate && gate.required && !gate.ok;
         return `<section class="us-ed-result" aria-label="Result">
             <div class="us-ed-player"><video src="${esc(src)}"${poster ? ` poster="${esc(poster)}"` : ''} controls playsinline preload="metadata"></video></div>
             <div class="us-ed-after">
-                <div class="us-ed-actions">
+                ${gated ? finalGateHtml() : `<div class="us-ed-actions">
                     <a class="us-lb-btn is-secondary" href="${esc(src)}&download=1" download="${esc(v.id)}.mp4">${ic('download')}<span>Download</span></a>
                     ${copyBtn('timeline', 'Copy text timeline')}
                     ${copyBtn('caption', 'Copy caption')}
@@ -233,7 +561,8 @@
                     <ul class="us-sh-checks is-compact">${POST_CHECKS.map(([k, t, h]) => `<li><button type="button" class="us-sh-check${s.posted[k] ? ' is-on' : ''}" data-act="pcheck" data-k="${k}" aria-pressed="${!!s.posted[k]}">
                         <span class="us-sh-box">${ic('check')}</span><span><strong>${esc(t)}</strong><small>${esc(h)}</small>${k === 'sound' && v.sound?.search?.length ? `<span class="us-ed-terms">${v.sound.search.map((x) => `<code>${esc(x)}</code>`).join(' ')}</span>` : ''}</span></button></li>`).join('')}</ul>
                 </div>
-                <button type="button" class="us-sh-big" data-act="posted">I posted it${ic('right')}</button>
+                ${publishHtml()}
+                <button type="button" class="us-sh-big" data-act="posted">I posted it${ic('right')}</button>`}
             </div>
         </section>`;
     }
@@ -254,7 +583,9 @@
                     <section class="us-ed-col" aria-label="Clips">
                         <p class="us-lb-label">1 · Clips</p>
                         <div data-drop-slot="main">${dropHtml('main')}</div>
+                        <div data-tools="main">${toolsHtml('main')}</div>
                         <div data-drop-slot="app">${dropHtml('app')}</div>
+                        <div data-tools="app">${toolsHtml('app')}</div>
                     </section>
                     <section class="us-ed-col" aria-label="Options">
                         <p class="us-lb-label">2 · Options</p>
@@ -287,6 +618,7 @@
         box.innerHTML = dropHtml(slot);
     };
     const paintOptions = () => { const el = root?.querySelector('[data-options]'); if (el) el.innerHTML = optionsHtml(); };
+    const paintTools = (slot) => { const el = root?.querySelector(`[data-tools="${slot}"]`); if (el) el.innerHTML = toolsHtml(slot); };
     const paintRender = () => {
         const el = root?.querySelector('[data-render]'); if (el) el.innerHTML = renderBoxHtml();
         const res = root?.querySelector('[data-result]'); if (res) res.innerHTML = resultHtml();
@@ -301,10 +633,40 @@
             copyText(k === 'timeline' ? timelineText(v) : k === 'caption' ? captionFull(v) : v.pinnedComment || '', copy);
             return;
         }
+        const frameBtn = e.target.closest('[data-frame]');
+        if (frameBtn) {
+            const slot = frameBtn.closest('.us-tk-panel')?.dataset.slot;
+            if (!slot || !variantId) return; // the final-check grid is view-only
+            const tool = st().tools[slot];
+            const fr = tool.frames; if (fr?.state !== 'ok') return;
+            const i = +frameBtn.dataset.frame;
+            if (tool.mode === 'privacy') { if (tool.flags.has(i)) tool.flags.delete(i); else tool.flags.add(i); }
+            else {
+                const t = fr.frames[i].t;
+                if (tool.pickIn == null || tool.pickOut != null) { tool.pickIn = t; tool.pickOut = null; }
+                else if (t >= tool.pickIn) tool.pickOut = r2(t + 1 / fr.fps);
+                else tool.pickIn = t;
+            }
+            paintTools(slot);
+            return;
+        }
         const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT') return;
         const act = b.dataset.act; const s = variantId ? st() : null;
         if (act === 'burn') { s.opts.burnText = b.dataset.v === '1'; paintOptions(); }
         else if (act === 'app') { s.opts.appClip = b.dataset.v; paintOptions(); }
+        else if (act === 'tk-open') openTool(b.dataset.slot, b.dataset.tool);
+        else if (act === 'tk-close') { s.tools[b.dataset.slot].mode = null; paintTools(b.dataset.slot); }
+        else if (act === 'tk-big') { const tool = s.tools[b.dataset.slot]; tool.big = !tool.big; paintTools(b.dataset.slot); }
+        else if (act === 'tk-save') saveTake(b.dataset.slot);
+        else if (act === 'tk-clear') clearTake(b.dataset.slot);
+        else if (act === 'priv-save') savePrivacy(b.dataset.slot, false);
+        else if (act === 'priv-none') savePrivacy(b.dataset.slot, true);
+        else if (act === 'fin-extract') loadFinalFrames();
+        else if (act === 'fin-approve') approveFinal();
+        else if (act === 'fin-big') { s.final.big = !s.final.big; paintRender(); }
+        else if (act === 'batch-reload') loadBatch(true);
+        else if (act === 'pub-dry') doPublish(true);
+        else if (act === 'pub-send') doPublish(false);
         else if (act === 'render') startRender();
         else if (act === 'pcheck') {
             s.posted[b.dataset.k] = !s.posted[b.dataset.k];
@@ -319,6 +681,20 @@
         const t = e.target;
         if (t.dataset.act === 'pick' && e.type === 'change') { variantId = t.value; clearTimeout(pollTimer); render(); fetchRender(variantId); return; }
         if (t.dataset.file && e.type === 'change') { upload(t.dataset.file, t.files?.[0]); t.value = ''; return; }
+        if (t.dataset.tk) {
+            const tool = st().tools[t.dataset.slot];
+            if (t.dataset.tk === 'reason') tool.reason = t.value;
+            else if (t.dataset.tk === 'in') tool.pickIn = t.value === '' ? null : num(t.value);
+            else tool.pickOut = t.value === '' ? null : num(t.value);
+            if (e.type === 'change' && t.dataset.tk !== 'reason') paintTools(t.dataset.slot);
+            return;
+        }
+        if (t.dataset.pub) {
+            const p = st().pub;
+            p[t.dataset.pub] = t.value;
+            if (t.dataset.pub === 'accountId') localStorage.setItem('us-pub-account', t.value);
+            return;
+        }
         if (t.dataset.opt) st().opts[t.dataset.opt] = t.value;
     }
     function onDrag(e) {

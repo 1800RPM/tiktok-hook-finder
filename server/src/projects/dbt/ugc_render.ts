@@ -1,9 +1,14 @@
-// UGC Studio render routes: clip upload + ffmpeg render jobs.
+// UGC Studio render routes: clip upload + ffmpeg render jobs + contact-sheet frames.
 // Routes (see research/tiktok/outlier_finder/studio/STUDIO_SPEC.md):
 //   POST /studio/upload/:variantId?slot=main|app   raw body = video file
 //   POST /studio/render/:variantId                  { burnText, appClip, appStartSec?, font?, keepAudio? }
-//   GET  /studio/render/:variantId                  { status, progress, error?, file?, preview? }
-import { existsSync, mkdirSync, rmSync, renameSync, unlinkSync, writeFileSync, readFileSync, statSync } from "node:fs";
+//   GET  /studio/render/:variantId                  { status, progress, error?, file?, preview?, finalCheck }
+//   POST /studio/frames/:variantId                  { slot: main|app, source: upload|final, fps? } -> contact sheet
+// The render honours variant.takes (in/out per clip, from the take picker) and cuts around
+// variant.privacy.flags (unsafe windows in a screen recording). A render with an app clip or
+// privacy flags only counts as done for posting once the rendered final.mp4 was frame-checked
+// again (variant.privacy.finalReviewedAt newer than the file).
+import { existsSync, mkdirSync, rmSync, renameSync, unlinkSync, writeFileSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 type Deps = {
@@ -40,7 +45,9 @@ const jobs = new Map<string, Job>();
 
 // ---------- helpers ----------
 
-function studioDir(deps: Deps) {
+type DirDeps = { OUTLIER_DIR: string };
+
+function studioDir(deps: DirDeps) {
   return path.join(deps.OUTLIER_DIR, "studio");
 }
 
@@ -99,7 +106,94 @@ function fmtSec(n: number) {
   return (Math.round(n * 10) / 10).toFixed(1);
 }
 
-function readVariant(deps: Deps, id: string): any | null {
+// ---------- takes + privacy segments ----------
+
+type Span = { from: number; to: number };
+
+/** The parts of a clip that survive the take pick (in/out) and the privacy flags (cut out). */
+export function keptSegments(durationSec: number, take: { inSec?: number; outSec?: number } | undefined, flags: Span[]): Span[] {
+  const dur = Math.max(0, durationSec);
+  let a = Math.max(0, Number(take?.inSec) || 0);
+  let b = Number(take?.outSec) || 0;
+  if (!(b > a)) b = dur;
+  b = Math.min(b, dur);
+  if (!(b - a > 0.05)) { a = 0; b = dur; }
+  // merge + sort the cut windows
+  const cuts = flags
+    .map((f) => ({ from: Math.max(a, Number(f.from) || 0), to: Math.min(b, Number(f.to) || 0) }))
+    .filter((f) => f.to - f.from > 0.01)
+    .sort((x, y) => x.from - y.from);
+  const merged: Span[] = [];
+  for (const c of cuts) {
+    const last = merged[merged.length - 1];
+    if (last && c.from <= last.to + 0.05) last.to = Math.max(last.to, c.to);
+    else merged.push({ ...c });
+  }
+  const kept: Span[] = [];
+  let cursor = a;
+  for (const c of merged) {
+    if (c.from - cursor > 0.15) kept.push({ from: cursor, to: c.from });
+    cursor = Math.max(cursor, c.to);
+  }
+  if (b - cursor > 0.15) kept.push({ from: cursor, to: b });
+  return kept;
+}
+
+const spanSum = (segs: Span[]) => segs.reduce((acc, s) => acc + (s.to - s.from), 0);
+
+/** trim+concat chain for one video input; `post` filters run once on the joined stream. */
+function segChain(f: string[], inputIdx: number, segs: Span[], post: string, out: string) {
+  const tail = post ? `,${post}` : '';
+  if (segs.length <= 1) {
+    const s = segs[0];
+    const trim = s ? `trim=${s.from.toFixed(3)}:${s.to.toFixed(3)},` : '';
+    f.push(`[${inputIdx}:v]${trim}setpts=PTS-STARTPTS${tail}[${out}]`);
+    return;
+  }
+  segs.forEach((s, k) => f.push(`[${inputIdx}:v]trim=${s.from.toFixed(3)}:${s.to.toFixed(3)},setpts=PTS-STARTPTS[${out}_s${k}]`));
+  f.push(`${segs.map((_, k) => `[${out}_s${k}]`).join('')}concat=n=${segs.length}:v=1:a=0${tail}[${out}]`);
+}
+
+/** Same for the audio of one input. */
+function segChainAudio(f: string[], inputIdx: number, segs: Span[], post: string, out: string) {
+  const tail = post ? `,${post}` : '';
+  if (segs.length <= 1) {
+    const s = segs[0];
+    const trim = s ? `atrim=${s.from.toFixed(3)}:${s.to.toFixed(3)},` : '';
+    f.push(`[${inputIdx}:a]${trim}asetpts=PTS-STARTPTS${tail}[${out}]`);
+    return;
+  }
+  segs.forEach((s, k) => f.push(`[${inputIdx}:a]atrim=${s.from.toFixed(3)}:${s.to.toFixed(3)},asetpts=PTS-STARTPTS[${out}_s${k}]`));
+  f.push(`${segs.map((_, k) => `[${out}_s${k}]`).join('')}concat=n=${segs.length}:v=0:a=1${tail}[${out}]`);
+}
+
+function privacyFlagsFor(variant: any, slot: 'main' | 'app'): Span[] {
+  const flags = Array.isArray(variant?.privacy?.flags) ? variant.privacy.flags : [];
+  return flags.filter((fl: any) => fl && (fl.slot || 'app') === slot).map((fl: any) => ({ from: Number(fl.from) || 0, to: Number(fl.to) || 0 }));
+}
+
+function renderMetaFile(deps: DirDeps, id: string) {
+  return path.join(studioDir(deps), 'renders', id, 'render.json');
+}
+
+/** Whether this variant's finished render still needs (or passed) the privacy re-check. */
+export function renderFinalCheck(deps: DirDeps, variantId: string, variant?: any): { required: boolean; reviewedAt: string | null; stale: boolean; ok: boolean } {
+  const v = variant === undefined ? readVariant(deps, variantId) : variant;
+  const finalFile = path.join(studioDir(deps), 'renders', variantId, 'final.mp4');
+  let meta: any = null;
+  try { meta = JSON.parse(readFileSync(renderMetaFile(deps, variantId), 'utf8')); } catch { /* no meta yet */ }
+  const flags = Array.isArray(v?.privacy?.flags) ? v.privacy.flags : [];
+  const required = Boolean(meta?.usedApp || flags.length);
+  const reviewedAt = typeof v?.privacy?.finalReviewedAt === 'string' ? v.privacy.finalReviewedAt : null;
+  let fresh = false;
+  try {
+    // reviewed after the file was rendered (1 s slack for fs timestamp rounding)
+    fresh = Boolean(reviewedAt) && existsSync(finalFile) && Date.parse(reviewedAt!) >= statSync(finalFile).mtimeMs - 1000;
+  } catch { fresh = false; }
+  return { required, reviewedAt, stale: required && Boolean(reviewedAt) && !fresh, ok: !required || fresh };
+}
+
+function readVariant(deps: DirDeps, id: string): any | null {
   const f = path.join(studioDir(deps), "variants.json");
   if (!existsSync(f)) return null;
   try {
@@ -237,28 +331,38 @@ async function runRender(job: Job, variantId: string, variant: any, opts: Render
     const useApp = opts.appClip !== "none";
     const app = useApp ? await probeVideo(appFile) : null;
 
+    // Take pick (in/out from the contact sheet) + privacy cuts (unsafe windows) per clip.
+    const takes = variant?.takes && typeof variant.takes === "object" ? variant.takes : {};
+    const mainSegs = keptSegments(main.durationSec, takes.main, privacyFlagsFor(variant, "main"));
+    const appSegs = useApp ? keptSegments(app!.durationSec, takes.app, privacyFlagsFor(variant, "app")) : [];
+    if (!mainSegs.length) throw new Error("the take pick and privacy cuts leave nothing of the main clip");
+    if (useApp && !appSegs.length) throw new Error("the take pick and privacy cuts leave nothing of the app clip");
+    const mainDur = spanSum(mainSegs);
+    const appDur = useApp ? spanSum(appSegs) : 0;
+
     const fit = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=${FPS},format=yuv420p`;
     const f: string[] = [];
-    let total = main.durationSec;
-    let mainAudioDur = main.durationSec;
+    let total = mainDur;
+    let mainAudioDur = mainDur;
     const highText = opts.appClip === "pip";
 
     if (opts.appClip === "none") {
-      f.push(`[0:v]${fit},setpts=PTS-STARTPTS[base]`);
+      segChain(f, 0, mainSegs, fit, "base");
     } else if (opts.appClip === "end") {
-      f.push(`[0:v]${fit},setpts=PTS-STARTPTS[m]`, `[1:v]${fit},setpts=PTS-STARTPTS[a]`, `[m][a]concat=n=2:v=1:a=0[base]`);
-      total = main.durationSec + app!.durationSec;
+      segChain(f, 0, mainSegs, fit, "m");
+      segChain(f, 1, appSegs, fit, "a");
+      f.push(`[m][a]concat=n=2:v=1:a=0[base]`);
+      total = mainDur + appDur;
     } else if (opts.appClip === "second-half") {
-      const half = main.durationSec / 2;
-      f.push(
-        `[0:v]${fit},trim=0:${half.toFixed(3)},setpts=PTS-STARTPTS[m]`,
-        `[1:v]${fit},setpts=PTS-STARTPTS[a]`,
-        `[m][a]concat=n=2:v=1:a=0[base]`,
-      );
-      total = half + app!.durationSec;
+      const half = mainDur / 2;
+      segChain(f, 0, mainSegs, fit, "mfull");
+      f.push(`[mfull]trim=0:${half.toFixed(3)},setpts=PTS-STARTPTS[m]`);
+      segChain(f, 1, appSegs, fit, "a");
+      f.push(`[m][a]concat=n=2:v=1:a=0[base]`);
+      total = half + appDur;
       mainAudioDur = half;
     } else if (opts.appClip === "pip") {
-      const start = Math.max(0, Math.min(Number(opts.appStartSec) || 0, Math.max(0, main.durationSec - 0.5)));
+      const start = Math.max(0, Math.min(Number(opts.appStartSec) || 0, Math.max(0, mainDur - 0.5)));
       const pw = Math.round((W * 0.42) / 2) * 2;
       let ph = Math.round((pw * (app!.height / app!.width)) / 2) * 2;
       const maxPh = Math.round(H * 0.75) - Math.round(H * 0.165) - 260; // leave room for text under the top safe zone
@@ -273,11 +377,13 @@ async function runRender(job: Job, variantId: string, variant: any, opts: Render
       const alpha =
         `if(gt(abs(W/2-X),W/2-${r})*gt(abs(H/2-Y),H/2-${r}),` +
         `if(lte(hypot(${r}-(W/2-abs(W/2-X)),${r}-(H/2-abs(H/2-Y))),${r}),255,0),255)`;
-      f.push(
-        `[0:v]${fit},setpts=PTS-STARTPTS[m]`,
-        `[1:v]${scale},setsar=1,fps=${FPS},format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='${alpha}',setpts=PTS-STARTPTS+${start.toFixed(3)}/TB[p]`,
-        `[m][p]overlay=x=${px}:y=${py}:eof_action=pass:format=auto,format=yuv420p[base]`,
+      segChain(f, 0, mainSegs, fit, "m");
+      segChain(
+        f, 1, appSegs,
+        `${scale},setsar=1,fps=${FPS},format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='${alpha}',setpts=PTS-STARTPTS+${start.toFixed(3)}/TB`,
+        "p",
       );
+      f.push(`[m][p]overlay=x=${px}:y=${py}:eof_action=pass:format=auto,format=yuv420p[base]`);
     }
 
     let vOut = "base";
@@ -293,7 +399,9 @@ async function runRender(job: Job, variantId: string, variant: any, opts: Render
     args.push("-f", "lavfi", "-i", `anullsrc=channel_layout=stereo:sample_rate=44100`);
     let aMap = `${silentIdx}:a`;
     if (opts.keepAudio && main.hasAudio) {
-      f.push(`[0:a]atrim=0:${mainAudioDur.toFixed(3)},asetpts=PTS-STARTPTS,aresample=44100,apad[aout]`);
+      // the audio follows the same take/privacy segments as the main video
+      segChainAudio(f, 0, mainSegs, "", "afull");
+      f.push(`[afull]atrim=0:${mainAudioDur.toFixed(3)},asetpts=PTS-STARTPTS,aresample=44100,apad[aout]`);
       aMap = "[aout]";
     }
     args.push(
@@ -342,6 +450,13 @@ async function runRender(job: Job, variantId: string, variant: any, opts: Render
     job.progress = 1;
     job.file = relToOutlier(deps, finalFile);
     job.preview = existsSync(previewFile) ? relToOutlier(deps, previewFile) : undefined;
+    // What went into this render; the privacy gate reads usedApp to know a re-check is due.
+    try {
+      writeFileSync(renderMetaFile(deps, variantId), JSON.stringify({
+        at: new Date().toISOString(), appClip: opts.appClip, usedApp: useApp, keepAudio: opts.keepAudio,
+        mainSegs, appSegs, totalSec: Math.round(total * 100) / 100,
+      }, null, 2) + "\n", "utf8");
+    } catch (e) { console.warn("[ugc_render] could not write render.json:", (e as Error).message); }
     markVariantEdited(deps, variantId);
   } catch (e: any) {
     job.status = "error";
@@ -390,6 +505,7 @@ function handleRenderStatus(variantId: string, deps: Deps): Response {
       preview: job.preview,
       jobId: job.jobId,
       elapsedSec: Math.round(((job.finishedAt || Date.now()) - job.startedAt) / 100) / 10,
+      ...(job.status === "done" ? { finalCheck: renderFinalCheck(deps, variantId) } : {}),
     });
   }
   // No job in memory (e.g. after a server restart): report a finished render from disk.
@@ -402,9 +518,48 @@ function handleRenderStatus(variantId: string, deps: Deps): Response {
       progress: 1,
       file: relToOutlier(deps, finalFile),
       preview: existsSync(previewFile) ? relToOutlier(deps, previewFile) : undefined,
+      finalCheck: renderFinalCheck(deps, variantId),
     });
   }
   return deps.sendJSON({ status: "idle", progress: 0 });
+}
+
+// ---------- contact-sheet frames (take picker at ~2 fps, privacy review at 8 fps) ----------
+
+const FRAMES_MAX = 1200;
+
+async function handleFrames(req: Request, variantId: string, deps: Deps): Promise<Response> {
+  let body: any = {};
+  try { body = await req.json(); } catch { /* defaults below */ }
+  const source = body.source === "final" ? "final" : "upload";
+  const slot = body.slot === "app" ? "app" : "main";
+  const fps = Math.min(10, Math.max(0.2, Number(body.fps) || (source === "final" ? 8 : 2)));
+  const src = source === "final"
+    ? path.join(studioDir(deps), "renders", variantId, "final.mp4")
+    : path.join(studioDir(deps), "uploads", variantId, `${slot}.mp4`);
+  if (!existsSync(src)) {
+    return deps.sendJSON({ error: source === "final" ? "no finished render for this variant" : `no ${slot} clip uploaded for this variant` }, 404);
+  }
+  const probe = await probeVideo(src);
+  const expected = Math.ceil(Math.max(0.1, probe.durationSec) * fps);
+  if (expected > FRAMES_MAX) {
+    return deps.sendJSON({ error: `${probe.durationSec.toFixed(0)} s at ${fps} fps would be ${expected} frames (max ${FRAMES_MAX}). Trim the clip or lower fps.` }, 400);
+  }
+  const dir = path.join(studioDir(deps), "frames", variantId, source === "final" ? "final" : slot);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  // 480 px tall JPEGs: small enough for a grid, legible enough to spot a name or a diary entry.
+  const r = await runCapture([
+    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", src,
+    "-vf", `fps=${fps},scale=-2:480`, "-q:v", "4", path.join(dir, "f_%04d.jpg"),
+  ]);
+  if (r.code !== 0) return deps.sendJSON({ error: `frame extraction failed: ${r.stderr.trim().slice(0, 300)}` }, 500);
+  const files = readdirSync(dir).filter((n) => /^f_\d{4}\.jpg$/.test(n)).sort();
+  const frames = files.map((name, i) => ({
+    t: Math.round((i / fps) * 100) / 100,
+    file: relToOutlier(deps, path.join(dir, name)),
+  }));
+  return deps.sendJSON({ ok: true, source, slot: source === "final" ? undefined : slot, fps, durationSec: Math.round(probe.durationSec * 100) / 100, frames });
 }
 
 // ---------- router ----------
@@ -416,7 +571,7 @@ export async function handleRenderRoute(
   url: URL,
   deps: Deps,
 ): Promise<Response | null> {
-  const m = /^\/studio\/(upload|render)\/([^/]+)$/.exec(cleanPath);
+  const m = /^\/studio\/(upload|render|frames)\/([^/]+)$/.exec(cleanPath);
   if (!m) return null;
   const kind = m[1];
   const variantId = decodeURIComponent(m[2]);
@@ -425,6 +580,7 @@ export async function handleRenderRoute(
     if (kind === "upload" && method === "POST") return await handleUpload(req, variantId, url, deps);
     if (kind === "render" && method === "POST") return await handleRenderStart(req, variantId, deps);
     if (kind === "render" && method === "GET") return handleRenderStatus(variantId, deps);
+    if (kind === "frames" && method === "POST") return await handleFrames(req, variantId, deps);
     return deps.sendJSON({ error: "method not allowed" }, 405);
   } catch (e: any) {
     console.error("[ugc_render]", e);

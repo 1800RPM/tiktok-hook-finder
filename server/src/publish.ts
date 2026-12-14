@@ -156,12 +156,26 @@ export async function curatedInstagramAudio(accountId: string) {
 
 // video: one MP4 instead of photos (Group Chat and Quiz posts). TikTok's title and auto music
 // fields belong to photo posts, so a video draft leaves them out.
-export async function createTikTokDraft(input: { accountId: string; caption: string; title?: string; imageUrls: string[]; autoAddMusic?: boolean; scheduledAt?: string; video?: boolean }) {
+type TikTokDraftInput = { accountId: string; caption: string; title?: string; imageUrls: string[]; autoAddMusic?: boolean; scheduledAt?: string; video?: boolean };
+
+// POST /social-posts/validate takes the same body as /social-posts and creates nothing:
+// the dry run for Studio video publishing. The media is re-hosted first either way, so the
+// AdaptlyPost copy is already in place when the real send follows.
+export async function validateTikTokDraft(input: TikTokDraftInput) {
+    const data = await sendTikTokDraft(input, true);
+    return { valid: true, message: typeof data?.message === 'string' ? data.message : '' };
+}
+
+export async function createTikTokDraft(input: TikTokDraftInput) {
+    return createdPost(await sendTikTokDraft(input, false));
+}
+
+async function sendTikTokDraft(input: TikTokDraftInput, validateOnly: boolean) {
     if (!ADAPTLY_ID.test(input.accountId)) throw new Error('Unknown account. Pick the account again in the Batch tab.');
     if (input.video && input.imageUrls.length !== 1) throw new Error('A TikTok video post takes exactly one video.');
     if (!input.imageUrls.length || input.imageUrls.length > 35) throw new Error('A TikTok photo post needs 1 to 35 images.');
     if (input.video) { input = { ...input, title: undefined, autoAddMusic: undefined }; }
-    const data = await adaptly('/social-posts', {
+    return adaptly(validateOnly ? '/social-posts/validate' : '/social-posts', {
         method: 'POST',
         body: JSON.stringify({
             accountIds: [input.accountId],
@@ -187,7 +201,6 @@ export async function createTikTokDraft(input: { accountId: string; caption: str
             }],
         }),
     });
-    return createdPost(data);
 }
 
 // Delivery times already booked in AdaptlyPost for one account, so a new send plans around
