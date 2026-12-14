@@ -14,9 +14,9 @@
   ],
   "sort": "saves"
  },
- "offset": 0,
- "total": 100000,
- "imported": 198,
+ "offset": 100,
+ "total": 570,
+ "imported": 290,
  "days": [
   {
    "at": "2026-12-12",
@@ -32,6 +32,11 @@
    "at": "2026-12-13",
    "added": 100,
    "offset": 200
+  },
+  {
+   "at": "2026-12-14",
+   "added": 92,
+   "offset": 100
   }
  ],
  "previous": [
