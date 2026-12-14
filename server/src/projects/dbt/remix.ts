@@ -139,6 +139,16 @@ const cleanItem = (it: any, faithful = false) => {
     slides[0].text = options[0];
     return { name: String(it.name || 'Remix'), why: String(it.why || ''), recipe: { ...r, slides, textOnScreen: { ...(r.textOnScreen || {}), options } } };
 };
+// 2026-12-14: a rewrite round sometimes returns only the slides, so the caption, hashtags and sounds were lost (notebook clone had no caption).
+// Fields the rewrite leaves out are carried over from the version it rewrote.
+const CARRY = ['caption', 'hashtags', 'pinnedComment', 'sounds', 'sound', 'beforePosting', 'youNeed', 'steps', 'filmMinutes', 'lengthSec'];
+const carryOver = (prev: any, next: any) => {
+    for (const k of CARRY) {
+        const v = next.recipe[k];
+        if ((v == null || v === '' || (Array.isArray(v) && !v.length)) && prev?.recipe?.[k] != null) next.recipe[k] = prev.recipe[k];
+    }
+    return next;
+};
 
 // --- 3. gate ---
 async function gate(d: Deps, id: string, item: any, goal: string) {
@@ -244,7 +254,7 @@ ${VOICE}
 ${recipeSchema}`;
         const next = await claude(d, [...imgContent, { type: 'text', text: intro }, { type: 'text', text: fb }]);
         usd += next.usd;
-        item = cleanItem(next.out.item, opts.faithful);
+        item = carryOver(item, cleanItem(next.out.item, opts.faithful));
         g = await gate(d, id, item, goal);
         usd += g.costUsd;
         rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass });
@@ -268,7 +278,7 @@ ${recipeSchema}`;
             const next = await claude(d, [...imgContent, { type: 'text', text: intro }, { type: 'text', text: fb }]);
             usd += next.usd;
             const prev = content;
-            item = cleanItem(next.out.item, opts.faithful);
+            item = carryOver(item, cleanItem(next.out.item, opts.faithful));
             g = await gate(d, id, item, goal);
             usd += g.costUsd;
             rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass, content: true });
