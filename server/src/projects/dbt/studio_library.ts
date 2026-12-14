@@ -28,7 +28,7 @@ export type LibPost = {
     id: string; url: string; handle: string; desc: string; plays: number; shares: number; likes: number; created: number;
     usual: number; lift: number; cover: string | null; foundAt: string; checkedAt: string;
     tags: null | { topic: string; hookType: string; format: string; hook: string; niche: boolean; fit: number; appRole: 'none' | 'item' | 'hero'; why: string;
-        v?: number; creator?: boolean; driver?: 'share' | 'save' | 'both' | 'neither'; raw?: boolean; needsOthers?: boolean; look?: string; quality?: number; english?: boolean; direction?: boolean };
+        v?: number; creator?: boolean; driver?: 'share' | 'save' | 'both' | 'neither'; raw?: boolean; needsOthers?: boolean; look?: string; quality?: number; english?: boolean; topicTransfers?: boolean; appSlot?: boolean; onlyOriginal?: boolean; direction?: boolean };
     ideaId?: string; ideaStatus?: string;
 };
 type Lib = { posts: LibPost[] };
@@ -48,7 +48,10 @@ export const LIB_LOOKS = ['photo_tips', 'meme', 'doodle', 'handwriting', 'screen
 const SATURATED = new Set(['photo_tips']);
 // 2026-12-14 (owner): any niche works if the format carries over to BPD/DBT; batch 1 from mental-health searches looked low
 // quality, so 'niche' now means 'the format transfers' and a viewer quality score of 4+ is required.
-const directionOf = (t: NonNullable<LibPost['tags']>) => t.niche && t.english !== false && (t.quality ?? 5) >= 4 && t.creator === true && t.raw === true && t.needsOthers !== true && t.appRole !== 'hero' && t.fit >= 4 && t.driver !== 'neither' && !!t.look && !SATURATED.has(t.look);
+// A library file that exists but does not parse (half-copied, 2026-12-14) must stop the run: the old readJSON fallback
+// returned an empty list and the 30-min tick then wrote it back, wiping 2,679 posts on the laptop.
+const readLib = async (d: Deps): Promise<Lib> => { const raw = await readFile(libFile(d), 'utf8').catch(() => null); return raw === null ? { posts: [] } : JSON.parse(raw); };
+const directionOf = (t: NonNullable<LibPost['tags']>) => t.niche && t.english !== false && (t.quality ?? 5) >= 4 && t.creator === true && t.raw === true && t.needsOthers !== true && t.topicTransfers === true && t.appSlot === true && t.onlyOriginal !== true && t.appRole !== 'hero' && t.fit >= 4 && t.driver !== 'neither' && !!t.look && !SATURATED.has(t.look);
 export const isSeed = (h: string) => SEED.includes(h);
 
 // Every handle the Studio knows, so the library grows with the scout's pool.
@@ -57,7 +60,7 @@ async function knownHandles(d: Deps) {
     const pool = await readJSON<string[]>(path.join(sysDir(d), 'scout_pool.json'), []);
     const hist = await loadHist(d);
     const ideas = (await readJSON<any>(path.join(sysDir(d), 'ideas.json'), { ideas: [] })).ideas || [];
-    const lib = await readJSON<Lib>(libFile(d), { posts: [] });
+    const lib = await readLib(d);
     const st = await readJSON<any>(libState(d), {});
     return [...new Set([...SEED, ...(st.found || []), ...pool, ...Object.keys(hist), ...ideas.filter((i: any) => i.source !== 'ugcformats').map((i: any) => i.handle), ...(settings.extraScoutHandles || []), ...lib.posts.map((p) => p.handle)]
         .map((h) => String(h || '').replace(/^@/, '').trim()).filter(Boolean))];
@@ -96,6 +99,9 @@ Return ONLY JSON: {"topic": ${LIB_TOPICS.map((t) => `"${t}"`).join('|')}, "hookT
  "hook": "the text on the cover, verbatim, '' if none", "niche": true if the FORMAT carries over to big emotions / DBT skills from ANY niche (study, fitness, money, beauty, apps...): the structure and the payoff survive when the topic becomes BPD/DBT, e.g. "5 apps that fixed my sleep" -> "5 tools that calm a spiral", a habit list, a confession, a send-to-someone note. false if the payoff IS the topic itself (font names, recipes, outfits, travel spots, a product's features) so a DBT version keeps only the look,
  "english": true if the on-screen text and caption are English, false for any other language,
  "quality": 1-5 as a demanding viewer: does slide 1 stop the scroll, is it clear, clever or beautiful in its own way, would people save or send it (5 = strong, 3 = average filler, 1 = weak),
+ "topicTransfers": the clone check's VALUE question: what does a viewer get (keepable info, a feeling to send, a laugh, a reveal) and does that value SURVIVE when the topic becomes DBT skills / big emotions? false if the payoff is the topic itself (font names, recipes, outfits, travel spots, book or product picks, quotes of a TV character, gross or funny photos of one real place),
+ "appSlot": the clone check's APP question: true only if the post already has an app, tool, journal or product slot that does a job like ours (a self-help tool in a list, the journal the note is written in, a phone screen in the scene, a tips list where one tip can be a tool); false for poems, single selfies, pure jokes, photo dumps with no tool,
+ "onlyOriginal": true if the appeal only exists in the original (a celebrity, TV or film character, fandom, real event, trend sound, a joke about that exact item),
  "fit": 1-5 how easily we could copy it 1:1 for DBT-Mind with the app as one natural item (5 = obvious slot, 1 = impossible),
  "appRole": "none" (no app or product in the post) | "item" (an app or product is one item or one line among others) | "hero" (the post is about one app or product),
  "creator": true if an ordinary person made it (their life, their voice), false if a brand or business account made it to sell,
@@ -109,7 +115,7 @@ Return ONLY JSON: {"topic": ${LIB_TOPICS.map((t) => `"${t}"`).join('|')}, "hookT
         topic: (LIB_TOPICS as readonly string[]).includes(out.topic) ? out.topic : 'other', hookType: (LIB_HOOKS as readonly string[]).includes(out.hookType) ? out.hookType : 'other',
         format: String(out.format || 'other'), hook: String(out.hook || '').slice(0, 200), niche: out.niche === true, fit: Math.max(1, Math.min(5, Math.round(Number(out.fit) || 1))),
         appRole: ['item', 'hero'].includes(out.appRole) ? out.appRole : 'none', why: String(out.why || '').slice(0, 120),
-        v: 2, creator: out.creator === true, driver: ['share', 'save', 'both'].includes(out.driver) ? out.driver : 'neither', raw: out.raw === true, needsOthers: out.needsOthers === true, look: (LIB_LOOKS as readonly string[]).includes(out.look) ? out.look : 'other', quality: Math.max(1, Math.min(5, Math.round(Number(out.quality) || 1))), english: out.english !== false,
+        v: 2, creator: out.creator === true, driver: ['share', 'save', 'both'].includes(out.driver) ? out.driver : 'neither', raw: out.raw === true, needsOthers: out.needsOthers === true, look: (LIB_LOOKS as readonly string[]).includes(out.look) ? out.look : 'other', quality: Math.max(1, Math.min(5, Math.round(Number(out.quality) || 1))), english: out.english !== false, topicTransfers: out.topicTransfers === true, appSlot: out.appSlot === true, onlyOriginal: out.onlyOriginal === true,
     };
     p.tags.direction = directionOf(p.tags);
     return usd;
@@ -130,7 +136,7 @@ export async function runLibrary(d: Deps, max = LIB_PER_TICK, ignoreDayCap = fal
         if (room <= 0) return { skipped: `daily limit of ${perDay} accounts reached` };
         await checkBudget(d, room * 2 * TAG_USD, 0);
         const handles = (await knownHandles(d)).sort((a, b) => (st.checked[a] || '').localeCompare(st.checked[b] || '')).slice(0, room);
-        const lib = await readJSON<Lib>(libFile(d), { posts: [] });
+        const lib = await readLib(d);
         const byId = new Map(lib.posts.map((p) => [p.id, p]));
         const now = Date.now() / 1000;
         let accounts = 0, found = 0, updated = 0, usd = 0, stop: string | undefined;
@@ -176,7 +182,7 @@ export async function runLibrary(d: Deps, max = LIB_PER_TICK, ignoreDayCap = fal
 
 /** Library data for the Studio tab: tagged posts, best first, plus counts and the last runs. */
 export async function libraryState(d: Deps) {
-    const [lib, st, handles] = await Promise.all([readJSON<Lib>(libFile(d), { posts: [] }), readJSON<LibStateT>(libState(d), { checked: {}, day: '', today: 0, runs: [] }), knownHandles(d)]);
+    const [lib, st, handles] = await Promise.all([readLib(d), readJSON<LibStateT>(libState(d), { checked: {}, day: '', today: 0, runs: [] }), knownHandles(d)]);
     const ideas = new Map(((await readJSON<any>(path.join(sysDir(d), 'ideas.json'), { ideas: [] })).ideas || []).map((i: any) => [i.id, i]));
     const posts = lib.posts.map((p) => { const i: any = ideas.get(p.id); return i ? { ...p, ideaStatus: i.status, ideaWhy: i.fit?.modeWhy || '' } : p; })
         .sort((a, b) => Number(!!b.tags?.direction) - Number(!!a.tags?.direction) || (b.tags?.fit || 0) - (a.tags?.fit || 0) || b.lift - a.lift);
@@ -186,7 +192,7 @@ export async function libraryState(d: Deps) {
 
 /** Direction posts nobody has checked yet, in random order (for "Clone random"). */
 export async function uncheckedDirectionPosts(d: Deps) {
-    const [lib, ideas] = await Promise.all([readJSON<Lib>(libFile(d), { posts: [] }), readJSON<any>(path.join(sysDir(d), 'ideas.json'), { ideas: [] })]);
+    const [lib, ideas] = await Promise.all([readLib(d), readJSON<any>(path.join(sysDir(d), 'ideas.json'), { ideas: [] })]);
     const seen = new Set((ideas.ideas || []).map((i: any) => i.id));
     const list = lib.posts.filter((p) => p.tags?.direction && !seen.has(p.id));
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
@@ -194,7 +200,7 @@ export async function uncheckedDirectionPosts(d: Deps) {
 }
 
 export async function checkLibraryPost(d: Deps, id: string) {
-    const lib = await readJSON<Lib>(libFile(d), { posts: [] });
+    const lib = await readLib(d);
     const p = lib.posts.find((x) => x.id === id);
     if (!p) throw Object.assign(new Error('Post not in the library'), { status: 404 });
     return scoutLink(d, p.url, 'library');
@@ -219,14 +225,16 @@ export async function findLibraryAuthors(d: Deps, queries: string[]) {
 }
 
 /** Tag again every post that lacks the current fields (no Monid calls, ~$0.005 each). */
-export async function retagLibrary(d: Deps, max = 60) {
-    const lib = await readJSON<Lib>(libFile(d), { posts: [] });
+// only: which posts to tag again (default: old tag versions); 5 at a time.
+export async function retagLibrary(d: Deps, max = 60, only: (p: LibPost) => boolean = (x) => x.tags?.v !== 2 || x.tags.look === undefined) {
+    const lib = await readLib(d);
     let usd = 0, n = 0;
-    for (const p of lib.posts.filter((x) => x.tags?.v !== 2 || x.tags.look === undefined).slice(0, max)) {
+    const todo = lib.posts.filter(only).slice(0, max);
+    for (let i = 0; i < todo.length; i += 5) await Promise.all(todo.slice(i, i + 5).map(async (p) => {
         const f = p.cover ? path.join(d.OUTLIER_DIR, p.cover) : '';
         const buf = f ? await readFile(f).catch(() => null) : null;
         try { usd += await tagPost(d, p, buf ? { buf, mime: f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : 'image/jpeg' } : null); n++; } catch (e) { console.warn('[library] retag', p.id, (e as Error).message); }
-    }
+    }));
     await writeJSON(libFile(d), lib);
     if (usd) await logSpend(d, 'library-tag', usd, 0, `${n} library posts tagged again`);
     return { n, usd };
@@ -239,7 +247,7 @@ export async function searchBatch(d: Deps, queries: string[], opts: { pages?: nu
     if (!d.SCRAPE_CREATORS_API_KEY) throw Object.assign(new Error('SCRAPE_CREATORS_API_KEY is not set'), { status: 500 });
     const pages = opts.pages || 2, maxCredits = opts.maxCredits || 40, stopAfter = opts.stopAfter || 10;
     await checkBudget(d, maxCredits * 0.02, maxCredits);
-    const lib = await readJSON<Lib>(libFile(d), { posts: [] });
+    const lib = await readLib(d);
     const have = new Set(lib.posts.map((p) => p.id));
     const now = Date.now() / 1000, at = new Date().toISOString();
     let credits = 0, usd = 0, carousels = 0, outliers = 0, passed = 0;
