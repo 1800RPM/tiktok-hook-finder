@@ -181,8 +181,8 @@ export async function fitCheck(d: Deps, post: FetchedPost, lift: any, accounts: 
 We run DBT-Mind (a DBT skills app for people with BPD and big emotions) and want to rebuild winning carousels in our own words for one of our TikTok accounts:
 ${accText}
 First answer two questions, honestly and before anything else (2026-12-13: a Canva font list passed as "clone" because only the look was judged, and the copy had fake movie titles and no fonts):
-1. VALUE: what does a viewer get from this post (keepable info, a feeling to send, a laugh, a reveal)? Does that value SURVIVE when the topic becomes DBT skills / big emotions? If the payoff is the topic itself (font names, recipes, outfits, travel spots, book or product picks, editing tricks, a specific app's features), it does not survive: our version would keep only the look and lose why people saved it. Then "topicTransfers" is false.
-2. APP: where does DBT-Mind sit naturally? Only "slot" (the original already has an app, tool, journal or product slot that does a job like ours: a self-help tool in a list, the journal the note is written in, a phone screen in the scene) or "none". A post about fonts, design, food or fashion has no natural place for a DBT app: "none".
+1. VALUE: what does a viewer get from this post (keepable info, a feeling to send, a laugh, a reveal)? Does that KIND of value SURVIVE when the topic becomes DBT skills / big emotions? Judge the kind, not the subject (eased 2026-12-14: a budget list, a comfort note and a results reveal were wrongly rejected). A repeatable plan or list (budget method -> a plan for a hard evening), comfort worth sending (reasons to stay -> reasons to ride out a wave), proof that effort pays off (exam results -> a month of skills practice), a confession, a habit list: all survive. It does not survive only when the payoff is specific facts or items that exist only in that subject (font names, recipes, outfits, travel spots, book or product picks, editing tricks, a specific app's features, a TV character's quotes): our version would keep only the look. Then "topicTransfers" is false.
+2. APP: where does DBT-Mind sit naturally? "slot" when the original already has an app, tool, journal or product slot that does a job like ours (a self-help tool in a list, the journal the note is written in, a phone screen in the scene), or when it is a list, plan, routine or set of tips where one item can honestly be a tool we use (the app as one line or one slide among others). Otherwise "none". A post about fonts, design, food or fashion has no natural place for a DBT app: "none".
 Then decide if we can rebuild this post's FORMAT for DBT-Mind: same structure, new DBT/emotions content, room for one app slide, nothing that needs real other people, celebrities, a physical product we don't have, or copyrighted characters. Then decide if a 1:1 CLONE works (we see ${post.slides.length} of its ${post.slideCount || post.slides.length} slides). We only post 1:1 clones: same look slide by slide, only the things in it swapped.
 - "clone": swapping objects, products, a book cover, a logo or the person for ours keeps it recognisable, and the slides we see already work as a post on their own (missing slides are fine then).
 - "skip" (then "rebuildable" is false): MOST slides are screenshots of another app or platform's interface (Wattpad, Spotify, Substack, Letterboxd, Canva, a game), so a copy means faking that app; or the hook promises a count or ranking ("top 5", "10 things") that the slides we see cannot deliver; or the appeal only exists in the original (a celebrity, a fandom, a real event, a trend sound, a joke about that exact item).
@@ -1246,18 +1246,21 @@ export function ideaBoost(x: any, hits: Record<string, any>) {
 // ---------------------------------------------------------------- clone random (owner, 2026-12-14)
 // "Clone a random library post that fits account X": first an idea from the library already checked as a 1:1 clone for X
 // (free), else random unchecked direction posts are checked (1 credit each) until one is a 1:1 clone for X, at most 4.
-// Posts the check gives to the other account stay in Ideas for that account.
+// Eased 2026-12-14: an account with a character (Tess) also takes posts the check gave the faceless account (a post
+// that works without a person works with one); a faceless account only takes its own, since the other may need a person.
 export async function cloneRandom(d: Deps, accountId: string) {
     const { accounts } = await loadAccounts(d);
-    if (!accounts.some((a) => a.id === accountId)) throw err('Unknown account', 400);
+    const me = accounts.find((a) => a.id === accountId);
+    if (!me) throw err('Unknown account', 400);
+    const takes = (acc: string) => acc === accountId || (!!me.character && !accounts.find((a) => a.id === acc)?.character);
     const ready = ((await readJSON<any>(F.ideas(d), { ideas: [] })).ideas || [])
-        .filter((i: any) => i.source === 'library' && i.status === 'new' && i.fit?.cloneMode === 'clone' && i.fit?.account === accountId);
+        .filter((i: any) => i.source === 'library' && i.status === 'new' && i.fit?.cloneMode === 'clone' && takes(i.fit?.account));
     const tried: { id: string; why: string }[] = [];
     let idea: any = ready[Math.floor(Math.random() * ready.length)] || null;
     if (!idea) {
         for (const p of (await uncheckedDirectionPosts(d)).slice(0, 4)) {
             const x: any = await scoutLink(d, p.url, 'library');
-            if (x.status === 'new' && x.fit?.cloneMode === 'clone' && x.fit?.account === accountId) { idea = x; break; }
+            if (x.status === 'new' && x.fit?.cloneMode === 'clone' && takes(x.fit?.account)) { idea = x; break; }
             tried.push({ id: p.id, why: x.status !== 'new' || x.fit?.cloneMode !== 'clone' ? (x.fit?.modeWhy || 'not a 1:1 clone') : `fits ${x.fit?.account} better (kept in Ideas)` });
         }
     }
