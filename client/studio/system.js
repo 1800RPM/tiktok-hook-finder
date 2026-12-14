@@ -358,7 +358,7 @@
     function libraryView() {
         if (!lib) return libErr ? `<p class="us-ss-err" role="alert">${icon('x')}<span>${esc(libErr)}</span></p>` : '<p class="us-sy-why">Loading the library…</p>';
         const all = lib.posts.filter((p) => p.tags);
-        let list = all.filter((p) => (libF.scope === 'all' || (p.tags.niche && p.tags.fit >= 3)) && (!libF.topic || p.tags.topic === libF.topic) && (!libF.hook || p.tags.hookType === libF.hook));
+        let list = all.filter((p) => (libF.scope === 'all' || (p.tags.v === 2 ? p.tags.direction : p.tags.niche && p.tags.fit >= 3)) && (!libF.topic || p.tags.topic === libF.topic) && (!libF.hook || p.tags.hookType === libF.hook));
         if (libF.sort === 'lift') list = [...list].sort((a, b) => b.lift - a.lift);
         else if (libF.sort === 'plays') list = [...list].sort((a, b) => b.plays - a.plays);
         else if (libF.sort === 'new') list = [...list].sort((a, b) => b.created - a.created);
@@ -373,7 +373,7 @@
                 <a class="us-sy-cover" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Open on TikTok">${p.cover ? `<img src="${esc(media(p.cover))}" alt="" loading="lazy">` : ''}<span class="us-sy-stat us-num">${k(p.plays)} plays · ${liftTxt(p.lift)} usual</span></a>
                 <div class="us-sy-body">
                     <p class="us-lib-hook">${esc(t.hook || p.desc.slice(0, 90) || '(no text)')}</p>
-                    <p class="us-lib-tags"><span>${esc(TOPIC[t.topic] || t.topic)}</span><span>${esc(HOOK[t.hookType] || t.hookType)}</span>${t.appRole !== 'none' ? `<span>app: ${esc(t.appRole === 'item' ? 'one item' : 'main subject')}</span>` : ''}<span class="us-num">fit ${t.fit}/5</span></p>
+                    <p class="us-lib-tags"><span>${esc(TOPIC[t.topic] || t.topic)}</span><span>${esc(HOOK[t.hookType] || t.hookType)}</span>${t.appRole !== 'none' ? `<span>app: ${esc(t.appRole === 'item' ? 'one item' : 'main subject')}</span>` : ''}${t.driver && t.driver !== 'neither' ? `<span>${t.driver === 'both' ? 'shares + saves' : t.driver === 'share' ? 'shares' : 'saves'}</span>` : ''}${t.v === 2 && !t.creator ? '<span>brand</span>' : ''}<span class="us-num">fit ${t.fit}/5</span></p>
                     <p class="us-sy-why">${esc(t.why)} · @${esc(p.handle)}</p>
                     ${state}
                     <div class="us-sy-actions">${p.ideaStatus ? '' : `<button type="button" class="us-btn us-btn-primary" data-lib-check="${esc(p.id)}"${b ? ' disabled' : ''}>${icon(b ? 'refresh' : 'sparkle')}<span>${b ? esc(b) : 'Check for cloning · <span class="us-num">1 credit</span>'}</span></button>`}</div>

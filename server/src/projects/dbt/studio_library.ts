@@ -11,8 +11,8 @@
 // the caption (~$0.005): topic, hook type, format, hook text, our-niche fit, where an app sits (none / item / hero).
 // "Check & clone" on a card runs the normal scout link check (1 credit + fit check), which makes it an idea.
 import path from 'path';
-import { mkdir, writeFile, unlink } from 'fs/promises';
-import { readJSON, writeJSON, claudeJSON, logSpend, checkBudget, sysDir, loadHist, loadAccounts, accountPosts, scoutLink, type Deps } from './studio_system';
+import { mkdir, writeFile, unlink, readFile } from 'fs/promises';
+import { readJSON, writeJSON, claudeJSON, logSpend, checkBudget, sysDir, loadHist, loadAccounts, accountPosts, scoutLink, searchTop, type Deps } from './studio_system';
 
 const LIB_PER_TICK = 20;
 const LIB_CAP = 4000;
@@ -27,11 +27,22 @@ export const LIB_HOOKS = ['list', 'story', 'pov', 'confession', 'send_to', 'advi
 export type LibPost = {
     id: string; url: string; handle: string; desc: string; plays: number; shares: number; likes: number; created: number;
     usual: number; lift: number; cover: string | null; foundAt: string; checkedAt: string;
-    tags: null | { topic: string; hookType: string; format: string; hook: string; niche: boolean; fit: number; appRole: 'none' | 'item' | 'hero'; why: string };
+    tags: null | { topic: string; hookType: string; format: string; hook: string; niche: boolean; fit: number; appRole: 'none' | 'item' | 'hero'; why: string;
+        v?: number; creator?: boolean; driver?: 'share' | 'save' | 'both' | 'neither'; raw?: boolean; needsOthers?: boolean; direction?: boolean };
     ideaId?: string; ideaStatus?: string;
 };
 type Lib = { posts: LibPost[] };
 type LibStateT = { checked: Record<string, string>; day: string; today: number; runs: { at: string; accounts: number; found: number; updated: number; usd: number; stop?: string }[] };
+
+// The library's direction (owner, 2026-12-14): 1. feelings, relationships, healing, self-improvement; 2. ordinary creators, not
+// brands (an app is one item at most); 3. people send it to someone or save it; 4. raw, handmade look we can rebuild;
+// 5. clearly above the creator's usual and recent. Seed accounts: creators that proved these formats in our research
+// (LIBRARY_WANTLIST.md), so the library starts in the right niche before the scout grows the pool.
+const SEED = ['softfocus.help', 'somethingaboutlife21', 'yourleft_toenail1', 'lovedinuniverses', 'sushilvrr11', 'annamariaach_', 'heather.xoxo', 'healinghereera',
+    'sarahealz', 'gymwithlevin', 'eyemindspirit', 'sweetbutpsy08', 'looooking3', 'relationship.unlocked', 'unraveling.minds', 'lifewteens_', 'kellybrooksbank', 'krustylal', 'corpseprize', 'lifewithbpd479'];
+// needsOthers (2026-12-14 review): couple photos can't be cloned, Tess has no partner and Faceless shows no one.
+const directionOf = (t: NonNullable<LibPost['tags']>) => t.niche && t.creator === true && t.raw === true && t.needsOthers !== true && t.appRole !== 'hero' && t.fit >= 3 && t.driver !== 'neither';
+export const isSeed = (h: string) => SEED.includes(h);
 
 // Every handle the Studio knows, so the library grows with the scout's pool.
 async function knownHandles(d: Deps) {
@@ -40,7 +51,8 @@ async function knownHandles(d: Deps) {
     const hist = await loadHist(d);
     const ideas = (await readJSON<any>(path.join(sysDir(d), 'ideas.json'), { ideas: [] })).ideas || [];
     const lib = await readJSON<Lib>(libFile(d), { posts: [] });
-    return [...new Set([...pool, ...Object.keys(hist), ...ideas.filter((i: any) => i.source !== 'ugcformats').map((i: any) => i.handle), ...(settings.extraScoutHandles || []), ...lib.posts.map((p) => p.handle)]
+    const st = await readJSON<any>(libState(d), {});
+    return [...new Set([...SEED, ...(st.found || []), ...pool, ...Object.keys(hist), ...ideas.filter((i: any) => i.source !== 'ugcformats').map((i: any) => i.handle), ...(settings.extraScoutHandles || []), ...lib.posts.map((p) => p.handle)]
         .map((h) => String(h || '').replace(/^@/, '').trim()).filter(Boolean))];
 }
 
@@ -77,13 +89,19 @@ Return ONLY JSON: {"topic": ${LIB_TOPICS.map((t) => `"${t}"`).join('|')}, "hookT
  "hook": "the text on the cover, verbatim, '' if none", "niche": true if the post carries a feeling, a relationship moment or a self-help tool (it could be about big emotions), false if its value is the topic itself (fashion, food, travel, fonts, a product),
  "fit": 1-5 how easily we could copy it 1:1 for DBT-Mind with the app as one natural item (5 = obvious slot, 1 = impossible),
  "appRole": "none" (no app or product in the post) | "item" (an app or product is one item or one line among others) | "hero" (the post is about one app or product),
+ "creator": true if an ordinary person made it (their life, their voice), false if a brand or business account made it to sell,
+ "driver": "share" (people send it to a friend or partner) | "save" (people keep it to use later) | "both" | "neither" (pure entertainment or an ad),
+ "raw": true if it looks handmade by a person (phone photo, TikTok text, meme image, doodle, simple notes), false if it looks designed (branded template, polished graphic, studio shot),
+ "needsOthers": true if copying it needs a real second person we don't have (a partner, friends, family, kids in the photos), false if one woman alone, hands, objects, places or text pages are enough,
  "why": "max 12 words: what makes it work"}` });
     const { out, usd } = await claudeJSON(d, content, 'studio-library-tag', 1500);
     p.tags = {
         topic: (LIB_TOPICS as readonly string[]).includes(out.topic) ? out.topic : 'other', hookType: (LIB_HOOKS as readonly string[]).includes(out.hookType) ? out.hookType : 'other',
         format: String(out.format || 'other'), hook: String(out.hook || '').slice(0, 200), niche: out.niche === true, fit: Math.max(1, Math.min(5, Math.round(Number(out.fit) || 1))),
         appRole: ['item', 'hero'].includes(out.appRole) ? out.appRole : 'none', why: String(out.why || '').slice(0, 120),
+        v: 2, creator: out.creator === true, driver: ['share', 'save', 'both'].includes(out.driver) ? out.driver : 'neither', raw: out.raw === true, needsOthers: out.needsOthers === true,
     };
+    p.tags.direction = directionOf(p.tags);
     return usd;
 }
 
@@ -130,7 +148,14 @@ export async function runLibrary(d: Deps, max = LIB_PER_TICK) {
                 fresh.push(p); byId.set(p.id, p); found++;
             }
         }
+        // Posts tagged before the direction fields (v2) are tagged again from their saved cover, up to 15 per run.
+        for (const p of lib.posts.filter((x) => x.tags?.v !== 2).slice(0, 15)) {
+            const f = p.cover ? path.join(d.OUTLIER_DIR, p.cover) : '';
+            const buf = f ? await readFile(f).catch(() => null) : null;
+            try { usd += await tagPost(d, p, buf ? { buf, mime: f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : 'image/jpeg' } : null); } catch (e) { console.warn('[library] retag', p.id, (e as Error).message); }
+        }
         lib.posts = [...fresh, ...lib.posts].slice(0, LIB_CAP);
+        lib.posts.forEach((x) => { if (x.tags?.v === 2 && x.tags.needsOthers === undefined) x.tags.v = 1; }); // re-tag next run for needsOthers
         await writeJSON(libFile(d), lib);
         st.runs = [{ at: new Date().toISOString(), accounts, found, updated, usd: Math.round(usd * 1000) / 1000, ...(stop ? { stop } : {}) }, ...(st.runs || [])].slice(0, 60);
         await writeJSON(libState(d), st);
@@ -144,7 +169,7 @@ export async function libraryState(d: Deps) {
     const [lib, st, handles] = await Promise.all([readJSON<Lib>(libFile(d), { posts: [] }), readJSON<LibStateT>(libState(d), { checked: {}, day: '', today: 0, runs: [] }), knownHandles(d)]);
     const ideas = new Map(((await readJSON<any>(path.join(sysDir(d), 'ideas.json'), { ideas: [] })).ideas || []).map((i: any) => [i.id, i]));
     const posts = lib.posts.map((p) => { const i: any = ideas.get(p.id); return i ? { ...p, ideaStatus: i.status, ideaWhy: i.fit?.modeWhy || '' } : p; })
-        .sort((a, b) => (b.tags?.fit || 0) - (a.tags?.fit || 0) || b.lift - a.lift);
+        .sort((a, b) => Number(!!b.tags?.direction) - Number(!!a.tags?.direction) || (b.tags?.fit || 0) - (a.tags?.fit || 0) || b.lift - a.lift);
     const today = st.day === new Date().toISOString().slice(0, 10) ? st.today : 0;
     return { posts, accounts: handles.length, checkedAccounts: Object.keys(st.checked).length, today, runs: (st.runs || []).slice(0, 5) };
 }
@@ -154,4 +179,35 @@ export async function checkLibraryPost(d: Deps, id: string) {
     const p = lib.posts.find((x) => x.id === id);
     if (!p) throw Object.assign(new Error('Post not in the library'), { status: 404 });
     return scoutLink(d, p.url, 'library');
+}
+
+// New creators for the library: ScrapeCreators top search (1 credit per query; Monid's free search has no photo posts).
+// Authors of photo posts with 10k+ plays from the last 120 days are kept in library_state.found and read like any account.
+export async function findLibraryAuthors(d: Deps, queries: string[]) {
+    await checkBudget(d, 0, queries.length);
+    const st = await readJSON<any>(libState(d), { checked: {}, day: '', today: 0, runs: [] });
+    const known = new Set(await knownHandles(d));
+    const now = Date.now() / 1000, added: string[] = [];
+    for (const q of queries) {
+        try { for (const v of await searchTop(d, q)) if (v.plays >= 10000 && (now - v.created) / 86400 <= 120 && !known.has(v.handle)) { known.add(v.handle); added.push(v.handle); } }
+        catch (e) { console.warn('[library] search', q, (e as Error).message); }
+    }
+    st.found = [...new Set([...(st.found || []), ...added])];
+    await writeJSON(libState(d), st);
+    await logSpend(d, 'library-search', 0, queries.length, `${added.length} new library authors`);
+    return { queries: queries.length, added };
+}
+
+/** Tag again every post that lacks the current fields (no Monid calls, ~$0.005 each). */
+export async function retagLibrary(d: Deps, max = 60) {
+    const lib = await readJSON<Lib>(libFile(d), { posts: [] });
+    let usd = 0, n = 0;
+    for (const p of lib.posts.filter((x) => x.tags?.v !== 2 || x.tags.needsOthers === undefined).slice(0, max)) {
+        const f = p.cover ? path.join(d.OUTLIER_DIR, p.cover) : '';
+        const buf = f ? await readFile(f).catch(() => null) : null;
+        try { usd += await tagPost(d, p, buf ? { buf, mime: f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : 'image/jpeg' } : null); n++; } catch (e) { console.warn('[library] retag', p.id, (e as Error).message); }
+    }
+    await writeJSON(libFile(d), lib);
+    if (usd) await logSpend(d, 'library-tag', usd, 0, `${n} library posts tagged again`);
+    return { n, usd };
 }

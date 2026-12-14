@@ -69,6 +69,8 @@ export const DEFAULT_ACCOUNTS = {
         ugcfTopics: ['Self-improvement', 'Wellness', 'Health', 'Social', 'AI companions', 'Dating', 'Screen time', 'Faith', 'Astrology', 'Period tracking'] as string[],
         // Slideshow library (studio_library.ts): free account lists, outliers = libMinPlays+ plays and libMinLift x the account's median.
         libPerDay: 80, libMinPlays: 10000, libMinLift: 3,
+        // 2026-12-14: the laptop's library tick is paused (libAuto false) while we tune the library on the main PC; both share Monid's free limit.
+        libAuto: false,
         jobsHost: 'DESKTOP-A5BEBUD', // the 24/7 server laptop; other machines never run the timed jobs
     },
     accounts: [
@@ -235,7 +237,7 @@ async function addIdea(d: Deps, post: FetchedPost, lift: any, source: string, ac
     return idea;
 }
 
-async function searchTop(d: Deps, q: string) {
+export async function searchTop(d: Deps, q: string) {
     if (!d.SCRAPE_CREATORS_API_KEY) throw err('SCRAPE_CREATORS_API_KEY is not set', 500);
     const r = await fetch(`https://api.scrapecreators.com/v1/tiktok/search/top?query=${encodeURIComponent(q)}`, { headers: { 'x-api-key': d.SCRAPE_CREATORS_API_KEY }, signal: AbortSignal.timeout(45000) });
     const j: any = await r.json().catch(() => ({}));
@@ -1191,7 +1193,7 @@ export function startSystemJobs(d: Deps) {
             const age = (k: string) => (j[k] ? Date.now() - Date.parse(j[k]) : Infinity);
             if (age('results') > 20 * 3600000) await runResults(d).catch((e) => console.warn('[system] results job', e.message));
             if (age('scout') > (settings.scoutEveryDays || 7) * 86400000) await runScout(d).catch((e) => console.warn('[system] scout job', e.message));
-            await runLibrary(d).catch((e) => console.warn('[system] library job', e.message));
+            if (settings.libAuto) await runLibrary(d).catch((e) => console.warn('[system] library job', e.message));
         } catch (e) { console.warn('[system] jobs', (e as Error).message); }
     };
     setTimeout(tick, 60000);
