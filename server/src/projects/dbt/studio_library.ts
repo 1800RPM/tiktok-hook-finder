@@ -184,6 +184,15 @@ export async function libraryState(d: Deps) {
     return { posts, accounts: handles.length, checkedAccounts: Object.keys(st.checked).length, today, runs: (st.runs || []).slice(0, 5) };
 }
 
+/** Direction posts nobody has checked yet, in random order (for "Clone random"). */
+export async function uncheckedDirectionPosts(d: Deps) {
+    const [lib, ideas] = await Promise.all([readJSON<Lib>(libFile(d), { posts: [] }), readJSON<any>(path.join(sysDir(d), 'ideas.json'), { ideas: [] })]);
+    const seen = new Set((ideas.ideas || []).map((i: any) => i.id));
+    const list = lib.posts.filter((p) => p.tags?.direction && !seen.has(p.id));
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    return list;
+}
+
 export async function checkLibraryPost(d: Deps, id: string) {
     const lib = await readJSON<Lib>(libFile(d), { posts: [] });
     const p = lib.posts.find((x) => x.id === id);

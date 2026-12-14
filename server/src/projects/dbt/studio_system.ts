@@ -24,7 +24,7 @@ import { generateUgcPhoto } from './ugc_photo';
 import { generateNanoBanana } from './nano_banana';
 import { hooksForClone } from './hook_lab';
 import { monidRun, monidKey } from '../../monid';
-import { runLibrary, libraryState, checkLibraryPost } from './studio_library';
+import { runLibrary, libraryState, checkLibraryPost, uncheckedDirectionPosts } from './studio_library';
 import { listPublishAccounts, createTikTokDraft, getDraftStatus, listScheduledTimes, uploadSlideImage } from '../../publish';
 
 export type Deps = { sendJSON: (data: any, status?: number) => Response; OUTLIER_DIR: string; ANTHROPIC_API_KEY?: string; SCRAPE_CREATORS_API_KEY?: string; GEMINI_API_KEY?: string };
@@ -1243,6 +1243,29 @@ export function ideaBoost(x: any, hits: Record<string, any>) {
     return { pts, why };
 }
 
+// ---------------------------------------------------------------- clone random (owner, 2026-12-14)
+// "Clone a random library post that fits account X": first an idea from the library already checked as a 1:1 clone for X
+// (free), else random unchecked direction posts are checked (1 credit each) until one is a 1:1 clone for X, at most 4.
+// Posts the check gives to the other account stay in Ideas for that account.
+export async function cloneRandom(d: Deps, accountId: string) {
+    const { accounts } = await loadAccounts(d);
+    if (!accounts.some((a) => a.id === accountId)) throw err('Unknown account', 400);
+    const ready = ((await readJSON<any>(F.ideas(d), { ideas: [] })).ideas || [])
+        .filter((i: any) => i.source === 'library' && i.status === 'new' && i.fit?.cloneMode === 'clone' && i.fit?.account === accountId);
+    const tried: { id: string; why: string }[] = [];
+    let idea: any = ready[Math.floor(Math.random() * ready.length)] || null;
+    if (!idea) {
+        for (const p of (await uncheckedDirectionPosts(d)).slice(0, 4)) {
+            const x: any = await scoutLink(d, p.url, 'library');
+            if (x.status === 'new' && x.fit?.cloneMode === 'clone' && x.fit?.account === accountId) { idea = x; break; }
+            tried.push({ id: p.id, why: x.status !== 'new' || x.fit?.cloneMode !== 'clone' ? (x.fit?.modeWhy || 'not a 1:1 clone') : `fits ${x.fit?.account} better (kept in Ideas)` });
+        }
+    }
+    if (!idea) throw err(`No fitting post in ${tried.length} tries: ${tried.map((t) => t.why).join(' / ') || 'library has no unchecked posts'}`, 404);
+    const r: any = await cloneIdea(d, idea.id, accountId);
+    return { ...r, ideaId: idea.id, tried };
+}
+
 // ---------------------------------------------------------------- state + routes
 async function state(d: Deps) {
     const [acc, ideas, queue, health, spend, jobs, remixes] = await Promise.all([loadAccounts(d), readJSON<any>(F.ideas(d), { ideas: [] }), readJSON<any>(F.queue(d), { items: [] }), readJSON<any>(F.health(d), {}), spendThisMonth(d), readJSON<any>(F.jobs(d), {}), loadRemixes(d.OUTLIER_DIR)]);
@@ -1286,6 +1309,7 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
         if (p === '/scout/link' && method === 'POST') { const u = String((await body()).url || '').trim(); return d.sendJSON(bg('link', 'Checking the link… about 30 s', () => scoutLink(d, u))); }
         if (p === '/library' && method === 'GET') return d.sendJSON(await libraryState(d));
         if (p === '/library/run' && method === 'POST') return d.sendJSON(bg('library', 'Reading 20 accounts… about 2 min', () => runLibrary(d)));
+        if (p === '/library/clone-random' && method === 'POST') { const acc = String((await body()).account || ''); return d.sendJSON(bg(`random-${acc}`, 'Picking a post, checking and cloning… about 4 min', () => cloneRandom(d, acc))); }
         let lm = p.match(/^\/library\/(\d+)\/check$/);
         if (lm && method === 'POST') { const id = lm[1]; return d.sendJSON(bg(`lib-${id}`, 'Checking the post… about 30 s', () => checkLibraryPost(d, id))); }
         if (p === '/results' && method === 'POST') return d.sendJSON(bg('results', 'Checking accounts…', () => runResults(d)));

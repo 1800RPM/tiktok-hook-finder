@@ -389,6 +389,8 @@
                 <select class="us-input" data-lib-f="sort" aria-label="Sort">${[['fit', 'Best fit'], ['lift', 'Most above usual'], ['plays', 'Most plays'], ['new', 'Newest']].map(([v, l]) => `<option value="${v}"${libF.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
                 <button type="button" class="us-btn" data-lib-run${lr ? ' disabled' : ''}>${icon('refresh')}<span>${lr ? esc(lr) : 'Read 20 more · <span class="us-num">free</span>'}</span></button>
             </div>
+            <div class="us-lib-random">${st.accounts.map((a) => { const rb = busy[`random-${a.id}`]; return `<button type="button" class="us-btn us-btn-primary" data-lib-random="${esc(a.id)}"${rb ? ' disabled' : ''}>${icon(rb ? 'refresh' : 'sparkle')}<span>${rb ? esc(rb) : `Clone random for ${esc(a.name)}`}</span></button>`; }).join('')}
+                <p class="us-sy-why">Picks an unchecked “fits us” post, checks it (1 credit each, up to 4 tries) and clones it for that account.</p></div>
             <p class="us-sy-why us-num">${list.length} of ${all.length} posts</p>
             ${cards ? `<ul class="us-sy-grid">${cards}</ul>${list.length > libShown ? `<button type="button" class="us-btn us-lib-more" data-lib-more>Show 24 more</button>` : ''}` : `<div class="us-empty"><h3>Nothing here yet</h3><p>${all.length ? 'No post matches these filters.' : 'Press “Read 20 more” to start the library.'}</p></div>`}`;
     }
@@ -409,6 +411,7 @@
         if ((b = d('[data-lib-scope]'))) { libF.scope = b.dataset.libScope; libShown = 24; draw(); return; }
         if (d('[data-lib-more]')) { libShown += 24; draw(); return; }
         if (d('[data-lib-run]')) { job('library', 'Reading 20 accounts… about 2 min', '/studio/system/library/run', {}, loadLib); return; }
+        if ((b = d('[data-lib-random]'))) { const acc = b.dataset.libRandom; job(`random-${acc}`, 'Picking a post, checking and cloning… about 4 min', '/studio/system/library/clone-random', { account: acc }, async (r) => { await S.state.refresh('top5s'); await load(); await loadLib(); view = 'ready'; openClone = r?.itemId || null; }); return; }
         if ((b = d('[data-lib-check]'))) { const id = b.dataset.libCheck; job(`lib-${id}`, 'Checking the post… about 30 s', `/studio/system/library/${id}/check`, {}, async () => { await load(); await loadLib(); }); return; }
         if ((b = d('[data-sy-clone]'))) {
             const id = b.dataset.syClone, acc = root.querySelector(`[data-sy-acc="${id}"]`)?.value;

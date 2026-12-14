@@ -1043,6 +1043,8 @@ a.us-proof-item:active { transform: scale(0.98); }
 /* Slideshow library (system.js libraryView) */
 .us-lib-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
 .us-lib-bar .us-seg { margin-top: 0; }
+.us-lib-random { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.us-lib-random .us-sy-why { margin: 0; flex: 1 1 260px; }
 .us-lib-bar select.us-input { width: auto; min-height: 36px; padding: 0 10px; }
 .us-lib-hook { font-weight: 600; color: var(--us-text); line-height: 1.35; text-wrap: pretty; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .us-lib-tags { display: flex; flex-wrap: wrap; gap: 4px; }
