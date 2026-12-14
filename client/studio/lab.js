@@ -393,7 +393,7 @@
             const v = findVariant(id); if (!v) return;
             const d = draftOf(v);
             try {
-                const j = await S.api('/studio/lint', jsonOpts('POST', { hook: d.hook, textTimeline: d.textTimeline, caption: captionFull(d), pinnedComment: d.pinnedComment }));
+                const j = await S.api('/studio/lint', jsonOpts('POST', { hook: d.hook, textTimeline: d.textTimeline, caption: captionFull(d), pinnedComment: d.pinnedComment, shots: d.shots }));
                 d.lint = { ok: !!j.ok, issues: j.issues || [] };
                 refreshCardChrome(id);
             } catch { /* keep the last lint; saving re-lints on the server */ }

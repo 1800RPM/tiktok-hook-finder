@@ -466,6 +466,53 @@ textarea.us-lb-input { resize: vertical; field-sizing: content; min-height: 64px
 .us-ed-terms { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .us-ed-terms code { padding: 2px 6px; border-radius: 4px; background: var(--bg-tertiary); font-size: 0.75rem; color: var(--text-secondary); }
 
+/* ================= take picker + privacy gate + publish (edit.js) ================= */
+.us-tk-bar { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.us-tk-bar + .us-tk-panel { margin-top: 10px; }
+.us-tk-bar .us-lb-btn[aria-pressed="true"] { color: var(--text-primary); border-color: rgba(0, 242, 234, 0.45); background: rgba(0, 242, 234, 0.06); }
+.us-tk-tag { margin-left: 2px; font-size: 0.72rem; font-weight: 600; color: var(--accent-cyan); }
+.us-tk-tag.is-flag { color: var(--us-pink); }
+.us-tk-panel { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 14px; border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--us-line); animation: us-in 0.3s var(--us-ease) both; }
+.us-tk-headbtns { display: inline-flex; gap: 6px; align-items: center; }
+.us-tk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 420px; overflow: auto; overscroll-behavior: contain; padding: 2px; border-radius: var(--radius-sm); }
+.us-tk-grid.is-big { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); max-height: 560px; }
+.us-tk-sk { aspect-ratio: 9 / 16; height: auto; }
+.us-tk-f {
+    position: relative; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden;
+    background: #000; cursor: pointer; aspect-ratio: 9 / 16;
+    transition: border-color 0.2s var(--us-ease), transform 0.2s var(--us-ease);
+}
+.us-tk-f:hover { border-color: var(--border-hover); }
+.us-tk-f:active { transform: scale(0.97); }
+.us-tk-f img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.us-tk-f .us-tk-t { position: absolute; left: 4px; bottom: 4px; padding: 1px 5px; border-radius: 4px; background: rgba(10, 10, 15, 0.78); font-size: 0.68rem; font-variant-numeric: tabular-nums; color: var(--text-secondary); pointer-events: none; }
+.us-tk-f.is-in { border-color: var(--accent-cyan); }
+.us-tk-f.is-in .us-tk-t { color: var(--accent-cyan); }
+.us-tk-f.is-sel { border-color: rgba(0, 242, 234, 0.45); }
+.us-tk-f.is-sel::after { content: ''; position: absolute; inset: 0; background: rgba(0, 242, 234, 0.12); pointer-events: none; }
+.us-tk-f.is-flag { border-color: var(--us-pink); }
+.us-tk-f.is-flag::after { content: ''; position: absolute; inset: 0; background: rgba(255, 0, 80, 0.3); pointer-events: none; }
+.us-tk-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.us-tk-row .us-lb-field { flex: 0 0 96px; }
+.us-tk-row .us-lb-field.is-grow { flex: 1 1 200px; }
+.us-tk-row > .us-ed-hint { align-self: center; }
+.us-tk-ok { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--success, #22c55e); }
+.us-tk-ok .us-lb-ic { width: 15px; height: 15px; margin-top: 1px; }
+.us-tk-final { border-color: rgba(245, 181, 61, 0.35); }
+.us-tk-final > .us-lb-row .us-lb-label { color: var(--us-amber); }
+.us-tk-final > .us-lb-row .us-lb-label .us-lb-ic { width: 16px; height: 16px; }
+
+.us-pub { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--us-line); }
+.us-pub-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.us-pub-row .us-lb-field { flex: 1 1 160px; }
+.us-pub-acc { flex: 1 1 220px; }
+.us-pub-issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.us-pub-issues li { display: flex; gap: 8px; align-items: flex-start; font-size: 0.82rem; line-height: 1.45; color: var(--text-secondary); }
+.us-pub-issues li .us-lb-ic { width: 15px; height: 15px; margin-top: 1px; flex-shrink: 0; }
+.us-pub-issues li.is-block { color: #ff9bb6; }
+.us-pub-issues li.is-warn { color: #f3cd85; }
+.us-pub-issues li strong { font-weight: 700; }
+
 /* ================= responsive ================= */
 @media (max-width: 900px) {
     .us-lab-gen { grid-template-columns: 1fr; gap: 16px; }
