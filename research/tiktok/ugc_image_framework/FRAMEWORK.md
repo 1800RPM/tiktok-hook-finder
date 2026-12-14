@@ -432,3 +432,8 @@ How (`server/src/projects/dbt/studio_library.ts`, Studio → Slideshows → Libr
 - "Check for cloning" runs the normal scout link check (1 credit + fit check) and turns the post into an idea.
 
 First runs (main PC, 33 accounts, $0.11): 21 outliers, 18 tagged as fitting us. Topics: healing, self-improvement, love. "Ways to help your mental health" (1.3M plays) passed the full fit check as copy 1:1.
+
+**P16 update (2026-12-14, afternoon):** the owner set the library's direction: feelings/relationships/healing/self-improvement; ordinary creators, not brands; driven by shares or saves; a raw look we can rebuild; clearly above usual. Tags now carry creator, driver, raw, needsOthers and look. Two owner corrections from reviewing two sheets of 10:
+- Couple photos can't be cloned (Tess has no partner, Faceless shows no one): `needsOthers` excludes them.
+- "Pretty woman or couple photo + hook + tips" is the Vent Now look; it shows up in every search, we copied it and it flopped. `look: photo_tips` is saturated and never counts. It was 25 of 67 posts. Left: text pages, comment screenshots, memes, collages (13 posts, 7 creators).
+- Discovery: ScrapeCreators search/top returns 0–5 photo posts per query, mostly 1–2 years old, so authors are kept up to 730 days old and their latest posts decide. Monid's free limit (about 50/hour, shared with the laptop) lets through about one account per minute when both machines run.
