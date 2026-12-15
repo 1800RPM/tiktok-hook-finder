@@ -1,0 +1,1241 @@
+// UGC Studio · Mission Control (/ugc.html, #view-board). Design A verdrahtet mit der
+// echten API — UGC_PIPELINE_BUILD.md "v3 (2026-12-15 nacht)".
+// Markup/Töne/Copy aus client/ugc-designs/design-a.html; api()/Auth/Media/Embed-Logik
+// aus der alten ugc/pipeline.js übernommen. Server unverändert:
+//   GET  /studio/pipeline               das ganze Board
+//   GET  /studio/evidence/queue?limit=50 volle Vorlagen-Rangliste (Review braucht alle "new")
+//   POST /studio/proofs/:id/draft       Behalten -> Script (~30 s)
+//   PUT  /studio/evidence/:id           {queueState, queueReason}
+//   PUT  /studio/variants/:id           {status|hook}   DELETE /studio/variants/:id
+//   POST /studio/posts                  {variantId, formatId, url}
+//   POST /studio/posts/refresh-all      GET /studio/media?path=
+(() => {
+    'use strict';
+
+    const API_BASE = '/api';
+    const root = document.getElementById('ugc-root');
+    if (!root) return;
+
+    // ---------- auth bootstrap (?apiKey= einmalig, dann localStorage) ----------
+    (function persistApiKeyFromQuery() {
+        const params = new URLSearchParams(window.location.search);
+        const key = (params.get('apiKey') || '').trim();
+        if (!key) return;
+        localStorage.setItem('TIKTOK_API_KEY', key);
+        params.delete('apiKey');
+        const qs = params.toString();
+        history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
+    })();
+    const apiKey = () => (localStorage.getItem('TIKTOK_API_KEY') || localStorage.getItem('TIKTOK_API_PASSWORD') || '').trim();
+
+    // ---------- helpers ----------
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const num = (x) => (Number.isFinite(+x) ? +x : 0);
+    const k = (x) => {
+        const n = num(x);
+        return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
+    };
+    const kOr = (x) => (x == null || !Number.isFinite(+x) ? '-' : k(x));
+    const ageDays = (postedAt) => {
+        if (!postedAt) return null;
+        const t = Date.parse(String(postedAt).slice(0, 10));
+        if (!Number.isFinite(t)) return null;
+        return Math.max(0, Math.round((Date.now() - t) / 86400000));
+    };
+    const coverPathOf = (e) => e?.coverPath || (e?.cover ? `studio/${e.cover}` : null);
+    const voiceLabel = (e) => (e?.voice === 'silent' ? 'no talking' : e?.voice === 'borrowed' ? 'sound only' : e?.voice === 'talking' ? 'talking' : null);
+    const mediaUrl = (rel) => (rel ? `${API_BASE}/studio/media?path=${encodeURIComponent(rel)}&key=${encodeURIComponent(apiKey())}` : '');
+    const qstate = (e) => e?.queue?.state ?? e?.queueState ?? 'new';
+    const plays = (e) => num(e?.stats?.plays ?? e?.plays);
+    const initialsOf = (handle) => String(handle || '??').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || '??';
+    const gradOf = (handle) => 'g' + ((String(handle || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 5) + 1);
+    const savePctOf = (e) => {
+        const s = e?.stats || {};
+        if (s.savePct != null && Number.isFinite(+s.savePct)) return +s.savePct;
+        if (s.saves != null && s.plays) return num(s.saves) / num(s.plays) * 100;
+        return null;
+    };
+
+    async function api(route, opts = {}) {
+        const headers = { ...(opts.headers || {}) };
+        const key = apiKey();
+        if (key) headers['x-api-key'] = key;
+        let body = opts.body;
+        if (body && typeof body === 'object') {
+            headers['Content-Type'] = 'application/json';
+            body = JSON.stringify(body);
+        }
+        const r = await fetch(`${API_BASE}${route}`, { ...opts, headers, body });
+        let j = null;
+        try { j = await r.json(); } catch { /* non-JSON body */ }
+        if (!r.ok) {
+            const e = new Error(j?.error || `HTTP ${r.status}`);
+            e.status = r.status;
+            e.body = j;
+            throw e;
+        }
+        return j || {};
+    }
+
+    const ICONS = {
+        check: '<path d="M4 12.5l5 5L20 6.5"/>',
+        chev: '<path d="M9 6l6 6-6 6"/>',
+        down: '<path d="M12 5v14M12 19l-5-5M12 19l5-5"/>',
+        play: '<path d="M8 5.5v13l11-6.5z"/>',
+        ext: '<path d="M14 4h6v6M20 4L10 14"/><path d="M20 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h6"/>',
+        key: '<circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M16 4l3 3M13 7l3 3"/>',
+        alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>',
+        refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+        today: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/>',
+        inbox: '<rect x="5" y="9" width="14" height="11" rx="2"/><path d="M7 5.5h10M9 2.5h6"/>',
+        script: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>',
+        cam: '<rect x="3.5" y="7" width="12" height="10" rx="2"/><path d="M15.5 11l5-2.8v7.6l-5-2.8z"/>',
+        send: '<path d="M20.5 3.5L10 14M20.5 3.5l-6.5 17-3-7-7.5-3z"/>',
+        tools: '<path d="M4 7.5h16M4 12h16M4 16.5h16"/><circle cx="9" cy="7.5" r="1.8" fill="var(--bg-primary)"/><circle cx="15" cy="12" r="1.8" fill="var(--bg-primary)"/><circle cx="7.5" cy="16.5" r="1.8" fill="var(--bg-primary)"/>',
+    };
+    const ic = (n, w = 1.6) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
+    // ---------- state ----------
+    const state = { status: 'loading', data: null, fullQueue: [], formats: new Map(), error: null };
+    const ui = {
+        view: 'heute',             // heute | vorlagen | scripts | drehliste | gepostet
+        busy: new Set(),           // keys with a request in flight
+        errs: new Map(),           // key -> inline error text
+        done: new Map(),           // key -> success text (kurz sichtbar)
+        checked: new Map(),        // variant id -> Set(shot index)
+        urlErr: new Map(),         // variant id -> url validation message
+        order: new Map(),          // priority -> [ids] (lokale Überspringen-Rotation)
+        pendingDelete: new Map(),  // variant id -> {timer, variant}
+        hookSaved: new Set(),      // variant ids mit frisch gespeichertem Hook (Hint-Text)
+        refreshBusy: false,
+        animating: false,
+    };
+    // Vorlagen-Review (ein Proof im Fokus, keyboard-first)
+    const rv = {
+        items: null,    // snapshot of the "new" proofs under review (null = not started)
+        idx: 0,
+        kept: 0,
+        dropped: 0,
+        reasonOpen: false,
+        fmtPick: null,  // formats[] after a 400 from the draft endpoint
+        busy: false,
+        msg: null,      // {kind:'busy'|'done'|'error', text}
+        embed: new Map(),
+        timer: 0,
+    };
+
+    const VIEWS = [
+        { id: 'heute', tip: 'Heute', icon: 'today' },
+        { id: 'vorlagen', tip: 'Vorlagen', icon: 'inbox' },
+        { id: 'scripts', tip: 'Scripts', icon: 'script' },
+        { id: 'drehliste', tip: 'Drehliste', icon: 'cam' },
+        { id: 'gepostet', tip: 'Gepostet', icon: 'send' },
+    ];
+
+    // ---------- data accessors ----------
+    const dataOk = () => state.status === 'ok' && state.data;
+    const proofCounts = () => state.data?.proofs?.counts || { new: 0, kept: 0, used: 0, discarded: 0 };
+    const newProofs = () => state.fullQueue.filter((e) => qstate(e) === 'new');
+    const allScripts = () => (state.data?.scripts?.items || []).filter((v) => !ui.pendingDelete.has(String(v.id)));
+    const ideaScripts = () => allScripts().filter((v) => v.status === 'idea');
+    const shootList = () => (state.data?.shoot?.items || []).filter((v) => !ui.pendingDelete.has(String(v.id)));
+    const postables = () => state.data?.post?.items || [];
+    const posts = () => state.data?.verdict?.posts || [];
+    const proofOf = (referenceId) => state.fullQueue.find((e) => String(e.id) === String(referenceId))
+        || (state.data?.proofs?.queue || []).find((e) => String(e.id) === String(referenceId));
+    const formatName = (id) => state.formats.get(String(id || '')) || String(id || '').replace(/-/g, ' ');
+
+    // Heute: die eine nächste Aktion. Reihenfolge aus der Spec.
+    function priority() {
+        if (!dataOk()) return 'none';
+        if (postables().length) return 'post';
+        if (shootList().length) return 'shoot';
+        if (ideaScripts().length) return 'scripts';
+        if (proofCounts().new > 0) return 'proofs';
+        return 'done';
+    }
+
+    // Lokale Rotation (Überspringen): stabile Reihenfolge je Liste, neue hinten dran.
+    function ordered(prio, items) {
+        const ids = items.map((v) => String(v.id));
+        let order = ui.order.get(prio) || [];
+        order = order.filter((id) => ids.includes(id));
+        for (const id of ids) if (!order.includes(id)) order.push(id);
+        ui.order.set(prio, order);
+        const byId = new Map(items.map((v) => [String(v.id), v]));
+        return order.map((id) => byId.get(id));
+    }
+    const rotate = (prio) => {
+        const order = ui.order.get(prio) || [];
+        if (order.length > 1) { order.push(order.shift()); ui.order.set(prio, order); }
+    };
+
+    // ---------- load ----------
+    async function load({ quiet = false } = {}) {
+        if (!quiet) { state.status = 'loading'; renderAll(); }
+        try {
+            const [pipe, q] = await Promise.all([api('/studio/pipeline'), api('/studio/evidence/queue?limit=50')]);
+            state.data = pipe;
+            state.fullQueue = Array.isArray(q.queue) ? q.queue : [];
+            state.status = 'ok';
+            state.error = null;
+        } catch (e) {
+            if (e.status === 401) state.status = 'auth';
+            else if (!state.data) { state.status = 'error'; state.error = e.message; }
+            else state.error = e.message; // stale Daten weiterzeigen, Fehler oben anmerken
+        }
+        renderAll();
+    }
+    // Format-Namen (chips): best effort, die App läuft auch ohne.
+    api('/studio/formats').then((j) => {
+        for (const f of j.formats || []) state.formats.set(String(f.id), String(f.name || f.id));
+        renderAll();
+    }).catch(() => {});
+
+    // ---------- render plumbing ----------
+    const isEditing = () => {
+        const a = document.activeElement;
+        return !!a && root.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName);
+    };
+    let pendingRender = false;
+
+    function renderAll() {
+        if (isEditing()) { pendingRender = true; return; }
+        pendingRender = false;
+        root.innerHTML = `<div class="shell">
+            ${railHtml()}
+            <main class="main"><div class="main-inner">${mainHtml()}</div></main>
+            ${sideHtml()}
+        </div>`;
+        if (ui.view === 'vorlagen') renderRvMedia();
+        autosizeHooks();
+    }
+
+    function autosizeHooks() {
+        root.querySelectorAll('textarea.hook').forEach((t) => {
+            t.style.height = 'auto';
+            t.style.height = t.scrollHeight + 'px';
+        });
+    }
+
+    // ---------- nav rail ----------
+    function railHtml() {
+        const badge = {
+            vorlagen: proofCounts().new,
+            scripts: ideaScripts().length,
+            drehliste: shootList().length,
+            gepostet: postables().length,
+        };
+        const items = VIEWS.map((v, i) => `
+            <button type="button" class="nav-item${ui.view === v.id ? ' is-active' : ''}" data-nav="${v.id}"
+                data-tip="${esc(v.tip)}" title="${esc(v.tip)} (${i + 1})"${ui.view === v.id ? ' aria-current="page"' : ''}>
+                ${ic(v.icon)}
+                ${dataOk() && badge[v.id] ? `<span class="badge num">${badge[v.id]}</span>` : ''}
+            </button>`).join('');
+        return `<nav class="rail" aria-label="Bereiche">
+            <div class="logo" aria-hidden="true">UG</div>
+            ${items}
+            <div class="rail-spacer"></div>
+            <a class="nav-item" href="#tools" data-tip="Studio-Tools" title="Studio-Tools">${ic('tools')}</a>
+        </nav>`;
+    }
+
+    // ---------- main ----------
+    function mainHtml() {
+        if (state.status === 'loading') {
+            return `${headHtml('Heute', dateLabel(), 'Lädt die Pipeline …')}
+                <div class="stack"><div class="empty plain">
+                    <span class="skel" style="width:70%;height:18px;margin:0 auto 10px"></span>
+                    <span class="skel" style="width:45%;height:13px;margin:0 auto"></span>
+                </div></div>`;
+        }
+        if (state.status === 'auth') return `${headHtml('UGC Studio', '', '')}${authBannerHtml()}`;
+        if (state.status === 'error') {
+            return `${headHtml('UGC Studio', '', '')}
+                <div class="banner is-error" role="alert">${ic('alert', 1.8)}
+                    <div><strong>Die Pipeline hat nicht geladen.</strong> ${esc(state.error || '')}</div>
+                    <button type="button" class="btn" data-act="reload">Erneut versuchen</button>
+                </div>`;
+        }
+        const stale = state.error
+            ? `<div class="banner is-error" role="alert">${ic('alert', 1.8)}
+                <div>Aktualisieren fehlgeschlagen: ${esc(state.error)}. Du siehst den letzten Stand.</div>
+                <button type="button" class="btn" data-act="reload">Erneut versuchen</button></div>`
+            : '';
+        const view = { heute: heuteHtml, vorlagen: vorlagenHtml, scripts: scriptsHtml, drehliste: drehlisteHtml, gepostet: gepostetHtml }[ui.view];
+        return stale + view();
+    }
+
+    const headHtml = (title, date, sub, extra = '') => `
+        <header class="main-head">
+            <h1>${esc(title)}${date ? ` <span class="date">${esc(date)}</span>` : ''}</h1>
+            ${sub ? `<p>${sub}</p>` : ''}
+            ${extra}
+        </header>`;
+
+    const dateLabel = () => {
+        const d = new Date();
+        const wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()];
+        const mon = d.toLocaleDateString('de-DE', { month: 'short' }).replace(/\.$/, '');
+        return `${wd}, ${d.getDate()}. ${mon}`;
+    };
+
+    function authBannerHtml() {
+        return `<div class="banner" role="alert">${ic('key', 1.8)}
+            <div><strong>API-Key nötig.</strong> Öffne die Seite einmal als
+            <code>/ugc.html?apiKey=DEIN_KEY</code> — der Key bleibt in diesem Browser
+            (<code>localStorage.TIKTOK_API_KEY</code>) und geht als <code>x-api-key</code>
+            mit jeder Anfrage mit, wie im Studio.</div>
+            <button type="button" class="btn" data-act="reload">Erneut versuchen</button>
+        </div>`;
+    }
+
+    // ---------- shared snippets ----------
+    const statusHtml = (key, defaultText = '') => {
+        if (ui.busy.has(key)) return `<div class="status is-busy" role="status"><span class="spinner"></span><span>${esc(defaultText || 'Wird gespeichert …')}</span></div>`;
+        if (ui.done.has(key)) return `<div class="status is-done" role="status">${ic('check', 2.4)}<span>${esc(ui.done.get(key))}</span></div>`;
+        if (ui.errs.has(key)) return `<div class="status is-error" role="alert">${ic('alert', 1.8)}<span>${esc(ui.errs.get(key))}</span></div>`;
+        return '<div class="status"></div>';
+    };
+    const lintChip = (v) => {
+        if (!v.lint) return '';
+        if (v.lint.ok && !(v.lint.issues || []).length) return '<span class="chip lint-ok"><span class="dot"></span>Ehrlichkeits-Check bestanden</span>';
+        const issues = v.lint.issues || [];
+        if (!issues.length) return '<span class="chip lint-ok"><span class="dot"></span>Ehrlichkeits-Check bestanden</span>';
+        const n = issues.length;
+        return `<span class="chip lint-warn" title="${esc(issues.map((i) => i.text).join('\n'))}"><span class="dot"></span>${n} ${n === 1 ? 'Hinweis' : 'Hinweise'}: ${esc(issues[0].text || issues[0].rule || '')}</span>`;
+    };
+    const thumbHtml = (proof, { cls = 'thumb' } = {}) => {
+        const cover = proof ? mediaUrl(coverPathOf(proof)) : '';
+        const handle = proof?.handle || '';
+        return `<div class="${cls} ${gradOf(handle)}">
+            ${cover ? `<img class="cover" src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="initials" aria-hidden="true">${esc(initialsOf(handle))}</span>`}
+            ${proof?.url ? `<a class="play" href="${esc(proof.url)}" target="_blank" rel="noopener" aria-label="Original auf TikTok ansehen" title="Original ansehen">${ic('play')}</a>` : ''}
+            <div class="meta">
+                ${proof?.app ? `<span class="appname">${esc(proof.app)}</span>` : ''}
+                ${plays(proof) ? `<span class="plays num"> · ${k(plays(proof))} Aufrufe</span>` : ''}
+            </div>
+        </div>`;
+    };
+
+    // ---------- view: Heute ----------
+    function heuteHtml() {
+        const prio = priority();
+        const c = proofCounts();
+        const idea = ideaScripts();
+        const ready = shootList();
+        const toPost = postables();
+        const w = state.data.week || {};
+        const minutes = Math.max(1, Math.ceil(c.new * 1.5));
+
+        const sub = {
+            post: `Ein Video ist gedreht. <strong>Poste es auf TikTok und trag den Link ein</strong>, dann übernehmen die Zahlen.`,
+            shoot: `${ready.length === 1 ? 'Ein Script liegt' : `<strong>${ready.length} Scripts liegen</strong>`} drehfertig in deiner Drehliste. <strong>Dreh jetzt</strong>, ca. 20 min vor der Kamera.`,
+            scripts: `Deine Drehliste ist noch leer. <strong>Gib ein Script frei</strong>, dann ist dein erster Dreh der Woche startklar, ca. 20 min vor der Kamera.`,
+            proofs: `Keine offenen Scripts. <strong>Entscheide Vorlagen</strong>: ${c.new} warten, ca. ${minutes} min.`,
+            done: `Alles entschieden, nichts offen. Lass den Scout neue Vorlagen suchen.`,
+        }[prio];
+
+        const flow = `<ol class="flow" aria-label="So funktioniert UGC Studio">
+            ${flowStep(1, 'Vorlage wählen', `${c.new} offen`, prio === 'proofs')}
+            ${flowSep()}
+            ${flowStep(2, 'Script freigeben', `${idea.length} warten`, prio === 'scripts')}
+            ${flowSep()}
+            ${flowStep(3, 'Drehen', ready.length ? `${ready.length} drehfertig · ~20 min` : '~20 min', prio === 'shoot')}
+            ${flowSep()}
+            ${flowStep(4, 'Posten &amp; messen', `${num(w.posted7d)}/3 diese Woche`, prio === 'post')}
+        </ol>`;
+
+        let stack, bar = '', after = '', legend = '';
+        if (prio === 'scripts') {
+            const items = ordered('scripts', idea);
+            bar = stackBar('Als Nächstes', `<strong>${items.length}</strong> im Stapel`);
+            stack = stackHtml(items.length, scriptTaskHtml(items[0]));
+            if (c.new) after = afterHtml(`Danach: <b>${c.new} Vorlagen entscheiden</b> · ~${minutes} min`);
+            legend = `<div class="legend">
+                <span><kbd>A</kbd> freigeben</span><span><kbd>E</kbd> bearbeiten</span>
+                <span><kbd>&#8594;</kbd> überspringen</span><span><kbd>1</kbd>–<kbd>5</kbd> Ansicht</span>
+            </div>`;
+        } else if (prio === 'shoot') {
+            const items = ordered('shoot', ready);
+            bar = stackBar('Dreh jetzt', `<strong>${items.length}</strong> drehfertig`);
+            stack = `<div class="stack">${tpCardHtml(items[0])}</div>`;
+            if (idea.length) after = afterHtml(`Danach: <b>${idea.length} Scripts freigeben</b>`);
+        } else if (prio === 'post') {
+            const items = ordered('post', toPost);
+            bar = stackBar('Poste dein Video', `<strong>${items.length}</strong> offen`);
+            stack = `<div class="stack">${postFormCardHtml(items[0])}</div>`;
+            if (ready.length) after = afterHtml(`Danach: <b>${ready.length} Scripts drehen</b>`);
+        } else if (prio === 'proofs') {
+            bar = stackBar('Als Nächstes', `<strong>${c.new}</strong> Vorlagen`);
+            stack = `<div class="stack"><div class="empty">
+                <div class="ok">${ic('check', 2.2)}</div>
+                <h2>Alle Scripts entschieden</h2>
+                <p>${c.new} virale Vorlagen warten noch auf deine Entscheidung, ca. ${minutes} min.</p>
+                <button type="button" class="btn primary" data-nav="vorlagen">Vorlagen entscheiden <kbd>K</kbd></button>
+                <span class="sub">Behalten (K) heißt: Wir schreiben dir daraus 1 Script, ~30 s. Verwerfen (D) sortiert sie aus.</span>
+            </div></div>`;
+        } else {
+            stack = `<div class="stack"><div class="empty">
+                <div class="ok">${ic('check', 2.2)}</div>
+                <h2>Alles erledigt</h2>
+                <p>Keine Vorlagen, keine offenen Scripts, nichts zu posten. Lass den Scout neue Vorlagen suchen.</p>
+            </div></div>`;
+        }
+        return headHtml('Heute', dateLabel(), sub, flow) + bar + stack + after + legend;
+    }
+
+    const flowStep = (n, title, subline, now) => `<li class="flow-step${now ? ' is-now' : ''}">
+        <span class="fn num">${n}</span>
+        <span class="fw"><span class="ft">${title}</span><span class="fs num">${subline}</span></span>
+    </li>`;
+    const flowSep = () => `<li class="flow-sep" aria-hidden="true">${ic('chev', 1.8)}</li>`;
+    const stackBar = (label, count) => `<div class="stack-bar">
+        <span class="label">${label}</span><span class="count num">${count} </span>
+    </div>`;
+    const afterHtml = (inner) => `<div class="after">${ic('down', 1.8)}${inner}</div>`;
+    const stackHtml = (count, cardInner) => `<div class="stack">
+        <div class="ghost g2" style="opacity:${count > 2 ? 0.5 : 0}"></div>
+        <div class="ghost g1" style="opacity:${count > 1 ? 0.85 : 0}"></div>
+        ${cardInner}
+    </div>`;
+
+    // Script-Karte wie im Prototyp: Thumb über den referenceId-Proof, Chips, Hook editierbar.
+    function scriptTaskHtml(v) {
+        if (!v) return '';
+        const key = `variant:${v.id}`;
+        const proof = proofOf(v.referenceId);
+        const proofLine = v.referenceHandle
+            ? `<b>@${esc(v.referenceHandle)}</b>${proof?.app ? ` · ${esc(proof.app)}` : ''}${voiceLabel(proof) ? ` · ${esc(voiceLabel(proof))}` : ''}`
+            : 'keine Vorlage verknüpft';
+        const shot = v.shots?.[0]?.what || '';
+        return `<article class="task" id="task" data-id="${esc(v.id)}" aria-live="polite">
+            ${thumbHtml(proof)}
+            <div class="task-body">
+                <div class="task-kind">
+                    <span class="chip kind">Script</span>
+                    <span class="chip">${esc(formatName(v.formatId))}</span>
+                    ${lintChip(v)}
+                </div>
+                <label class="sr" for="hook-${esc(v.id)}">Hook</label>
+                <textarea class="hook" id="hook-${esc(v.id)}" data-hook="${esc(v.id)}" rows="1" spellcheck="false">${esc(v.hook || '')}</textarea>
+                <p class="hook-hint${ui.hookSaved.has(String(v.id)) ? ' is-saved' : ''}" data-hint="${esc(v.id)}">${ui.hookSaved.has(String(v.id)) ? 'Hook gespeichert.' : 'Der Hook ist hier direkt editierbar. Klick daneben speichert.'}</p>
+                <ul class="facts">
+                    <li><span class="k">Vorlage</span><span class="v">${proofLine}</span></li>
+                    ${shot ? `<li><span class="k">Dein Dreh</span><span class="v">${esc(shot)}</span></li>` : ''}
+                </ul>
+                <p class="lead">Lies den Hook. <b>Würdest du das drehen?</b> Dann gib das Script frei.</p>
+                <div class="task-actions">
+                    <div class="action">
+                        <button type="button" class="btn primary" data-act="approve" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
+                            ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Script freigeben <kbd>A</kbd></button>
+                        <span class="sub">Landet danach mit Teleprompter in deiner Drehliste</span>
+                    </div>
+                    <div class="action">
+                        <button type="button" class="btn" data-act="edit" data-id="${esc(v.id)}">Bearbeiten <kbd>E</kbd></button>
+                    </div>
+                    <div class="action">
+                        <button type="button" class="btn quiet" data-act="skip">Überspringen <kbd>&#8594;</kbd></button>
+                        <span class="sub">Kommt ans Ende des Stapels</span>
+                    </div>
+                    <div class="action">
+                        <button type="button" class="btn quiet small danger" data-act="discard-variant" data-id="${esc(v.id)}">Verwerfen</button>
+                    </div>
+                </div>
+                ${statusHtml(key, 'Wird freigegeben … ~2 s')}
+            </div>
+        </article>`;
+    }
+
+    // ---------- view: Vorlagen (Review) ----------
+    function rvItems() {
+        if (!rv.items) {
+            rv.items = newProofs().slice();
+            rv.idx = 0; rv.kept = 0; rv.dropped = 0;
+            rv.reasonOpen = false; rv.fmtPick = null; rv.msg = null;
+        }
+        return rv.items;
+    }
+    const rvCurrent = () => rvItems()[rv.idx];
+    const RV_REASONS = ['seen-it', 'off-niche', 'fake-vibe'];
+
+    function vorlagenHtml() {
+        const items = rvItems();
+        const e = rvCurrent();
+        const head = headHtml('Vorlagen', '', 'Würde dich das mid-scroll stoppen? <strong>Behalten (K)</strong> schreibt dir daraus 1 Script, ~30 s. <strong>Verwerfen (D)</strong> sortiert aus und trainiert den Scout.');
+        if (!items.length) {
+            return head + `<div class="stack"><div class="empty">
+                <div class="ok">${ic('check', 2.2)}</div>
+                <h2>Keine offenen Vorlagen</h2>
+                <p>Der Scout hat gerade nichts Neues. Schau in den Scripts-Stapel oder lass den Scan laufen.</p>
+                <button type="button" class="btn primary" data-nav="heute">Zurück zu Heute</button>
+            </div></div>`;
+        }
+        if (!e) {
+            const skipped = items.length - rv.kept - rv.dropped;
+            return head + `<div class="stack"><div class="empty">
+                <div class="ok">${ic('check', 2.2)}</div>
+                <h2>Review fertig</h2>
+                <p class="num"><strong>${rv.kept}</strong> behalten · <strong>${rv.dropped}</strong> verworfen${skipped > 0 ? ` · ${skipped} übersprungen` : ''}</p>
+                <button type="button" class="btn primary" data-nav="heute">Zurück zu Heute</button>
+                <span class="sub">Jedes behaltene Script liegt jetzt im Heute-Stapel.</span>
+            </div></div>`;
+        }
+        return head
+            + stackBar('Vorlagen-Review', `<strong>${rv.idx + 1}</strong> von ${items.length}`)
+            + `<div class="rv" aria-live="polite">
+                <div class="rv-media" data-rv-media></div>
+                <div class="rv-meta">${rvMetaHtml(e)}</div>
+            </div>
+            <div class="legend">
+                <span><kbd>K</kbd> behalten</span><span><kbd>D</kbd> verwerfen</span>
+                <span><kbd>&#8594;</kbd> überspringen</span><span><kbd>Esc</kbd> zurück</span>
+            </div>`;
+    }
+
+    function rvMetaHtml(e) {
+        const age = ageDays(e.postedAt);
+        const stats = [
+            ['Aufrufe', kOr(e.stats?.plays ?? e.plays)],
+            ['Saves', kOr(e.stats?.saves)],
+            ['Save-Rate', savePctOf(e) == null ? '-' : savePctOf(e).toFixed(1) + ' %'],
+            ['Shares', kOr(e.stats?.shares)],
+            ['Follower', kOr(e.followers)],
+            ['Alter', age != null ? `${age} T` : '-'],
+            ['Score', e.queueScore != null ? String(e.queueScore) : '-'],
+            ['Stimme', voiceLabel(e) || '-'],
+        ];
+        let actions;
+        if (rv.msg?.kind === 'busy') {
+            actions = `<div class="status is-busy" role="status"><span class="spinner"></span><span>${esc(rv.msg.text)}</span></div>`;
+        } else if (rv.msg?.kind === 'done') {
+            actions = `<div class="status is-done" role="status">${ic('check', 2.4)}<span>${esc(rv.msg.text)}</span></div>`;
+        } else if (rv.fmtPick) {
+            actions = `<div class="reasons">
+                <p class="label">Welches Format soll das Script nutzen?</p>
+                <div class="reasons-row">
+                    ${rv.fmtPick.map((f) => `<button type="button" class="reason" data-act="rv-keep" data-fmt="${esc(f.id || f)}">${esc(f.name || f.id || f)}</button>`).join('')}
+                    <button type="button" class="reason cancel" data-act="rv-fmt-cancel">Abbrechen</button>
+                </div>
+            </div>`;
+        } else if (rv.reasonOpen) {
+            actions = `<div class="reasons">
+                <p class="label">Warum weg damit? Ein Tipp trainiert den Scout.</p>
+                <div class="reasons-row">
+                    ${RV_REASONS.map((r, i) => `<button type="button" class="reason" data-act="rv-reason" data-reason="${r}"><kbd>${i + 1}</kbd>${r}</button>`).join('')}
+                    <button type="button" class="reason cancel" data-act="rv-reason-cancel">Abbrechen <kbd>Esc</kbd></button>
+                </div>
+            </div>`;
+        } else {
+            actions = `<div class="task-actions rv-actions">
+                <div class="action">
+                    <button type="button" class="btn primary" data-act="rv-keep">Behalten <kbd>K</kbd></button>
+                    <span class="sub">Wir schreiben daraus 1 Script, ~30 s</span>
+                </div>
+                <div class="action"><button type="button" class="btn danger" data-act="rv-drop">Verwerfen <kbd>D</kbd></button></div>
+                <div class="action"><button type="button" class="btn quiet" data-act="rv-skip">Überspringen <kbd>&#8594;</kbd></button></div>
+            </div>`;
+        }
+        const err = rv.msg?.kind === 'error' ? `<div class="status is-error" role="alert">${ic('alert', 1.8)}<span>${esc(rv.msg.text)}</span></div>` : '';
+        return `
+            <p class="rv-handle"><b>@${esc(e.handle || 'unknown')}</b>${e.app ? ` · ${esc(e.app)}` : ''}${e.archetype ? ` · ${esc(e.archetype)}` : ''}</p>
+            ${e.hookText ? `<p class="rv-hook">${esc(e.hookText)}</p>` : ''}
+            <div class="rv-adapt"><span class="k">Unser Video</span><p>${esc(e.adaptation || 'Noch keine Adaption notiert.')}</p></div>
+            <dl class="rv-stats">${stats.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd class="num">${esc(v)}</dd></div>`).join('')}</dl>
+            ${err}
+            ${actions}`;
+    }
+
+    // Embed wie in der alten pipeline.js: iframe lazy je Proof, 4-s-Timeout, /photo/ -> Cover.
+    function renderRvMedia() {
+        const e = rvCurrent();
+        const box = root.querySelector('[data-rv-media]');
+        if (!e || !box) return;
+        const id = String(e.id);
+        if (/\/photo\//.test(e.url || '') && rv.embed.get(id) !== 'failed') rv.embed.set(id, 'failed');
+        const status = rv.embed.get(id) || 'loading';
+        if (status === 'failed') {
+            const cover = mediaUrl(coverPathOf(e));
+            box.dataset.id = id;
+            box.innerHTML = `<div class="rv-fallback">
+                ${cover ? `<img src="${esc(cover)}" alt="" onerror="this.remove()">` : '<span class="noimg">Keine Vorschau verfügbar</span>'}
+                ${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Auf TikTok öffnen ${ic('ext')}</a>` : ''}
+            </div>`;
+            return;
+        }
+        if (box.dataset.id !== id) {
+            box.dataset.id = id;
+            box.innerHTML = `<div class="rv-frame">
+                <span class="skel" aria-hidden="true"></span>
+                <iframe src="https://www.tiktok.com/embed/v2/${encodeURIComponent(id)}"
+                    title="TikTok-Video" allow="encrypted-media; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin"></iframe>
+            </div>`;
+            const frame = box.querySelector('iframe');
+            frame.addEventListener('load', () => {
+                if (rv.embed.get(id) === 'failed') return;
+                rv.embed.set(id, 'ok');
+                if (box.dataset.id === id) box.querySelector('.rv-frame')?.classList.add('is-ready');
+            });
+            frame.addEventListener('error', () => {
+                rv.embed.set(id, 'failed');
+                if (ui.view === 'vorlagen' && String(rvCurrent()?.id) === id) renderRvMedia();
+            });
+            clearTimeout(rv.timer);
+            rv.timer = setTimeout(() => {
+                if ((rv.embed.get(id) || 'loading') !== 'loading') return;
+                rv.embed.set(id, 'failed');
+                if (ui.view === 'vorlagen' && String(rvCurrent()?.id) === id) renderRvMedia();
+            }, 4000);
+        }
+        if (status === 'ok') box.querySelector('.rv-frame')?.classList.add('is-ready');
+    }
+
+    function renderRvMeta() {
+        const box = root.querySelector('.rv-meta');
+        const e = rvCurrent();
+        if (box && e) box.innerHTML = rvMetaHtml(e);
+        else renderAll();
+    }
+
+    function rvAdvance() {
+        rv.reasonOpen = false;
+        rv.fmtPick = null;
+        rv.msg = null;
+        rv.idx += 1;
+        renderAll();
+    }
+
+    // K = Behalten: direkt POST /studio/proofs/:id/draft (markiert kept + schreibt 1 Script).
+    async function rvKeep(formatId) {
+        const e = rvCurrent();
+        if (!e || rv.busy) return;
+        rv.busy = true;
+        rv.fmtPick = null;
+        rv.msg = { kind: 'busy', text: 'Script wird geschrieben … ~30 s' };
+        renderRvMeta();
+        try {
+            const j = await api(`/studio/proofs/${encodeURIComponent(e.id)}/draft`, { method: 'POST', body: formatId ? { formatId } : {} });
+            rv.kept += 1;
+            rv.msg = { kind: 'done', text: 'Script liegt im Stapel' };
+            // Lokal nachziehen: Proof ist kept, das neue Script wandert in den Heute-Stapel.
+            if (e.queue) e.queue.state = 'kept'; else e.queue = { state: 'kept' };
+            const c = proofCounts();
+            c.new = Math.max(0, c.new - 1); c.kept += 1;
+            if (j.variant && state.data?.scripts?.items) state.data.scripts.items.unshift(j.variant);
+            renderRvMeta();
+            setTimeout(() => {
+                rv.items.splice(rv.idx, 1);
+                rv.msg = null;
+                rv.busy = false;
+                renderAll();
+                load({ quiet: true });
+            }, 900);
+            return;
+        } catch (err) {
+            if (err.status === 400 && Array.isArray(err.body?.formats)) {
+                rv.fmtPick = err.body.formats;
+                rv.msg = null;
+            } else {
+                rv.msg = { kind: 'error', text: err.message };
+            }
+            rv.busy = false;
+            renderRvMeta();
+        }
+    }
+
+    function rvDrop(reason) {
+        const e = rvCurrent();
+        if (!e || rv.busy) return;
+        rv.reasonOpen = false;
+        rv.dropped += 1;
+        rv.items.splice(rv.idx, 1);
+        const qi = state.fullQueue.findIndex((x) => String(x.id) === String(e.id));
+        if (qi >= 0) state.fullQueue.splice(qi, 1);
+        const c = proofCounts();
+        c.new = Math.max(0, c.new - 1); c.discarded += 1;
+        renderAll();
+        api(`/studio/evidence/${encodeURIComponent(e.id)}`, { method: 'PUT', body: { queueState: 'discarded', queueReason: reason } })
+            .then(() => load({ quiet: true }))
+            .catch((err) => {
+                rv.dropped -= 1;
+                rv.items.splice(rv.idx, 0, e);
+                rv.msg = { kind: 'error', text: `Verwerfen fehlgeschlagen: ${err.message}` };
+                load({ quiet: true });
+            });
+    }
+
+    // ---------- view: Scripts ----------
+    function scriptsHtml() {
+        const items = ideaScripts();
+        const head = headHtml('Scripts', '', 'Alle offenen Scripts. <strong>Freigeben</strong> schiebt eins in die Drehliste, <strong>Verwerfen</strong> löscht es (5 s Rückgängig).');
+        if (!items.length) {
+            return head + `<div class="empty plain"><p><strong>Keine offenen Scripts.</strong> Behalte eine Vorlage, dann liegt hier das nächste Script.</p></div>`;
+        }
+        return head + `<div class="list">${items.map(scriptRowHtml).join('')}</div>`;
+    }
+
+    function scriptRowHtml(v) {
+        const key = `variant:${v.id}`;
+        const proof = proofOf(v.referenceId);
+        const cover = proof ? mediaUrl(coverPathOf(proof)) : '';
+        return `<article class="row" data-id="${esc(v.id)}">
+            <div class="row-thumb ${gradOf(proof?.handle)}">
+                ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="initials" aria-hidden="true">${esc(initialsOf(proof?.handle))}</span>`}
+            </div>
+            <div class="row-body">
+                <h3 class="row-hook">${esc(v.hook || '')}</h3>
+                <div class="row-line">
+                    <span class="chip">${esc(formatName(v.formatId))}</span>
+                    ${v.referenceHandle ? `<span class="chip">@${esc(v.referenceHandle)}${v.referencePlays ? ` · ${k(v.referencePlays)}` : ''}</span>` : ''}
+                    ${lintChip(v)}
+                </div>
+                <div class="row-actions">
+                    <button type="button" class="btn primary small" data-act="approve" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
+                        ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Freigeben</button>
+                    <button type="button" class="btn quiet small danger" data-act="discard-variant" data-id="${esc(v.id)}">Verwerfen</button>
+                </div>
+                ${statusHtml(key, 'Wird freigegeben …')}
+            </div>
+        </article>`;
+    }
+
+    // ---------- view: Drehliste ----------
+    function drehlisteHtml() {
+        const items = shootList();
+        const head = headHtml('Drehliste', '', 'Hook groß, Beats drunter, Shots als Checkliste. <strong>Gedreht</strong> schiebt das Video zu Gepostet.');
+        if (!items.length) {
+            return head + `<div class="empty plain"><p><strong>Nichts zu drehen.</strong> Gib ein Script frei (mit sauberem Ehrlichkeits-Check), dann landet es hier.</p></div>`;
+        }
+        return head + items.map(tpCardHtml).join('');
+    }
+
+    function tpCardHtml(v) {
+        if (!v) return '';
+        const key = `variant:${v.id}`;
+        const done = ui.checked.get(String(v.id)) || new Set();
+        const beats = (v.textTimeline || []).map((b) => `
+            <li class="${b.role === 'hook' ? 'is-hook' : b.role === 'cta' ? 'is-cta' : ''}">
+                <span class="t num">${num(b.from)}–${num(b.to)} s</span>
+                <span class="x">${esc(b.text || '')}</span>
+            </li>`).join('');
+        const shots = (v.shots || []).map((s, i) => `<li>
+            <label class="check">
+                <input type="checkbox" data-shot="${esc(v.id)}" data-i="${i}"${done.has(i) ? ' checked' : ''}>
+                <span class="box">${ic('check', 3)}</span>
+                <span class="text">${esc(s.what || '')}${s.framing ? ` <em>(${esc(s.framing)})</em>` : ''}</span>
+                ${s.sec ? `<span class="sec num">${esc(String(s.sec))} s</span>` : ''}
+            </label>
+        </li>`).join('');
+        return `<article class="tp" data-id="${esc(v.id)}">
+            <div class="task-kind">
+                <span class="chip kind">Drehfertig</span>
+                <span class="chip">${esc(formatName(v.formatId))}</span>
+                ${v.referenceHandle ? `<span class="chip">adaptiert @${esc(v.referenceHandle)}</span>` : ''}
+            </div>
+            <p class="tp-hook">${esc(v.hook || '')}</p>
+            ${beats ? `<p class="tp-sec">Text-Beats</p><ul class="beats">${beats}</ul>` : ''}
+            ${shots ? `<p class="tp-sec">Shots</p><ul class="shots">${shots}</ul>` : ''}
+            <div class="tp-foot">
+                <button type="button" class="btn primary" data-act="filmed" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
+                    ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Gedreht</button>
+                <span class="tp-note">Musik fügst du beim Posten in TikTok hinzu.</span>
+            </div>
+            ${statusHtml(key, 'Wird gespeichert …')}
+        </article>`;
+    }
+
+    // ---------- view: Gepostet ----------
+    function gepostetHtml() {
+        const open = postables();
+        const done = posts();
+        const head = headHtml('Gepostet', '', 'Trag den TikTok-Link ein, sobald ein Video live ist. Danach entscheiden nur noch die Zahlen.');
+        const openSect = `
+            <div class="sect-bar"><span class="label">Wartet auf Link</span><span class="count num">${open.length}</span></div>
+            ${open.length ? open.map(postFormCardHtml).join('')
+                : '<div class="empty plain"><p><strong>Nichts offen.</strong> Markiere einen Dreh als Gedreht, dann wartet er hier auf seinen Link.</p></div>'}`;
+        const refresh = `<button type="button" class="btn small" data-act="refresh-all"${ui.refreshBusy ? ' disabled' : ''}>
+            ${ui.refreshBusy ? '<span class="spinner"></span>Aktualisiert …' : `${ic('refresh', 1.8)}Zahlen aktualisieren`}</button>`;
+        const doneSect = `
+            <div class="sect-bar"><span class="label">Live · ${done.length}</span>${refresh}</div>
+            ${ui.errs.has('refresh') ? `<div class="status is-error" role="alert" style="margin:-2px 0 10px">${ic('alert', 1.8)}<span>${esc(ui.errs.get('refresh'))}</span></div>` : ''}
+            ${done.length ? done.map(postedCardHtml).join('')
+                : '<div class="empty plain"><p><strong>Noch nichts live.</strong> Der erste gepostete Link landet hier mit seinen Zahlen.</p></div>'}`;
+        return head + openSect + doneSect;
+    }
+
+    function postFormCardHtml(v) {
+        if (!v) return '';
+        const key = `variant:${v.id}`;
+        const urlErr = ui.urlErr.get(String(v.id));
+        return `<article class="post-card" data-id="${esc(v.id)}">
+            <div class="task-kind">
+                <span class="chip kind">${v.status === 'edited' ? 'Geschnitten' : 'Gedreht'}</span>
+                <span class="chip">${esc(formatName(v.formatId))}</span>
+            </div>
+            <p class="post-hook">${esc(v.hook || '')}</p>
+            <form class="url-form" data-posturl="${esc(v.id)}">
+                <label class="sr" for="url-${esc(v.id)}">TikTok-URL des geposteten Videos</label>
+                <input id="url-${esc(v.id)}" type="url" inputmode="url" placeholder="https://www.tiktok.com/@du/video/…" autocomplete="off">
+                <button type="submit" class="btn primary"${ui.busy.has(key) ? ' disabled' : ''}>
+                    ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Link speichern</button>
+                ${urlErr ? `<p class="field-err">${esc(urlErr)}</p>` : ''}
+            </form>
+            ${statusHtml(key, 'Wird gespeichert …')}
+        </article>`;
+    }
+
+    function postedCardHtml(p) {
+        const verdict = String(p.verdict || 'pending').toLowerCase();
+        const cls = ['worked', 'flat', 'failed'].includes(verdict) ? ` is-${verdict}` : '';
+        const last = p.snapshots?.[p.snapshots.length - 1];
+        const pl = num(p.plays ?? last?.plays);
+        const share = last?.plays ? (num(last.shares) / num(last.plays) * 100).toFixed(1) : null;
+        const when = (p.postedAt || p.createdAt || '').slice(0, 10);
+        return `<article class="post-card">
+            <p class="post-hook">${esc(p.hook || p.caption || p.url || 'Gepostetes Video')}</p>
+            <div class="task-kind">
+                ${p.formatId ? `<span class="chip">${esc(formatName(p.formatId))}</span>` : ''}
+                ${when ? `<span class="chip num">${esc(when)}</span>` : ''}
+            </div>
+            <div class="verdict-row">
+                <span class="verdict${cls}">${esc(verdict)}</span>
+                <span class="post-nums num">${k(pl)}<small>Aufrufe</small></span>
+                ${share != null ? `<span class="post-nums num">${share} %<small>Share-Rate</small></span>` : ''}
+                ${p.url ? `<a class="post-link" href="${esc(p.url)}" target="_blank" rel="noopener">Öffnen ${ic('ext')}</a>` : ''}
+            </div>
+        </article>`;
+    }
+
+    // ---------- side rail ----------
+    function sideHtml() {
+        if (!dataOk()) return '<aside class="side"></aside>';
+        const w = state.data.week || {};
+        const posted = Math.min(3, num(w.posted7d));
+        const C = 188.5;
+        const c = proofCounts();
+        const stages = [
+            ['Vorlagen', c.new, 'proofs'],
+            ['Scripts', ideaScripts().length, 'scripts'],
+            ['Drehliste', shootList().length, 'shoot'],
+            ['Gedreht', postables().length, 'post'],
+            ['Gepostet', posts().length, 'posted'],
+        ];
+        const max = Math.max(1, ...stages.map(([, n]) => n));
+        const prio = priority();
+        const funnel = stages.map(([name, n, id]) => `
+            <div class="stage${id === prio ? ' is-now' : ''}${n === 0 ? ' is-zero' : ''}">
+                <span class="name">${name}</span>
+                <span class="n num">${n}</span>
+                <span class="bar"><i style="width:${Math.round(n / max * 100)}%"></i></span>
+            </div>`).join('');
+        const acts = activityItems();
+        return `<aside class="side">
+            <section>
+                <h2>Diese Woche</h2>
+                <div class="goal">
+                    <div class="ring">
+                        <svg viewBox="0 0 72 72" aria-hidden="true">
+                            <circle class="track" cx="36" cy="36" r="30" fill="none" stroke-width="5"/>
+                            <circle class="prog" cx="36" cy="36" r="30" fill="none" stroke-width="5"
+                                stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - posted / 3)).toFixed(1)}"/>
+                        </svg>
+                        <span class="val num">${num(w.posted7d)}<small>/3</small></span>
+                    </div>
+                    <div class="goal-copy">
+                        <b>${num(w.posted7d)} von 3 gepostet</b>
+                        Dreh heute einen Clip, dann bleibst du im Plan. Posttage: Di, Do, Sa.
+                    </div>
+                </div>
+            </section>
+            <section>
+                <h2>Wo alles steht</h2>
+                <div class="funnel">${funnel}</div>
+                <p class="funnel-note">Jede Freigabe schiebt ein Script in die Drehliste, den Schritt direkt vor dem Dreh.</p>
+            </section>
+            ${acts.length ? `<section>
+                <h2>Zuletzt passiert</h2>
+                <ul class="activity">${acts.map((a) => `<li><span class="what" title="${esc(a.what)}">${esc(a.what)}</span><span class="when">${esc(a.when)}</span></li>`).join('')}</ul>
+            </section>` : ''}
+        </aside>`;
+    }
+
+    // "Zuletzt passiert": aus echten Zeitstempeln abgeleitet, best effort, kein Fake.
+    function activityItems() {
+        const out = [];
+        const push = (at, what) => {
+            const t = Date.parse(at);
+            if (Number.isFinite(t)) out.push({ t, what, dayOnly: String(at).length <= 10 });
+        };
+        const short = (s, n = 30) => {
+            const x = String(s || '').trim();
+            return x.length > n ? `"${x.slice(0, n)}…"` : `"${x}"`;
+        };
+        for (const p of posts()) push(p.postedAt || p.createdAt, `Gepostet · ${p.hook ? short(p.hook) : p.formatId ? formatName(p.formatId) : 'Video'}`);
+        for (const v of postables()) push(v.updatedAt, `Gedreht · ${short(v.hook)}`);
+        for (const v of allScripts()) {
+            if (v.status === 'ready') push(v.updatedAt, `Script freigegeben · ${short(v.hook)}`);
+            else push(v.createdAt, `Script geschrieben · ${short(v.hook)}`);
+        }
+        for (const e of state.fullQueue) {
+            if (qstate(e) === 'kept' && e.queue?.decidedAt) push(e.queue.decidedAt, `Vorlage behalten · @${e.handle || 'unknown'}${plays(e) ? ` · ${k(plays(e))}` : ''}`);
+        }
+        out.sort((a, b) => b.t - a.t);
+        return out.slice(0, 6).map((a) => ({ what: a.what, when: relTime(a.t, a.dayOnly) }));
+    }
+
+    function relTime(t, dayOnly) {
+        const d = Date.now() - t;
+        const min = Math.round(d / 60000);
+        if (dayOnly) {
+            const days = Math.floor((Date.now() - t) / 86400000);
+            return days <= 0 ? 'heute' : days === 1 ? 'gestern' : `vor ${days} T`;
+        }
+        if (min < 2) return 'gerade eben';
+        if (min < 60) return `vor ${min} min`;
+        const h = Math.round(min / 60);
+        if (h < 24) return `vor ${h} h`;
+        const days = Math.round(h / 24);
+        return days === 1 ? 'gestern' : `vor ${days} T`;
+    }
+
+    // ---------- actions ----------
+    function setView(view, { fromHash = false } = {}) {
+        if (!VIEWS.some((v) => v.id === view)) view = 'heute';
+        if (ui.view === view) return;
+        if (ui.view === 'vorlagen') { rv.items = null; clearTimeout(rv.timer); }
+        ui.view = view;
+        ui.done.clear();
+        if (!fromHash && location.hash !== `#${view}`) history.replaceState(null, '', `#${view}`);
+        renderAll();
+    }
+
+    // Stack-Animation: Karte raus, Daten ändern, Karte rein (wie im Prototyp).
+    function advanceStack(change) {
+        const el = root.querySelector('#task') || root.querySelector('.stack .tp, .stack .post-card');
+        if (!el) { change(); renderAll(); return; }
+        el.classList.add('is-leaving');
+        setTimeout(() => {
+            change();
+            renderAll();
+            const next = root.querySelector('#task') || root.querySelector('.stack .tp, .stack .post-card');
+            if (next) {
+                next.classList.add('is-entering');
+                requestAnimationFrame(() => requestAnimationFrame(() => next.classList.remove('is-entering')));
+            }
+            ui.animating = false;
+        }, 200);
+    }
+
+    // Script freigeben = PUT status ready. Spinner im Button, Success-Zeile, dann weiter.
+    async function approveVariant(id) {
+        const key = `variant:${id}`;
+        if (ui.busy.has(key)) return;
+        const v = allScripts().find((x) => String(x.id) === String(id));
+        if (!v) return;
+        ui.errs.delete(key);
+        ui.busy.add(key);
+        renderAll();
+        try {
+            await api(`/studio/variants/${encodeURIComponent(id)}`, { method: 'PUT', body: { status: 'ready' } });
+            ui.busy.delete(key);
+            ui.done.set(key, 'Freigegeben · liegt jetzt in deiner Drehliste');
+            renderAll();
+            setTimeout(() => {
+                ui.done.delete(key);
+                const fromToday = ui.view === 'heute';
+                const change = () => {
+                    v.status = 'ready';
+                    if (v.lint?.ok && state.data?.shoot?.items && !state.data.shoot.items.some((x) => String(x.id) === String(id))) {
+                        state.data.shoot.items.push(v);
+                    }
+                };
+                if (fromToday) advanceStack(change); else { change(); renderAll(); }
+                load({ quiet: true });
+            }, 850);
+        } catch (e) {
+            ui.busy.delete(key);
+            ui.errs.set(key, `Freigeben fehlgeschlagen: ${e.message}`);
+            renderAll();
+        }
+    }
+
+    // Verwerfen = DELETE, aber erst nach 5 s Undo-Fenster (confirm-frei).
+    let toastEl = null;
+    function showToast(text, onUndo) {
+        hideToast();
+        toastEl = document.createElement('div');
+        toastEl.className = 'toast';
+        toastEl.setAttribute('role', 'status');
+        toastEl.innerHTML = `<span>${esc(text)}</span><button type="button" class="btn small">Rückgängig</button>`;
+        toastEl.querySelector('button').addEventListener('click', onUndo);
+        document.body.append(toastEl);
+    }
+    function hideToast() { toastEl?.remove(); toastEl = null; }
+
+    function discardVariant(id) {
+        id = String(id);
+        if (ui.pendingDelete.has(id)) return;
+        const v = allScripts().find((x) => String(x.id) === id);
+        if (!v) return;
+        const timer = setTimeout(async () => {
+            ui.pendingDelete.delete(id);
+            hideToast();
+            try {
+                await api(`/studio/variants/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                const items = state.data?.scripts?.items || [];
+                const i = items.findIndex((x) => String(x.id) === id);
+                if (i >= 0) items.splice(i, 1);
+            } catch (e) {
+                ui.errs.set(`variant:${id}`, `Löschen fehlgeschlagen: ${e.message}`);
+            }
+            renderAll();
+            load({ quiet: true });
+        }, 5000);
+        ui.pendingDelete.set(id, { timer, variant: v });
+        showToast('Script verworfen', () => {
+            clearTimeout(timer);
+            ui.pendingDelete.delete(id);
+            hideToast();
+            renderAll();
+        });
+        renderAll();
+    }
+    window.addEventListener('pagehide', () => {
+        // Offene Undo-Fenster beim Verlassen noch ausführen (best effort).
+        for (const [id] of ui.pendingDelete) {
+            fetch(`${API_BASE}/studio/variants/${encodeURIComponent(id)}`, {
+                method: 'DELETE', keepalive: true, headers: { 'x-api-key': apiKey() },
+            }).catch(() => {});
+        }
+    });
+
+    function filmedVariant(id) {
+        const key = `variant:${id}`;
+        if (ui.busy.has(key)) return;
+        ui.errs.delete(key);
+        ui.busy.add(key);
+        renderAll();
+        api(`/studio/variants/${encodeURIComponent(id)}`, { method: 'PUT', body: { status: 'filmed' } })
+            .then(() => {
+                ui.busy.delete(key);
+                const s = state.data?.shoot?.items || [];
+                const i = s.findIndex((x) => String(x.id) === String(id));
+                if (i >= 0) {
+                    const [v] = s.splice(i, 1);
+                    v.status = 'filmed';
+                    (state.data.post.items ||= []).unshift(v);
+                }
+                ui.checked.delete(String(id));
+                renderAll();
+                load({ quiet: true });
+            })
+            .catch((e) => {
+                ui.busy.delete(key);
+                ui.errs.set(key, `Speichern fehlgeschlagen: ${e.message}`);
+                renderAll();
+            });
+    }
+
+    function submitPosted(id, url) {
+        const key = `variant:${id}`;
+        if (ui.busy.has(key)) return;
+        const v = postables().find((x) => String(x.id) === String(id));
+        let host = '';
+        try { host = new URL(url).hostname; } catch { /* keine URL */ }
+        if (!/(^|\.)tiktok\.com$/.test(host)) {
+            ui.urlErr.set(String(id), 'Das ist keine tiktok.com-URL. Füg den Link des geposteten Videos ein.');
+            renderAll();
+            return;
+        }
+        ui.urlErr.delete(String(id));
+        ui.errs.delete(key);
+        ui.busy.add(key);
+        renderAll();
+        api('/studio/posts', { method: 'POST', body: { url, formatId: v?.formatId, variantId: id } })
+            .then((j) => {
+                ui.busy.delete(key);
+                const items = postables();
+                const i = items.findIndex((x) => String(x.id) === String(id));
+                if (i >= 0) items.splice(i, 1);
+                if (j.post && state.data?.verdict?.posts) state.data.verdict.posts.unshift(j.post);
+                renderAll();
+                load({ quiet: true });
+            })
+            .catch((e) => {
+                ui.busy.delete(key);
+                ui.errs.set(key, `Speichern fehlgeschlagen: ${e.message}`);
+                renderAll();
+            });
+    }
+
+    async function refreshAll() {
+        if (ui.refreshBusy) return;
+        ui.refreshBusy = true;
+        ui.errs.delete('refresh');
+        renderAll();
+        try {
+            await api('/studio/posts/refresh-all', { method: 'POST' });
+        } catch (e) {
+            ui.errs.set('refresh', `Aktualisieren fehlgeschlagen: ${e.message}`);
+        }
+        ui.refreshBusy = false;
+        await load({ quiet: true });
+    }
+
+    async function saveHook(id, hook, hintEl) {
+        try {
+            await api(`/studio/variants/${encodeURIComponent(id)}`, { method: 'PUT', body: { hook } });
+            const v = (state.data?.scripts?.items || []).find((x) => String(x.id) === String(id));
+            if (v) v.hook = hook;
+            const sv = (state.data?.shoot?.items || []).find((x) => String(x.id) === String(id));
+            if (sv) sv.hook = hook;
+            if (hintEl) { hintEl.textContent = 'Hook gespeichert.'; hintEl.classList.add('is-saved'); }
+            ui.hookSaved.add(String(id));
+            setTimeout(() => { ui.hookSaved.delete(String(id)); renderAll(); }, 2500);
+            load({ quiet: true });
+        } catch (e) {
+            ui.errs.set(`variant:${id}`, `Der Hook wurde nicht gespeichert: ${e.message}`);
+            renderAll();
+        }
+    }
+
+    function focusHook(id) {
+        const t = root.querySelector(`textarea[data-hook="${CSS.escape(String(id))}"]`);
+        if (!t) return;
+        t.focus();
+        t.setSelectionRange(t.value.length, t.value.length);
+    }
+
+    // ---------- events ----------
+    root.addEventListener('click', (e) => {
+        const nav = e.target.closest('[data-nav]');
+        if (nav) { setView(nav.dataset.nav); return; }
+        const b = e.target.closest('[data-act]');
+        if (!b) return;
+        const a = b.dataset.act;
+        const id = b.dataset.id;
+        if (a === 'reload') load();
+        else if (a === 'approve') approveVariant(id);
+        else if (a === 'edit') focusHook(id);
+        else if (a === 'skip') {
+            if (ui.animating) return;
+            const prio = priority();
+            if ((ui.order.get(prio) || []).length < 2) return;
+            ui.animating = true;
+            advanceStack(() => rotate(prio));
+        }
+        else if (a === 'discard-variant') discardVariant(id);
+        else if (a === 'filmed') filmedVariant(id);
+        else if (a === 'refresh-all') refreshAll();
+        else if (a === 'rv-keep') rvKeep(b.dataset.fmt);
+        else if (a === 'rv-drop') { rv.reasonOpen = true; renderRvMeta(); }
+        else if (a === 'rv-reason') rvDrop(b.dataset.reason);
+        else if (a === 'rv-reason-cancel') { rv.reasonOpen = false; renderRvMeta(); }
+        else if (a === 'rv-fmt-cancel') { rv.fmtPick = null; renderRvMeta(); }
+        else if (a === 'rv-skip') { if (!rv.busy) rvAdvance(); }
+    });
+
+    root.addEventListener('submit', (e) => {
+        const form = e.target.closest('[data-posturl]');
+        if (!form) return;
+        e.preventDefault();
+        submitPosted(form.dataset.posturl, form.querySelector('input').value.trim());
+    });
+
+    root.addEventListener('change', (e) => {
+        const hookId = e.target.dataset?.hook;
+        if (hookId) {
+            saveHook(hookId, e.target.value.trim(), root.querySelector(`[data-hint="${CSS.escape(hookId)}"]`));
+            return;
+        }
+        const shotId = e.target.dataset?.shot;
+        if (shotId != null && shotId !== '') {
+            const set = ui.checked.get(String(shotId)) || new Set();
+            const i = +e.target.dataset.i;
+            e.target.checked ? set.add(i) : set.delete(i);
+            ui.checked.set(String(shotId), set);
+        }
+    });
+
+    root.addEventListener('input', (e) => {
+        if (e.target.matches('textarea.hook')) {
+            e.target.style.height = 'auto';
+            e.target.style.height = e.target.scrollHeight + 'px';
+        }
+    });
+
+    root.addEventListener('focusout', () => {
+        if (pendingRender && !isEditing()) setTimeout(() => { if (pendingRender && !isEditing()) renderAll(); }, 0);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        // Nicht reinfunken, wenn das alte Studio (#tools) vorn ist.
+        if (document.getElementById('view-board')?.hidden) return;
+        const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+        if (e.key === 'Escape') {
+            if (typing) { document.activeElement.blur(); return; }
+            if (ui.view === 'vorlagen') {
+                if (rv.fmtPick) { rv.fmtPick = null; renderRvMeta(); }
+                else if (rv.reasonOpen) { rv.reasonOpen = false; renderRvMeta(); }
+                else setView('heute');
+                e.preventDefault();
+            }
+            return;
+        }
+        if (typing) return;
+        const n = +e.key;
+        if (n >= 1 && n <= 5 && !(ui.view === 'vorlagen' && rv.reasonOpen)) {
+            setView(VIEWS[n - 1].id);
+            e.preventDefault();
+            return;
+        }
+        if (ui.view === 'vorlagen') {
+            if (rv.busy) return;
+            if (rv.reasonOpen && ['1', '2', '3'].includes(e.key)) { rvDrop(RV_REASONS[+e.key - 1]); e.preventDefault(); return; }
+            if (!rvCurrent()) return;
+            if (e.key === 'k' || e.key === 'K') { rvKeep(); e.preventDefault(); }
+            else if (e.key === 'd' || e.key === 'D') { rv.reasonOpen = true; renderRvMeta(); e.preventDefault(); }
+            else if (e.key === 'ArrowRight') { rvAdvance(); e.preventDefault(); }
+            return;
+        }
+        if (ui.view === 'heute') {
+            const prio = priority();
+            if (prio === 'scripts') {
+                const order = ui.order.get('scripts') || [];
+                const id = order[0];
+                if (!id) return;
+                if (e.key === 'a' || e.key === 'A') { approveVariant(id); e.preventDefault(); }
+                else if (e.key === 'e' || e.key === 'E') { focusHook(id); e.preventDefault(); }
+                else if (e.key === 'ArrowRight') {
+                    if (order.length > 1 && !ui.animating) { ui.animating = true; advanceStack(() => rotate('scripts')); }
+                    e.preventDefault();
+                }
+            } else if (prio === 'proofs' && (e.key === 'k' || e.key === 'K')) {
+                setView('vorlagen');
+                e.preventDefault();
+            } else if ((prio === 'shoot' || prio === 'post') && e.key === 'ArrowRight') {
+                const order = ui.order.get(prio) || [];
+                if (order.length > 1 && !ui.animating) { ui.animating = true; advanceStack(() => rotate(prio)); }
+                e.preventDefault();
+            }
+        }
+    });
+
+    // ---------- hash routing (neben studio-globals: #tools/#studio gehören dem alten Studio) ----------
+    function viewFromHash() {
+        const h = location.hash.replace(/^#/, '');
+        return VIEWS.some((v) => v.id === h) ? h : null;
+    }
+    window.addEventListener('hashchange', () => {
+        const v = viewFromHash();
+        if (v) setView(v, { fromHash: true });
+    });
+
+    // ---------- go ----------
+    document.title = 'UGC Studio';
+    ui.view = viewFromHash() || 'heute';
+    renderAll();
+    load();
+})();
