@@ -14,12 +14,11 @@
     // use for single posts. Sonnet 5.5 costs about 40% of Opus 5 per post.
     const BATCH_MODEL = 'claude-sonnet-5-5';
     const FORMATS = [
-        // The user's own viral post as a format: real couple photos, her story, client/story-slides.js.
-        // "did": what waiting for therapy was like, then what he did about it (the aww post). "app": a series, one
-        // feature of the app per post.
-        { id: 'story:did', label: 'Couple story · The waitlist (aww)', kind: 'story', story: 'did' },
-        { id: 'story:year', label: 'Couple story · The waitlist, month by month', kind: 'story', story: 'year' },
-        { id: 'story:app', label: 'Couple story · Inside the app he built me (series)', kind: 'story', story: 'app' },
+        // The three "Couple story" formats (story:did, story:year, story:app) were taken out of the list on
+        // 2026-12-15; their code stays because story:hack runs on the same renderer.
+        // "How to DBTmaxxing ptN" (mentalapp maxxing look): cover with one hero cut-out, then a 3x3 grid of deep
+        // DBT reframes with stickers and celebrities, one cell carries "(use dbt-mind for this)". client/dbt-maxxing.js.
+        { id: 'maxxing', label: 'Slideshow · How to DBTmaxxing (3x3 grid)', kind: 'maxxing' },
         { id: 'ss:proven', label: 'Slideshow · Proven topics (Vent Now look)', kind: 'ss', format: 'proven', vent: true },
         { id: 'ss:healing', label: 'Slideshow · Healing POV (Upwell look)', kind: 'ss', format: 'healing', healing: true },
         // "Unhinged BPD Tips Pt N" in the @softfocus.help look, client/unhinged-tips.js.
@@ -661,6 +660,90 @@
             theme: data.theme || '', slides: explainCards.buildSlides(data),
         });
     }
+    // "How to DBTmaxxing ptN" (server/src/projects/dbt/dbt_maxxing.ts, client/dbt-maxxing.js). Pt1 to pt6 were
+    // made by hand on 2026-12-14/15, so an account's first batch post is pt7 unless "Start at part" says
+    // otherwise. The labels of earlier parts go along so no idea comes twice; the theme rotates.
+    const MAXXING_PART_KEY = 'maxxing_part', MAXXING_LABELS_KEY = 'maxxing_labels', MAXXING_THEMES_KEY = 'maxxing_themes';
+    const MAXXING_HAND_MADE = 6;
+    const MAXXING_HAND_MADE_HEROES = ['neon_mri.png', 'glow_figure.png', 'chrome_head.png', 'heart_anatomy.png', 'statue.png', 'neuron.png'];
+    const maxxingNext = (channelId) => Math.max(MAXXING_HAND_MADE, Number(seriesValue(readMap(MAXXING_PART_KEY), channelId)) || 0,
+        ...posts.filter((x) => x.kind === 'maxxing' && x.channelId && seriesKey(x.channelId) === seriesKey(channelId)).map((x) => Number(x.part) || 0)) + 1;
+    const maxxingNames = async (set) => (await folderImages(set).catch(() => [])).filter((n) => /^[a-z0-9_]+\.png$/i.test(n)).map((n) => n.replace(/\.png$/i, '').toLowerCase());
+    async function generateMaxxing(p, batchTopics) {
+        // The part is taken before the first await, so the two workers never get the same one.
+        p.part ||= maxxingNext(p.channelId);
+        const parts = readMap(MAXXING_PART_KEY), key = seriesKey(p.channelId);
+        parts[key] = Math.max(Number(parts[key]) || 0, p.part); writeMap(MAXXING_PART_KEY, parts);
+        batchTopics.maxxing ||= { labels: [], themes: [] };
+        const batch = batchTopics.maxxing;
+        const [stickers, celebrities, heroes] = await Promise.all([dbtMaxxing.SET.sticker, dbtMaxxing.SET.celebrity, dbtMaxxing.SET.hero].map(maxxingNames));
+        if (stickers.length < 12) throw new Error(`"${dbtMaxxing.SET.sticker}" needs at least 12 PNG stickers.`);
+        if (!heroes.length) throw new Error(`"${dbtMaxxing.SET.hero}" has no PNG hero.`);
+        const data = await api('/generate-dbt-maxxing', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                model: BATCH_MODEL, stickers, celebrities,
+                recentThemes: [...readList(MAXXING_THEMES_KEY).slice(-4), ...batch.themes],
+                previousLabels: [...readList(MAXXING_LABELS_KEY), ...batch.labels].slice(-160),
+            }),
+        });
+        if (!Array.isArray(data.cells) || data.cells.length !== 8) throw new Error('The generator returned no grid.');
+        const labels = data.cells.map((c) => c.label);
+        batch.labels.push(...labels); batch.themes.push(data.theme);
+        writeList(MAXXING_LABELS_KEY, [...readList(MAXXING_LABELS_KEY), ...labels], 200);
+        writeList(MAXXING_THEMES_KEY, [...readList(MAXXING_THEMES_KEY), data.theme], 10);
+        // Hero: the least recently used of the folder for this account; the six heroes of the hand-made pt1 to pt6
+        // count as used long ago, so new ones come first. Corner stickers: two the grid does not use.
+        const log = useLog(), mine = (log[p.channelId] ||= {});
+        let seeded = false;
+        for (const n of MAXXING_HAND_MADE_HEROES) if (!mine[`${dbtMaxxing.SET.hero}|${n}`]) { mine[`${dbtMaxxing.SET.hero}|${n}`] = 1; seeded = true; }
+        if (seeded) try { localStorage.setItem(USE_KEY, JSON.stringify(log)); } catch { /* storage blocked */ }
+        const hero = pickFresh(p.channelId, dbtMaxxing.SET.hero, heroes.map((n) => `${n}.png`), 1)[0];
+        const inGrid = new Set(data.cells.map((c) => c.image));
+        const accents = shuffle(stickers.filter((n) => !inGrid.has(n))).slice(0, 2).map((n) => ({ set: dbtMaxxing.SET.sticker, name: `${n}.png` }));
+        Object.assign(p, {
+            title: `how to DBTmaxxing pt${p.part}`, description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            theme: data.theme || '', stickers, celebrities,
+            slides: dbtMaxxing.buildSlides(data, { part: p.part, hero: { set: dbtMaxxing.SET.hero, name: hero }, accents, celebrities }),
+        });
+    }
+    // Pictures panel: a new hero or new corner stickers on the cover; on the grid, every cell's picture
+    // goes to the next sticker or celebrity in the folder with one click.
+    function maxxingImageTools(p, slide, locked) {
+        const box = el('div', { className: 'batch-pack-tools' });
+        const act = (label, fn) => {
+            const b = el('button', { type: 'button', className: 'btn btn-secondary', textContent: label });
+            b.disabled = locked;
+            b.addEventListener('click', async () => {
+                try { await fn(); save(); scheduleRerender(p, currentSlide); renderAll(); } catch (error) { notify(error.message, 'error'); }
+            });
+            return b;
+        };
+        if (slide.role === 'cover') {
+            box.append(act('New hero', async () => {
+                const heroes = (await maxxingNames(dbtMaxxing.SET.hero)).map((n) => `${n}.png`).filter((n) => n !== slide.hero?.name);
+                if (!heroes.length) throw new Error('No other hero in the folder.');
+                slide.hero = { set: dbtMaxxing.SET.hero, name: pickFresh(p.channelId, dbtMaxxing.SET.hero, heroes, 1)[0] };
+            }), act('New corner stickers', async () => {
+                const used = new Set((p.slides[1]?.cells || []).map((c) => c.image?.name));
+                const names = (await maxxingNames(dbtMaxxing.SET.sticker)).map((n) => `${n}.png`).filter((n) => !used.has(n));
+                slide.accents = shuffle(names).slice(0, 2).map((name) => ({ set: dbtMaxxing.SET.sticker, name }));
+            }));
+            return box;
+        }
+        (slide.cells || []).forEach((c, i) => {
+            if (c.app) return;
+            box.append(act(`Cell ${i + 1}: ${(c.image?.name || 'none').replace(/\.png$/, '')} → next`, async () => {
+                const celeb = c.image?.set === dbtMaxxing.SET.celebrity;
+                const set = celeb ? dbtMaxxing.SET.celebrity : dbtMaxxing.SET.sticker;
+                const used = new Set(slide.cells.map((x) => x.image?.name));
+                const names = (await maxxingNames(set)).map((n) => `${n}.png`).filter((n) => !used.has(n));
+                if (!names.length) throw new Error('No unused picture left in that folder.');
+                c.image = { set, name: names[Math.floor(Math.random() * names.length)] };
+            }));
+        });
+        return box;
+    }
     // "Unhinged BPD Tips Pt N": the parts count up per account and the tips of earlier parts go
     // along so the model never repeats one. Two workers run at once, so parts and tips of this
     // batch count straight away.
@@ -729,11 +812,12 @@
     // "Start at part" shows only when unhinged tips are in the batch. Empty means: carry on from
     // the account's counter, whose next part the placeholder names.
     function syncPartField() {
-        const show = selectedFormats().some((f) => f.kind === 'unhinged');
+        const show = selectedFormats().some((f) => f.kind === 'unhinged' || f.kind === 'maxxing');
         $('part-field').hidden = !show;
         const channelId = $('account').value;
         if (!show || !channelId) { $('part-start').placeholder = 'auto'; return; }
         const picked = selectedFormats().filter((f) => f.kind === 'unhinged');
+        if (!picked.length) { $('part-start').placeholder = `auto: ${maxxingNext(channelId)}`; return; }
         const series = picked.some((f) => !f.variant) ? '' : picked[0]?.variant || '';
         const next = Math.max(Number(seriesValue(readMap(partKey(series)), channelId)) || 0, listedPart(channelId, series)) + 1;
         $('part-start').placeholder = `auto: ${next}`;
@@ -1220,6 +1304,12 @@
             }
             $('part-start').value = ''; syncPartField();
         }
+        const maxxing = fresh.filter((p) => p.kind === 'maxxing');
+        if (!$('part-field').hidden && start >= 1 && start <= 999 && maxxing.length) {
+            maxxing.forEach((p, i) => { p.part = start + i; });
+            const parts = readMap(MAXXING_PART_KEY); parts[seriesKey(channelId)] = start + maxxing.length - 1; writeMap(MAXXING_PART_KEY, parts);
+            $('part-start').value = ''; syncPartField();
+        }
         posts = [...posts, ...fresh]; save(); renderAll();
         await generatePosts(fresh);
         running = false; syncControls();
@@ -1242,6 +1332,7 @@
                     if (p.kind === 'ss') await generateSs(p, FORMATS.find((f) => f.id === p.formatId), p.language, batchTexts);
                     else if (p.kind === 'pack') await generatePack(p, batchTopics);
                     else if (p.kind === 'cards') await generateCards(p, batchTopics);
+                    else if (p.kind === 'maxxing') await generateMaxxing(p, batchTopics);
                     else if (p.kind === 'unhinged') await generateUnhinged(p, batchTopics);
                     else if (p.kind === 'story') await generateStory(p, batchTopics);
                     else if (p.kind === 'video') await generateVideo(p, batchTopics);
@@ -1330,6 +1421,7 @@
         if (p.kind === 'ss') return renderSsSlide(p, p.slides[index]);
         if (p.kind === 'pack') return (await starterPack.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         if (p.kind === 'cards') return (await explainCards.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
+        if (p.kind === 'maxxing') return (await dbtMaxxing.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         if (p.kind === 'unhinged') return (await unhingedTips.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         if (p.kind === 'story') return (await storySlides.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         const blob = await withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(index); });
@@ -1779,6 +1871,7 @@
     const slidePng = (p, i) => (p.kind === 'ss'
         ? renderSsSlide(p, p.slides[i], 'image/png')
         : p.kind === 'cards' ? cardsPng(p.slides[i])
+        : p.kind === 'maxxing' ? dbtMaxxing.render(p.slides[i]).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png')))
         : p.kind === 'unhinged' ? unhingedPng(p.slides[i])
         : p.kind === 'story' ? storyPng(p.slides[i])
         : p.kind === 'pack'
@@ -2178,11 +2271,11 @@
         const urls = previews.get(p.id) || [];
         const url = urls[currentSlide];
         if (p.kind === 'ss') renderSsStage(p);
-        else if (p.kind === 'cards') {
+        else if (p.kind === 'cards' || p.kind === 'maxxing') {
             // A finished render; the text is edited in the panel.
             stageKey = '';
             stage.replaceChildren(url
-                ? el('div', { className: 'batch-pack-stage' }, [el('img', { src: url, alt: `Slide ${currentSlide + 1}` })])
+                ? el('div', { className: `batch-pack-stage${p.kind === 'maxxing' ? ' is-portrait' : ''}` }, [el('img', { src: url, alt: `Slide ${currentSlide + 1}` })])
                 : el('p', { className: 'batch-empty', textContent: 'Rendering…' }));
         }
         else if (p.kind === 'unhinged' || p.kind === 'story') {
@@ -2324,6 +2417,20 @@
                 slide.colors = all[(at + 1) % all.length]; save(); scheduleRerender(p, currentSlide);
             });
             textBody.push(colours);
+        } else if (p.kind === 'maxxing') {
+            const changed = () => { save(); scheduleRerender(p, currentSlide); };
+            if (slide.role === 'cover') {
+                textBody.push(field('Part number', String(slide.part || ''), (v) => {
+                    const n = Math.round(Number(v));
+                    if (n >= 1 && n <= 999) { slide.part = n; p.part = n; p.title = `how to DBTmaxxing pt${n}`; changed(); }
+                }, 1), field('Line under DBTmaxxing', slide.sub || '', (v) => { slide.sub = v; changed(); }, 1));
+            } else {
+                textBody.push(field('Title above the grid', slide.title || '', (v) => { slide.title = v; changed(); }, 1));
+                (slide.cells || []).forEach((c, i) => textBody.push(
+                    field(`Cell ${i + 1} label${c.app ? ' (app cell)' : ''}`, c.label, (v) => { c.label = v; changed(); }, 1),
+                    field(`Cell ${i + 1} text`, c.body, (v) => { c.body = v; changed(); }, 2)));
+                textBody.push(el('p', { className: 'batch-hint', textContent: 'Cell 9 is always "? your option (comment)". Long texts shrink to fit their cell.' }));
+            }
         } else if (p.kind === 'unhinged') {
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
             if (slide.role === 'clean_tip') {
@@ -2442,12 +2549,15 @@
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';
+        } else if (p.kind === 'maxxing') {
+            photoBody.push(maxxingImageTools(p, slide, locked));
+            photoMeta = slide.role === 'cover' ? (slide.hero?.name || '').replace(/\.png$/, '') : `${(slide.cells || []).filter((c) => c.image).length} pictures`;
         } else if (p.kind !== 'cards') {
             photoBody.push(memeImageTools(p, slide, locked));
             const placed = (p.scenes?.[currentSlide]?.images || []).filter((o) => !o.gauge && !o.template).length;
             photoMeta = role === 'cta' ? 'App slide' : `${placed} on this slide`;
         }
-        if (p.kind !== 'cards') panel.append(section('photos', p.kind === 'ss' ? 'Photos' : p.kind === 'pack' ? 'Woman, objects, colour' : 'Images', photoMeta, photoBody));
+        if (p.kind !== 'cards') panel.append(section('photos', p.kind === 'ss' ? 'Photos' : p.kind === 'pack' ? 'Woman, objects, colour' : p.kind === 'maxxing' ? 'Pictures' : 'Images', photoMeta, photoBody));
 
         // 3-5. Post-wide settings.
         if (p.kind === 'ss') {

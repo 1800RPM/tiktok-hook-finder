@@ -317,6 +317,8 @@ body[data-service="quiz"] #floating-download-btn { display: none !important; }
 .batch-pack-stage.is-draggable { touch-action: none; user-select: none; }
 /* Unhinged BPD tips slides are square, like the @softfocus.help originals. */
 .batch-pack-stage.is-square { aspect-ratio: 1 / 1; position: relative; }
+/* DBTmaxxing slides are 4:5 (1080x1350), shown whole. */
+.batch-pack-stage.is-portrait { aspect-ratio: 4 / 5; }
 /* A square photo post shows letterboxed in TikTok's 9:16 frame: SS_SAFE_ZONE mapped onto the square. */
 body.show-safe-zone .batch-pack-stage.is-square::after {
     content: ''; position: absolute; top: 3.8%; bottom: 7.4%; left: 10%; right: 20%;
@@ -435,6 +437,8 @@ body[data-service="meme"] #floating-download-btn { display: none !important; }
 .meme-card { padding: 24px; margin-bottom: 20px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card); }
 .meme-card h3 { margin-bottom: 18px; }
 /* "BPD tips but make it unhinged" (client/unhinged-clean.js): chunky rounded headline, script line, plain sans. */
+/* "How to DBTmaxxing" (client/dbt-maxxing.js): the light grotesk of the hand-made parts, Segoe UI Light where installed. */
+@font-face { font-family: 'Maxxing Light'; src: local('Segoe UI Light'), local('SegoeUI-Light'), url('./assets/font/TikTok_Sans/TikTokSans-VariableFont_opsz,slnt,wdth,wght.ttf') format('truetype'); font-weight: 300; font-display: block; }
 @font-face { font-family: 'Clean Chunk'; src: url('./assets/font/Fredoka/Fredoka.ttf') format('truetype'); font-weight: 300 700; font-display: block; }
 @font-face { font-family: 'Clean Script'; src: url('./assets/font/PinyonScript/PinyonScript-Regular.ttf') format('truetype'); font-weight: 400; font-display: block; }
 @font-face { font-family: 'Clean Sans'; src: url('./assets/font/InstrumentSans/InstrumentSans.ttf') format('truetype'); font-weight: 400 700; font-display: block; }

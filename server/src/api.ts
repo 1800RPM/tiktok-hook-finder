@@ -19,6 +19,7 @@ import { generateQuiz, listQuizJobs, quizExport, quizVideoFile, QUIZ_ANGLES, QUI
 import { generateShortScript, getShortJob, listShortJobs, sceneCatalog, setShortHidden, shortExport, shortVideoFile, startShortRender, SHORTS_THUMBS, SHORTS_TOPICS, SHORTS_VOICES } from "./projects/dbt/shorts";
 import { generateEndoStarterPack } from "./projects/endo/endo_starter_pack";
 import { generateEndoExplain } from "./projects/endo/endo_explain";
+import { generateDbtMaxxing } from "./projects/dbt/dbt_maxxing";
 import { generateKitty, kittyExport, kittyVideoFile, listKittyJobs, startKittyRender } from "./projects/endo/endo_kitty";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
@@ -3422,6 +3423,24 @@ Output ONLY the JSON object.No markdown, no explanation.`
             return new Response(Bun.file(file), { headers });
         }
         // Starter-pack carousels: the copy and the object stickers per type; the client renders.
+        // POST /generate-dbt-maxxing - "How to DBTmaxxing ptN" 3x3 grid copy (client/dbt-maxxing.js renders it)
+        else if (cleanPath === "/generate-dbt-maxxing" && method === "POST") {
+            try {
+                const body = await req.json() as any;
+                if (!ANTHROPIC_API_KEY) return sendJSON({ error: "Anthropic API key is not configured on the server." }, 503);
+                const names = (v: unknown, max: number) => Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^[a-z0-9_]{2,40}$/.test(t)).slice(0, max) : [];
+                const shortList = (v: unknown, max: number, len: number) => Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && t.length <= len).slice(-max) : undefined;
+                return sendJSON(await generateDbtMaxxing({
+                    model: body?.model, theme: typeof body?.theme === 'string' ? body.theme : undefined,
+                    recentThemes: shortList(body?.recentThemes, 10, 30), previousLabels: shortList(body?.previousLabels, 160, 60),
+                    stickers: names(body?.stickers, 150), celebrities: names(body?.celebrities, 40),
+                    ANTHROPIC_API_KEY,
+                }));
+            } catch (error) {
+                console.error("[DBTmaxxing] Generation failed:", error);
+                return sendJSON({ error: error instanceof Error ? error.message : "Generation failed. Please retry." }, 500);
+            }
+        }
         // POST /generate-endo-explain - "Endo erklären" text-card carousel (German, Endumi)
         else if (cleanPath === "/generate-endo-explain" && method === "POST") {
             try {
