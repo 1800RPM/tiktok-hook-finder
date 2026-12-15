@@ -3432,7 +3432,7 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 const shortList = (v: unknown, max: number, len: number) => Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && t.length <= len).slice(-max) : undefined;
                 if (body?.mode === 'tier') return sendJSON(await generateDbtMaxxingTier({
                     model: body?.model, recentThemes: shortList(body?.recentThemes, 10, 30), previousLabels: shortList(body?.previousLabels, 160, 60),
-                    stickers: names(body?.stickers, 600), ANTHROPIC_API_KEY,
+                    recentTitles: shortList(body?.recentTitles, 12, 40), stickers: names(body?.stickers, 600), ANTHROPIC_API_KEY,
                 }));
                 return sendJSON(await generateDbtMaxxing({
                     model: body?.model, theme: typeof body?.theme === 'string' ? body.theme : undefined,

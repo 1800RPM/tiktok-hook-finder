@@ -203,14 +203,17 @@ export async function generateDbtMaxxing(params: {
 // App Store card). Gen z reads that ranking at a glance. Ours ranks everyday things for one BPD/DBT moment
 // (a bad night, an overthinking spiral) the way DBT would rank them, without naming skills.
 export const TIER_TOPICS = [
-    { id: 'calm', topic: 'calming down fast when a feeling hits 100', splus: 'cold water on the face, a long slow exhale, a hard short burst of movement' },
-    { id: 'night', topic: 'getting through a bad night', splus: 'cold water, going outside for ten minutes, texting one safe person, waiting until morning to decide' },
-    { id: 'sleep', topic: 'sleeping when your mind will not stop', splus: 'a fixed wake up time, phone outside the bedroom, a cool dark room, writing the worry down before bed' },
-    { id: 'overthinking', topic: 'getting out of an overthinking spiral', splus: 'naming the facts, moving your body, one thing at a time, setting a worry time' },
-    { id: 'after_fight', topic: 'the hours after a fight with someone you love', splus: 'waiting before replying, a slow walk, writing what you actually need, repairing later' },
-    { id: 'empty', topic: 'days when you feel empty or numb', splus: 'something with strong taste or cold, a tiny task you can finish, sunlight, being near people without talking' },
-    { id: 'mood', topic: 'keeping your mood steadier over a week', splus: 'regular meals, a fixed sleep time, daily movement, tracking moods to see the pattern' },
+    { id: 'calm', f: 'an energy drink, slamming doors, replaying it out loud, a huge sugar hit, reading old fights, cancelling all plans', topic: 'calming down fast when a feeling hits 100', splus: 'cold water on the face, a long slow exhale, a hard short burst of movement' },
+    { id: 'night', f: 'a third coffee, skipping dinner, replaying the day, binge watching till 4, energy drinks, online shopping at night', topic: 'getting through a bad night', splus: 'cold water, going outside for ten minutes, texting one safe person, waiting until morning to decide' },
+    { id: 'sleep', f: 'a late nap, coffee after lunch, a bright screen in bed, a nightcap, checking the time, sleeping in on weekends', topic: 'sleeping when your mind will not stop', splus: 'a fixed wake up time, phone outside the bedroom, a cool dark room, writing the worry down before bed' },
+    { id: 'overthinking', f: 'rereading old chats, asking everyone for opinions, googling worst cases, staying in bed, rehearsing talks, making lists of lists', topic: 'getting out of an overthinking spiral', splus: 'naming the facts, moving your body, one thing at a time, setting a worry time' },
+    { id: 'after_fight', f: 'replaying the fight, ranting to everyone, skipping meals, a big sugar binge, posting vague quotes, staying up late', topic: 'the hours after a fight with someone you love', splus: 'waiting before replying, a slow walk, writing what you actually need, repairing later' },
+    { id: 'empty', f: 'staying in bed all day, takeout every meal, closing all curtains, cancelling plans, endless reels, a shopping spree', topic: 'days when you feel empty or numb', splus: 'something with strong taste or cold, a tiny task you can finish, sunlight, being near people without talking' },
+    { id: 'mood', f: 'skipping breakfast, random sleep times, weekend crashes, too much caffeine, all day in pyjamas, no daylight at all', topic: 'keeping your mood steadier over a week', splus: 'regular meals, a fixed sleep time, daily movement, tracking moods to see the pattern' },
 ] as const;
+// Titles above the list are picked here, not by the model: it wrote "fight me on this" almost every time.
+const TIER_TITLES = ['prove me wrong', 'fight me on this', 'change my mind', 'hot take', 'be honest', 'no notes', 'agree or argue',
+    'controversial but true', 'dont come for me', 'the official ranking', 'rate my ranking', 'correct me if wrong'];
 const TIER_DESC = { A: 'strong, still works', B: 'solid, mild', C: 'controversial', D: 'mostly harmless', F: 'makes it worse' } as const;
 const TIER_COUNTS = { A: 4, B: 4, C: 4, D: 3, F: 4 } as const;
 const TIER_BANNED = [...BANNED, 'self harm', 'self-harm', 'cutting', 'suicid', 'drugs', 'pills', 'weed', 'brain rot', 'texting', 'double text', 'your ex'];
@@ -226,10 +229,12 @@ SLIDE 2, the tier list
 - S+ row shows only "next slide explained" (fixed). Its items are on slide 3.
 - A "${TIER_DESC.A}": ${TIER_COUNTS.A} items. B "${TIER_DESC.B}": ${TIER_COUNTS.B}. C "${TIER_DESC.C}": ${TIER_COUNTS.C} (things people argue about).
   D "${TIER_DESC.D}": ${TIER_COUNTS.D}. F "${TIER_DESC.F}": ${TIER_COUNTS.F} (common habits that feel good now and cost later).
-- Every item: "label" 1 to 3 words, at most 16 characters, lowercase, concrete ("cold showers", "venting", "3am scrolling").
+- Every item: "label" 1 to 3 words, at most 16 characters, lowercase, concrete ("cold showers", "venting", "a slow walk").
   And "image": one sticker name from the list that clearly SHOWS that thing. Pick items the stickers can show.
 - F items are habits, never BPD behaviour as a punchline (nothing about texting, messaging, exes or reactions to people)
   and never anything about self harm, drugs or suicide.
+- F for this topic, pick from or in the spirit of: ${topic.f}. At most ONE phone or screen item in F,
+  and never "scrolling" or "3am" (every list had it).
 - No idea twice: an S+ item never shows up again in A to F in other words (cold splash in S+ means no "cold water" or "ice" in A).
 
 SLIDE 3, the S+ row explained
@@ -244,18 +249,17 @@ SLIDE 3, the S+ row explained
 - "cta": 4 to 8 lowercase words that tell the reader to find the app on the app store by name (no "bio", no "link").
 
 ALSO
-- "title": the line above the tier list, 2 to 4 lowercase words that dare a comment, like "prove me wrong" or "fight me on this". 
 - "caption": one short lowercase line that asks where they would put something, may end with one emoji. No hashtags, no app.
 - all lowercase, no emoji except the caption's last character, no dashes of any kind.
 - Every image name at most once in the whole post. Stickers: ${stickers.join(', ')}
 ${recentItems.length ? `- Items of recent tier lists (prefer new ones): ${recentItems.join(' · ')}\n` : ''}
 Return ONLY JSON:
-{ "title": "...", "tiers": { "A": [ { "label": "...", "image": "name" } ], "B": [...], "C": [...], "D": [...], "F": [...] },
+{ "tiers": { "A": [ { "label": "...", "image": "name" } ], "B": [...], "C": [...], "D": [...], "F": [...] },
   "splus": { "headline": "...", "items": [ { "label": "...", "image": "name", "line": "..." } ], "app_line": "...", "cta": "..." },
   "caption": "..." }`;
 }
 
-function validateTier(v: any, stickers: Set<string>): string[] {
+function validateTier(v: any, stickers: Set<string>, recentLabels: string[] = []): string[] {
     const f: string[] = [];
     const used = new Set<string>();
     const useImage = (img: string, where: string) => {
@@ -290,11 +294,15 @@ function validateTier(v: any, stickers: Set<string>): string[] {
     if (/\d/.test(appLine) || /\bbest\b/i.test(appLine)) f.push('app_line has a number or "best". No invented results.');
     const cta = s(sp.cta);
     if (words(cta) < 3 || words(cta) > 9 || /\b(bio|link)\b/i.test(cta)) f.push('cta needs 4 to 8 words pointing to the app store, no "bio" or "link".');
-    const title = s(v?.title);
-    if (!title || words(title) > 5) f.push('The title needs 2 to 4 words.');
+    const f_labels = (Array.isArray(v?.tiers?.F) ? v.tiers.F : []).map((it: any) => s(it?.label).toLowerCase());
+    if (f_labels.some((l: string) => /scroll|3\s*am/.test(l))) f.push('F row: no "scrolling" or "3am" item. Pick another habit for this topic.');
+    if (f_labels.filter((l: string) => /phone|screen|reels|tiktok|tv|netflix|binge|online/.test(l)).length > 1) f.push('F row: at most one phone or screen item.');
+    const recentF = new Set(recentLabels.map((l) => l.toLowerCase()));
+    const repeats = f_labels.filter((l: string) => recentF.has(l));
+    if (repeats.length > 1) f.push(`F row repeats recent items (${repeats.join(', ')}). Use new ones.`);
     const caption = s(v?.caption);
     if (/#/.test(caption) || /dbt.?mind/i.test(caption)) f.push('The caption has a hashtag or names the app. Remove it.');
-    const text = [title, caption, head, appLine, cta, ...items.flatMap((it: any) => [s(it?.label), s(it?.line)]),
+    const text = [caption, head, appLine, cta, ...items.flatMap((it: any) => [s(it?.label), s(it?.line)]),
         ...Object.values(v?.tiers || {}).flatMap((list: any) => (Array.isArray(list) ? list.map((it: any) => s(it?.label)) : []))].join(' ');
     if (/[–—]|--|\s-\s/.test(text)) f.push('Remove every dash. Use a period or a comma.');
     if (/[A-Z]/.test(text)) f.push('Write everything in lowercase.');
@@ -304,10 +312,16 @@ function validateTier(v: any, stickers: Set<string>): string[] {
     return f;
 }
 
+function pickTitle(recent: string[]) {
+    const fresh = TIER_TITLES.filter((x) => !recent.includes(x));
+    const pool = fresh.length ? fresh : TIER_TITLES;
+    return pool[Math.floor(Math.random() * pool.length)]!;
+}
+
 export type TierItem = { label: string; image: string; line?: string };
 
 export async function generateDbtMaxxingTier(params: {
-    model?: string; recentThemes?: string[]; previousLabels?: string[]; stickers: string[]; ANTHROPIC_API_KEY: string;
+    model?: string; recentThemes?: string[]; previousLabels?: string[]; recentTitles?: string[]; stickers: string[]; ANTHROPIC_API_KEY: string;
 }) {
     const model = ['claude-sonnet-5-5', 'claude-fable-5', 'claude-opus-5'].includes(params.model || '') ? params.model! : 'claude-sonnet-5-5';
     const sonnet55 = model === 'claude-sonnet-5-5';
@@ -338,7 +352,7 @@ export async function generateDbtMaxxingTier(params: {
         const raw = firstTextBlock(data);
         let candidate: any;
         try { candidate = extractJsonObject(raw); } catch { candidate = null; }
-        const failures = candidate ? validateTier(candidate, stickers) : ['The response was not valid JSON. Return only the JSON object.'];
+        const failures = candidate ? validateTier(candidate, stickers, (params.previousLabels || []).slice(-60)) : ['The response was not valid JSON. Return only the JSON object.'];
         if (!failures.length) { parsed = candidate; break; }
         console.warn(`[DBTmaxxing tier] check failed (attempt ${attempt + 1}):`, failures.join(' | '));
         if (attempt === 2) throw new Error(`Generation failed three times. Last reasons: ${failures.join(' ')}`);
@@ -348,7 +362,7 @@ export async function generateDbtMaxxingTier(params: {
     const item = (it: any): TierItem => ({ label: s(it.label).toLowerCase(), image: s(it.image) });
     const tiers = Object.fromEntries((Object.keys(TIER_COUNTS) as Array<keyof typeof TIER_COUNTS>).map((t) => [t, parsed.tiers[t].map(item)]));
     return {
-        mode: 'tier', theme: `tier:${topic.id}`, title: s(parsed.title).toLowerCase(), tiers, tierDesc: TIER_DESC,
+        mode: 'tier', theme: `tier:${topic.id}`, title: pickTitle(params.recentTitles || []), tiers, tierDesc: TIER_DESC,
         splus: {
             headline: s(parsed.splus.headline).toLowerCase(),
             items: parsed.splus.items.map((it: any) => ({ ...item(it), line: s(it.line).replace(/\.$/, '').toLowerCase() })),

@@ -666,6 +666,7 @@
     const MAXXING_PART_KEY = 'maxxing_part', MAXXING_LABELS_KEY = 'maxxing_labels', MAXXING_THEMES_KEY = 'maxxing_themes';
     const MAXXING_HAND_MADE = 6;
     const MAXXING_LAYOUT_KEY = 'maxxing_layout';
+    const MAXXING_TIER_TITLE_KEY = 'maxxing_tier_titles';
     const MAXXING_TIER_KEY = 'maxxing_tier_items', MAXXING_COVER_KEY = 'maxxing_cover';
     const MAXXING_COVER_LABEL = { classic: 'Classic: hero in the middle (pt1-6)', pair: 'Two pictures side by side', bleed: 'Hero + stickers off the edges', collage: 'Collage, title top left' };
     const maxxingPostImages = (p) => new Set([...(p.slides?.[1]?.cells || []), ...Object.values(p.slides?.[1]?.tiers || {}).flat(), ...(p.slides?.[2]?.items || [])]
@@ -787,6 +788,7 @@
                 mode: 'tier', model: BATCH_MODEL, stickers,
                 recentThemes: [...readList(MAXXING_THEMES_KEY).slice(-6), ...batch.themes],
                 previousLabels: [...readList(MAXXING_TIER_KEY), ...batch.tierItems].slice(-60),
+                recentTitles: [...readList(MAXXING_TIER_TITLE_KEY), ...(batch.tierTitles ||= [])].slice(-6),
             }),
         });
         if (!data.tiers || !data.splus) throw new Error('The generator returned no tier list.');
@@ -794,6 +796,7 @@
         const labels = all.map((it) => it.label);
         batch.tierItems.push(...labels); batch.themes.push(data.theme);
         writeList(MAXXING_TIER_KEY, [...readList(MAXXING_TIER_KEY), ...labels], 120);
+        if (data.title) { batch.tierTitles.push(data.title); writeList(MAXXING_TIER_TITLE_KEY, [...readList(MAXXING_TIER_TITLE_KEY), data.title], 12); }
         writeList(MAXXING_THEMES_KEY, [...readList(MAXXING_THEMES_KEY), data.theme], 10);
         const hero = maxxingCoverHero(p, heroes);
         const inPost = new Set(all.map((it) => it.image));
