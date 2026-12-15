@@ -268,6 +268,19 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
         }
     }
 
+    // Hook craft (HOOK_PLAYBOOK.md): a winner has a person, a number or a real question,
+    // and never ad-speak. Warn only — taste stays with the founder.
+    if (hook) {
+        const adWord = hook.match(/\b(mental health|self[\s-]?care|game[\s-]?changer|life[\s-]?hack|you need this|trust me)\b/i);
+        if (adWord) add('hook-generic', 'warn', `"${adWord[0]}" appears in no winning hook in our evidence set — it reads as an ad. Name the specific feeling or moment instead.`);
+        const hasPerson = /\b(i|me|my|you|your|we|he|she|him|her)\b/i.test(hook) || /\bi'?m\b/i.test(hook);
+        const hasNumber = /\d/.test(hook);
+        const isQuestion = /\?\s*$/.test(hook);
+        if (!hasPerson && !hasNumber && !isQuestion) {
+            add('hook-generic', 'warn', 'The hook has no person (i/you), no number and no question — every winner in our evidence set has at least one. Make it personal or concrete.');
+        }
+    }
+
     // Rule 4: silent. Flag shot lists or on-screen text that ask for talking or a voiceover.
     const shotText = (Array.isArray(v.shots) ? v.shots : []).map((sh: any) => `${s(sh?.what)} ${s(sh?.framing)} ${s(sh?.tip)}`).join(' ');
     const talk = `${shotText} ${timeline.map((b) => b.text).join(' ')}`.match(TALK_TO_CAMERA);
@@ -357,6 +370,18 @@ const HARD_RULES = `HARD RULES (a linter rejects violations):
 6. Every on-screen text block: max 12 words and ~70 characters, readable at 5-10 words per second of its on-screen time. The hook must be readable in 3 s or less.
 7. Caption: 3-5 hashtags total, always including #dbtmind.
 8. Text sits in the safe zone (not top 15 %, bottom 25 %, right 12 %).`;
+
+// Distilled from the 84 evidence rows (research/.../studio/HOOK_PLAYBOOK.md). Cross-format
+// layer on top of each format's hookBank.
+const HOOK_CRAFT = `HOOK CRAFT (distilled from 84 proven viral hooks in our evidence set):
+The 6 mechanics that work, ranked. Pick ONE per hook and execute it fully:
+1. Self-recognition: name one hyper-specific feeling or moment ("texts I get from my daughter when I'm already overstimulated", 16.5M). The more specific, the stronger. Generic = dead.
+2. Promise line the demo then proves: one small concrete promise a 10 s demo can cash ("heres an alarm clock that wakes you up only when youre almost awake", 12.4M).
+3. Honest curiosity gap: announce without showing ("I built an app that…", 20M). Honest openers only: "i built", "i added", "nobody asked but".
+4. A real number as anchor ("i'm 20 with $2,100 in savings… am i fineeee?", 1.8M). Only numbers from his real usage (tension 90 → 40, day 23 streak). Never invented.
+5. Send-to-someone: address the recipient, not the viewer ("If she's special to you, send her this:", 2.2M). "your favorite person" fits BPD language perfectly.
+6. Honest community question only the audience can answer ("does the constant gut feeling that he might be cheating on me ever go away?", 770K). Real question, never rhetorical.
+Wording rules from the winners: 5-9 words beats 12; reads like a text message, not an ad; one concrete noun or number per hook; feeling first, app later; no top hook ever contains "mental health", "self care", "game changer", "life hack", "you need this" or "trust me".`;
 
 const PERSONA = `PERSONA: a male German founder who built dbt-mind, a DBT skills app for people with BPD. He films silent phone UGC (hands, phone, desk, room; face optional, never talking). Voice: honest "i built this" founder, US TikTok English, lowercase casual, short, specific, a little dry. No AI tells: no em dashes, no "game-changer", "unlock", "journey", "elevate", "here's the thing", "let's dive in", no rhetorical triads, no emoji spam (max 1 emoji, usually 0). Never clinical, never preachy, never stigma.`;
 
@@ -542,7 +567,7 @@ ${assigned.map((e: any, i: number) => {
     const appFacts = (await Bun.file(path.join(studioDir(deps), 'APP_FACTS.md')).text().catch(() => '')).trim();
     const system = [
         'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
-        PERSONA, HARD_RULES, formatBrief(format),
+        PERSONA, HARD_RULES, HOOK_CRAFT, formatBrief(format),
         appFacts ? `APP FACTS (only show or claim what is listed here; exact screen names):\n${appFacts}` : '',
         existing.length ? `HOOKS ALREADY USED FOR THIS FORMAT (do not repeat or lightly reword):\n${existing.slice(-40).map((v: any) => `- ${s(v.hook)}`).join('\n')}` : '',
         referenceBlock,
