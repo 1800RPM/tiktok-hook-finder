@@ -666,7 +666,8 @@
     const MAXXING_PART_KEY = 'maxxing_part', MAXXING_LABELS_KEY = 'maxxing_labels', MAXXING_THEMES_KEY = 'maxxing_themes';
     const MAXXING_HAND_MADE = 6;
     const MAXXING_LAYOUT_KEY = 'maxxing_layout';
-    const MAXXING_LAYOUT_LABEL = { grid: 'Grid with lines (pt1-6 look)', ring: 'Ring, title in the middle', hero: 'Hero on top, 4x2 items', list: 'Numbered list, two columns' };
+    const MAXXING_TIER_KEY = 'maxxing_tier_items';
+    const MAXXING_LAYOUT_LABEL = { tier: 'Tier list + S+ explained (3 slides)', grid: 'Grid with lines (pt1-6 look)', ring: 'Ring, title in the middle', hero: 'Hero on top, 4x2 items', list: 'Numbered list, two columns' };
     const MAXXING_HAND_MADE_HEROES = ['neon_mri.png', 'glow_figure.png', 'chrome_head.png', 'heart_anatomy.png', 'statue.png', 'neuron.png'];
     const maxxingNext = (channelId) => Math.max(MAXXING_HAND_MADE, Number(seriesValue(readMap(MAXXING_PART_KEY), channelId)) || 0,
         ...posts.filter((x) => x.kind === 'maxxing' && x.channelId && seriesKey(x.channelId) === seriesKey(channelId)).map((x) => Number(x.part) || 0)) + 1;
@@ -676,15 +677,20 @@
         p.part ||= maxxingNext(p.channelId);
         const parts = readMap(MAXXING_PART_KEY), key = seriesKey(p.channelId);
         parts[key] = Math.max(Number(parts[key]) || 0, p.part); writeMap(MAXXING_PART_KEY, parts);
-        // Slide 2 layout: grid, ring, hero, list in turn per account, so no two posts in a row look alike.
-        const layouts = readMap(MAXXING_LAYOUT_KEY), at = (Number(layouts[key]) || 0) % dbtMaxxing.LAYOUTS.length;
-        layouts[key] = at + 1; writeMap(MAXXING_LAYOUT_KEY, layouts);
-        const layout = dbtMaxxing.LAYOUTS[at];
+        // Slide 2 layout: grid, ring, tier list, hero, list in turn per account, so no two posts in a row look
+        // alike. The tier list is its own copy (server mode "tier") and adds slide 3, the S+ row explained.
+        if (!p.maxxingLayout) {
+            const layouts = readMap(MAXXING_LAYOUT_KEY), at = (Number(layouts[key]) || 0) % dbtMaxxing.ROTATION.length;
+            layouts[key] = at + 1; writeMap(MAXXING_LAYOUT_KEY, layouts);
+            p.maxxingLayout = dbtMaxxing.ROTATION[at];
+        }
+        const layout = p.maxxingLayout;
         batchTopics.maxxing ||= { labels: [], themes: [] };
         const batch = batchTopics.maxxing;
         const [stickers, celebrities, heroes] = await Promise.all([dbtMaxxing.SET.sticker, dbtMaxxing.SET.celebrity, dbtMaxxing.SET.hero].map(maxxingNames));
         if (stickers.length < 12) throw new Error(`"${dbtMaxxing.SET.sticker}" needs at least 12 PNG stickers.`);
         if (!heroes.length) throw new Error(`"${dbtMaxxing.SET.hero}" has no PNG hero.`);
+        if (layout === 'tier') return generateMaxxingTier(p, batch, stickers, heroes);
         const data = await api('/generate-dbt-maxxing', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -715,6 +721,38 @@
             slides: dbtMaxxing.buildSlides(data, { part: p.part, hero: { set: dbtMaxxing.SET.hero, name: hero }, accents, celebrities, layout, hero2: hero2 ? { set: dbtMaxxing.SET.hero, name: hero2 } : null }),
         });
     }
+    function maxxingCoverHero(p, heroes) {
+        const log = useLog(), mine = (log[p.channelId] ||= {});
+        let seeded = false;
+        for (const n of MAXXING_HAND_MADE_HEROES) if (!mine[`${dbtMaxxing.SET.hero}|${n}`]) { mine[`${dbtMaxxing.SET.hero}|${n}`] = 1; seeded = true; }
+        if (seeded) try { localStorage.setItem(USE_KEY, JSON.stringify(log)); } catch { /* storage blocked */ }
+        return pickFresh(p.channelId, dbtMaxxing.SET.hero, heroes.map((n) => `${n}.png`), 1)[0];
+    }
+    async function generateMaxxingTier(p, batch, stickers, heroes) {
+        batch.tierItems ||= [];
+        const data = await api('/generate-dbt-maxxing', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mode: 'tier', model: BATCH_MODEL, stickers,
+                recentThemes: [...readList(MAXXING_THEMES_KEY).slice(-6), ...batch.themes],
+                previousLabels: [...readList(MAXXING_TIER_KEY), ...batch.tierItems].slice(-60),
+            }),
+        });
+        if (!data.tiers || !data.splus) throw new Error('The generator returned no tier list.');
+        const all = [...Object.values(data.tiers).flat(), ...data.splus.items];
+        const labels = all.map((it) => it.label);
+        batch.tierItems.push(...labels); batch.themes.push(data.theme);
+        writeList(MAXXING_TIER_KEY, [...readList(MAXXING_TIER_KEY), ...labels], 120);
+        writeList(MAXXING_THEMES_KEY, [...readList(MAXXING_THEMES_KEY), data.theme], 10);
+        const hero = maxxingCoverHero(p, heroes);
+        const inPost = new Set(all.map((it) => it.image));
+        const accents = shuffle(stickers.filter((n) => !inPost.has(n))).slice(0, 2).map((n) => ({ set: dbtMaxxing.SET.sticker, name: `${n}.png` }));
+        Object.assign(p, {
+            title: `how to DBTmaxxing pt${p.part}`, description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            theme: data.theme || '', stickers, celebrities: [],
+            slides: dbtMaxxing.buildSlides(data, { part: p.part, hero: { set: dbtMaxxing.SET.hero, name: hero }, accents }),
+        });
+    }
     // Pictures panel: a new hero or new corner stickers on the cover; on the grid, every cell's picture
     // goes to the next sticker or celebrity in the folder with one click.
     function maxxingImageTools(p, slide, locked) {
@@ -733,10 +771,22 @@
                 if (!heroes.length) throw new Error('No other hero in the folder.');
                 slide.hero = { set: dbtMaxxing.SET.hero, name: pickFresh(p.channelId, dbtMaxxing.SET.hero, heroes, 1)[0] };
             }), act('New corner stickers', async () => {
-                const used = new Set((p.slides[1]?.cells || []).map((c) => c.image?.name));
+                const used = new Set([...(p.slides[1]?.cells || []), ...Object.values(p.slides[1]?.tiers || {}).flat(), ...(p.slides[2]?.items || [])].map((c) => c.image?.name));
                 const names = (await maxxingNames(dbtMaxxing.SET.sticker)).map((n) => `${n}.png`).filter((n) => !used.has(n));
                 slide.accents = shuffle(names).slice(0, 2).map((name) => ({ set: dbtMaxxing.SET.sticker, name }));
             }));
+            return box;
+        }
+        const tierItems = slide.role === 'tier' ? Object.entries(slide.tiers || {}).flatMap(([t, list]) => list.map((it, i) => ({ it, name: `${t}${i + 1}` })))
+            : slide.role === 'splus' ? (slide.items || []).map((it, i) => ({ it, name: `S+${i + 1}` })) : null;
+        if (tierItems) {
+            const postImages = () => new Set([...Object.values(p.slides[1]?.tiers || {}).flat(), ...(p.slides[2]?.items || [])].map((x) => x.image?.name));
+            tierItems.forEach(({ it, name }) => box.append(act(`${name} ${it.label}: ${(it.image?.name || 'none').replace(/\.png$/, '')} → next`, async () => {
+                const used = postImages();
+                const names = (await maxxingNames(dbtMaxxing.SET.sticker)).map((n) => `${n}.png`).filter((n) => !used.has(n));
+                if (!names.length) throw new Error('No unused sticker left.');
+                it.image = { set: dbtMaxxing.SET.sticker, name: names[Math.floor(Math.random() * names.length)] };
+            })));
             return box;
         }
         if (slide.layout === 'hero') box.append(act('New top hero', async () => {
@@ -2437,11 +2487,23 @@
                     const n = Math.round(Number(v));
                     if (n >= 1 && n <= 999) { slide.part = n; p.part = n; p.title = `how to DBTmaxxing pt${n}`; changed(); }
                 }, 1), field('Line under DBTmaxxing', slide.sub || '', (v) => { slide.sub = v; changed(); }, 1));
+            } else if (slide.role === 'tier') {
+                textBody.push(field('Title', slide.title || '', (v) => { slide.title = v; changed(); }, 1));
+                for (const [t, list] of Object.entries(slide.tiers || {})) list.forEach((it, i) => textBody.push(
+                    field(`${t} ${i + 1}${i === 0 ? ` (${slide.tierDesc?.[t] || ''})` : ''}`, it.label, (v) => { it.label = v; changed(); }, 1)));
+                textBody.push(el('p', { className: 'batch-hint', textContent: 'S+ says "next slide explained", F ends with "? your option (comment)". Labels: 1 to 3 words.' }));
+            } else if (slide.role === 'splus') {
+                textBody.push(field('S+ headline', slide.headline || '', (v) => { slide.headline = v; changed(); }, 1));
+                (slide.items || []).forEach((it, i) => textBody.push(
+                    field(`S+ ${i + 1} label`, it.label, (v) => { it.label = v; changed(); }, 1),
+                    field(`S+ ${i + 1} line`, it.line, (v) => { it.line = v; changed(); }, 2)));
+                textBody.push(field('DBT-Mind row', slide.appLine || '', (v) => { slide.appLine = v; changed(); }, 3),
+                    field('Line above the store card', slide.cta || '', (v) => { slide.cta = v; changed(); }, 1));
             } else {
                 const pick = el('select', { className: 'select-input' }, dbtMaxxing.LAYOUTS.map((l) => el('option', { value: l, textContent: MAXXING_LAYOUT_LABEL[l], selected: (slide.layout || 'grid') === l })));
                 pick.disabled = locked;
                 pick.addEventListener('change', async () => {
-                    slide.layout = pick.value;
+                    slide.layout = pick.value; p.maxxingLayout = pick.value;
                     if (slide.layout === 'hero' && !slide.hero) {
                         const heroes = (await maxxingNames(dbtMaxxing.SET.hero)).map((n) => `${n}.png`).filter((n) => n !== p.slides[0]?.hero?.name);
                         if (heroes.length) slide.hero = { set: dbtMaxxing.SET.hero, name: pickFresh(p.channelId, dbtMaxxing.SET.hero, heroes, 1)[0] };

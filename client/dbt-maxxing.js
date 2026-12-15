@@ -211,6 +211,117 @@
         else layoutGrid(ctx, slide, cells, loaded);
     }
 
+
+    // Tier variant (server mode "tier"): slide 2 is mentalapp's gen z tier list ("prove me wrong", S+ "next
+    // slide explained", A to D, a "+", F with "? your option"), slide 3 explains the S+ row: three items and
+    // DBT-Mind as the fourth, then a line pointing to the App Store and a store card.
+    const TIER_COLOR = { 'S+': '#F21B14', A: '#FF9E45', B: '#FFD27A', C: '#FFFF66', D: '#C4FF8C', F: '#8C88F2' };
+    const APP_STORE_NAME = 'DBT-Mind: DBT Skills Coach';
+    const ui = (size, weight = 600) => `${weight} ${size}px "Segoe UI", "TikTok Sans", sans-serif`;
+
+    function tierCell(ctx, tier, desc, x, y, w, h) {
+        ctx.fillStyle = TIER_COLOR[tier] || '#ddd'; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = INK; ctx.textAlign = 'center';
+        setFont(ctx, 82); ctx.fillText(tier, x + w / 2, y + h / 2 + (desc ? 14 : 28));
+        if (desc) { setFont(ctx, 20, 0); ctx.fillText(desc, x + w / 2, y + h - 16); }
+    }
+    // One ranked item: picture on top, a one or two line label under it, both centred in the column.
+    function tierItem(ctx, item, img, x, y, w, h) {
+        const label = 27, pic = h - 12 - 4 - label * 2.1;
+        if (item.question) {
+            ctx.fillStyle = INK; ctx.textAlign = 'center'; setFont(ctx, 86);
+            ctx.fillText('?', x + w / 2, y + 12 + 80);
+            setFont(ctx, 21, -0.01); ctx.fillText('your option', x + w / 2, y + h - 34); ctx.fillText('(comment)', x + w / 2, y + h - 12);
+            return;
+        }
+        if (img) drawContain(ctx, img, { x: x + 10, y: y + 12, w: w - 20, h: pic }, { valign: 'center' });
+        ctx.fillStyle = INK; ctx.textAlign = 'center';
+        let size = label, lines;
+        for (; size >= 21; size--) { setFont(ctx, size, -0.02); lines = wrap(ctx, item.label, w - 12); if (lines.length <= 2 && lines.every((l) => ctx.measureText(l).width <= w - 6)) break; }
+        const base = y + h - 10 - (lines.length - 1) * size * 0.95;
+        lines.forEach((line, i) => ctx.fillText(line, x + w / 2, base + i * size * 0.95));
+    }
+    async function renderTier(ctx, slide) {
+        const order = ['A', 'B', 'C', 'D', 'F'];
+        const rows = order.map((t) => (slide.tiers?.[t] || []).map((it) => ({ ...it })));
+        rows[4] = [...rows[4].slice(0, 4), { question: true }];
+        const loaded = await Promise.all(rows.map((r) => Promise.all(r.map((it) => (it.image ? loadImage(it.image).catch(() => null) : null)))));
+        ctx.fillStyle = INK; ctx.textAlign = 'left';
+        setFont(ctx, 84); haloText(ctx, slide.title || 'prove me wrong', 120, 70 + 84 * 0.8);
+        const X0 = 70, X1 = 1010, LC = 180, top = 200;
+        const box = [{ t: 'S+', y: top, h: 150 }];
+        let y = top + 150;
+        for (const t of ['A', 'B', 'C', 'D']) { box.push({ t, y, h: 172 }); y += 172; }
+        const plusY = y; y += 80;
+        box.push({ t: 'F', y, h: 172 });
+        for (const b of box) tierCell(ctx, b.t, b.t === 'S+' ? '' : slide.tierDesc?.[b.t] || '', X0, b.y, LC, b.h);
+        ctx.fillStyle = INK; ctx.textAlign = 'center'; setFont(ctx, 72);
+        haloText(ctx, 'next slide explained', X0 + LC + (X1 - X0 - LC) / 2, top + 75 + 26);
+        ctx.font = `300 96px ${FAMILY}`; ctx.letterSpacing = '0px'; ctx.fillText('+', X0 + LC / 2, plusY + 72);
+        box.slice(1).forEach((b, r) => {
+            const items = rows[r], cols = r === 4 ? 5 : 4, cw = (X1 - X0 - LC) / cols;
+            items.forEach((it, i) => tierItem(ctx, it, loaded[r][i], X0 + LC + i * cw, b.y, cw, b.h));
+        });
+        ctx.strokeStyle = INK; ctx.lineWidth = 2;
+        const frame = (y0, y1) => { ctx.strokeRect(X0, y0, X1 - X0, y1 - y0); ctx.beginPath(); ctx.moveTo(X0 + LC, y0); ctx.lineTo(X0 + LC, y1); ctx.stroke(); };
+        frame(top, plusY);
+        ctx.beginPath(); for (const b of box.slice(1, 5)) { ctx.moveTo(X0, b.y); ctx.lineTo(X1, b.y); } ctx.stroke();
+        frame(box[5].y, box[5].y + box[5].h);
+    }
+    async function renderSplus(ctx, slide) {
+        const items = (slide.items || []).slice(0, 3);
+        const [icon, ...loaded] = await Promise.all([{ set: SET.app, name: APP_ICON }, ...items.map((it) => it.image)].map((r) => (r ? loadImage(r).catch(() => null) : null)));
+        const X0 = 60, X1 = 1020, LC = 210, top = 70, HEAD = 160, ROW = 175, APP = 250;
+        tierCell(ctx, 'S+', '', X0, top, LC, HEAD);
+        ctx.fillStyle = INK; ctx.textAlign = 'center';
+        let size = 60;
+        for (; size >= 40; size -= 2) { setFont(ctx, size); if (ctx.measureText(slide.headline || '').width <= X1 - X0 - LC - 60) break; }
+        haloText(ctx, slide.headline || '', X0 + LC + (X1 - X0 - LC) / 2, top + HEAD / 2 + size * 0.32);
+        const rightX = X0 + LC, rightW = X1 - X0 - LC;
+        items.forEach((it, i) => {
+            const y = top + HEAD + i * ROW;
+            if (loaded[i]) drawContain(ctx, loaded[i], { x: X0 + 30, y: y + 14, w: LC - 60, h: 108 }, { valign: 'center' });
+            ctx.fillStyle = INK; ctx.textAlign = 'center';
+            let s = 30; for (; s >= 22; s--) { setFont(ctx, s, -0.02); if (ctx.measureText(it.label).width <= LC - 16) break; }
+            ctx.fillText(it.label, X0 + LC / 2, y + ROW - 18);
+            ctx.fillStyle = BODY; setFont(ctx, 34, -0.01);
+            const lines = wrap(ctx, it.line, rightW - 80);
+            const y0 = y + ROW / 2 - (lines.length * 42) / 2 + 30;
+            lines.forEach((line, k) => ctx.fillText(line, rightX + rightW / 2, y0 + k * 42));
+        });
+        const ay = top + HEAD + 3 * ROW;
+        if (icon) {
+            const s = 140, ix = X0 + (LC - s) / 2, iy = ay + 22;
+            ctx.save(); roundRect(ctx, ix, iy, s, s, s * 0.23); ctx.clip(); ctx.drawImage(icon, ix, iy, s, s); ctx.restore();
+        }
+        ctx.fillStyle = INK; ctx.textAlign = 'center'; setFont(ctx, 32, -0.02); ctx.fillText('DBT-Mind', X0 + LC / 2, ay + APP - 26);
+        ctx.fillStyle = INK; ctx.textAlign = 'left';
+        let ls = 36, lines;
+        for (; ls >= 28; ls--) { setFont(ctx, ls, -0.01); lines = wrap(ctx, slide.appLine || '', rightW - 60); if (lines.length * ls * 1.25 <= APP - 40) break; }
+        const ly = ay + APP / 2 - (lines.length * ls * 1.25) / 2 + ls * 0.9;
+        lines.forEach((line, k) => ctx.fillText(line, rightX + 30, ly + k * ls * 1.25));
+        ctx.strokeStyle = INK; ctx.lineWidth = 2;
+        const bottom = ay + APP;
+        ctx.strokeRect(X0, top, X1 - X0, bottom - top);
+        ctx.beginPath(); ctx.moveTo(X0 + LC, top); ctx.lineTo(X0 + LC, bottom);
+        for (let i = 0; i <= 3; i++) { const y = top + HEAD + i * ROW; ctx.moveTo(X0, y); ctx.lineTo(X1, y); }
+        ctx.stroke();
+        // "search dbt-mind on the app store" and an App Store style card.
+        ctx.fillStyle = INK; ctx.textAlign = 'left'; setFont(ctx, 50);
+        haloText(ctx, slide.cta || 'search dbt-mind on the app store', X0, bottom + 78);
+        const cy = bottom + 112, ch = H - 40 - cy;
+        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.06)'; ctx.shadowBlur = 12; roundRect(ctx, X0, cy, X1 - X0, ch, 34); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+        const is = Math.min(150, ch - 36), ix = X0 + 24, iy = cy + (ch - is) / 2;
+        if (icon) { ctx.save(); roundRect(ctx, ix, iy, is, is, is * 0.23); ctx.clip(); ctx.drawImage(icon, ix, iy, is, is); ctx.restore(); }
+        const tx = ix + is + 32;
+        ctx.letterSpacing = '0px'; ctx.fillStyle = '#111'; ctx.font = ui(42);
+        const nameLines = wrap(ctx, APP_STORE_NAME, X1 - tx - 30).slice(0, 2);
+        nameLines.forEach((line, k) => ctx.fillText(line, tx, iy + 42 + k * 50));
+        const by = iy + is - 52;
+        roundRect(ctx, tx, by, 130, 52, 26); ctx.fillStyle = '#0A84FF'; ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = ui(30); ctx.fillText('Get', tx + 65, by + 37);
+    }
+
     async function render(slide) {
         await ensureFonts();
         const canvas = document.createElement('canvas');
@@ -218,6 +329,8 @@
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
         if (slide.role === 'cover') await renderCover(ctx, slide);
+        else if (slide.role === 'tier') await renderTier(ctx, slide);
+        else if (slide.role === 'splus') await renderSplus(ctx, slide);
         else await renderGrid(ctx, slide);
         return canvas;
     }
@@ -225,6 +338,15 @@
     // data: the server's { title, cells }. pictures: { hero, accents, celebrities } chosen by the Batch tab.
     function buildSlides(data, { part, hero, accents, celebrities, layout = 'grid', hero2 = null }) {
         const celeb = new Set(celebrities || []);
+        if (data.mode === 'tier') {
+            const ref = (it) => ({ ...it, image: it.image ? { set: SET.sticker, name: `${it.image}.png` } : null });
+            return [
+                { role: 'cover', part, hero, accents, sub: 'the tier list', headline: `how to DBTmaxxing pt${part}` },
+                { role: 'tier', title: data.title, headline: data.title, tierDesc: data.tierDesc,
+                    tiers: Object.fromEntries(Object.entries(data.tiers || {}).map(([k, list]) => [k, list.map(ref)])) },
+                { role: 'splus', headline: data.splus?.headline || '', items: (data.splus?.items || []).map(ref), appLine: data.splus?.appLine || '', cta: data.splus?.cta || '' },
+            ];
+        }
         return [
             { role: 'cover', part, hero, accents, sub: 'the deep part', headline: `how to DBTmaxxing pt${part}` },
             {
@@ -235,5 +357,5 @@
         ];
     }
 
-    window.dbtMaxxing = { render, buildSlides, SET, APP_ICON, W, H, LAYOUTS };
+    window.dbtMaxxing = { render, buildSlides, SET, APP_ICON, W, H, LAYOUTS, ROTATION: ['grid', 'ring', 'tier', 'hero', 'list'] };
 })();
