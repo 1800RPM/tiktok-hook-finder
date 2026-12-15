@@ -120,6 +120,14 @@ function evidenceQueueScore(e: any): number {
     return Math.log10(plays + 1) + recency + (e?.fitsUs?.ok ? 1 : 0);
 }
 const isMechanicOnly = (e: any) => (Array.isArray(e?.fitsUs?.blockers) ? e.fitsUs.blockers : []).some((b: any) => /fake.?discovery/i.test(s(b)));
+// App-UGC = a video that sells an app the way we would (face+demo, screen recording,
+// scout/library imports, named app, founder story). The meme/hook rows stay in the
+// store as script-lab evidence but do not belong in the copy queue.
+const isAppUgcEvidence = (e: any): boolean =>
+    Boolean(e?.app)
+    || ['viral-scout', 'ugcformats'].includes(s(e?.source))
+    || ['face-then-demo', 'screen-recording'].includes(s(e?.demoType))
+    || s(e?.archetype) === 'founder_built';
 // cover is stored relative to the studio folder; serveMedia resolves against OUTLIER_DIR,
 // so the servable path (for /studio/media?path=...) is 'studio/' + cover.
 const coverPathOf = (e: any): string | null => {
@@ -853,13 +861,14 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             const byId = new Map(evidence.map((e: any) => [String(e.id), e]));
 
             // proofs: top 8 ranked rows that still wait for a decision or a draft, plus queue counts
+            const appUgc = evidence.filter(isAppUgcEvidence);
             const proofCounts = { new: 0, kept: 0, used: 0, discarded: 0 };
-            for (const e of evidence) {
+            for (const e of appUgc) {
                 const st = s(e?.queue?.state);
                 if (st === 'kept' || st === 'used' || st === 'discarded') proofCounts[st]++;
                 else proofCounts.new++;
             }
-            const queue = evidence
+            const queue = appUgc
                 .filter((e: any) => !['used', 'discarded'].includes(s(e?.queue?.state)))
                 .map((e: any) => ({ ...e, coverPath: coverPathOf(e), postedAt: postedAtOf(e), queueScore: Math.round(evidenceQueueScore(e) * 100) / 100 }))
                 .sort((a: any, b: any) => b.queueScore - a.queueScore)
@@ -993,7 +1002,9 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
         if (cleanPath === '/studio/evidence/queue' && method === 'GET') {
             const evidence = await loadEvidence(deps);
             const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 5));
-            const open = evidence.filter((e: any) => !['used', 'discarded'].includes(s(e?.queue?.state)) || s(e?.queue?.state) === 'kept');
+            // Copy queue = app-UGC only; ?all=1 lifts the filter (meme/hook rows included).
+            const pool = url.searchParams.get('all') ? evidence : evidence.filter(isAppUgcEvidence);
+            const open = pool.filter((e: any) => !['used', 'discarded'].includes(s(e?.queue?.state)) || s(e?.queue?.state) === 'kept');
             const ranked = open
                 .map((e: any) => ({ ...e, coverPath: coverPathOf(e), postedAt: postedAtOf(e), queueScore: Math.round(evidenceQueueScore(e) * 100) / 100 }))
                 .sort((a: any, b: any) => b.queueScore - a.queueScore);
