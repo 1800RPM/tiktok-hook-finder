@@ -748,6 +748,12 @@
                 <div class="orig-body">
                     <span class="hook-eyebrow">Original-Vorlage · daran messen</span>
                     ${proof.hookText ? `<p class="orig-hook">&ldquo;${esc(proof.hookText)}&rdquo;</p>` : ''}
+                    ${proof.structure ? `<p class="orig-struct">${esc([
+                        proof.structure.durationSec ? `${proof.structure.durationSec} s` : '',
+                        proof.structure.overlays != null ? `${proof.structure.overlays} Text-Overlay${proof.structure.overlays === 1 ? '' : 's'}` : '',
+                        proof.structure.shots != null ? `${proof.structure.shots} Shot${proof.structure.shots === 1 ? '' : 's'}` : '',
+                        proof.structure.demo === false ? 'keine Demo' : proof.structure.demo ? 'mit Demo' : '',
+                    ].filter(Boolean).join(' · '))}<span class="verified">Frame-geprüft</span></p>` : ''}
                     ${proof.hookMechanic ? `<p class="orig-why">${esc(proof.hookMechanic)}</p>` : ''}
                     <p class="orig-meta"><b>@${esc(proof.handle || '')}</b>${plays(proof) ? ` · ${k(plays(proof))} Plays` : ''}${proof.voice === 'silent' ? ' · ohne Reden' : ''}${proof.url ? ` · <a href="${esc(proof.url)}" target="_blank" rel="noopener">Original ansehen ${ic('ext', 1.8)}</a>` : ''}</p>
                 </div>

@@ -229,7 +229,7 @@ const words = (t: string) => s(t).replace(/#\w+/g, '').split(/\s+/).filter((w) =
 const hashtagsIn = (t: string) => (s(t).match(/#[\p{L}\p{N}_]+/gu) || []).map((h) => h.toLowerCase());
 const short = (t: string) => (t.length > 60 ? t.slice(0, 57) + '...' : t);
 
-export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string }, opts?: { evidenceIds?: Set<string> }): { ok: boolean; issues: Issue[] } {
+export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string; formatId?: string }, opts?: { evidenceIds?: Set<string>; reference?: any }): { ok: boolean; issues: Issue[] } {
     const issues: Issue[] = [];
     const add = (rule: string, severity: 'block' | 'warn', text: string) => {
         if (!issues.some((i) => i.rule === rule && i.text === text)) issues.push({ rule, severity, text });
@@ -343,7 +343,10 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
         if (APP_SCREEN_SHOT.test(label)) screenSpans.push({ from: shotStart, to: shotStart + sec });
         shotStart += sec;
     }
-    if (screenSpans.length >= 2 && timeline.length) {
+    // Only list/tutorial formats want one caption per screen; everywhere else the winners run
+    // a single overlay, so this rule must not push extra captions into them (FORMAT_CLONING.md).
+    const LIST_FORMATS = new Set(['apps-that-help', 'sticky-note-skills']);
+    if (LIST_FORMATS.has(s((v as any).formatId)) && screenSpans.length >= 2 && timeline.length) {
         const demoFrom = screenSpans[0]!.from;
         const demoTo = screenSpans[screenSpans.length - 1]!.to;
         const during = timeline.filter((b) => n(b.from) < demoTo && n(b.to) > demoFrom);
@@ -352,6 +355,25 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
         if (staticBlock || during.length <= 1) {
             add('step-captions', 'warn',
                 `The demo cuts between ${screenSpans.length} app screens (${demoFrom.toFixed(0)}-${demoTo.toFixed(0)} s) while ${staticBlock ? `one text block ("${short(s(staticBlock.text))}") stays on top` : 'at most one text block runs'}. That reads as random scrolling: give each screen its own caption in the textTimeline (a big main line, role "beat", plus a smaller sub line).`);
+        }
+    }
+
+    // Structure clone (FORMAT_CLONING.md): the adaptation mirrors the original's verified
+    // on-screen text structure. Only checked when the caller passes the reference row.
+    const refRow = opts?.reference;
+    const st = refRow && typeof refRow.structure === 'object' ? refRow.structure : null;
+    if (st) {
+        if (n(st.overlays) === 1 && timeline.length > 2) {
+            add('text-structure', 'block', `The original (@${s(refRow.handle)}) has ONE text overlay for the whole clip; this variant has ${timeline.length} text blocks. Mirror the structure: one sentence on screen, CTA in the caption.`);
+        } else if (n(st.overlays) === 1 && timeline.length === 2 && st.overlayTiming !== 'payoff') {
+            add('text-structure', 'warn', `The original has ONE text overlay; this variant has 2 blocks. Cut the second unless it is a payoff overlay the original also has.`);
+        }
+        const end = timeline.reduce((m, b) => Math.max(m, n(b.to)), 0);
+        if (n(st.durationSec) && end > n(st.durationSec) + 5) {
+            add('text-structure', 'warn', `The timeline runs ${end.toFixed(0)} s; the original is ${n(st.durationSec).toFixed(0)} s. Clone the length (±2 s).`);
+        }
+        if (st.demo === false && screenSpans.length) {
+            add('text-structure', 'warn', `The original has NO app demo — drop the app-screen shot. The app lives in the caption and pinned comment, like the original.`);
         }
     }
 
@@ -395,7 +417,7 @@ function formatBrief(f: any) {
         Array.isArray(f.lengthSec) ? `Length: ${f.lengthSec[0]}-${f.lengthSec[1]} s` : '',
         f.kpi ? `Optimise for: ${s(f.kpi)}` : '',
         Array.isArray(f.shots) && f.shots.length ? `Default shots:\n${JSON.stringify(f.shots)}` : '',
-        Array.isArray(f.textTimeline) && f.textTimeline.length ? `Default text timeline (example):\n${JSON.stringify(f.textTimeline)}` : '',
+        Array.isArray(f.textTimeline) && f.textTimeline.length ? `Text timeline example (structural template for list/pacer formats ONLY — the reference's verified structure overrides it; most adaptations need exactly ONE block):\n${JSON.stringify(f.textTimeline)}` : '',
         f.pacer ? `Pacer: inhale ${f.pacer.inSec}s, exhale ${f.pacer.outSec}s, ${f.pacer.rounds} rounds` : '',
         f.sound ? `Sound: ${s(f.sound.type)}; search ${JSON.stringify(f.sound.search || [])}; ${s(f.sound.note)}` : '',
         f.captionTemplate ? `Caption template: ${s(f.captionTemplate)}` : '',
@@ -412,7 +434,7 @@ const VARIANT_SCHEMA = `Return ONLY a JSON object, no prose, no code fences:
   "axis": "which variant axis this one changes",
   "skill": "the DBT skill used, e.g. paced breathing",
   "hook": "on-screen hook text, max 12 words, lowercase",
-  "textTimeline": [{"from":0,"to":2.5,"text":"...","role":"hook"},{"from":2.5,"to":6,"text":"...","role":"beat|pacer|cta"}],
+  "textTimeline": [{"from":0,"to":7,"text":"same as hook","role":"hook"}],
   "shots": [{"n":1,"what":"...","sec":3,"framing":"...","tip":"..."}],
   "sound": {"search":["..."],"note":"..."},
   "caption": "caption text WITHOUT hashtags, mentions dbt-mind once, lowercase",
@@ -420,7 +442,8 @@ const VARIANT_SCHEMA = `Return ONLY a JSON object, no prose, no code fences:
   "pinnedComment": "...",
   "notes": "one line: what this variant tests vs the others"
 }]}
-The first timeline block has role "hook" and its text equals "hook". Times are seconds.`;
+The first timeline block has role "hook" and its text equals "hook". Times are seconds.
+textTimeline has as many blocks as the REFERENCE's structure — most winners are exactly ONE sentence on screen for the whole clip. Add blocks only when the reference itself has sequential text (list or pacer formats). Never add a CTA block: the CTA lives in the caption.`;
 
 function firstTextBlock(data: any): string {
     const block = (data?.content || []).find((b: any) => b?.type === 'text');
@@ -464,7 +487,7 @@ async function callClaude(apiKey: string, system: string, messages: { role: 'use
     throw new Error('Anthropic is overloaded. Try again in a minute.');
 }
 
-function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string> }) {
+function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string>; reference?: any }) {
     const at = nowIso();
     const timeline: TextBlock[] = (Array.isArray(raw?.textTimeline) ? raw.textTimeline : [])
         .map((b: any) => ({ from: n(b?.from), to: n(b?.to), text: s(b?.text), role: s(b?.role) || 'beat' }))
@@ -489,7 +512,7 @@ function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: stri
         referenceId: extra.referenceId || undefined,
         notes: s(raw?.notes) || undefined,
     };
-    v.lint = lintVariant(v, extra.evidenceIds ? { evidenceIds: extra.evidenceIds } : undefined);
+    v.lint = lintVariant(v, (extra.evidenceIds || extra.reference) ? { evidenceIds: extra.evidenceIds, reference: extra.reference } : undefined);
     return v;
 }
 
@@ -555,10 +578,26 @@ ${seed.variant ? `Skill: ${s(seed.variant.skill)} · axis it tested: ${s(seed.va
             st.savePct != null ? `${st.savePct} % saves` : null,
         ].filter(Boolean).join(', ') || 'no stats';
     };
+    const structureLine = (e: any) => {
+        const st = e?.structure;
+        if (!st || typeof st !== 'object') return '  structure: UNVERIFIED — assume the winner default: ONE text overlay for the whole clip, one shot, under 12 s.';
+        const bits = [
+            st.durationSec ? `${st.durationSec}s` : null,
+            st.shots != null ? `${st.shots} shot${st.shots === 1 ? '' : 's'}` : null,
+            st.overlays != null ? `${st.overlays} text overlay${st.overlays === 1 ? '' : 's'}${st.overlayTiming === 'whole' ? ' (on screen the whole clip)' : st.overlayTiming === 'payoff' ? ' (setup first, payoff overlay later)' : ''}` : null,
+            st.cuts != null ? `${st.cuts} cuts` : null,
+            st.face === false ? 'no face' : st.face === true ? 'face visible' : null,
+            st.demo === false ? 'NO app demo in the video' : st.demo === true ? `app demo ${st.demoNote ? `(${s(st.demoNote)})` : ''}`.trim() : null,
+        ].filter(Boolean).join(' · ');
+        return `  structure (VERIFIED from frames): ${bits}${s(st.notes) ? `\n  structure notes: ${s(st.notes)}` : ''}`;
+    };
     const referenceBlock = `REFERENCES (living proofs from evidence.json). Each variant adapts its own numbered reference: keep the hook MECHANIC (why it stops the scroll), swap the topic/noun to DBT skills, BPD feelings and our app, and write honest-founder wording. Never copy the reference text, never imitate fake-discovery framing.
+
+STRUCTURE RULE (overrides every format default below): mirror the reference's verified structure EXACTLY — same number of text overlays, same overlay timing, same shot count, total length within ±2 s of the original. Almost every winner is ONE sentence on screen for the whole clip. If the original has no app demo, your adaptation has no demo either: the app lives in the caption and pinned comment only. CTA lines never go on screen, they go in the caption. You may change ONE structural element at most, and only when the format brief demands it.
 ${assigned.map((e: any, i: number) => {
         const mechanicOnly = isMechanicOnly(e);
         return `Variant ${i + 1} → reference ${s(e.id)} (@${s(e.handle)} · ${refStats(e)} · demo: ${s(e.demoType)} · voice: ${s(e.voice)})
+${structureLine(e)}
   mechanic: ${s(e.hookMechanic)}${mechanicOnly
             ? '\n  (mechanic only: the original wording is fake-discovery and banned — invent honest-founder wording with the same mechanic)'
             : `\n  original hook (do NOT copy, adapt the mechanic): "${s(e.hookText)}"`}`;
@@ -597,7 +636,8 @@ ${assigned.map((e: any, i: number) => {
     const out: any[] = [];
     const seen = new Set(existing.map((v: any) => hookKey(v.hook)));
     for (const [idx, raw] of rawList.slice(0, count).entries()) {
-        const meta = { seedPostId: seed?.post?.id, axis: axis || undefined, skill: skill || undefined, referenceId: String(assigned[idx % assigned.length].id), evidenceIds };
+        const assignedRef = assigned[idx % assigned.length];
+        const meta = { seedPostId: seed?.post?.id, axis: axis || undefined, skill: skill || undefined, referenceId: String(assignedRef.id), evidenceIds, reference: assignedRef };
         let v = normaliseVariant(raw, formatId, meta);
         const dup = seen.has(hookKey(v.hook));
         if (!v.lint.ok || dup) {
@@ -666,17 +706,20 @@ async function judgeVariant(deps: Deps, v: any, reference: any): Promise<any | n
         'You are a strict judge for TikTok UGC scripts. A founder adapts proven viral videos into his niche (dbt-mind, a DBT skills app for people with BPD; silent videos, honest founder voice, US TikTok English). Your only job: does the adaptation keep the power of the original?',
         HOOK_CRAFT,
         `Score 1-10, calibrated hard. 9-10 = would stop the scroll as reliably as the original. 7-8 = solid, filmable as is. 5-6 = mechanic diluted (generic wording, promise too big or too vague, demo cannot prove it in time). 1-4 = mechanic lost or ad-speak. Most adaptations lose power in translation: default to 6 unless the script earns more.
-Judge four things:
+Judge five things:
 1. Mechanic kept: the reason the original stopped the scroll survives the topic swap.
 2. Hook strength per the hook craft rules above.
 3. Payoff: the shots and text timeline actually prove the hook's promise.
-4. Niche fit: universal feeling plus a real DBT skill, no BPD cliches, honest founder voice.`,
+4. Niche fit: universal feeling plus a real DBT skill, no BPD cliches, honest founder voice.
+5. Structure fidelity: same number of on-screen text overlays as the original, total length close to the original's, no demo if the original has none. A one-sentence original turned into a multi-beat tutorial is a structure failure — cap the score at 5.`,
         'Return ONLY JSON: {"score": n, "verdict": "one short German sentence: why this score", "fix": "one short German sentence: the single change that would raise the score most (empty string if score >= 9)"}',
     ].join('\n\n');
+    const refSt = reference?.structure && typeof reference.structure === 'object' ? reference.structure : null;
     const user = `ORIGINAL (the proof it adapts):
 hook: "${s(reference.hookText)}"
 mechanic: ${s(reference.hookMechanic)}
-${st.plays ? `${Math.round(st.plays / 1000)}k plays` : 'no stats'} · voice: ${s(reference.voice)} · demo: ${s(reference.demoType)}
+${st.plays ? `${Math.round(st.plays / 1000)}k plays` : 'no stats'} · voice: ${s(reference.voice)} · demo: ${s(reference.demoType)}${refSt ? `
+structure (verified from frames): ${n(refSt.durationSec) ? `${refSt.durationSec}s` : '?'} · ${n(refSt.overlays)} text overlay(s) · ${n(refSt.shots)} shot(s) · demo in video: ${refSt.demo ? 'yes' : 'NO'}${s(refSt.notes) ? ` · ${s(refSt.notes)}` : ''}` : ''}
 
 ADAPTATION (the script to judge):
 ${JSON.stringify({ hook: v.hook, skill: v.skill, textTimeline: v.textTimeline, shots: v.shots, caption: v.caption }, null, 1)}`;
@@ -1110,6 +1153,9 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 }
                 if (body?.fitsUs && typeof body.fitsUs === 'object') e.fitsUs = body.fitsUs;
                 if (body?.stats && typeof body.stats === 'object') e.stats = { ...e.stats, ...body.stats };
+                // Verified structure from a real frame check of the original video (format cloning:
+                // the generator mirrors this instead of inventing its own text timeline).
+                if (body?.structure && typeof body.structure === 'object') e.structure = body.structure;
                 if (s(body?.queueState)) {
                     if (!['new', 'kept', 'used', 'discarded'].includes(s(body.queueState))) return sendJSON({ error: 'queueState must be new|kept|used|discarded' }, 400);
                     e.queue = { ...(e.queue || {}), state: s(body.queueState), decidedAt: new Date().toISOString().slice(0, 10), ...(s(body?.queueReason) ? { reason: s(body.queueReason) } : {}) };
