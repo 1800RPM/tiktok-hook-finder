@@ -135,6 +135,32 @@ const isAppUgcEvidence = (e: any): boolean =>
 // Timo is male: rows whose content is intrinsically female (girl-to-girl talk, PCOS,
 // period tracking) cannot be redone by him and stay out of the copy queue.
 const isRedoable = (e: any): boolean => e?.maleFit?.ok !== false;
+// Draft endpoint: when no format references the proof, pick the recipe that matches the
+// original video (structure first, then voice) instead of asking — the client picker
+// stays as a manual override only.
+function autoMatchFormat(proof: any, formats: any[]): any | null {
+    const usable = formats.filter((f: any) => s(f.status) !== 'parked' && (Array.isArray(f.references) ? f.references.length : 0) > 0);
+    if (!usable.length) return null;
+    const arch = s(proof?.archetype), demo = s(proof?.demoType), voice = s(proof?.voice), hook = s(proof?.hookText);
+    const scoreOf = (f: any): number => {
+        const id = s(f.id);
+        let score = 0;
+        if (demo === 'screen-recording' && id === 'hook-plus-demo') score += 3;
+        if (demo === 'face-then-demo' && id === 'hook-plus-demo') score += 2;
+        if ((arch === 'ask-the-comments' || /\?\s*$/.test(hook)) && id === 'honest-question') score += 3;
+        if (arch === 'relatable_meme' && ['meme', 'face-only'].includes(demo) && id === 'five-second-meme') score += 3;
+        if (arch === 'pov_pain' && id === 'how-it-feels') score += 3;
+        if (arch === 'share-bait-ui-line' && id === 'send-this-ui') score += 3;
+        if (['listicle_underrated', 'value_tip'].includes(arch) && id === 'apps-that-help') score += 2;
+        if (['experiment_story', 'before_after', 'wdym_late_discovery'].includes(arch) && id === 'hook-plus-demo') score += 2;
+        if (s(f.voice) === voice || (s(f.voice) === 'silent' && voice === 'borrowed')) score += 1;
+        return score;
+    };
+    const ranked = usable
+        .map((f: any) => ({ f, score: scoreOf(f) }))
+        .sort((a, b) => b.score - a.score || (Number(a.f.rank) || 99) - (Number(b.f.rank) || 99));
+    return ranked[0]!.f; // always decide; score only orders, rank breaks ties
+}
 // cover is stored relative to the studio folder; serveMedia resolves against OUTLIER_DIR,
 // so the servable path (for /studio/media?path=...) is 'studio/' + cover.
 const coverPathOf = (e: any): string | null => {
@@ -929,14 +955,19 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             const asChoice = (f: any) => ({ id: s(f.id), name: s(f.name) });
             const matching = formats.filter((f: any) => (Array.isArray(f.references) ? f.references : []).some((r: any) => String(r) === proofId));
             let formatId = s(body?.formatId);
+            let matchedBy = 'explicit';
             if (formatId) {
                 if (!formats.some((f: any) => f.id === formatId)) return sendJSON({ error: `Unknown format "${formatId}"`, formats: formats.map(asChoice) }, 400);
             } else if (matching.length === 1) {
                 formatId = s(matching[0].id);
-            } else if (matching.length > 1) {
-                return sendJSON({ error: 'Several formats reference this proof — pass formatId', formats: matching.map(asChoice) }, 400);
+                matchedBy = 'reference';
             } else {
-                return sendJSON({ error: 'No format references this proof — pass formatId', formats: formats.map(asChoice) }, 400);
+                // No (or several) formats reference this proof: pick the recipe that matches the
+                // original video (archetype/demoType/voice) instead of bouncing the decision back.
+                const auto = autoMatchFormat(proof, matching.length ? matching : formats);
+                if (!auto) return sendJSON({ error: 'No usable format (every candidate is parked or has no references) — pass formatId', formats: formats.map(asChoice) }, 400);
+                formatId = s(auto.id);
+                matchedBy = 'auto';
             }
             // The decision is made: a new (or undecided) proof becomes kept. used/discarded stay as they are.
             await withLock('evidence', async () => {
@@ -948,7 +979,8 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 }
             });
             const variants = await generateVariants(deps, { formatId, count: 1, referenceId: proofId, ...(s(body?.axis) ? { axis: s(body.axis) } : {}), ...(s(body?.skill) ? { skill: s(body.skill) } : {}) });
-            return sendJSON({ variant: variants[0] });
+            const chosen = formats.find((f: any) => s(f.id) === formatId);
+            return sendJSON({ variant: variants[0], format: { id: formatId, name: s(chosen?.name), matchedBy } });
         }
 
         // ---- evidence (spec v5): all rows, or a format's references in their playbook order
