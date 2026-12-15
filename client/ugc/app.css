@@ -433,6 +433,20 @@ textarea.hook:focus-visible { background: var(--bg-secondary); box-shadow: 0 0 0
     font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
     color: var(--text-dim, rgba(245, 245, 247, 0.45)); margin-right: 8px;
 }
+.row-judge { margin: 0; font-size: 12.5px; color: var(--text-mut, rgba(245, 245, 247, 0.65)); line-height: 1.45; }
+.row-judge .k {
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
+    color: var(--text-dim, rgba(245, 245, 247, 0.45)); margin-right: 8px;
+}
+.row-judge em { font-style: normal; color: var(--text-dim, rgba(245, 245, 247, 0.45)); }
+.row-judge.is-low { color: #e8b26a; }
+.row-judge.is-low .k { color: rgba(232, 178, 106, 0.7); }
+.chip.judge-high { color: #5de8c1; border-color: rgba(93, 232, 193, 0.35); }
+.chip.judge-high .dot { background: #5de8c1; }
+.chip.judge-mid { color: #c9d4de; border-color: rgba(201, 212, 222, 0.3); }
+.chip.judge-mid .dot { background: #c9d4de; }
+.chip.judge-low { color: #e8b26a; border-color: rgba(232, 178, 106, 0.35); }
+.chip.judge-low .dot { background: #e8b26a; }
 .row-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .row-actions { display: flex; align-items: center; gap: 8px; margin-top: 2px; flex-wrap: wrap; }
 

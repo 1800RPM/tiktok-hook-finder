@@ -305,6 +305,18 @@
         const n = issues.length;
         return `<span class="chip lint-warn" title="${esc(issues.map((i) => i.text).join('\n'))}"><span class="dot"></span>${n} ${n === 1 ? 'Hinweis' : 'Hinweise'}: ${esc(issues[0].text || issues[0].rule || '')}</span>`;
     };
+    // Qualitäts-Richter: Score 1-10 gegen das Original (Lint = regelkonform, Richter = stark genug).
+    const judgeChip = (v) => {
+        if (!v.judge || !v.judge.score) return '';
+        const sc = v.judge.score;
+        const cls = sc >= 8 ? 'judge-high' : sc >= 7 ? 'judge-mid' : 'judge-low';
+        const tip = [v.judge.verdict, v.judge.fix ? `Besser: ${v.judge.fix}` : ''].filter(Boolean).join('\n');
+        return `<span class="chip ${cls}" title="${esc(tip)}"><span class="dot"></span>Richter ${sc}/10</span>`;
+    };
+    const judgeLine = (v) => {
+        if (!v.judge || !v.judge.verdict) return '';
+        return `<p class="row-judge${v.judge.score < 7 ? ' is-low' : ''}"><span class="k">Richter</span>${esc(v.judge.verdict)}${v.judge.fix ? ` <em>Besser: ${esc(v.judge.fix)}</em>` : ''}</p>`;
+    };
     const thumbHtml = (proof, { cls = 'thumb' } = {}) => {
         const cover = proof ? mediaUrl(coverPathOf(proof)) : '';
         const handle = proof?.handle || '';
@@ -416,6 +428,7 @@
                     <span class="chip kind">Script</span>
                     <span class="chip">${esc(formatName(v.formatId))}</span>
                     ${lintChip(v)}
+                    ${judgeChip(v)}
                 </div>
                 <span class="hook-eyebrow" id="hook-label-${esc(v.id)}">Hook · der On-Screen-Text in den ersten 3 s deines Videos</span>
                 <textarea class="hook" id="hook-${esc(v.id)}" data-hook="${esc(v.id)}" rows="1" spellcheck="false" aria-labelledby="hook-label-${esc(v.id)}">${esc(v.hook || '')}</textarea>
@@ -424,6 +437,7 @@
                     <li><span class="k">Vorlage</span><span class="v">${proofLine}</span></li>
                     ${shot ? `<li><span class="k">Dein Dreh</span><span class="v">${esc(shot)}</span></li>` : ''}
                 </ul>
+                ${judgeLine(v)}
                 <p class="lead">Lies den Hook. <b>Würdest du das drehen?</b> Dann gib das Script frei.</p>
                 <div class="task-actions">
                     <div class="action">
@@ -612,7 +626,7 @@
         if (!e || rv.busy) return;
         rv.busy = true;
         rv.fmtPick = null;
-        rv.msg = { kind: 'busy', text: 'Script wird geschrieben … ~30 s' };
+        rv.msg = { kind: 'busy', text: 'Script wird geschrieben und vom Richter geprüft … ~60 s' };
         renderRvMeta();
         try {
             const j = await api(`/studio/proofs/${encodeURIComponent(e.id)}/draft`, { method: 'POST', body: formatId ? { formatId } : {} });
@@ -687,10 +701,12 @@
                 <span class="hook-eyebrow">Hook · On-Screen-Text im Video</span>
                 <h3 class="row-hook">&ldquo;${esc(v.hook || '')}&rdquo;</h3>
                 ${v.shots?.[0]?.what ? `<p class="row-shot"><span class="k">Dein Dreh</span>${esc(v.shots[0].what)}${v.skill ? ` · Skill: ${esc(v.skill)}` : ''}</p>` : ''}
+                ${judgeLine(v)}
                 <div class="row-line">
                     <span class="chip">${esc(formatName(v.formatId))}</span>
                     ${v.referenceHandle ? `<span class="chip">Vorlage @${esc(v.referenceHandle)}${v.referencePlays ? ` · ${k(v.referencePlays)}` : ''}</span>` : ''}
                     ${lintChip(v)}
+                    ${judgeChip(v)}
                 </div>
                 <div class="row-actions">
                     <button type="button" class="btn primary small" data-act="approve" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>

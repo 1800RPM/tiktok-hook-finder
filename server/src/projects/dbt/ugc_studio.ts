@@ -619,6 +619,29 @@ ${assigned.map((e: any, i: number) => {
                 console.warn('[Studio] variant retry failed:', (e as Error).message);
             }
         }
+        // Quality judge: score against the adapted proof; one rewrite attempt below 7, keep the better.
+        const reference = byId.get(meta.referenceId);
+        try {
+            v.judge = await judgeVariant(deps, v, reference);
+            if (v.judge && v.judge.score < 7) {
+                const text = await callClaude(deps.ANTHROPIC_API_KEY, system, [
+                    { role: 'user', content: ask },
+                    { role: 'assistant', content: JSON.stringify({ variants: [{ hook: v.hook, skill: v.skill, textTimeline: v.textTimeline, shots: v.shots, sound: v.sound, caption: v.caption, hashtags: v.hashtags, pinnedComment: v.pinnedComment, axis: v.axis }] }) },
+                    { role: 'user', content: `A judge scored this variant ${v.judge.score}/10 against its reference.\nVerdict: ${v.judge.verdict}\nFix: ${s(v.judge.fix) || 'make the hook mechanic as strong as the original'}\nRewrite it stronger (same reference, same axis) and return {"variants":[...]} with exactly one item. Hooks to avoid: ${[...seen].slice(-30).join(' | ')}` },
+                ]);
+                const fixed = extractJsonObject(text);
+                const item = Array.isArray(fixed?.variants) ? fixed.variants[0] : null;
+                if (item) {
+                    const v2 = normaliseVariant(item, formatId, meta);
+                    if (v2.lint.ok && !seen.has(hookKey(v2.hook))) {
+                        v2.judge = await judgeVariant(deps, v2, reference);
+                        if ((v2.judge?.score || 0) > v.judge.score) v = v2;
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('[Studio] judge failed:', (e as Error).message);
+        }
         seen.add(hookKey(v.hook));
         out.push(v);
     }
@@ -628,8 +651,40 @@ ${assigned.map((e: any, i: number) => {
         all.push(...out);
         await saveVariants(deps, all);
     });
-    console.log(`[Studio] generated ${out.length} variants for ${formatId}: ${out.map((v) => `${v.lint.ok ? 'ok' : 'BLOCK'} "${v.hook}"`).join(' | ')}`);
+    console.log(`[Studio] generated ${out.length} variants for ${formatId}: ${out.map((v) => `${v.lint.ok ? 'ok' : 'BLOCK'}${v.judge ? ` ${v.judge.score}/10` : ''} "${v.hook}"`).join(' | ')}`);
     return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Quality judge: scores a variant against the proof it adapts. "Lint ok" means rule-compliant;
+// the judge answers the other question: did the adaptation keep the original's scroll-stop power?
+// ---------------------------------------------------------------------------------------------
+async function judgeVariant(deps: Deps, v: any, reference: any): Promise<any | null> {
+    if (!deps.ANTHROPIC_API_KEY || !reference) return null;
+    const st = reference?.stats || {};
+    const system = [
+        'You are a strict judge for TikTok UGC scripts. A founder adapts proven viral videos into his niche (dbt-mind, a DBT skills app for people with BPD; silent videos, honest founder voice, US TikTok English). Your only job: does the adaptation keep the power of the original?',
+        HOOK_CRAFT,
+        `Score 1-10, calibrated hard. 9-10 = would stop the scroll as reliably as the original. 7-8 = solid, filmable as is. 5-6 = mechanic diluted (generic wording, promise too big or too vague, demo cannot prove it in time). 1-4 = mechanic lost or ad-speak. Most adaptations lose power in translation: default to 6 unless the script earns more.
+Judge four things:
+1. Mechanic kept: the reason the original stopped the scroll survives the topic swap.
+2. Hook strength per the hook craft rules above.
+3. Payoff: the shots and text timeline actually prove the hook's promise.
+4. Niche fit: universal feeling plus a real DBT skill, no BPD cliches, honest founder voice.`,
+        'Return ONLY JSON: {"score": n, "verdict": "one short German sentence: why this score", "fix": "one short German sentence: the single change that would raise the score most (empty string if score >= 9)"}',
+    ].join('\n\n');
+    const user = `ORIGINAL (the proof it adapts):
+hook: "${s(reference.hookText)}"
+mechanic: ${s(reference.hookMechanic)}
+${st.plays ? `${Math.round(st.plays / 1000)}k plays` : 'no stats'} · voice: ${s(reference.voice)} · demo: ${s(reference.demoType)}
+
+ADAPTATION (the script to judge):
+${JSON.stringify({ hook: v.hook, skill: v.skill, textTimeline: v.textTimeline, shots: v.shots, caption: v.caption }, null, 1)}`;
+    const text = await callClaude(deps.ANTHROPIC_API_KEY, system, [{ role: 'user', content: user }]);
+    const j = extractJsonObject(text);
+    const score = Math.round(n(j?.score));
+    if (!score || score < 1 || score > 10) return null;
+    return { score, verdict: s(j?.verdict).slice(0, 300), ...(s(j?.fix) ? { fix: s(j?.fix).slice(0, 300) } : {}), at: nowIso() };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1205,6 +1260,25 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             const variants = await generateVariants(deps, await readBody(req));
             return sendJSON({ variants });
         }
+        const vj = cleanPath.match(/^\/studio\/variants\/([\w-]+)\/judge$/);
+        if (vj && method === 'POST') {
+            const all = await loadVariants(deps);
+            const target = all.find((v: any) => v.id === vj[1]);
+            if (!target) return sendJSON({ error: 'Variant not found' }, 404);
+            const reference = (await loadEvidence(deps)).find((e: any) => String(e.id) === s(target.referenceId));
+            if (!reference) return sendJSON({ error: 'Variant has no reference in evidence.json — nothing to judge against' }, 400);
+            const judge = await judgeVariant(deps, target, reference);
+            if (!judge) return sendJSON({ error: 'Judge did not return a score. Try again.' }, 502);
+            const variant = await withLock('variants', async () => {
+                const fresh = await loadVariants(deps);
+                const i = fresh.findIndex((v: any) => v.id === vj[1]);
+                if (i < 0) return null;
+                fresh[i] = { ...fresh[i], judge, updatedAt: nowIso() };
+                await saveVariants(deps, fresh);
+                return fresh[i];
+            });
+            return variant ? sendJSON({ variant }) : sendJSON({ error: 'Variant not found' }, 404);
+        }
         const vm = cleanPath.match(/^\/studio\/variants\/([\w-]+)$/);
         if (vm && method === 'PUT') {
             const patch = await readBody(req);
@@ -1216,6 +1290,8 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 // publish is server-owned (written by /studio/publish), the rest merges in
                 const { id: _i, createdAt: _c, lint: _l, publish: _p, ...rest } = patch || {};
                 const next = { ...all[i], ...rest, id: all[i].id, createdAt: all[i].createdAt, updatedAt: nowIso() };
+                // An edited hook invalidates the judge's score (re-judge via POST .../judge).
+                if (typeof (patch as any)?.hook === 'string' && s((patch as any).hook) !== s(all[i].hook)) delete (next as any).judge;
                 next.lint = lintVariant(next, { evidenceIds });
                 all[i] = next;
                 await saveVariants(deps, all);
