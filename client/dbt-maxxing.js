@@ -89,52 +89,126 @@
         setFont(ctx, 40); haloText(ctx, `pt${slide.part || 1}`, W / 2, 1268 + 40 * 1.05, false);
     }
 
-    const GRID = { x: 60, y: 234, cols: 3, rows: 3, cw: 320, ch: 338, line: 1.5 };
-    async function renderGrid(ctx, slide) {
-        ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    // Slide 2 comes in four layouts, rotated per post, the way mentalapp switches its second slide between
+    // a tier grid, a sticker ring around a word, a hero over a borderless grid and a numbered list. One
+    // look on every post reads as a template to TikTok and to viewers.
+    //   grid: title top left, 3x3 boxes with 1.5px lines, cell 9 "?"           (the hand-made pt1 to pt6)
+    //   ring: no lines, the title big in the middle cell, the eight ideas around it
+    //   hero: a second hero cut-out on top, the title under it, 4x2 borderless items
+    //   list: title top left, numbered two-column list, picture left of each text
+    const LAYOUTS = ['grid', 'ring', 'hero', 'list'];
+    const QUESTION = { label: 'your option (comment)', question: true };
+
+    function drawPicture(ctx, cell, img, box) {
+        if (cell.question) {
+            ctx.fillStyle = INK; ctx.textAlign = 'center'; setFont(ctx, box.h * 1.07);
+            ctx.fillText('?', box.x + box.w / 2, box.y + box.h * 0.92);
+        } else if (cell.app && img) {
+            // A rounded app tile with a faint shadow.
+            const s = Math.min(box.h, box.w) * 0.93, ix = box.x + (box.w - s) / 2, iy = box.y + (box.h - s) / 2, r = s * 0.23;
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.12)'; ctx.shadowBlur = 2; ctx.shadowOffsetY = 1;
+            roundRect(ctx, ix, iy, s, s, r); ctx.fillStyle = '#fff'; ctx.fill();
+            ctx.restore();
+            ctx.save(); roundRect(ctx, ix, iy, s, s, r); ctx.clip(); ctx.drawImage(img, ix, iy, s, s); ctx.restore();
+        } else if (img) drawContain(ctx, img, box, { valign: 'center' });
+    }
+    // Label and body as lines from y down, aligned at x ('center' or 'left'). The body shrinks a step at a
+    // time until it fits above bottom. Returns the y below the text.
+    function drawText(ctx, cell, { x, y, width, align, label, body, bottom, number }) {
+        ctx.textAlign = align; ctx.fillStyle = INK; setFont(ctx, label);
+        const text = number ? `${number}. ${cell.label}` : cell.label;
+        for (const line of wrap(ctx, text, width)) { ctx.fillText(line, x, y + label * 0.8); y += label * 1.02; }
+        if (!cell.body) return y;
+        ctx.fillStyle = BODY;
+        let size = body, lines;
+        for (; size >= body - 5; size--) {
+            setFont(ctx, size, -0.01);
+            lines = wrap(ctx, cell.body, width);
+            if (y + 8 + lines.length * size * 1.18 <= bottom) break;
+        }
+        size = Math.max(size, body - 5);
+        y += 8;
+        for (const line of lines) { ctx.fillText(line, x, y + size * 0.82); y += size * 1.18; }
+        return y;
+    }
+    // A stacked item: picture on top, label and body centred under it.
+    function drawStack(ctx, cell, img, { x, y, w, h, pic, label, body }) {
+        drawPicture(ctx, cell, img, { x: x + (w - Math.min(w, pic * 1.8)) / 2, y, w: Math.min(w, pic * 1.8), h: pic });
+        drawText(ctx, cell, { x: x + w / 2, y: y + pic + 8, width: w - 24, align: 'center', label, body, bottom: y + h });
+    }
+
+    function layoutGrid(ctx, slide, cells, loaded) {
+        const G = { x: 60, y: 234, cw: 320, ch: 338 };
+        ctx.fillStyle = INK; ctx.textAlign = 'left';
         setFont(ctx, 84); haloText(ctx, slide.title || '', 70, 100 + 84 * 0.8);
-        const cells = [...(slide.cells || []).slice(0, 8), { label: 'your option (comment)', question: true }];
-        const loaded = await Promise.all(cells.map((c) => (c.app ? loadImage({ set: SET.app, name: APP_ICON }) : c.image ? loadImage(c.image) : null)?.catch(() => null)));
-        // Lines: left and top edge of the grid, then the right and bottom edge of each cell.
-        ctx.strokeStyle = INK; ctx.lineWidth = GRID.line;
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
         ctx.beginPath();
-        for (let c = 0; c <= GRID.cols; c++) { const x = GRID.x + c * GRID.cw; ctx.moveTo(x, GRID.y); ctx.lineTo(x, GRID.y + GRID.rows * GRID.ch); }
-        for (let r = 0; r <= GRID.rows; r++) { const y = GRID.y + r * GRID.ch; ctx.moveTo(GRID.x, y); ctx.lineTo(GRID.x + GRID.cols * GRID.cw, y); }
+        for (let c = 0; c <= 3; c++) { const x = G.x + c * G.cw; ctx.moveTo(x, G.y); ctx.lineTo(x, G.y + 3 * G.ch); }
+        for (let r = 0; r <= 3; r++) { const y = G.y + r * G.ch; ctx.moveTo(G.x, y); ctx.lineTo(G.x + 3 * G.cw, y); }
         ctx.stroke();
+        [...cells, QUESTION].forEach((cell, i) => drawStack(ctx, cell, loaded[i], {
+            x: G.x + (i % 3) * G.cw + 4, y: G.y + Math.floor(i / 3) * G.ch + 14, w: G.cw - 8, h: G.ch - 26, pic: 112, label: 33, body: 24,
+        }));
+    }
+    function layoutRing(ctx, slide, cells, loaded) {
+        // 3x3 without lines; the middle cell holds the title (up to 3 lines) and the "your option" nudge.
+        const x0 = 40, y0 = 70, cw = 333, ch = 405;
+        const order = [0, 1, 2, 3, 5, 6, 7, 8];
         cells.forEach((cell, i) => {
-            const x0 = GRID.x + (i % 3) * GRID.cw, y0 = GRID.y + Math.floor(i / 3) * GRID.ch;
-            const cx = x0 + GRID.cw / 2, inner = GRID.cw - 32, bottom = y0 + GRID.ch - 12;
-            const top = y0 + 14;
-            const img = loaded[i];
-            ctx.textAlign = 'center';
-            if (cell.question) { ctx.fillStyle = INK; setFont(ctx, 120); ctx.fillText('?', cx, top + 120 * 0.86); }
-            else if (cell.app && img) {
-                // A rounded 104px app tile with a faint shadow, centred in the 112px image row.
-                const s = 104, ix = cx - s / 2, iy = top + (112 - s) / 2;
-                ctx.save();
-                ctx.shadowColor = 'rgba(0,0,0,0.12)'; ctx.shadowBlur = 2; ctx.shadowOffsetY = 1;
-                roundRect(ctx, ix, iy, s, s, 24); ctx.fillStyle = '#fff'; ctx.fill();
-                ctx.restore();
-                ctx.save(); roundRect(ctx, ix, iy, s, s, 24); ctx.clip(); ctx.drawImage(img, ix, iy, s, s); ctx.restore();
-            } else if (img) drawContain(ctx, img, { x: cx - 100, y: top, w: 200, h: 112 }, { valign: 'center' });
-            // Label 33px, line height 1.02, 8px below the image row.
-            ctx.fillStyle = INK; setFont(ctx, 33);
-            const labelLines = wrap(ctx, cell.label, inner);
-            let y = top + 112 + 8;
-            for (const line of labelLines) { ctx.fillText(line, cx, y + 33 * 0.8); y += 33 * 1.02; }
-            if (!cell.body) return;
-            // Body 24px, line height 1.18; shrinks a step at a time if it would run out of the cell.
-            ctx.fillStyle = BODY;
-            let size = 24, lines;
-            for (; size >= 19; size--) {
-                setFont(ctx, size, -0.01);
-                lines = wrap(ctx, cell.body, inner);
-                if (y + 8 + lines.length * size * 1.18 <= bottom) break;
-            }
-            size = Math.max(size, 19);
-            y += 8;
-            for (const line of lines) { ctx.fillText(line, cx, y + size * 0.82); y += size * 1.18; }
+            const slot = order[i];
+            // The two side cells of the middle row give the title room: narrower, pushed to the edge.
+            const side = slot === 3 || slot === 5, w = side ? cw - 50 : cw, x = x0 + (slot % 3) * cw + (slot === 5 ? 50 : 0);
+            drawStack(ctx, cell, loaded[i], { x, y: y0 + Math.floor(slot / 3) * ch + 10, w, h: ch - 24, pic: 130, label: 34, body: 24 });
         });
+        ctx.fillStyle = INK; ctx.textAlign = 'center';
+        let size = 76, lines;
+        for (; size >= 48; size -= 2) { setFont(ctx, size); lines = wrap(ctx, slide.title || '', cw - 70); if (lines.length <= 4 && lines.every((l) => ctx.measureText(l).width <= cw - 50)) break; }
+        const cx = W / 2, mid = y0 + ch * 1.5, block = lines.length * size * 1.0;
+        let y = mid - block / 2 - 26;
+        for (const line of lines) { haloText(ctx, line, cx, y + size * 0.8); y += size; }
+        setFont(ctx, 30); ctx.fillStyle = BODY;
+        ctx.fillText('? your option (comment)', cx, y + 44);
+    }
+    function layoutHero(ctx, slide, cells, loaded, hero) {
+        if (hero) {
+            const scale = Math.min(360 / hero.naturalHeight, 620 / hero.naturalWidth);
+            drawContain(ctx, hero, { x: (W - hero.naturalWidth * scale) / 2, y: 40, w: hero.naturalWidth * scale, h: 360 });
+        }
+        ctx.fillStyle = INK; ctx.textAlign = 'center';
+        let size = 92;
+        for (; size >= 60; size -= 4) { setFont(ctx, size); if (ctx.measureText(slide.title || '').width <= W - 120) break; }
+        haloText(ctx, slide.title || '', W / 2, 420 + size * 0.8);
+        const x0 = 30, y0 = 560, cw = 255, ch = 370;
+        cells.forEach((cell, i) => drawStack(ctx, cell, loaded[i], { x: x0 + (i % 4) * cw, y: y0 + Math.floor(i / 4) * ch, w: cw, h: ch - 16, pic: 104, label: 30, body: 22 }));
+        setFont(ctx, 30); ctx.fillStyle = BODY; ctx.textAlign = 'center';
+        ctx.fillText('? your option (comment)', W / 2, H - 34);
+    }
+    function layoutList(ctx, slide, cells, loaded) {
+        ctx.fillStyle = INK; ctx.textAlign = 'left';
+        setFont(ctx, 84); haloText(ctx, slide.title || '', 70, 96 + 84 * 0.8);
+        // Two columns of four, numbered 1-4 left and 5-8 right; picture left of each text block.
+        const top = 250, rowH = 250, colW = 480, pic = 110;
+        cells.forEach((cell, i) => {
+            const col = Math.floor(i / 4), row = i % 4;
+            const x = 60 + col * (colW + 20), y = top + row * rowH;
+            drawPicture(ctx, cell, loaded[i], { x, y: y + 4, w: pic, h: pic });
+            drawText(ctx, cell, { x: x + pic + 20, y, width: colW - pic - 24, align: 'left', label: 36, body: 26, bottom: y + rowH - 22, number: i + 1 });
+        });
+        ctx.fillStyle = INK; ctx.textAlign = 'left'; setFont(ctx, 34);
+        ctx.fillText('9. your option (comment)', 60 + pic + 20, top + 4 * rowH + 20);
+    }
+
+    async function renderGrid(ctx, slide) {
+        ctx.textBaseline = 'alphabetic';
+        const layout = LAYOUTS.includes(slide.layout) ? slide.layout : 'grid';
+        const cells = (slide.cells || []).slice(0, 8);
+        const refs = [...cells, QUESTION].map((c) => (c.app ? { set: SET.app, name: APP_ICON } : c.image || null));
+        const [hero, ...loaded] = await Promise.all([layout === 'hero' ? slide.hero : null, ...refs].map((r) => (r ? loadImage(r).catch(() => null) : null)));
+        if (layout === 'ring') layoutRing(ctx, slide, cells, loaded);
+        else if (layout === 'hero') layoutHero(ctx, slide, cells, loaded, hero);
+        else if (layout === 'list') layoutList(ctx, slide, cells, loaded);
+        else layoutGrid(ctx, slide, cells, loaded);
     }
 
     async function render(slide) {
@@ -149,17 +223,17 @@
     }
 
     // data: the server's { title, cells }. pictures: { hero, accents, celebrities } chosen by the Batch tab.
-    function buildSlides(data, { part, hero, accents, celebrities }) {
+    function buildSlides(data, { part, hero, accents, celebrities, layout = 'grid', hero2 = null }) {
         const celeb = new Set(celebrities || []);
         return [
             { role: 'cover', part, hero, accents, sub: 'the deep part', headline: `how to DBTmaxxing pt${part}` },
             {
-                role: 'grid', title: data.title, headline: data.title,
+                role: 'grid', layout, hero: hero2, title: data.title, headline: data.title,
                 cells: (data.cells || []).map((c) => (c.app ? { label: c.label, body: c.body, app: true }
                     : { label: c.label, body: c.body, image: c.image ? { set: celeb.has(c.image) ? SET.celebrity : SET.sticker, name: `${c.image}.png` } : null })),
             },
         ];
     }
 
-    window.dbtMaxxing = { render, buildSlides, SET, APP_ICON, W, H };
+    window.dbtMaxxing = { render, buildSlides, SET, APP_ICON, W, H, LAYOUTS };
 })();
