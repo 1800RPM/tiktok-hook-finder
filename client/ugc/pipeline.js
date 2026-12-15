@@ -132,7 +132,7 @@
                 <div class="up-head-row">
                     <h1 class="up-title">UGC Pipeline</h1>
                     <div class="up-week">${weekHtml()}</div>
-                    <a class="up-studio-link" href="/#studio">Open Studio${ic('ext')}</a>
+                    <a class="up-studio-link" href="#tools">Studio-Tools${ic('ext')}</a>
                 </div>
             </header>
             ${bannerHtml()}

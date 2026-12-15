@@ -290,6 +290,11 @@
 
     // Lazy load the first time the tab is shown (same trigger as the old formats.js).
     document.querySelectorAll('.service-btn[data-service="formats"]').forEach((btn) => btn.addEventListener('click', start));
+    // Standalone host (/ugc.html): no service tabs, start as soon as the DOM is ready.
+    if (root.hasAttribute('data-autostart')) {
+        if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', start);
+        else setTimeout(start, 0);
+    }
     // Deep link: #studio/lab?formatId=x opens the tab directly.
     if (parseHash()) {
         window.addEventListener('DOMContentLoaded', () => document.querySelector('.service-btn[data-service="formats"]')?.click());

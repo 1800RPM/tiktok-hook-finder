@@ -400,3 +400,27 @@ body { margin: 0; font-family: var(--font-family); color: var(--us-text); backgr
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- page top bar (Pipeline | Studio-Tools) ---------- */
+.up-topbar {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 4px;
+    padding: 8px 20px; border-bottom: 1px solid var(--us-line);
+    background: color-mix(in srgb, var(--bg-primary) 86%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.up-topbar-brand {
+    margin-right: 10px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em;
+    color: var(--us-text-2);
+}
+.up-topbar a {
+    display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px;
+    border-radius: var(--us-r-in); border: 1px solid transparent;
+    color: var(--us-text-2); font-size: 0.82rem; font-weight: 600; text-decoration: none;
+    transition: color var(--us-dur) var(--us-ease), background var(--us-dur) var(--us-ease), border-color var(--us-dur) var(--us-ease);
+}
+.up-topbar a:hover { color: var(--us-text); background: var(--us-surface-2); }
+.up-topbar a.is-active { color: var(--us-text); border-color: var(--us-line-strong); background: var(--us-surface-2); }
+.up-topbar a:active { transform: translateY(1px); }
+.up-topbar-back { margin-left: auto; }
+#view-tools .us-root { max-width: 1680px; margin: 0 auto; padding: 14px 20px 40px; }
