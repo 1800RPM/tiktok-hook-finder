@@ -96,7 +96,7 @@
     const ic = (n, w = 1.6) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
     // ---------- state ----------
-    const state = { status: 'loading', data: null, fullQueue: [], formats: new Map(), error: null };
+    const state = { status: 'loading', data: null, fullQueue: [], evidence: [], formats: new Map(), error: null };
     const ui = {
         view: 'heute',             // heute | vorlagen | scripts | drehliste | gepostet
         busy: new Set(),           // keys with a request in flight
@@ -142,7 +142,8 @@
     const postables = () => state.data?.post?.items || [];
     const posts = () => state.data?.verdict?.posts || [];
     const proofOf = (referenceId) => state.fullQueue.find((e) => String(e.id) === String(referenceId))
-        || (state.data?.proofs?.queue || []).find((e) => String(e.id) === String(referenceId));
+        || (state.data?.proofs?.queue || []).find((e) => String(e.id) === String(referenceId))
+        || state.evidence.find((e) => String(e.id) === String(referenceId));
     const formatName = (id) => state.formats.get(String(id || '')) || String(id || '').replace(/-/g, ' ');
 
     // Heute: die eine nächste Aktion. Reihenfolge aus der Spec.
@@ -174,9 +175,14 @@
     async function load({ quiet = false } = {}) {
         if (!quiet) { state.status = 'loading'; renderAll(); }
         try {
-            const [pipe, q] = await Promise.all([api('/studio/pipeline'), api('/studio/evidence/queue?limit=50')]);
+            const [pipe, q, ev] = await Promise.all([
+                api('/studio/pipeline'),
+                api('/studio/evidence/queue?limit=50'),
+                api('/studio/evidence'),
+            ]);
             state.data = pipe;
             state.fullQueue = Array.isArray(q.queue) ? q.queue : [];
+            state.evidence = Array.isArray(ev.evidence) ? ev.evidence : [];
             state.status = 'ok';
             state.error = null;
         } catch (e) {
@@ -732,6 +738,20 @@
         if (!v) return '';
         const key = `variant:${v.id}`;
         const done = ui.checked.get(String(v.id)) || new Set();
+        const proof = proofOf(v.referenceId);
+        const origCover = proof ? mediaUrl(coverPathOf(proof)) : '';
+        const orig = proof ? `
+            <div class="tp-orig">
+                <a class="orig-thumb ${gradOf(proof.handle)}" href="${esc(proof.url || '')}" target="_blank" rel="noopener" title="Original auf TikTok ansehen">
+                    ${origCover ? `<img src="${esc(origCover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="initials" aria-hidden="true">${esc(initialsOf(proof.handle))}</span>`}
+                </a>
+                <div class="orig-body">
+                    <span class="hook-eyebrow">Original-Vorlage · daran messen</span>
+                    ${proof.hookText ? `<p class="orig-hook">&ldquo;${esc(proof.hookText)}&rdquo;</p>` : ''}
+                    ${proof.hookMechanic ? `<p class="orig-why">${esc(proof.hookMechanic)}</p>` : ''}
+                    <p class="orig-meta"><b>@${esc(proof.handle || '')}</b>${plays(proof) ? ` · ${k(plays(proof))} Plays` : ''}${proof.voice === 'silent' ? ' · ohne Reden' : ''}${proof.url ? ` · <a href="${esc(proof.url)}" target="_blank" rel="noopener">Original ansehen ${ic('ext', 1.8)}</a>` : ''}</p>
+                </div>
+            </div>` : '';
         const beats = (v.textTimeline || []).map((b) => `
             <li class="${b.role === 'hook' ? 'is-hook' : b.role === 'cta' ? 'is-cta' : ''}">
                 <span class="t num">${num(b.from)}–${num(b.to)} s</span>
@@ -752,6 +772,7 @@
                 ${v.referenceHandle ? `<span class="chip">adaptiert @${esc(v.referenceHandle)}</span>` : ''}
             </div>
             <p class="tp-hook">${esc(v.hook || '')}</p>
+            ${orig}
             ${beats ? `<p class="tp-sec">Text-Beats</p><ul class="beats">${beats}</ul>` : ''}
             ${shots ? `<p class="tp-sec">Shots</p><ul class="shots">${shots}</ul>` : ''}
             <div class="tp-foot">
