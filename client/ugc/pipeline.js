@@ -28,6 +28,26 @@
         const n = num(x);
         return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
     };
+    const DASH = '–';
+    const kOr = (x) => (x == null || !Number.isFinite(+x) ? DASH : k(x));
+    const pctOr = (x) => (x == null || !Number.isFinite(+x) ? DASH : (+x).toFixed(1) + ' %');
+    const ageDays = (postedAt) => {
+        if (!postedAt) return null;
+        const t = Date.parse(String(postedAt).slice(0, 10));
+        if (!Number.isFinite(t)) return null;
+        return Math.max(0, Math.round((Date.now() - t) / 86400000));
+    };
+    // v2 contract: row.coverPath (servable via /studio/media). Older rows only carry
+    // row.cover relative to the studio folder — same derivation the server uses.
+    const coverPathOf = (e) => e?.coverPath || (e?.cover ? `studio/${e.cover}` : null);
+    const mediaUrl = (rel) => (rel ? `${API_BASE}/studio/media?path=${encodeURIComponent(rel)}&key=${encodeURIComponent(apiKey())}` : '');
+    const qstate = (e) => e?.queueState ?? e?.queue?.state ?? 'new';
+    const savePctOf = (e) => {
+        const s = e?.stats || {};
+        if (s.savePct != null && Number.isFinite(+s.savePct)) return +s.savePct;
+        if (s.saves != null && s.plays) return num(s.saves) / num(s.plays) * 100;
+        return null;
+    };
 
     async function api(route, opts = {}) {
         const headers = { ...(opts.headers || {}) };
@@ -79,6 +99,19 @@
         refreshBusy: false,
     };
     const mobile = window.matchMedia('(max-width: 899px)');
+
+    // review overlay state (one proof in focus, keyboard-first)
+    const rv = {
+        active: false,
+        items: [],        // snapshot of the queue rows under review
+        idx: 0,
+        kept: 0,
+        dropped: 0,
+        reasonOpen: false,
+        embed: new Map(), // proof id -> 'loading' | 'ok' | 'failed'
+        timer: 0,
+        el: null,
+    };
 
     const STAGES = [
         { id: 'proof', name: 'Proof', decision: 'Would this stop you mid-scroll?' },
@@ -184,9 +217,13 @@
         const open = !mobile.matches || ui.openCols.has(stage.id);
         const loading = state.status === 'loading';
         const count = loading ? '' : `<span class="up-col-count">${items.length}</span>`;
-        const refreshAll = stage.id === 'verdict'
-            ? `<button type="button" class="up-refresh-all${ui.refreshBusy ? ' is-busy' : ''}" data-act="refresh-all"${ui.refreshBusy ? ' disabled' : ''}>${ic('refresh')}<span>${ui.refreshBusy ? 'Refreshing' : 'Refresh all'}</span></button>`
-            : '';
+        let headAction = '';
+        if (stage.id === 'verdict') {
+            headAction = `<button type="button" class="up-refresh-all${ui.refreshBusy ? ' is-busy' : ''}" data-act="refresh-all"${ui.refreshBusy ? ' disabled' : ''}>${ic('refresh')}<span>${ui.refreshBusy ? 'Refreshing' : 'Refresh all'}</span></button>`;
+        } else if (stage.id === 'proof' && state.status === 'ok') {
+            const n = proofs().filter((e) => qstate(e) === 'new').length;
+            if (n) headAction = `<button type="button" class="up-refresh-all up-review-start" data-act="review">Start review<span class="up-num">(${n})</span></button>`;
+        }
         let body;
         if (loading) body = skeletonCards(stage.id);
         else if (state.status === 'auth' || state.status === 'error') body = '';
@@ -200,7 +237,7 @@
                     ${count}
                     <kbd class="up-key" title="Press ${i + 1} to jump here">${i + 1}</kbd>
                 </button>
-                ${refreshAll}
+                ${headAction}
             </header>
             <div class="up-col-body${open ? '' : ' is-collapsed'}" id="colbody-${stage.id}">${body}</div>
         </section>`;
@@ -234,8 +271,17 @@
     const CARD = {
         proof(e) {
             const key = `proof:${e.id}`;
-            const line = ['@' + (e.handle || 'unknown'), `<strong>${k(plays(e))}</strong> plays`, e.archetype ? esc(e.archetype) : null]
-                .filter(Boolean).join(' · ');
+            const cover = mediaUrl(coverPathOf(e));
+            const thumb = `<span class="up-thumb" aria-hidden="true">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
+            const line = ['@' + (e.handle || 'unknown'), e.archetype ? esc(e.archetype) : null].filter(Boolean).join(' · ');
+            const age = ageDays(e.postedAt);
+            const nums = [
+                `<strong>${k(plays(e))}</strong> plays`,
+                e.stats?.saves != null ? `<strong>${k(e.stats.saves)}</strong> saves` : null,
+                e.stats?.shares != null ? `<strong>${k(e.stats.shares)}</strong> shares` : null,
+                age != null ? `${age} d` : null,
+                e.queueScore != null ? `score ${esc(String(e.queueScore))}` : null,
+            ].filter(Boolean).join(' · ');
             let decide;
             if (ui.fmtPick.has(e.id)) {
                 decide = `<div class="up-fmtpick">
@@ -253,7 +299,7 @@
                         <button type="button" class="up-reason up-reason-cancel" data-act="discard-cancel" data-id="${esc(e.id)}">Cancel</button>
                     </div>
                 </div>`;
-            } else if (e.queueState === 'kept') {
+            } else if (qstate(e) === 'kept') {
                 decide = `<span class="up-state-chip">kept</span>
                 <div class="up-decide">
                     <button type="button" class="up-btn up-btn-main" data-act="draft" data-id="${esc(e.id)}">${ic('pen')}Write draft</button>
@@ -270,9 +316,15 @@
                 e.queueScore != null ? `<p class="up-kv"><span class="up-kv-label">Queue score</span><span class="up-num">${esc(String(e.queueScore))}</span></p>` : '',
                 e.url ? `<a class="up-ext" href="${esc(e.url)}" target="_blank" rel="noopener">Open original${ic('ext')}</a>` : '',
             ].filter(Boolean).join('');
-            return `<article class="up-card${busyAttr(key)}" data-key="${esc(key)}">
-                <h3 class="up-headline">${esc(e.adaptation || e.hookText || 'Untitled proof')}</h3>
-                <p class="up-proofline">${line}</p>
+            return `<article class="up-card up-card-proof${busyAttr(key)}" data-key="${esc(key)}">
+                <div class="up-proof-row">
+                    ${thumb}
+                    <div class="up-proof-main">
+                        <h3 class="up-headline">${esc(e.adaptation || e.hookText || 'Untitled proof')}</h3>
+                        <p class="up-proofline">${line}</p>
+                        ${nums ? `<p class="up-proofline up-nums">${nums}</p>` : ''}
+                    </div>
+                </div>
                 ${errHtml(key)}
                 ${decide}
                 ${details ? detailsHtml(details) : ''}
@@ -395,6 +447,197 @@
             </article>`;
         },
     };
+
+    // ---------- review mode: one proof in focus, keyboard-first ----------
+    const rvCurrent = () => rv.items[rv.idx];
+    const RV_REASONS = ['seen-it', 'off-niche', 'fake-vibe'];
+
+    function openReview() {
+        const items = proofs().filter((e) => qstate(e) === 'new');
+        if (!items.length || rv.active) return;
+        rv.active = true;
+        rv.items = items.slice();
+        rv.idx = 0;
+        rv.kept = 0;
+        rv.dropped = 0;
+        rv.reasonOpen = false;
+        rv.embed = new Map();
+        if (!rv.el) {
+            rv.el = document.createElement('div');
+            rv.el.className = 'up-review';
+            rv.el.setAttribute('role', 'dialog');
+            rv.el.setAttribute('aria-modal', 'true');
+            rv.el.setAttribute('aria-label', 'Proof review');
+            rv.el.addEventListener('click', onReviewClick);
+        }
+        rv.el.innerHTML = `
+            <header class="up-rv-top">
+                <span class="up-rv-name">Proof review</span>
+                <span class="up-rv-progress" data-rv="progress"></span>
+                <button type="button" class="up-rv-close" data-act="rv-close">Close<kbd>Esc</kbd></button>
+            </header>
+            <div class="up-rv-stage" data-rv="stage"></div>`;
+        document.body.append(rv.el);
+        document.body.classList.add('up-noscroll');
+        renderReview();
+    }
+
+    function closeReview() {
+        if (!rv.active) return;
+        rv.active = false;
+        clearTimeout(rv.timer);
+        rv.el?.remove();
+        document.body.classList.remove('up-noscroll');
+        load({ quiet: true });
+    }
+
+    function renderReview() {
+        if (!rv.active || !rv.el) return;
+        const prog = rv.el.querySelector('[data-rv="progress"]');
+        const stage = rv.el.querySelector('[data-rv="stage"]');
+        clearTimeout(rv.timer);
+        const e = rvCurrent();
+        if (!e) {
+            const skipped = rv.items.length - rv.kept - rv.dropped;
+            prog.textContent = '';
+            stage.innerHTML = `<div class="up-rv-end">
+                <h2>Review finished</h2>
+                <p class="up-rv-end-sum up-num"><strong>${rv.kept}</strong> kept · <strong>${rv.dropped}</strong> dropped${skipped > 0 ? ` · ${skipped} skipped` : ''}</p>
+                <p class="up-rv-end-hint">Kept proofs wait in the Proof column with a Write draft button.</p>
+                <button type="button" class="up-btn up-btn-main" data-act="rv-done">Back to board</button>
+            </div>`;
+            stage.querySelector('[data-act="rv-done"]')?.focus();
+            return;
+        }
+        prog.textContent = `${rv.idx + 1}/${rv.items.length}`;
+        stage.innerHTML = `<div class="up-rv-body">
+            <div class="up-rv-media" data-rv="media"></div>
+            <div class="up-rv-meta" data-rv="meta"></div>
+        </div>`;
+        renderRvMedia();
+        renderRvMeta();
+    }
+
+    // The iframe is created once per proof (lazy: only the proof on screen) and never
+    // rebuilt while it loads, so a meta re-render cannot restart the embed.
+    function renderRvMedia() {
+        const e = rvCurrent();
+        const box = rv.el?.querySelector('[data-rv="media"]');
+        if (!e || !box) return;
+        const id = String(e.id);
+        // Photo posts have no embeddable player: TikTok serves an app interstitial
+        // instead, so the cover is strictly more useful there.
+        if (/\/photo\//.test(e.url || '') && rv.embed.get(id) !== 'failed') rv.embed.set(id, 'failed');
+        const status = rv.embed.get(id) || 'loading';
+        if (status === 'failed') {
+            const cover = mediaUrl(coverPathOf(e));
+            box.dataset.id = id;
+            box.innerHTML = `<div class="up-rv-fallback">
+                ${cover ? `<img class="up-rv-cover" src="${esc(cover)}" alt="" onerror="this.remove()">` : '<span class="up-rv-noimg">No preview available</span>'}
+                ${e.url ? `<a class="up-ext up-rv-open" href="${esc(e.url)}" target="_blank" rel="noopener">Open on TikTok${ic('ext')}</a>` : ''}
+            </div>`;
+            return;
+        }
+        if (box.dataset.id !== id) {
+            box.dataset.id = id;
+            box.innerHTML = `<div class="up-rv-frame">
+                <span class="up-skel up-rv-skel" aria-hidden="true"></span>
+                <iframe class="up-rv-iframe" src="https://www.tiktok.com/embed/v2/${encodeURIComponent(id)}"
+                    title="TikTok video" allow="encrypted-media; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin"></iframe>
+            </div>`;
+            const frame = box.querySelector('iframe');
+            frame.addEventListener('load', () => {
+                if (rv.embed.get(id) === 'failed') return;
+                rv.embed.set(id, 'ok');
+                if (box.dataset.id === id) box.querySelector('.up-rv-frame')?.classList.add('is-ready');
+            });
+            frame.addEventListener('error', () => {
+                rv.embed.set(id, 'failed');
+                if (rv.active && String(rvCurrent()?.id) === id) renderRvMedia();
+            });
+            rv.timer = setTimeout(() => {
+                if ((rv.embed.get(id) || 'loading') !== 'loading') return;
+                rv.embed.set(id, 'failed');
+                if (rv.active && String(rvCurrent()?.id) === id) renderRvMedia();
+            }, 4000);
+        }
+        if (status === 'ok') box.querySelector('.up-rv-frame')?.classList.add('is-ready');
+    }
+
+    function renderRvMeta() {
+        const e = rvCurrent();
+        const box = rv.el?.querySelector('[data-rv="meta"]');
+        if (!e || !box) return;
+        const age = ageDays(e.postedAt);
+        const stats = [
+            ['Plays', kOr(e.stats?.plays ?? e.plays)],
+            ['Saves', kOr(e.stats?.saves)],
+            ['Save rate', pctOr(savePctOf(e))],
+            ['Comments', kOr(e.stats?.comments)],
+            ['Shares', kOr(e.stats?.shares)],
+            ['Followers', kOr(e.followers)],
+            ['Age', age != null ? `${age} d` : DASH],
+            ['Score', e.queueScore != null ? String(e.queueScore) : DASH],
+        ];
+        const actions = rv.reasonOpen
+            ? `<div class="up-reasons">
+                <p class="up-reasons-label">Why drop it? One tap teaches the scout.</p>
+                <div class="up-reasons-row">
+                    ${RV_REASONS.map((r, i) => `<button type="button" class="up-reason" data-act="rv-reason" data-reason="${r}"><kbd>${i + 1}</kbd>${r}</button>`).join('')}
+                    <button type="button" class="up-reason up-reason-cancel" data-act="rv-reason-cancel">Cancel<kbd>Esc</kbd></button>
+                </div>
+            </div>`
+            : `<div class="up-rv-actions">
+                <button type="button" class="up-btn up-btn-main" data-act="rv-keep">${ic('check')}Keep<kbd>K</kbd></button>
+                <button type="button" class="up-btn up-btn-danger" data-act="rv-drop">Drop<kbd>D</kbd></button>
+                <button type="button" class="up-btn up-btn-ghost" data-act="rv-skip">Skip<kbd>→</kbd></button>
+            </div>`;
+        box.innerHTML = `
+            <p class="up-rv-handle">@${esc(e.handle || 'unknown')}${e.archetype ? ` · ${esc(e.archetype)}` : ''}</p>
+            ${e.hookText ? `<blockquote class="up-quote up-rv-quote">${esc(e.hookText)}</blockquote>` : ''}
+            <div class="up-rv-adapt">
+                <span class="up-rv-label">Our video</span>
+                <p>${esc(e.adaptation || 'No adaptation written yet.')}</p>
+            </div>
+            ${e.hookMechanic ? `<p class="up-rv-mech">${esc(e.hookMechanic)}</p>` : ''}
+            <dl class="up-rv-stats">${stats.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd class="up-num">${esc(v)}</dd></div>`).join('')}</dl>
+            ${actions}`;
+    }
+
+    function rvAdvance() {
+        rv.reasonOpen = false;
+        rv.idx += 1;
+        renderReview();
+    }
+
+    function rvKeep() {
+        const e = rvCurrent();
+        if (!e) return;
+        keepProof(e.id); // same PUT /studio/evidence/:id {queueState:'kept'} as the board button
+        rv.kept += 1;
+        rvAdvance();
+    }
+
+    function rvDrop(reason) {
+        const e = rvCurrent();
+        if (!e) return;
+        discardProof(e.id, reason); // same PUT {queueState:'discarded', queueReason} as the board
+        rv.dropped += 1;
+        rvAdvance();
+    }
+
+    function onReviewClick(ev) {
+        const b = ev.target.closest('[data-act]');
+        if (!b) return;
+        const a = b.dataset.act;
+        if (a === 'rv-close' || a === 'rv-done') closeReview();
+        else if (a === 'rv-keep') rvKeep();
+        else if (a === 'rv-drop') { rv.reasonOpen = true; renderRvMeta(); }
+        else if (a === 'rv-reason-cancel') { rv.reasonOpen = false; renderRvMeta(); }
+        else if (a === 'rv-reason') rvDrop(b.dataset.reason);
+        else if (a === 'rv-skip') rvAdvance();
+    }
 
     // ---------- actions (optimistic where cheap, then a quiet reload) ----------
     async function act(key, mutate, request) {
@@ -612,6 +855,7 @@
         else if (act_ === 'posted') { ui.postOpen.add(id); render(); root.querySelector(`#url-${CSS.escape(id)}`)?.focus(); }
         else if (act_ === 'posted-cancel') { ui.postOpen.delete(id); ui.urlErr.delete(id); render(); }
         else if (act_ === 'refresh-all') refreshAll();
+        else if (act_ === 'review') openReview();
     });
 
     root.addEventListener('submit', (e) => {
@@ -643,6 +887,26 @@
 
     document.addEventListener('keydown', (e) => {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (rv.active) {
+            if (e.key === 'Escape') {
+                if (rv.reasonOpen) { rv.reasonOpen = false; renderRvMeta(); } else closeReview();
+            } else if (rv.reasonOpen && ['1', '2', '3'].includes(e.key)) {
+                rvDrop(RV_REASONS[+e.key - 1]);
+            } else if (!rvCurrent()) {
+                if (e.key !== 'Enter') return; // endscreen: Enter closes (the focused button)
+                closeReview();
+            } else if (e.key === 'k' || e.key === 'K') {
+                rvKeep();
+            } else if (e.key === 'd' || e.key === 'D') {
+                rv.reasonOpen = true; renderRvMeta();
+            } else if (e.key === 'ArrowRight') {
+                rvAdvance();
+            } else {
+                return;
+            }
+            e.preventDefault();
+            return;
+        }
         const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
         if (e.key === 'Escape') {
             if (typing) { document.activeElement.blur(); return; }

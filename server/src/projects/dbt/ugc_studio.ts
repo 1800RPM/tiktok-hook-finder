@@ -120,6 +120,12 @@ function evidenceQueueScore(e: any): number {
     return Math.log10(plays + 1) + recency + (e?.fitsUs?.ok ? 1 : 0);
 }
 const isMechanicOnly = (e: any) => (Array.isArray(e?.fitsUs?.blockers) ? e.fitsUs.blockers : []).some((b: any) => /fake.?discovery/i.test(s(b)));
+// cover is stored relative to the studio folder; serveMedia resolves against OUTLIER_DIR,
+// so the servable path (for /studio/media?path=...) is 'studio/' + cover.
+const coverPathOf = (e: any): string | null => {
+    const cover = s(e?.cover).replace(/\\/g, '/').replace(/^\/+/, '');
+    return cover ? `studio/${cover}` : null;
+};
 const saveVariants = (deps: Deps, variants: any[]) => writeJsonAtomic(path.join(studioDir(deps), 'variants.json'), { variants });
 const loadPosts = async (deps: Deps) => {
     const d = await readJson<any>(path.join(studioDir(deps), 'posts.json'), { posts: [] });
@@ -855,7 +861,7 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             }
             const queue = evidence
                 .filter((e: any) => !['used', 'discarded'].includes(s(e?.queue?.state)))
-                .map((e: any) => ({ ...e, postedAt: postedAtOf(e), queueScore: Math.round(evidenceQueueScore(e) * 100) / 100 }))
+                .map((e: any) => ({ ...e, coverPath: coverPathOf(e), postedAt: postedAtOf(e), queueScore: Math.round(evidenceQueueScore(e) * 100) / 100 }))
                 .sort((a: any, b: any) => b.queueScore - a.queueScore)
                 .slice(0, 8);
 
@@ -989,9 +995,57 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 5));
             const open = evidence.filter((e: any) => !['used', 'discarded'].includes(s(e?.queue?.state)) || s(e?.queue?.state) === 'kept');
             const ranked = open
-                .map((e: any) => ({ ...e, postedAt: postedAtOf(e), queueScore: Math.round(evidenceQueueScore(e) * 100) / 100 }))
+                .map((e: any) => ({ ...e, coverPath: coverPathOf(e), postedAt: postedAtOf(e), queueScore: Math.round(evidenceQueueScore(e) * 100) / 100 }))
                 .sort((a: any, b: any) => b.queueScore - a.queueScore);
             return sendJSON({ total: evidence.length, open: ranked.length, queue: ranked.slice(0, limit) });
+        }
+
+        // ---- cover backfill (spec v2): TikTok oEmbed thumbnail -> studio/media/evidence/covers/<id>.jpg
+        if (cleanPath === '/studio/evidence/covers/backfill' && method === 'POST') {
+            const evidence = await loadEvidence(deps);
+            const coversDir = path.join(studioDir(deps), 'media', 'evidence', 'covers');
+            await fsp.mkdir(coversDir, { recursive: true });
+            const todo = evidence.filter((e: any) => !s(e?.cover));
+            const skipped = evidence.length - todo.length;
+            const fetchWithTimeout = async (u: string) => {
+                const ctl = new AbortController();
+                const timer = setTimeout(() => ctl.abort(), 10000);
+                try { return await fetch(u, { signal: ctl.signal }); } finally { clearTimeout(timer); }
+            };
+            // Download sequentially outside the lock; write evidence.json once under it.
+            const got = new Map<string, string>();
+            const failed: { id: string; error: string }[] = [];
+            for (const e of todo) {
+                const id = s(e?.id);
+                try {
+                    const pageUrl = s(e?.url);
+                    if (!pageUrl) throw new Error('row has no url');
+                    const res = await fetchWithTimeout(`https://www.tiktok.com/oembed?url=${encodeURIComponent(pageUrl)}`);
+                    if (!res.ok) throw new Error(`oEmbed HTTP ${res.status}`);
+                    const meta: any = await res.json();
+                    const thumb = s(meta?.thumbnail_url);
+                    if (!thumb) throw new Error('oEmbed response has no thumbnail_url');
+                    const img = await fetchWithTimeout(thumb);
+                    if (!img.ok) throw new Error(`thumbnail HTTP ${img.status}`);
+                    const bytes = await img.arrayBuffer();
+                    if (!bytes.byteLength) throw new Error('thumbnail download is empty');
+                    await fsp.writeFile(path.join(coversDir, `${id}.jpg`), Buffer.from(bytes));
+                    got.set(id, `media/evidence/covers/${id}.jpg`);
+                } catch (err: any) {
+                    failed.push({ id, error: err?.name === 'AbortError' ? 'timeout after 10s' : s(err?.message) || 'fetch failed' });
+                }
+            }
+            if (got.size) {
+                await withLock('evidence', async () => {
+                    const rows = await loadEvidence(deps);
+                    for (const r of rows) {
+                        const cover = got.get(s(r?.id));
+                        if (cover && !s(r?.cover)) r.cover = cover;
+                    }
+                    await saveEvidence(deps, rows);
+                });
+            }
+            return sendJSON({ fetched: got.size, failed, skipped });
         }
 
         if (cleanPath === '/studio/lint' && method === 'POST') {
