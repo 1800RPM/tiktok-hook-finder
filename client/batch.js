@@ -666,7 +666,56 @@
     const MAXXING_PART_KEY = 'maxxing_part', MAXXING_LABELS_KEY = 'maxxing_labels', MAXXING_THEMES_KEY = 'maxxing_themes';
     const MAXXING_HAND_MADE = 6;
     const MAXXING_LAYOUT_KEY = 'maxxing_layout';
-    const MAXXING_TIER_KEY = 'maxxing_tier_items';
+    const MAXXING_TIER_KEY = 'maxxing_tier_items', MAXXING_COVER_KEY = 'maxxing_cover';
+    const MAXXING_COVER_LABEL = { classic: 'Classic: hero in the middle (pt1-6)', pair: 'Two pictures side by side', bleed: 'Hero + stickers off the edges', collage: 'Collage, title top left' };
+    const maxxingPostImages = (p) => new Set([...(p.slides?.[1]?.cells || []), ...Object.values(p.slides?.[1]?.tiers || {}).flat(), ...(p.slides?.[2]?.items || [])]
+        .map((c) => c.image?.name).filter(Boolean));
+    // Second hero for the pair and collage covers: the least used one that is not already in the post.
+    async function maxxingSecondHero(p, cover) {
+        const taken = new Set([cover.hero?.name, cover.hero2?.name, p.slides?.[1]?.hero?.name]);
+        const heroes = (await maxxingNames(dbtMaxxing.SET.hero)).map((n) => `${n}.png`).filter((n) => !taken.has(n));
+        if (!heroes.length) throw new Error('No other hero in the folder.');
+        return { set: dbtMaxxing.SET.hero, name: pickFresh(p.channelId, dbtMaxxing.SET.hero, heroes, 1)[0] };
+    }
+    // Bleed and collage covers put photoreal heroes next to the accents, where the cartoon Fluent emoji clash;
+    // there the accents are small realistic objects from the hero folder (generated 2026-12-15), never busts.
+    const MAXXING_REAL_ACCENTS = ['pearl_moon', 'chrome_sparkle', 'opal_sphere', 'jelly_heart', 'chrome_butterfly', 'bubble_planet',
+        'glass_heart_key', 'glass_cloud', 'chrome_dove', 'chrome_tulip', 'glass_koi', 'clay_cloud_rainbow', 'red_rose', 'white_bloom',
+        'lotus_bud', 'moon', 'geode', 'nautilus', 'moon_jelly', 'glow_jelly', 'fishbowl_heart', 'crystal_hourglass', 'glass_lotus'];
+    const maxxingRealCover = (layout) => layout === 'bleed' || layout === 'collage';
+    const maxxingAccentsOk = (cover, count) => (cover.accents || []).length >= count
+        && (!maxxingRealCover(cover.coverLayout) || cover.accents.every((a) => a.set === dbtMaxxing.SET.hero));
+    async function maxxingCoverStickers(p, cover, count) {
+        if (maxxingRealCover(cover.coverLayout)) {
+            const taken = new Set([cover.hero?.name, cover.hero2?.name, p.slides?.[1]?.hero?.name]);
+            const have = new Set(await maxxingNames(dbtMaxxing.SET.hero));
+            const names = MAXXING_REAL_ACCENTS.filter((n) => have.has(n)).map((n) => `${n}.png`).filter((n) => !taken.has(n));
+            if (names.length >= count) {
+                cover.accents = shuffle(names).slice(0, count).map((name) => ({ set: dbtMaxxing.SET.hero, name }));
+                return;
+            }
+        }
+        const used = maxxingPostImages(p);
+        const names = (await maxxingNames(dbtMaxxing.SET.sticker)).map((n) => `${n}.png`).filter((n) => !used.has(n));
+        cover.accents = shuffle(names).slice(0, count).map((name) => ({ set: dbtMaxxing.SET.sticker, name }));
+    }
+    // Cover layout in turn per account (classic, pair, bleed, collage), like slide 2, then the pictures it needs.
+    function maxxingReserveCover(p) {
+        if (!p.coverLayout) {
+            const covers = readMap(MAXXING_COVER_KEY), key = seriesKey(p.channelId), at = (Number(covers[key]) || 0) % dbtMaxxing.COVERS.length;
+            covers[key] = at + 1; writeMap(MAXXING_COVER_KEY, covers);
+            p.coverLayout = dbtMaxxing.COVERS[at];
+        }
+    }
+    async function maxxingApplyCover(p) {
+        maxxingReserveCover(p);
+        const cover = p.slides[0];
+        cover.coverLayout = p.coverLayout;
+        if ((cover.coverLayout === 'pair' || cover.coverLayout === 'collage') && !cover.hero2) cover.hero2 = await maxxingSecondHero(p, cover);
+        if (cover.coverLayout === 'bleed' && !maxxingAccentsOk(cover, 4)) await maxxingCoverStickers(p, cover, 4);
+        if (cover.coverLayout === 'collage' && !maxxingAccentsOk(cover, 1)) await maxxingCoverStickers(p, cover, 1);
+        if (cover.coverLayout === 'classic' && (cover.accents || []).some((a) => a.set === dbtMaxxing.SET.hero)) await maxxingCoverStickers(p, cover, 2);
+    }
     const MAXXING_LAYOUT_LABEL = { tier: 'Tier list + S+ explained (3 slides)', grid: 'Grid with lines (pt1-6 look)', ring: 'Ring, title in the middle', hero: 'Hero on top, 4x2 items', list: 'Numbered list, two columns' };
     const MAXXING_HAND_MADE_HEROES = ['neon_mri.png', 'glow_figure.png', 'chrome_head.png', 'heart_anatomy.png', 'statue.png', 'neuron.png'];
     const maxxingNext = (channelId) => Math.max(MAXXING_HAND_MADE, Number(seriesValue(readMap(MAXXING_PART_KEY), channelId)) || 0,
@@ -677,6 +726,7 @@
         p.part ||= maxxingNext(p.channelId);
         const parts = readMap(MAXXING_PART_KEY), key = seriesKey(p.channelId);
         parts[key] = Math.max(Number(parts[key]) || 0, p.part); writeMap(MAXXING_PART_KEY, parts);
+        maxxingReserveCover(p);
         // Slide 2 layout: grid, ring, tier list, hero, list in turn per account, so no two posts in a row look
         // alike. The tier list is its own copy (server mode "tier") and adds slide 3, the S+ row explained.
         if (!p.maxxingLayout) {
@@ -720,6 +770,7 @@
             theme: data.theme || '', stickers, celebrities,
             slides: dbtMaxxing.buildSlides(data, { part: p.part, hero: { set: dbtMaxxing.SET.hero, name: hero }, accents, celebrities, layout, hero2: hero2 ? { set: dbtMaxxing.SET.hero, name: hero2 } : null }),
         });
+        await maxxingApplyCover(p);
     }
     function maxxingCoverHero(p, heroes) {
         const log = useLog(), mine = (log[p.channelId] ||= {});
@@ -752,6 +803,7 @@
             theme: data.theme || '', stickers, celebrities: [],
             slides: dbtMaxxing.buildSlides(data, { part: p.part, hero: { set: dbtMaxxing.SET.hero, name: hero }, accents }),
         });
+        await maxxingApplyCover(p);
     }
     // Pictures panel: a new hero or new corner stickers on the cover; on the grid, every cell's picture
     // goes to the next sticker or celebrity in the folder with one click.
@@ -770,11 +822,10 @@
                 const heroes = (await maxxingNames(dbtMaxxing.SET.hero)).map((n) => `${n}.png`).filter((n) => n !== slide.hero?.name);
                 if (!heroes.length) throw new Error('No other hero in the folder.');
                 slide.hero = { set: dbtMaxxing.SET.hero, name: pickFresh(p.channelId, dbtMaxxing.SET.hero, heroes, 1)[0] };
-            }), act('New corner stickers', async () => {
-                const used = new Set([...(p.slides[1]?.cells || []), ...Object.values(p.slides[1]?.tiers || {}).flat(), ...(p.slides[2]?.items || [])].map((c) => c.image?.name));
-                const names = (await maxxingNames(dbtMaxxing.SET.sticker)).map((n) => `${n}.png`).filter((n) => !used.has(n));
-                slide.accents = shuffle(names).slice(0, 2).map((name) => ({ set: dbtMaxxing.SET.sticker, name }));
             }));
+            if (slide.coverLayout === 'pair' || slide.coverLayout === 'collage') box.append(act('New second picture', async () => { slide.hero2 = await maxxingSecondHero(p, slide); }));
+            if (slide.coverLayout !== 'pair') box.append(act(slide.coverLayout === 'bleed' ? 'New edge objects' : slide.coverLayout === 'collage' ? 'New accent object' : 'New corner stickers',
+                () => maxxingCoverStickers(p, slide, slide.coverLayout === 'bleed' ? 4 : slide.coverLayout === 'collage' ? 1 : 2)));
             return box;
         }
         const tierItems = slide.role === 'tier' ? Object.entries(slide.tiers || {}).flatMap(([t, list]) => list.map((it, i) => ({ it, name: `${t}${i + 1}` })))
@@ -2487,6 +2538,14 @@
                     const n = Math.round(Number(v));
                     if (n >= 1 && n <= 999) { slide.part = n; p.part = n; p.title = `how to DBTmaxxing pt${n}`; changed(); }
                 }, 1), field('Line under DBTmaxxing', slide.sub || '', (v) => { slide.sub = v; changed(); }, 1));
+                const coverPick = el('select', { className: 'select-input' }, dbtMaxxing.COVERS.map((l) => el('option', { value: l, textContent: MAXXING_COVER_LABEL[l], selected: (slide.coverLayout || 'classic') === l })));
+                coverPick.disabled = locked;
+                coverPick.addEventListener('change', async () => {
+                    p.coverLayout = coverPick.value;
+                    try { await maxxingApplyCover(p); } catch (error) { notify(error.message, 'error'); }
+                    changed(); renderAll();
+                });
+                textBody.push(el('label', { className: 'batch-field' }, [el('span', { textContent: 'Layout of slide 1' }), coverPick]));
             } else if (slide.role === 'tier') {
                 textBody.push(field('Title', slide.title || '', (v) => { slide.title = v; changed(); }, 1));
                 for (const [t, list] of Object.entries(slide.tiers || {})) list.forEach((it, i) => textBody.push(

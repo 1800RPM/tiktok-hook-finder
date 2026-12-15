@@ -72,21 +72,72 @@
         ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
     }
 
+    // Slide 1 rotates four layouts too (mentalapp switches its covers between a centred cut-out, two
+    // pictures side by side, a cut-out with glossy stickers bleeding off the edges and a small collage).
+    //   classic: "how to" / hero / "DBTmaxxing" / sub / two corner stickers / ptN      (the hand-made pt1 to pt6)
+    //   pair:    "how to DBTmaxxing" on top, two cut-outs side by side, sub, ptN
+    //   bleed:   "how to", one big hero, four stickers cut off by the left and right edge, "DBTmaxxing", sub
+    //   collage: title block top left, a big hero bottom right with a second one overlapping on the left
+    const COVERS = ['classic', 'pair', 'bleed', 'collage'];
+    // Draws img contain-fit into box; align 'center' | 'left' | 'right' horizontally, 'top' | 'center' | 'bottom' vertically.
+    function placeImage(ctx, img, box, { h = 'center', v = 'center', glow = true } = {}) {
+        if (!img) return;
+        const scale = Math.min(box.w / img.naturalWidth, box.h / img.naturalHeight);
+        const w = img.naturalWidth * scale, ht = img.naturalHeight * scale;
+        const x = h === 'left' ? box.x : h === 'right' ? box.x + box.w - w : box.x + (box.w - w) / 2;
+        const y = v === 'top' ? box.y : v === 'bottom' ? box.y + box.h - ht : box.y + (box.h - ht) / 2;
+        ctx.save();
+        ctx.filter = glow ? 'contrast(1.05) saturate(1.08) drop-shadow(0 0 3px rgba(255,255,255,0.9))' : 'none';
+        ctx.drawImage(img, x, y, w, ht);
+        ctx.restore();
+    }
+    function coverText(ctx, text, size, x, top, align = 'center', halo = true) {
+        ctx.fillStyle = INK; ctx.textAlign = align; setFont(ctx, size);
+        haloText(ctx, text, x, top + size * 0.8, halo);
+    }
     async function renderCover(ctx, slide) {
-        ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-        // CSS line-height 1 boxes: the baseline sits about 0.8 em below the box top.
-        setFont(ctx, 150); haloText(ctx, 'how to', W / 2, 120 + 150 * 0.8);
-        const [hero, ...accents] = await Promise.all([slide.hero, ...(slide.accents || [])].map((ref) => (ref ? loadImage(ref).catch(() => null) : null)));
-        if (hero) {
-            // height 560, at most 780 wide, centred, top 300.
-            const scale = Math.min(560 / hero.naturalHeight, 780 / hero.naturalWidth);
-            drawContain(ctx, hero, { x: (W - hero.naturalWidth * scale) / 2, y: 300, w: hero.naturalWidth * scale, h: 560 });
+        ctx.textBaseline = 'alphabetic';
+        const layout = COVERS.includes(slide.coverLayout) ? slide.coverLayout : 'classic';
+        const [hero, hero2, ...accents] = await Promise.all([slide.hero, slide.hero2, ...(slide.accents || [])].map((ref) => (ref ? loadImage(ref).catch(() => null) : null)));
+        const sub = slide.sub || 'the deep part', part = `pt${slide.part || 1}`;
+        if (layout === 'pair') {
+            coverText(ctx, 'how to', 120, W / 2, 70);
+            coverText(ctx, 'DBTmaxxing', 150, W / 2, 205);
+            placeImage(ctx, hero, { x: 40, y: 410, w: 490, h: 660 }, { v: 'bottom' });
+            placeImage(ctx, hero2 || hero, { x: 550, y: 410, w: 490, h: 660 }, { v: 'bottom' });
+            coverText(ctx, sub, 64, W / 2, 1110);
+            coverText(ctx, part, 40, W / 2, 1255, 'center', false);
+        } else if (layout === 'bleed') {
+            coverText(ctx, 'how to', 130, W / 2, 80);
+            // Stickers first, so the hero sits on top where they meet. About a third of each is off canvas.
+            const spots = [{ x: -115, y: 240, s: 330 }, { x: W - 205, y: 300, s: 310 }, { x: -95, y: 690, s: 300 }, { x: W - 225, y: 650, s: 320 }];
+            accents.slice(0, 4).forEach((img, i) => img && placeImage(ctx, img, { x: spots[i].x, y: spots[i].y, w: spots[i].s, h: spots[i].s }));
+            placeImage(ctx, hero, { x: 170, y: 270, w: 740, h: 740 });
+            coverText(ctx, 'DBTmaxxing', 165, W / 2, 1015);
+            coverText(ctx, sub, 58, W / 2, 1192);
+            coverText(ctx, part, 38, W / 2, 1276, 'center', false);
+        } else if (layout === 'collage') {
+            coverText(ctx, 'how to', 110, 70, 80, 'left');
+            coverText(ctx, 'DBTmaxxing', 150, 62, 190, 'left');
+            coverText(ctx, sub, 58, 72, 360, 'left');
+            placeImage(ctx, hero, { x: 360, y: 470, w: 680, h: 820 }, { h: 'right', v: 'bottom' });
+            placeImage(ctx, hero2, { x: 40, y: 640, w: 430, h: 560 }, { h: 'left', v: 'bottom' });
+            if (accents[0]) placeImage(ctx, accents[0], { x: W - 230, y: 240, w: 170, h: 170 });
+            coverText(ctx, part, 40, 70, 1262, 'left', false);
+        } else {
+            // CSS line-height 1 boxes: the baseline sits about 0.8 em below the box top.
+            coverText(ctx, 'how to', 150, W / 2, 120);
+            if (hero) {
+                // height 560, at most 780 wide, centred, top 300.
+                const scale = Math.min(560 / hero.naturalHeight, 780 / hero.naturalWidth);
+                drawContain(ctx, hero, { x: (W - hero.naturalWidth * scale) / 2, y: 300, w: hero.naturalWidth * scale, h: 560 });
+            }
+            coverText(ctx, 'DBTmaxxing', 150, W / 2, 900);
+            coverText(ctx, sub, 64, W / 2, 1075);
+            if (accents[0]) drawContain(ctx, accents[0], { x: 80, y: 1120, w: 190, h: 190 });
+            if (accents[1]) drawContain(ctx, accents[1], { x: W - 80 - 190, y: 1120, w: 190, h: 190 });
+            setFont(ctx, 40); haloText(ctx, part, W / 2, 1268 + 40 * 1.05, false);
         }
-        setFont(ctx, 150); haloText(ctx, 'DBTmaxxing', W / 2, 900 + 150 * 0.8);
-        setFont(ctx, 64); haloText(ctx, slide.sub || 'the deep part', W / 2, 1075 + 64 * 0.8);
-        if (accents[0]) drawContain(ctx, accents[0], { x: 80, y: 1120, w: 190, h: 190 });
-        if (accents[1]) drawContain(ctx, accents[1], { x: W - 80 - 190, y: 1120, w: 190, h: 190 });
-        setFont(ctx, 40); haloText(ctx, `pt${slide.part || 1}`, W / 2, 1268 + 40 * 1.05, false);
     }
 
     // Slide 2 comes in four layouts, rotated per post, the way mentalapp switches its second slide between
@@ -357,5 +408,5 @@
         ];
     }
 
-    window.dbtMaxxing = { render, buildSlides, SET, APP_ICON, W, H, LAYOUTS, ROTATION: ['grid', 'ring', 'tier', 'hero', 'list'] };
+    window.dbtMaxxing = { render, buildSlides, SET, APP_ICON, W, H, LAYOUTS, COVERS, ROTATION: ['grid', 'ring', 'tier', 'hero', 'list'] };
 })();
