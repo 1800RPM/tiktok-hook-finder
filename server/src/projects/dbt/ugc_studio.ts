@@ -117,7 +117,10 @@ function evidenceQueueScore(e: any): number {
     const posted = postedAtOf(e);
     const ageDays = posted ? Math.max(0, (Date.now() - Date.parse(posted)) / 86400000) : 365;
     const recency = Math.max(0, 2 - ageDays / 90); // 2 points fresh, 0 at ~6 months
-    return Math.log10(plays + 1) + recency + (e?.fitsUs?.ok ? 1 : 0);
+    // Timo is not comfortable talking on camera, so proofs that work silent or over a
+    // borrowed sound rank ahead of talking-head formats.
+    const noTalk = ['silent', 'borrowed'].includes(s(e?.voice)) ? 0.75 : 0;
+    return Math.log10(plays + 1) + recency + (e?.fitsUs?.ok ? 1 : 0) + noTalk;
 }
 const isMechanicOnly = (e: any) => (Array.isArray(e?.fitsUs?.blockers) ? e.fitsUs.blockers : []).some((b: any) => /fake.?discovery/i.test(s(b)));
 // App-UGC = a video that sells an app the way we would (face+demo, screen recording,

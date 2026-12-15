@@ -40,6 +40,8 @@
     // v2 contract: row.coverPath (servable via /studio/media). Older rows only carry
     // row.cover relative to the studio folder — same derivation the server uses.
     const coverPathOf = (e) => e?.coverPath || (e?.cover ? `studio/${e.cover}` : null);
+    // Silence is the selling point for Timo: no-talk formats get a visible label.
+    const voiceLabel = (e) => (e?.voice === 'silent' ? 'no talking' : e?.voice === 'borrowed' ? 'sound only' : e?.voice === 'talking' ? 'talking' : null);
     const mediaUrl = (rel) => (rel ? `${API_BASE}/studio/media?path=${encodeURIComponent(rel)}&key=${encodeURIComponent(apiKey())}` : '');
     const qstate = (e) => e?.queueState ?? e?.queue?.state ?? 'new';
     const savePctOf = (e) => {
@@ -273,7 +275,7 @@
             const key = `proof:${e.id}`;
             const cover = mediaUrl(coverPathOf(e));
             const thumb = `<span class="up-thumb" aria-hidden="true">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
-            const line = ['@' + (e.handle || 'unknown'), e.archetype ? esc(e.archetype) : null].filter(Boolean).join(' · ');
+            const line = ['@' + (e.handle || 'unknown'), e.archetype ? esc(e.archetype) : null, voiceLabel(e)].filter(Boolean).join(' · ');
             const age = ageDays(e.postedAt);
             const nums = [
                 `<strong>${k(plays(e))}</strong> plays`,
@@ -594,7 +596,7 @@
                 <button type="button" class="up-btn up-btn-ghost" data-act="rv-skip">Skip<kbd>→</kbd></button>
             </div>`;
         box.innerHTML = `
-            <p class="up-rv-handle">@${esc(e.handle || 'unknown')}${e.archetype ? ` · ${esc(e.archetype)}` : ''}</p>
+            <p class="up-rv-handle">@${esc(e.handle || 'unknown')}${e.archetype ? ` · ${esc(e.archetype)}` : ''}${voiceLabel(e) ? ` · ${voiceLabel(e)}` : ''}</p>
             ${e.hookText ? `<blockquote class="up-quote up-rv-quote">${esc(e.hookText)}</blockquote>` : ''}
             <div class="up-rv-adapt">
                 <span class="up-rv-label">Our video</span>
