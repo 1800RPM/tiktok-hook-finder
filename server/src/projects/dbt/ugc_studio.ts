@@ -129,8 +129,12 @@ const isMechanicOnly = (e: any) => (Array.isArray(e?.fitsUs?.blockers) ? e.fitsU
 const isAppUgcEvidence = (e: any): boolean =>
     Boolean(e?.app)
     || ['viral-scout', 'ugcformats'].includes(s(e?.source))
-    || ['face-then-demo', 'screen-recording'].includes(s(e?.demoType))
+    // A bare screen recording without an app is a meme/tool clip, not UGC we can copy.
+    || s(e?.demoType) === 'face-then-demo'
     || s(e?.archetype) === 'founder_built';
+// Timo is male: rows whose content is intrinsically female (girl-to-girl talk, PCOS,
+// period tracking) cannot be redone by him and stay out of the copy queue.
+const isRedoable = (e: any): boolean => e?.maleFit?.ok !== false;
 // cover is stored relative to the studio folder; serveMedia resolves against OUTLIER_DIR,
 // so the servable path (for /studio/media?path=...) is 'studio/' + cover.
 const coverPathOf = (e: any): string | null => {
@@ -864,7 +868,7 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             const byId = new Map(evidence.map((e: any) => [String(e.id), e]));
 
             // proofs: top 8 ranked rows that still wait for a decision or a draft, plus queue counts
-            const appUgc = evidence.filter(isAppUgcEvidence);
+            const appUgc = evidence.filter((e: any) => isAppUgcEvidence(e) && isRedoable(e));
             const proofCounts = { new: 0, kept: 0, used: 0, discarded: 0 };
             for (const e of appUgc) {
                 const st = s(e?.queue?.state);
@@ -1006,7 +1010,7 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             const evidence = await loadEvidence(deps);
             const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 5));
             // Copy queue = app-UGC only; ?all=1 lifts the filter (meme/hook rows included).
-            const pool = url.searchParams.get('all') ? evidence : evidence.filter(isAppUgcEvidence);
+            const pool = url.searchParams.get('all') ? evidence : evidence.filter((e: any) => isAppUgcEvidence(e) && isRedoable(e));
             const open = pool.filter((e: any) => !['used', 'discarded'].includes(s(e?.queue?.state)) || s(e?.queue?.state) === 'kept');
             const ranked = open
                 .map((e: any) => ({ ...e, coverPath: coverPathOf(e), postedAt: postedAtOf(e), queueScore: Math.round(evidenceQueueScore(e) * 100) / 100 }))
