@@ -66,6 +66,59 @@ const loadEvidence = async (deps: Deps): Promise<any[]> => {
     return Array.isArray(d) ? d : Array.isArray(d?.evidence) ? d.evidence : [];
 };
 const evidenceIdsOf = (evidence: any[]) => new Set(evidence.map((e: any) => String(e?.id)));
+const saveEvidence = (deps: Deps, rows: any[]) => writeJsonAtomic(path.join(studioDir(deps), 'evidence.json'), rows);
+// A TikTok video id carries its post time (id >> 32 = unix seconds).
+const postedAtOf = (e: any): string | null => {
+    if (s(e?.postedAt)) return s(e.postedAt);
+    try {
+        const id = String(e?.id || '');
+        if (!/^\d{15,}$/.test(id)) return null;
+        const t = Number(BigInt(id) >> 32n) * 1000;
+        if (t < Date.parse('2016-01-01') || t > Date.now()) return null;
+        return new Date(t).toISOString().slice(0, 10);
+    } catch { return null; }
+};
+// Intake (spec v6): one normalised shape for every new proof, wherever it comes from.
+// Required: url (or id), handle, hookText, hookMechanic, adaptation (one line: how this becomes BPD/DBT).
+function normaliseEvidenceRow(raw: any): { row?: any; error?: string } {
+    const url = s(raw?.url);
+    const id = s(raw?.id) || url.match(/\/(?:video|photo)\/(\d+)/)?.[1] || '';
+    if (!id) return { error: 'id or a TikTok url containing /video/<id> is required' };
+    for (const k of ['handle', 'hookText', 'hookMechanic', 'adaptation'] as const) {
+        if (!s(raw?.[k])) return { error: `${k} is required (adaptation = one line: how this maps to BPD/DBT)` };
+    }
+    const stats = raw?.stats && typeof raw.stats === 'object' ? raw.stats : {};
+    const plays = Number(stats.plays ?? raw?.plays ?? 0) || 0;
+    const row: any = {
+        id,
+        url: url || `https://www.tiktok.com/@${s(raw.handle)}/video/${id}`,
+        source: s(raw?.source) || 'manual',
+        handle: s(raw.handle),
+        ...(Number(raw?.followers) > 0 ? { followers: Number(raw.followers) } : {}),
+        stats: { ...(plays > 0 ? { plays } : {}), ...stats, at: s(stats.at) || new Date().toISOString().slice(0, 10) },
+        archetype: s(raw?.archetype) || 'unsorted',
+        hookText: s(raw.hookText),
+        hookMechanic: s(raw.hookMechanic),
+        adaptation: s(raw.adaptation),
+        demoType: s(raw?.demoType) || 'face-only',
+        voice: s(raw?.voice) || 'silent',
+        // Unreviewed rows never count as clean lane-80 proof until someone flips fitsUs.
+        fitsUs: raw?.fitsUs && typeof raw.fitsUs === 'object' ? raw.fitsUs : { ok: false, blockers: ['unreviewed'] },
+        queue: { state: 'new', addedAt: new Date().toISOString().slice(0, 10) },
+    };
+    const posted = s(raw?.postedAt) || postedAtOf(row);
+    if (posted) row.postedAt = posted;
+    for (const k of ['app', 'cover', 'frames', 'lengthSec']) if (raw?.[k] != null && raw[k] !== '') row[k] = raw[k];
+    return { row };
+}
+// Copy-candidate queue: best unused proofs first (views x recency x fitsUs).
+function evidenceQueueScore(e: any): number {
+    const plays = Number(e?.stats?.plays) || 0;
+    const posted = postedAtOf(e);
+    const ageDays = posted ? Math.max(0, (Date.now() - Date.parse(posted)) / 86400000) : 365;
+    const recency = Math.max(0, 2 - ageDays / 90); // 2 points fresh, 0 at ~6 months
+    return Math.log10(plays + 1) + recency + (e?.fitsUs?.ok ? 1 : 0);
+}
 const isMechanicOnly = (e: any) => (Array.isArray(e?.fitsUs?.blockers) ? e.fitsUs.blockers : []).some((b: any) => /fake.?discovery/i.test(s(b)));
 const saveVariants = (deps: Deps, variants: any[]) => writeJsonAtomic(path.join(studioDir(deps), 'variants.json'), { variants });
 const loadPosts = async (deps: Deps) => {
@@ -798,6 +851,54 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 evidenceNote: s(f.evidenceNote) || null,
                 evidence: (Array.isArray(f.references) ? f.references : []).map((id: any) => byId.get(String(id))).filter(Boolean),
             });
+        }
+
+        // ---- evidence intake + queue (spec v6: the data layer for the copy-and-adapt pipeline)
+        if (cleanPath === '/studio/evidence' && method === 'POST') {
+            const body = await readBody(req);
+            const rawRows = Array.isArray(body?.rows) ? body.rows : [body];
+            return await withLock('evidence', async () => {
+                const evidence = await loadEvidence(deps);
+                const have = evidenceIdsOf(evidence);
+                const added: any[] = []; const skipped: any[] = []; const errors: any[] = [];
+                for (const raw of rawRows) {
+                    const { row, error } = normaliseEvidenceRow(raw);
+                    if (error) { errors.push({ url: s(raw?.url) || s(raw?.id), error }); continue; }
+                    if (have.has(row.id)) { skipped.push({ id: row.id, reason: 'already in evidence.json' }); continue; }
+                    have.add(row.id); evidence.push(row); added.push(row);
+                }
+                if (added.length) await saveEvidence(deps, evidence);
+                return sendJSON({ added, skipped, errors, total: evidence.length }, errors.length && !added.length ? 400 : 200);
+            });
+        }
+        const evPut = cleanPath.match(/^\/studio\/evidence\/(\d+)$/);
+        if (evPut && method === 'PUT') {
+            const body = await readBody(req);
+            return await withLock('evidence', async () => {
+                const evidence = await loadEvidence(deps);
+                const e = evidence.find((x: any) => String(x.id) === evPut[1]);
+                if (!e) return sendJSON({ error: 'Evidence row not found' }, 404);
+                for (const k of ['adaptation', 'archetype', 'hookText', 'hookMechanic', 'app', 'demoType', 'voice', 'postedAt']) {
+                    if (s(body?.[k])) e[k] = s(body[k]);
+                }
+                if (body?.fitsUs && typeof body.fitsUs === 'object') e.fitsUs = body.fitsUs;
+                if (body?.stats && typeof body.stats === 'object') e.stats = { ...e.stats, ...body.stats };
+                if (s(body?.queueState)) {
+                    if (!['new', 'kept', 'used', 'discarded'].includes(s(body.queueState))) return sendJSON({ error: 'queueState must be new|kept|used|discarded' }, 400);
+                    e.queue = { ...(e.queue || {}), state: s(body.queueState), decidedAt: new Date().toISOString().slice(0, 10), ...(s(body?.queueReason) ? { reason: s(body.queueReason) } : {}) };
+                }
+                await saveEvidence(deps, evidence);
+                return sendJSON({ evidence: e });
+            });
+        }
+        if (cleanPath === '/studio/evidence/queue' && method === 'GET') {
+            const evidence = await loadEvidence(deps);
+            const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 5));
+            const open = evidence.filter((e: any) => !['used', 'discarded'].includes(s(e?.queue?.state)) || s(e?.queue?.state) === 'kept');
+            const ranked = open
+                .map((e: any) => ({ ...e, postedAt: postedAtOf(e), queueScore: Math.round(evidenceQueueScore(e) * 100) / 100 }))
+                .sort((a: any, b: any) => b.queueScore - a.queueScore);
+            return sendJSON({ total: evidence.length, open: ranked.length, queue: ranked.slice(0, limit) });
         }
 
         if (cleanPath === '/studio/lint' && method === 'POST') {
