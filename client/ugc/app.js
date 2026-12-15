@@ -417,8 +417,8 @@
                     <span class="chip">${esc(formatName(v.formatId))}</span>
                     ${lintChip(v)}
                 </div>
-                <label class="sr" for="hook-${esc(v.id)}">Hook</label>
-                <textarea class="hook" id="hook-${esc(v.id)}" data-hook="${esc(v.id)}" rows="1" spellcheck="false">${esc(v.hook || '')}</textarea>
+                <span class="hook-eyebrow" id="hook-label-${esc(v.id)}">Hook · der On-Screen-Text in den ersten 3 s deines Videos</span>
+                <textarea class="hook" id="hook-${esc(v.id)}" data-hook="${esc(v.id)}" rows="1" spellcheck="false" aria-labelledby="hook-label-${esc(v.id)}">${esc(v.hook || '')}</textarea>
                 <p class="hook-hint${ui.hookSaved.has(String(v.id)) ? ' is-saved' : ''}" data-hint="${esc(v.id)}">${ui.hookSaved.has(String(v.id)) ? 'Hook gespeichert.' : 'Der Hook ist hier direkt editierbar. Klick daneben speichert.'}</p>
                 <ul class="facts">
                     <li><span class="k">Vorlage</span><span class="v">${proofLine}</span></li>
@@ -684,10 +684,12 @@
                 ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="initials" aria-hidden="true">${esc(initialsOf(proof?.handle))}</span>`}
             </div>
             <div class="row-body">
-                <h3 class="row-hook">${esc(v.hook || '')}</h3>
+                <span class="hook-eyebrow">Hook · On-Screen-Text im Video</span>
+                <h3 class="row-hook">&ldquo;${esc(v.hook || '')}&rdquo;</h3>
+                ${v.shots?.[0]?.what ? `<p class="row-shot"><span class="k">Dein Dreh</span>${esc(v.shots[0].what)}${v.skill ? ` · Skill: ${esc(v.skill)}` : ''}</p>` : ''}
                 <div class="row-line">
                     <span class="chip">${esc(formatName(v.formatId))}</span>
-                    ${v.referenceHandle ? `<span class="chip">@${esc(v.referenceHandle)}${v.referencePlays ? ` · ${k(v.referencePlays)}` : ''}</span>` : ''}
+                    ${v.referenceHandle ? `<span class="chip">Vorlage @${esc(v.referenceHandle)}${v.referencePlays ? ` · ${k(v.referencePlays)}` : ''}</span>` : ''}
                     ${lintChip(v)}
                 </div>
                 <div class="row-actions">
