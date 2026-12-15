@@ -437,8 +437,13 @@ async function generateVariants(deps: Deps, body: any) {
     const evidence = await loadEvidence(deps);
     const evidenceIds = evidenceIdsOf(evidence);
     const byId = new Map(evidence.map((e: any) => [String(e.id), e]));
+    // Pin (POST /studio/proofs/:id/draft): a referenceId in the body replaces the rotation —
+    // every generated variant hangs off exactly this proof.
+    const pinnedId = s(body?.referenceId);
+    const pinned = pinnedId ? byId.get(pinnedId) : null;
+    if (pinnedId && !pinned) throw Object.assign(new Error(`referenceId "${pinnedId}" is not a row in evidence.json`), { status: 400 });
     const refs = (Array.isArray(format.references) ? format.references : []).map((id: any) => byId.get(String(id))).filter(Boolean);
-    if (!refs.length) {
+    if (!refs.length && !pinned) {
         throw Object.assign(new Error(`"${s(format.name) || formatId}" has no evidence references — a format without proofs in evidence.json does not generate variants (evidence rule, spec v5).`), { status: 400 });
     }
     // Fake-discovery-blocked rows prove the mechanic but their wording is banned (UWG): keep them
@@ -468,8 +473,8 @@ Hook: ${s(seed.variant?.hook) || '(unknown)'}
 ${seed.variant ? `Skill: ${s(seed.variant.skill)} · axis it tested: ${s(seed.variant.axis)}\nTimeline: ${JSON.stringify(seed.variant.textTimeline || [])}` : ''}`;
     })() : '';
 
-    // One reference per variant (rotated). The block mirrors seedBlock: the proof the variant adapts.
-    const assigned = Array.from({ length: count }, (_, i) => rotated[i % rotated.length]);
+    // One reference per variant (rotated), unless a pinned referenceId overrides the rotation.
+    const assigned = Array.from({ length: count }, (_, i) => pinned || rotated[i % rotated.length]);
     const refStats = (e: any) => {
         const st = e?.stats || {};
         return [
@@ -836,6 +841,94 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
 
         if (cleanPath === '/studio/media' && (method === 'GET' || method === 'HEAD')) return await serveMedia(req, url, deps);
 
+        // ---- pipeline (UGC_PIPELINE_BUILD.md): the whole board in one call
+        if (cleanPath === '/studio/pipeline' && method === 'GET') {
+            const [evidence, variants, posts, { formats }] = await Promise.all([loadEvidence(deps), loadVariants(deps), loadPosts(deps), loadFormats(deps)]);
+            const byId = new Map(evidence.map((e: any) => [String(e.id), e]));
+
+            // proofs: top 8 ranked rows that still wait for a decision or a draft, plus queue counts
+            const proofCounts = { new: 0, kept: 0, used: 0, discarded: 0 };
+            for (const e of evidence) {
+                const st = s(e?.queue?.state);
+                if (st === 'kept' || st === 'used' || st === 'discarded') proofCounts[st]++;
+                else proofCounts.new++;
+            }
+            const queue = evidence
+                .filter((e: any) => !['used', 'discarded'].includes(s(e?.queue?.state)))
+                .map((e: any) => ({ ...e, postedAt: postedAtOf(e), queueScore: Math.round(evidenceQueueScore(e) * 100) / 100 }))
+                .sort((a: any, b: any) => b.queueScore - a.queueScore)
+                .slice(0, 8);
+
+            // scripts: idea/ready variants, each carrying its proof's handle and plays
+            const withRef = (v: any) => {
+                const ref = byId.get(s(v.referenceId));
+                return { ...v, referenceHandle: ref ? s(ref.handle) || null : null, referencePlays: ref && Number(ref?.stats?.plays) > 0 ? Number(ref.stats.plays) : null };
+            };
+            const scriptItems = variants.filter((v: any) => ['idea', 'ready'].includes(s(v.status))).map(withRef);
+            const scriptCounts = {
+                idea: scriptItems.filter((v: any) => s(v.status) === 'idea').length,
+                ready: scriptItems.filter((v: any) => s(v.status) === 'ready').length,
+            };
+            const shootItems = variants.filter((v: any) => s(v.status) === 'ready' && v?.lint?.ok);
+            const postItems = variants.filter((v: any) => ['filmed', 'edited'].includes(s(v.status)));
+
+            // verdict: posts with their verdicts matured (same as GET /studio/posts)
+            posts.forEach((p: any) => applyVerdict(p, formats));
+
+            // week strip: last 7 days plus up to 3 concrete next actions
+            const DAY = 86400000;
+            const posted7d = posts.filter((p: any) => Number.isFinite(Date.parse(p.postedAt)) && Date.now() - Date.parse(p.postedAt) < 7 * DAY).length;
+            const filmed7d = variants.filter((v: any) => s(v.status) === 'filmed' && Number.isFinite(Date.parse(v.updatedAt)) && Date.now() - Date.parse(v.updatedAt) < 7 * DAY).length;
+            const today: string[] = [];
+            if (proofCounts.new) today.push(`Decide ${proofCounts.new} proof${proofCounts.new === 1 ? '' : 's'} (~${Math.max(1, Math.ceil(proofCounts.new * 1.5))} min)`);
+            if (scriptCounts.idea) today.push(`Honest-check ${scriptCounts.idea} script${scriptCounts.idea === 1 ? '' : 's'}`);
+            if (shootItems.length) today.push(`${shootItems.length} ready to shoot`);
+            if (!today.length) today.push('All clear — run the scout for new proofs');
+
+            return sendJSON({
+                proofs: { queue, counts: proofCounts },
+                scripts: { items: scriptItems, counts: scriptCounts },
+                shoot: { items: shootItems },
+                post: { items: postItems },
+                verdict: { posts, summary: summarise(posts, formats) },
+                week: { posted7d, filmed7d, scriptsReady: scriptCounts.ready, today: today.slice(0, 3) },
+            });
+        }
+
+        // ---- proof -> draft (UGC_PIPELINE_BUILD.md): mark kept, resolve the format, generate ONE pinned variant
+        const draftM = cleanPath.match(/^\/studio\/proofs\/(\d+)\/draft$/);
+        if (draftM && method === 'POST') {
+            const body = await readBody(req);
+            const proofId = draftM[1]!;
+            const evidence = await loadEvidence(deps);
+            const proof = evidence.find((e: any) => String(e.id) === proofId);
+            if (!proof) return sendJSON({ error: 'Proof not found in evidence.json' }, 404);
+            const { formats } = await loadFormats(deps);
+            const asChoice = (f: any) => ({ id: s(f.id), name: s(f.name) });
+            const matching = formats.filter((f: any) => (Array.isArray(f.references) ? f.references : []).some((r: any) => String(r) === proofId));
+            let formatId = s(body?.formatId);
+            if (formatId) {
+                if (!formats.some((f: any) => f.id === formatId)) return sendJSON({ error: `Unknown format "${formatId}"`, formats: formats.map(asChoice) }, 400);
+            } else if (matching.length === 1) {
+                formatId = s(matching[0].id);
+            } else if (matching.length > 1) {
+                return sendJSON({ error: 'Several formats reference this proof — pass formatId', formats: matching.map(asChoice) }, 400);
+            } else {
+                return sendJSON({ error: 'No format references this proof — pass formatId', formats: formats.map(asChoice) }, 400);
+            }
+            // The decision is made: a new (or undecided) proof becomes kept. used/discarded stay as they are.
+            await withLock('evidence', async () => {
+                const rows = await loadEvidence(deps);
+                const e = rows.find((x: any) => String(x.id) === proofId);
+                if (e && !['kept', 'used', 'discarded'].includes(s(e?.queue?.state))) {
+                    e.queue = { ...(e.queue || {}), state: 'kept', decidedAt: new Date().toISOString().slice(0, 10) };
+                    await saveEvidence(deps, rows);
+                }
+            });
+            const variants = await generateVariants(deps, { formatId, count: 1, referenceId: proofId, ...(s(body?.axis) ? { axis: s(body.axis) } : {}), ...(s(body?.skill) ? { skill: s(body.skill) } : {}) });
+            return sendJSON({ variant: variants[0] });
+        }
+
         // ---- evidence (spec v5): all rows, or a format's references in their playbook order
         if (cleanPath === '/studio/evidence' && method === 'GET') {
             const evidence = await loadEvidence(deps);
@@ -1037,11 +1130,26 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 await savePosts(deps, posts);
             });
             if (post.variantId) {
+                let referenceId = '';
                 await withLock('variants', async () => {
                     const all = await loadVariants(deps);
                     const v = all.find((x: any) => x.id === post.variantId);
-                    if (v && v.status !== 'posted') { v.status = 'posted'; v.updatedAt = nowIso(); await saveVariants(deps, all); }
+                    if (v) {
+                        referenceId = s(v.referenceId);
+                        if (v.status !== 'posted') { v.status = 'posted'; v.updatedAt = nowIso(); await saveVariants(deps, all); }
+                    }
                 });
+                // The proof behind the posted variant is spent: evidence queue.state -> used.
+                if (referenceId) {
+                    await withLock('evidence', async () => {
+                        const rows = await loadEvidence(deps);
+                        const e = rows.find((x: any) => String(x.id) === referenceId);
+                        if (e && s(e?.queue?.state) !== 'used') {
+                            e.queue = { ...(e.queue || {}), state: 'used', decidedAt: new Date().toISOString().slice(0, 10) };
+                            await saveEvidence(deps, rows);
+                        }
+                    });
+                }
             }
             return sendJSON({ post });
         }
