@@ -632,7 +632,7 @@
         if (!e || rv.busy) return;
         rv.busy = true;
         rv.fmtPick = null;
-        rv.msg = { kind: 'busy', text: 'Script wird geschrieben und vom Richter geprüft … ~60 s' };
+        rv.msg = { kind: 'busy', text: 'Original wird frame-geprüft, Script geschrieben und vom Richter bewertet … ~90 s' };
         renderRvMeta();
         try {
             const j = await api(`/studio/proofs/${encodeURIComponent(e.id)}/draft`, { method: 'POST', body: formatId ? { formatId } : {} });

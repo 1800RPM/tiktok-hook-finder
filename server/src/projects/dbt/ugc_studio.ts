@@ -731,6 +731,104 @@ ${JSON.stringify({ hook: v.hook, skill: v.skill, textTimeline: v.textTimeline, s
 }
 
 // ---------------------------------------------------------------------------------------------
+// Structure verification (frame check): download the original, build a 1 fps contact sheet,
+// let Claude read the frames. Generator and judge trust only this, never scout prose —
+// the scout has invented demos before (FORMAT_CLONING.md, 15.12.).
+// ---------------------------------------------------------------------------------------------
+async function runCmd(cmd: string[], timeoutMs: number): Promise<{ code: number; err: string }> {
+    const proc = Bun.spawn(cmd, { stdout: 'ignore', stderr: 'pipe' });
+    const t = setTimeout(() => proc.kill(), timeoutMs);
+    const code = await proc.exited;
+    clearTimeout(t);
+    const err = await new Response(proc.stderr).text().catch(() => '');
+    return { code, err };
+}
+
+async function callClaudeVision(apiKey: string, system: string, text: string, jpegB64: string): Promise<string> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const response = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST', signal: AbortSignal.timeout(120000),
+            headers: {
+                'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json',
+                'anthropic-beta': 'server-side-fallback-2026-07-01',
+            },
+            body: JSON.stringify({
+                model: 'claude-sonnet-5-5', max_tokens: 2000, system,
+                messages: [{ role: 'user', content: [
+                    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpegB64 } },
+                    { type: 'text', text },
+                ] }],
+                output_config: { effort: 'medium' },
+                fallbacks: 'default',
+            }),
+        });
+        if (!response.ok) {
+            const err = await response.text();
+            if (response.status === 529 || err.includes('overloaded')) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; }
+            throw new Error(`Anthropic API error ${response.status}`);
+        }
+        const data = await response.json() as any;
+        logClaudeUsage('Studio · frame-check', data, attempt);
+        if (data.stop_reason === 'refusal') throw new Error('Anthropic declined this request.');
+        return firstTextBlock(data);
+    }
+    throw new Error('Anthropic is overloaded. Try again in a minute.');
+}
+
+async function verifyStructure(deps: Deps, e: any): Promise<any> {
+    if (!deps.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is not set'), { status: 500 });
+    const id = String(e.id);
+    const tiktokUrl = /tiktok\.com/.test(s(e.url)) ? s(e.url) : (s(e.handle) ? `https://www.tiktok.com/@${s(e.handle)}/video/${id}` : '');
+    if (!tiktokUrl) throw Object.assign(new Error('No TikTok URL for this row'), { status: 400 });
+    const vidDir = path.join(studioDir(deps), 'media', 'evidence', 'videos');
+    await fsp.mkdir(vidDir, { recursive: true });
+    const mp4 = path.join(vidDir, `${id}.mp4`);
+    if (!(await Bun.file(mp4).exists())) {
+        const dl = await runCmd(['yt-dlp', '-q', '-o', mp4, '--no-playlist', tiktokUrl], 90000);
+        if (dl.code !== 0 || !(await Bun.file(mp4).exists())) {
+            throw Object.assign(new Error(`Video download failed (offline or blocked): ${dl.err.trim().slice(-200)}`), { status: 502 });
+        }
+    }
+    const probe = Bun.spawn(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp4], { stdout: 'pipe', stderr: 'ignore' });
+    await probe.exited;
+    const durationSec = Math.round((parseFloat(await new Response(probe.stdout).text()) || 0) * 10) / 10;
+    const sheet = path.join(vidDir, `${id}_sheet.jpg`);
+    const sh = await runCmd(['ffmpeg', '-y', '-v', 'error', '-i', mp4, '-vf', 'fps=1,scale=220:-1,tile=5x8', '-frames:v', '1', sheet], 60000);
+    if (sh.code !== 0 || !(await Bun.file(sheet).exists())) throw Object.assign(new Error(`ffmpeg contact sheet failed: ${sh.err.trim().slice(-200)}`), { status: 500 });
+    const b64 = Buffer.from(await Bun.file(sheet).arrayBuffer()).toString('base64');
+    const system = `You verify the structure of a TikTok video from a contact sheet (frames at 1 fps, reading left to right, top to bottom; black tiles are past the end of the video). Report ONLY what is visible in the frames — never guess, never assume a demo that is not on screen.
+Return ONLY JSON:
+{"overlays": n, "overlayTiming": "whole|intro|payoff|sequential", "overlayTexts": ["..."], "shots": n, "cuts": n, "face": true|false, "demo": true|false, "demoNote": "only if demo", "notes": "one short line describing the visual structure"}
+Definitions: "overlays" = number of DISTINCT on-screen text contents across the whole video (the same text persisting over many frames counts ONCE). "overlayTiming": whole = one text visible start to end; intro = text only at the start; payoff = text/screenshot lands later as the punchline; sequential = texts replace each other. "demo" = an app screen or UI is visible (screen recording or screenshot overlay). "shots" = distinct camera setups, "cuts" = visible hard cuts.`;
+    const raw = await callClaudeVision(deps.ANTHROPIC_API_KEY, system, `Video duration: ${durationSec} s. The contact sheet:`, b64);
+    const j = extractJsonObject(raw);
+    const overlays = Math.max(0, Math.round(n(j?.overlays)));
+    return {
+        durationSec, overlays,
+        overlayTiming: ['whole', 'intro', 'payoff', 'sequential'].includes(s(j?.overlayTiming)) ? s(j.overlayTiming) : 'whole',
+        shots: Math.max(1, Math.round(n(j?.shots, 1))),
+        cuts: Math.max(0, Math.round(n(j?.cuts))),
+        face: j?.face === true,
+        demo: j?.demo === true,
+        ...(j?.demo === true && s(j?.demoNote) ? { demoNote: s(j.demoNote).slice(0, 200) } : {}),
+        notes: [s(j?.notes).slice(0, 250), (Array.isArray(j?.overlayTexts) && j.overlayTexts.length) ? `overlay text seen: ${j.overlayTexts.map((t: any) => `"${s(t).slice(0, 80)}"`).join(' · ')}` : ''].filter(Boolean).join(' — '),
+        verifiedAt: new Date().toISOString().slice(0, 10),
+        verifiedBy: 'frame-check-auto',
+    };
+}
+
+async function saveStructure(deps: Deps, id: string, patch: { structure?: any; structureError?: string }) {
+    await withLock('evidence', async () => {
+        const rows = await loadEvidence(deps);
+        const r = rows.find((x: any) => String(x.id) === id);
+        if (!r) return;
+        if (patch.structure) { r.structure = patch.structure; delete r.structureError; }
+        else if (patch.structureError) r.structureError = patch.structureError;
+        await saveEvidence(deps, rows);
+    });
+}
+
+// ---------------------------------------------------------------------------------------------
 // Posts and stats
 // ---------------------------------------------------------------------------------------------
 // Stats come from Monid's free TikTok endpoint (no saves). ScrapeCreators (1 credit) is only called
@@ -1101,6 +1199,18 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                     await saveEvidence(deps, rows);
                 }
             });
+            // Intake frame check: before the first draft, verify the original's real structure
+            // (one text overlay? demo at all?) so the generator never trusts scout prose alone.
+            if (!proof.structure || typeof proof.structure !== 'object') {
+                try {
+                    const structure = await verifyStructure(deps, proof);
+                    await saveStructure(deps, proofId, { structure });
+                    console.log(`[Studio] frame check ${proofId}: ${structure.durationSec}s · ${structure.overlays} overlay(s) · demo: ${structure.demo}`);
+                } catch (err) {
+                    await saveStructure(deps, proofId, { structureError: s((err as Error).message).slice(0, 200) });
+                    console.warn(`[Studio] frame check failed for ${proofId}:`, (err as Error).message);
+                }
+            }
             const variants = await generateVariants(deps, { formatId, count: 1, referenceId: proofId, ...(s(body?.axis) ? { axis: s(body.axis) } : {}), ...(s(body?.skill) ? { skill: s(body.skill) } : {}) });
             const chosen = formats.find((f: any) => s(f.id) === formatId);
             return sendJSON({ variant: variants[0], format: { id: formatId, name: s(chosen?.name), matchedBy } });
@@ -1141,6 +1251,22 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 return sendJSON({ added, skipped, errors, total: evidence.length }, errors.length && !added.length ? 400 : 200);
             });
         }
+        // Frame check on demand: verify (or re-verify) one row's structure from the real video.
+        const evVerify = cleanPath.match(/^\/studio\/evidence\/(\d+)\/verify-structure$/);
+        if (evVerify && method === 'POST') {
+            const evidence = await loadEvidence(deps);
+            const e = evidence.find((x: any) => String(x.id) === evVerify[1]);
+            if (!e) return sendJSON({ error: 'Evidence row not found' }, 404);
+            try {
+                const structure = await verifyStructure(deps, e);
+                await saveStructure(deps, String(e.id), { structure });
+                return sendJSON({ evidence: { ...e, structure } });
+            } catch (err: any) {
+                await saveStructure(deps, String(e.id), { structureError: s(err?.message).slice(0, 200) });
+                return sendJSON({ error: `Frame check failed: ${s(err?.message)}` }, (n(err?.status) || 502) as any);
+            }
+        }
+
         const evPut = cleanPath.match(/^\/studio\/evidence\/(\d+)$/);
         if (evPut && method === 'PUT') {
             const body = await readBody(req);
