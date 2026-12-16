@@ -38,8 +38,6 @@
         { id: 'ss:simple', label: 'Slideshow · Simple listicle', kind: 'ss', format: 'simple' },
         { id: 'ss:meme', label: 'Slideshow · Everyday', kind: 'ss', format: 'meme' },
         { id: 'ss:endo_hacks', label: 'Endo Slideshow · Endo-Hacks (DE)', kind: 'ss', format: 'endo_hacks', profile: 'endo', cta: true },
-        // Text cards in the @fieflow look ("So erklärst du Endometriose ..."), client/explain-cards.js.
-        { id: 'cards:endo', label: 'Endo Slideshow · Endo erklären, Textkarten (DE)', kind: 'cards', cta: true, niche: 'endo' },
         // "Endo Deep" (2026-12-15): Endumi's German DBTmaxxing port. Odd parts "Endo-Tipps jenseits von Wärmflasche und
         // Tee", even parts "Endo Deep Dive", slide 2 a 3x3 grid of checked deep hacks, Endumi in cell 5. client/endo-deep.js.
         { id: 'endodeep', label: 'Endo Slideshow · Endo Deep (3x3 Raster, DE)', kind: 'endodeep', niche: 'endo' },
