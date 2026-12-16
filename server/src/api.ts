@@ -20,7 +20,7 @@ import { generateShortScript, getShortJob, listShortJobs, sceneCatalog, setShort
 import { generateEndoStarterPack } from "./projects/endo/endo_starter_pack";
 import { generateEndoExplain } from "./projects/endo/endo_explain";
 import { generateDbtMaxxing, generateDbtMaxxingTier } from "./projects/dbt/dbt_maxxing";
-import { generateEndoDeep } from "./projects/endo/endo_deep";
+import { generateEndoDeep, generateEndoDeepTier } from "./projects/endo/endo_deep";
 import { generateKitty, kittyExport, kittyVideoFile, listKittyJobs, startKittyRender } from "./projects/endo/endo_kitty";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
@@ -3452,6 +3452,13 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 const body = await req.json() as any;
                 const names = (v: unknown, max: number) => Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^[a-z0-9_]{2,40}$/.test(t)).slice(0, max) : [];
                 const previousLabels = Array.isArray(body?.previousLabels) ? body.previousLabels.filter((t: unknown): t is string => typeof t === 'string' && t.length <= 60).slice(-160) : [];
+                if (body?.mode === 'tier') {
+                    const short = (v: unknown, max: number) => Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && t.length <= 60).slice(-max) : [];
+                    return sendJSON(await generateEndoDeepTier({
+                        model: body?.model, part: Number(body?.part) || 1, previousLabels: short(body?.previousLabels, 60), recentThemes: short(body?.recentThemes, 10),
+                        recentTitles: short(body?.recentTitles, 12), stickers: names(body?.stickers, 600), ANTHROPIC_API_KEY: ANTHROPIC_API_KEY || '',
+                    }));
+                }
                 return sendJSON(await generateEndoDeep({
                     model: body?.model, part: Number(body?.part) || 1, previousLabels, stickers: names(body?.stickers, 600), ANTHROPIC_API_KEY: ANTHROPIC_API_KEY || '',
                 }));

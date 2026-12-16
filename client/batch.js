@@ -663,7 +663,8 @@
     }
     // "Endo Deep" (server/src/projects/endo/endo_deep.ts, client/endo-deep.js). Parts count from 1 per account;
     // 1 to 6 come from the checked hack bank, later ones from Claude with the earlier labels sent along.
-    const ENDO_DEEP_PART_KEY = 'endodeep_part', ENDO_DEEP_LABELS_KEY = 'endodeep_labels';
+    const ENDO_DEEP_PART_KEY = 'endodeep_part', ENDO_DEEP_LABELS_KEY = 'endodeep_labels', ENDO_DEEP_LAYOUT_KEY = 'endodeep_layout';
+    const ENDO_DEEP_TIER_KEY = 'endodeep_tier_items', ENDO_DEEP_TIER_THEMES_KEY = 'endodeep_tier_themes', ENDO_DEEP_TIER_TITLE_KEY = 'endodeep_tier_titles';
     const endoDeepNext = (channelId) => Math.max(Number(seriesValue(readMap(ENDO_DEEP_PART_KEY), channelId)) || 0,
         ...posts.filter((x) => x.kind === 'endodeep' && x.channelId && seriesKey(x.channelId) === seriesKey(channelId)).map((x) => Number(x.part) || 0)) + 1;
     async function endoDeepAccents(p, hero) {
@@ -678,6 +679,17 @@
         const [stickers, heroes] = await Promise.all([endoDeep.SET.sticker, endoDeep.SET.hero].map(maxxingNames));
         if (stickers.length < 12) throw new Error(`"${endoDeep.SET.sticker}" needs at least 12 PNG stickers.`);
         if (heroes.length < 3) throw new Error(`"${endoDeep.SET.hero}" needs at least 3 PNG heroes.`);
+        // Slide 2 layout: grid, ring, tier list, hero, list in turn per account, like DBTmaxxing. Parts 1 to 6 are
+        // the checked bank grids, so the tier list (always written fresh) only joins the rotation from part 7 on.
+        if (!p.endoDeepLayout) {
+            const layouts = readMap(ENDO_DEEP_LAYOUT_KEY);
+            let at = (Number(layouts[key]) || 0) % endoDeep.ROTATION.length;
+            if (endoDeep.ROTATION[at] === 'tier' && p.part <= 6) at = (at + 1) % endoDeep.ROTATION.length;
+            layouts[key] = at + 1; writeMap(ENDO_DEEP_LAYOUT_KEY, layouts);
+            p.endoDeepLayout = endoDeep.ROTATION[at];
+        }
+        const layout = p.endoDeepLayout;
+        if (layout === 'tier') return generateEndoDeepTier(p, batchTopics, stickers, heroes);
         const data = await api('/generate-endo-deep', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ model: BATCH_MODEL, part: p.part, stickers, previousLabels: [...readList(ENDO_DEEP_LABELS_KEY), ...batchTopics.endoDeep.labels].slice(-160) }),
@@ -688,12 +700,46 @@
         if (data.source === 'claude') writeList(ENDO_DEEP_LABELS_KEY, [...readList(ENDO_DEEP_LABELS_KEY), ...labels], 200);
         const hero = pickFresh(p.channelId, endoDeep.SET.hero, heroes.map((n) => `${n}.png`), 1)[0];
         const accents = await endoDeepAccents(p, hero);
+        const hero2 = layout === 'hero' ? endoDeepSecondHero(p, heroes.map((n) => `${n}.png`), [hero, ...accents.map((a) => a.name)]) : null;
         Object.assign(p, {
             title: endoDeep.coverTitle(p.part), description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
             theme: data.series || '', stickers,
+            slides: endoDeep.buildSlides(data, { part: p.part, hero: { set: endoDeep.SET.hero, name: hero }, accents, layout, hero2 }),
+        });
+    }
+    async function generateEndoDeepTier(p, batchTopics, stickers, heroes) {
+        const batch = batchTopics.endoDeep;
+        batch.tierItems ||= []; batch.tierThemes ||= []; batch.tierTitles ||= [];
+        const data = await api('/generate-endo-deep', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mode: 'tier', model: BATCH_MODEL, part: p.part, stickers,
+                recentThemes: [...readList(ENDO_DEEP_TIER_THEMES_KEY).slice(-4), ...batch.tierThemes],
+                previousLabels: [...readList(ENDO_DEEP_TIER_KEY), ...batch.tierItems].slice(-60),
+                recentTitles: [...readList(ENDO_DEEP_TIER_TITLE_KEY), ...batch.tierTitles].slice(-6),
+            }),
+        });
+        if (!data.tiers || !data.splus) throw new Error('The generator returned no tier list.');
+        const all = [...Object.values(data.tiers).flat(), ...data.splus.items];
+        const labels = all.map((it) => it.label);
+        batch.tierItems.push(...labels); batch.tierThemes.push(data.theme); batch.tierTitles.push(data.title);
+        writeList(ENDO_DEEP_TIER_KEY, [...readList(ENDO_DEEP_TIER_KEY), ...labels], 120);
+        writeList(ENDO_DEEP_TIER_THEMES_KEY, [...readList(ENDO_DEEP_TIER_THEMES_KEY), data.theme], 10);
+        writeList(ENDO_DEEP_TIER_TITLE_KEY, [...readList(ENDO_DEEP_TIER_TITLE_KEY), data.title], 12);
+        const hero = pickFresh(p.channelId, endoDeep.SET.hero, heroes.map((n) => `${n}.png`), 1)[0];
+        const accents = await endoDeepAccents(p, hero);
+        Object.assign(p, {
+            title: endoDeep.coverTitle(p.part), description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            theme: data.theme || '', stickers,
             slides: endoDeep.buildSlides(data, { part: p.part, hero: { set: endoDeep.SET.hero, name: hero }, accents }),
         });
     }
+    // A hero for slide 2's "hero" layout that is neither the cover hero nor one of its corner pictures.
+    function endoDeepSecondHero(p, names, taken) {
+        const free = names.filter((n) => !taken.includes(n));
+        return free.length ? { set: endoDeep.SET.hero, name: pickFresh(p.channelId, endoDeep.SET.hero, free, 1)[0] } : null;
+    }
+    const endoDeepCoverPictures = (p) => [p.slides[0]?.hero?.name, ...(p.slides[0]?.accents || []).map((a) => a.name)].filter(Boolean);
     function endoDeepImageTools(p, slide, locked) {
         const box = el('div', { className: 'batch-pack-tools' });
         const act = (label, fn) => {
@@ -712,6 +758,24 @@
             }), act('New corner objects', async () => { slide.accents = await endoDeepAccents(p, slide.hero?.name); }));
             return box;
         }
+        const tierItems = slide.role === 'tier' ? Object.entries(slide.tiers || {}).flatMap(([t, list]) => list.map((it, i) => ({ it, name: `${t}${i + 1}` })))
+            : slide.role === 'splus' ? (slide.items || []).map((it, i) => ({ it, name: `S+${i + 1}` })) : null;
+        if (tierItems) {
+            const postImages = () => new Set([...Object.values(p.slides[1]?.tiers || {}).flat(), ...(p.slides[2]?.items || [])].map((x) => x.image?.name));
+            tierItems.forEach(({ it, name }) => box.append(act(`${name} ${it.label}: ${(it.image?.name || 'none').replace(/\.png$/, '')} → next`, async () => {
+                const used = postImages();
+                const names = (await maxxingNames(endoDeep.SET.sticker)).map((n) => `${n}.png`).filter((n) => !used.has(n));
+                if (!names.length) throw new Error('No unused sticker left.');
+                it.image = { set: endoDeep.SET.sticker, name: names[Math.floor(Math.random() * names.length)] };
+            })));
+            return box;
+        }
+        if (slide.layout === 'hero') box.append(act('New top hero', async () => {
+            const names = (await maxxingNames(endoDeep.SET.hero)).map((n) => `${n}.png`);
+            const next = endoDeepSecondHero(p, names, [...endoDeepCoverPictures(p), slide.hero?.name]);
+            if (!next) throw new Error('No other hero in the folder.');
+            slide.hero = next;
+        }));
         (slide.cells || []).forEach((c, i) => {
             if (c.app) return;
             box.append(act(`Cell ${i + 1}: ${(c.image?.name || 'none').replace(/\.png$/, '')} → next`, async () => {
@@ -2614,7 +2678,27 @@
                     const n = Math.round(Number(v));
                     if (n >= 1 && n <= 999) { slide.part = n; p.part = n; slide.series = n % 2 ? 'jenseits' : 'deepdive'; p.title = endoDeep.coverTitle(n); slide.headline = p.title; changed(); }
                 }, 1));
+            } else if (slide.role === 'tier') {
+                textBody.push(field('Title', slide.title || '', (v) => { slide.title = v; changed(); }, 1));
+                for (const [t, list] of Object.entries(slide.tiers || {})) list.forEach((it, i) => textBody.push(
+                    field(`${t} ${i + 1}${i === 0 ? ` (${slide.tierDesc?.[t] || ''})` : ''}`, it.label, (v) => { it.label = v; changed(); }, 1)));
+                textBody.push(el('p', { className: 'batch-hint', textContent: 'S+ says "nächste slide erklärt", F ends with "? deine option (kommentar)". Labels: 1 to 3 words, no drug names.' }));
+            } else if (slide.role === 'splus') {
+                textBody.push(field('S+ headline', slide.headline || '', (v) => { slide.headline = v; changed(); }, 1));
+                (slide.items || []).forEach((it, i) => textBody.push(
+                    field(`S+ ${i + 1} label`, it.label, (v) => { it.label = v; changed(); }, 1),
+                    field(`S+ ${i + 1} line`, it.line, (v) => { it.line = v; changed(); }, 2)));
+                textBody.push(field('Endumi row', slide.appLine || '', (v) => { slide.appLine = v; changed(); }, 3),
+                    field('Line above the store card', slide.cta || '', (v) => { slide.cta = v; changed(); }, 1));
             } else {
+                const pick = el('select', { className: 'select-input' }, endoDeep.LAYOUTS.map((l) => el('option', { value: l, textContent: endoDeep.LAYOUT_LABEL[l], selected: (slide.layout || 'grid') === l })));
+                pick.disabled = locked;
+                pick.addEventListener('change', async () => {
+                    slide.layout = pick.value; p.endoDeepLayout = pick.value;
+                    if (slide.layout === 'hero' && !slide.hero) slide.hero = endoDeepSecondHero(p, (await maxxingNames(endoDeep.SET.hero)).map((n) => `${n}.png`), endoDeepCoverPictures(p));
+                    changed(); renderAll();
+                });
+                textBody.push(el('label', { className: 'batch-field' }, [el('span', { textContent: 'Layout of slide 2' }), pick]));
                 textBody.push(field('Title', slide.title || '', (v) => { slide.title = v; changed(); }, 1));
                 (slide.cells || []).forEach((c, i) => textBody.push(
                     field(`Cell ${i + 1} label${c.app ? ' (Endumi)' : ''}`, c.label, (v) => { c.label = v; changed(); }, 1),
