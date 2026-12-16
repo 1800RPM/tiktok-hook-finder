@@ -700,16 +700,20 @@
             </div>
             ${statusHtml('own-idea', 'Script wird geschrieben und vom Richter bewertet … ~60 s')}
         </form>`;
-        if (!items.length) {
-            return head + ideaForm + ideaAgentHtml() + `<div class="empty plain"><p><strong>Keine offenen Scripts.</strong> Behalte eine Vorlage oder tipp oben eine eigene Idee ein.</p></div>`;
-        }
         const own = items.filter(isOwnIdea);
         const cloned = items.filter((v) => !isOwnIdea(v));
-        const sections = [
-            own.length ? `<div class="sect-bar"><span class="label">Eigene Ideen · ohne Vorlage</span><span class="count num">${own.length}</span></div><div class="list">${own.map(scriptRowHtml).join('')}</div>` : '',
-            cloned.length ? `<div class="sect-bar"><span class="label">Nach Vorlage · Struktur-Klon eines UGC-Videos</span><span class="count num">${cloned.length}</span></div><div class="list">${cloned.map(scriptRowHtml).join('')}</div>` : '',
-        ].filter(Boolean).join('');
-        return head + ideaForm + ideaAgentHtml() + sections;
+        const left = `<div class="col">
+            <div class="sect-bar"><span class="label">Eigene Ideen · ohne Vorlage</span><span class="count num">${own.length}</span></div>
+            ${ideaForm}
+            ${ideaAgentHtml()}
+            ${own.length ? `<div class="list">${own.map(scriptRowHtml).join('')}</div>` : ''}
+        </div>`;
+        const right = `<div class="col">
+            <div class="sect-bar"><span class="label">Nach Vorlage · Struktur-Klon eines UGC-Videos</span><span class="count num">${cloned.length}</span></div>
+            ${cloned.length ? `<div class="list">${cloned.map(scriptRowHtml).join('')}</div>`
+                : `<div class="empty plain"><p><strong>Keine Vorlagen-Scripts offen.</strong> Behalte im Vorlagen-Tab ein Video, dann liegt hier der Struktur-Klon.</p></div>`}
+        </div>`;
+        return head + `<div class="scripts-cols">${left}${right}</div>`;
     }
 
     // ---------- Idee-Agent: erfindet gescorte, drehbare Ideen ----------
