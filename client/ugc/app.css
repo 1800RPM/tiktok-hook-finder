@@ -625,34 +625,40 @@ textarea.hook:focus-visible { background: var(--bg-secondary); box-shadow: 0 0 0
 
 /* Eigene Idee: Intake-Form im Scripts-Tab */
 .own-idea {
-    display: grid; gap: 10px; margin: 0 0 16px;
-    padding: 14px 16px 12px;
+    display: grid; gap: 12px; margin: 0;
+    padding: 18px 20px 16px;
     background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--r-out);
 }
 .own-idea textarea, .own-idea input[type="text"] {
     width: 100%; background: var(--bg-secondary); color: var(--text-primary);
     border: 1px solid var(--line-strong); border-radius: var(--r-in, 8px);
-    padding: 9px 11px; font-family: var(--font); font-size: 13px; line-height: 1.45; resize: vertical;
+    padding: 10px 12px; font-family: var(--font); font-size: 13px; line-height: 1.5; resize: vertical;
+    transition: border-color var(--dur) var(--ease);
 }
+.own-idea textarea { min-height: 64px; }
+.own-idea textarea:hover, .own-idea input[type="text"]:hover { border-color: var(--text-muted); }
 .own-idea textarea::placeholder, .own-idea input::placeholder { color: var(--text-muted); }
 .own-idea .row-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .own-idea-sub { font-size: 11px; color: var(--text-muted); }
 
 /* Idee-Agent */
 .agent-box {
-    display: grid; gap: 10px; margin: 0 0 16px;
-    padding: 14px 16px 12px;
+    display: grid; gap: 12px; margin: 0;
+    padding: 18px 20px 16px;
     background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--r-out);
 }
+.agent-box > .row-line .hook-eyebrow { line-height: 1.6; }
 .agent-idea {
-    display: grid; gap: 7px; padding: 12px 14px;
+    display: grid; gap: 8px; padding: 14px 16px;
     border: 1px solid var(--line); border-radius: var(--r-in, 10px);
     background: rgba(245, 245, 247, 0.025);
+    transition: border-color var(--dur) var(--ease);
 }
+.agent-idea:hover { border-color: var(--line-strong); }
 .agent-idea .row-line { display: flex; gap: 6px; flex-wrap: wrap; }
-.agent-hook { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; }
-.agent-scene { margin: 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; }
-.agent-note { margin: 0; font-size: 11.5px; color: var(--text-muted); }
+.agent-hook { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.4; }
+.agent-scene { margin: 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; }
+.agent-note { margin: 0; font-size: 11.5px; color: var(--text-muted); line-height: 1.5; }
 .agent-note.is-risk { color: var(--warn, #e8b55d); }
 
 /* Eigene-Idee-Kennzeichnung */
@@ -663,8 +669,53 @@ textarea.hook:focus-visible { background: var(--bg-secondary); box-shadow: 0 0 0
 }
 .row-thumb.own .initials { color: #c9a7f5; }
 
-/* Scripts-Tab: zwei Spalten (links eigene Ideen, rechts Struktur-Klone) */
-.scripts-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
-.scripts-cols .col { min-width: 0; display: grid; gap: 12px; align-content: start; }
-.scripts-cols .sect-bar { margin: 0; }
-@media (max-width: 1100px) { .scripts-cols { grid-template-columns: minmax(0, 1fr); } }
+/* ---------- Scripts-Tab: zwei einklappbare Spalten ---------- */
+/* Links Werkzeuge (Intake + Agent), rechts Inhalt (Struktur-Klone) – rechts bekommt mehr Platz. */
+.scripts-cols { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: 24px; align-items: start; }
+.scripts-cols .col { min-width: 0; display: grid; gap: 14px; align-content: start; }
+.scripts-cols .col.is-closed .col-body { display: none; }
+.scripts-cols .col-body { min-width: 0; display: grid; gap: 14px; align-content: start; }
+@media (max-width: 1280px) { .scripts-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* Spaltenkopf: klickbar, klappt die Spalte ein/aus */
+.sect-toggle {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--r-in);
+    background: var(--bg-secondary);
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.sect-toggle:hover { background: var(--bg-hover); border-color: var(--line-strong); }
+.sect-toggle:active { transform: translateY(1px); }
+.sect-toggle .chev { display: grid; place-items: center; width: 16px; height: 16px; color: var(--text-muted); flex-shrink: 0; }
+.sect-toggle .chev svg { width: 13px; height: 13px; transform: rotate(90deg); transition: transform var(--dur) var(--ease); }
+.sect-toggle.is-closed .chev svg { transform: rotate(0deg); }
+.sect-toggle .t {
+    min-width: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-primary);
+}
+.sect-toggle .t small {
+    font-size: 11px; font-weight: 500; letter-spacing: 0.02em; text-transform: none;
+    color: var(--text-muted);
+}
+.sect-toggle .count {
+    margin-left: auto; min-width: 26px; padding: 2px 8px; text-align: center;
+    font-size: 12px; font-weight: 700; color: var(--text-secondary);
+    background: var(--bg-tertiary); border: 1px solid var(--line); border-radius: 999px;
+}
+
+/* Script-Karten: mehr Luft, klare Hierarchie, Aktionen als Fußzeile */
+.scripts-cols .row-body { padding: 16px 18px 14px; gap: 9px; }
+.scripts-cols .row-hook { font-size: 15.5px; line-height: 1.4; }
+.scripts-cols .row { transition: border-color var(--dur) var(--ease); }
+.scripts-cols .row:hover { border-color: var(--line-strong); }
+.scripts-cols .row .row-actions {
+    margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line);
+}
+
+/* Lange Dreh-/Richter-Texte: auf 2 Zeilen gekürzt, Klick klappt auf */
+.clamp {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; cursor: pointer;
+}
+.clamp.is-open { display: block; -webkit-line-clamp: unset; }
+.clamp:hover { color: var(--text-primary); }

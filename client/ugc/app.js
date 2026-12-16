@@ -109,7 +109,14 @@
         hookSaved: new Set(),      // variant ids mit frisch gespeichertem Hook (Hint-Text)
         refreshBusy: false,
         animating: false,
+        collapsed: new Set(),      // Scripts-Tab: eingeklappte Sektionen ('own' | 'cloned'), persistiert
     };
+    try { JSON.parse(localStorage.getItem('UGC_SECT_COLLAPSED') || '[]').forEach((k) => ui.collapsed.add(String(k))); } catch { /* frisch starten */ }
+    function toggleSect(k) {
+        if (ui.collapsed.has(k)) ui.collapsed.delete(k); else ui.collapsed.add(k);
+        localStorage.setItem('UGC_SECT_COLLAPSED', JSON.stringify([...ui.collapsed]));
+        renderAll();
+    }
     // Vorlagen-Review (ein Proof im Fokus, keyboard-first)
     const rv = {
         items: null,    // snapshot of the "new" proofs under review (null = not started)
@@ -320,9 +327,10 @@
         const tip = [v.judge.verdict, v.judge.fix ? `Besser: ${v.judge.fix}` : ''].filter(Boolean).join('\n');
         return `<span class="chip ${cls}" title="${esc(tip)}"><span class="dot"></span>Richter ${sc}/10</span>`;
     };
-    const judgeLine = (v) => {
+    const judgeLine = (v, { clamp = false } = {}) => {
         if (!v.judge || !v.judge.verdict) return '';
-        return `<p class="row-judge${v.judge.score < 7 ? ' is-low' : ''}"><span class="k">Richter</span>${esc(v.judge.verdict)}${v.judge.fix ? ` <em>Besser: ${esc(v.judge.fix)}</em>` : ''}</p>`;
+        const cls = `row-judge${v.judge.score < 7 ? ' is-low' : ''}${clamp ? ' clamp' : ''}`;
+        return `<p class="${cls}"${clamp ? ' data-act="expand-text" title="Klicken zum Auf-/Zuklappen"' : ''}><span class="k">Richter</span>${esc(v.judge.verdict)}${v.judge.fix ? ` <em>Besser: ${esc(v.judge.fix)}</em>` : ''}</p>`;
     };
     const thumbHtml = (proof, { cls = 'thumb' } = {}) => {
         const cover = proof ? mediaUrl(coverPathOf(proof)) : '';
@@ -702,17 +710,26 @@
         </form>`;
         const own = items.filter(isOwnIdea);
         const cloned = items.filter((v) => !isOwnIdea(v));
-        const left = `<div class="col">
-            <div class="sect-bar"><span class="label">Eigene Ideen · ohne Vorlage</span><span class="count num">${own.length}</span></div>
-            ${ideaForm}
-            ${ideaAgentHtml()}
-            ${own.length ? `<div class="list">${own.map(scriptRowHtml).join('')}</div>` : ''}
-        </div>`;
-        const right = `<div class="col">
-            <div class="sect-bar"><span class="label">Nach Vorlage · Struktur-Klon eines UGC-Videos</span><span class="count num">${cloned.length}</span></div>
-            ${cloned.length ? `<div class="list">${cloned.map(scriptRowHtml).join('')}</div>`
-                : `<div class="empty plain"><p><strong>Keine Vorlagen-Scripts offen.</strong> Behalte im Vorlagen-Tab ein Video, dann liegt hier der Struktur-Klon.</p></div>`}
-        </div>`;
+        const sectHead = (k, title, sub, n) => `<button type="button" class="sect-toggle${ui.collapsed.has(k) ? ' is-closed' : ''}" data-act="toggle-sect" data-k="${k}" aria-expanded="${ui.collapsed.has(k) ? 'false' : 'true'}">
+            <span class="chev">${ic('chev', 2.2)}</span>
+            <span class="t">${title}<small>${sub}</small></span>
+            <span class="count num">${n}</span>
+        </button>`;
+        const left = `<section class="col${ui.collapsed.has('own') ? ' is-closed' : ''}">
+            ${sectHead('own', 'Eigene Ideen', 'ohne Vorlage · Intake & Idee-Agent', own.length)}
+            <div class="col-body">
+                ${ideaForm}
+                ${ideaAgentHtml()}
+                ${own.length ? `<div class="list">${own.map(scriptRowHtml).join('')}</div>` : ''}
+            </div>
+        </section>`;
+        const right = `<section class="col${ui.collapsed.has('cloned') ? ' is-closed' : ''}">
+            ${sectHead('cloned', 'Nach Vorlage', 'Struktur-Klone aus gesourcten UGC-Videos', cloned.length)}
+            <div class="col-body">
+                ${cloned.length ? `<div class="list">${cloned.map(scriptRowHtml).join('')}</div>`
+                    : `<div class="empty plain"><p><strong>Keine Vorlagen-Scripts offen.</strong> Behalte im Vorlagen-Tab ein Video, dann liegt hier der Struktur-Klon.</p></div>`}
+            </div>
+        </section>`;
         return head + `<div class="scripts-cols">${left}${right}</div>`;
     }
 
@@ -815,8 +832,8 @@
             <div class="row-body">
                 <span class="hook-eyebrow">Hook · On-Screen-Text im Video</span>
                 <h3 class="row-hook">&ldquo;${esc(v.hook || '')}&rdquo;</h3>
-                ${v.shots?.[0]?.what ? `<p class="row-shot"><span class="k">Dein Dreh</span>${esc(v.shots[0].what)}${v.skill ? ` · Skill: ${esc(v.skill)}` : ''}</p>` : ''}
-                ${judgeLine(v)}
+                ${v.shots?.[0]?.what ? `<p class="row-shot clamp" data-act="expand-text" title="Klicken zum Auf-/Zuklappen"><span class="k">Dein Dreh</span>${esc(v.shots[0].what)}${v.skill ? ` · Skill: ${esc(v.skill)}` : ''}</p>` : ''}
+                ${judgeLine(v, { clamp: true })}
                 <div class="row-line">
                     ${own ? `<span class="chip own">Eigene Idee</span>` : `<span class="chip">${esc(formatName(v.formatId))}</span>`}
                     ${v.referenceHandle ? `<span class="chip">Vorlage @${esc(v.referenceHandle)}${v.referencePlays ? ` · ${k(v.referencePlays)}` : ''}</span>` : ''}
@@ -1281,6 +1298,8 @@
         }
         else if (a === 'idea-agent') runIdeaAgent();
         else if (a === 'adopt-idea') adoptIdea(+b.dataset.i);
+        else if (a === 'toggle-sect') toggleSect(b.dataset.k);
+        else if (a === 'expand-text') b.classList.toggle('is-open');
         else if (a === 'discard-variant') discardVariant(id);
         else if (a === 'filmed') filmedVariant(id);
         else if (a === 'refresh-all') refreshAll();
