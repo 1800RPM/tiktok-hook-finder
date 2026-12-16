@@ -676,10 +676,8 @@
         const parts = readMap(ENDO_DEEP_PART_KEY), key = seriesKey(p.channelId);
         parts[key] = Math.max(Number(parts[key]) || 0, p.part); writeMap(ENDO_DEEP_PART_KEY, parts);
         batchTopics.endoDeep ||= { labels: [] };
-        const [stickers, heroes] = await Promise.all([endoDeep.SET.sticker, endoDeep.SET.hero].map(maxxingNames));
-        if (stickers.length < 12) throw new Error(`"${endoDeep.SET.sticker}" needs at least 12 PNG stickers.`);
-        if (heroes.length < 3) throw new Error(`"${endoDeep.SET.hero}" needs at least 3 PNG heroes.`);
-        // Slide 2 layout: grid, ring, tier list, hero, list in turn per account, like DBTmaxxing. Parts 1 to 6 are
+        // Slide 2 layout: grid, ring, tier list, hero, list in turn per account, like DBTmaxxing. Picked before the first
+        // await, so parallel workers never get the same slot. Parts 1 to 6 are
         // the checked bank grids, so the tier list (always written fresh) only joins the rotation from part 7 on.
         if (!p.endoDeepLayout) {
             const layouts = readMap(ENDO_DEEP_LAYOUT_KEY);
@@ -688,6 +686,9 @@
             layouts[key] = at + 1; writeMap(ENDO_DEEP_LAYOUT_KEY, layouts);
             p.endoDeepLayout = endoDeep.ROTATION[at];
         }
+        const [stickers, heroes] = await Promise.all([endoDeep.SET.sticker, endoDeep.SET.hero].map(maxxingNames));
+        if (stickers.length < 12) throw new Error(`"${endoDeep.SET.sticker}" needs at least 12 PNG stickers.`);
+        if (heroes.length < 3) throw new Error(`"${endoDeep.SET.hero}" needs at least 3 PNG heroes.`);
         const layout = p.endoDeepLayout;
         if (layout === 'tier') return generateEndoDeepTier(p, batchTopics, stickers, heroes);
         const data = await api('/generate-endo-deep', {
