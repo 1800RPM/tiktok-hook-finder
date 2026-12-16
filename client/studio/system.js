@@ -281,6 +281,11 @@
                         ${ms ? `<li class="${ms.score < 5 ? 'is-bad' : ms.score < 7 ? 'is-warn' : 'is-ok'}"><span><strong class="us-num">Match ${ms.score}/10</strong> ${esc(ms.why)}</span></li>` : ''}
                         ${fix ? `<li class="is-warn"><span><strong>Copy fix <span class="us-num">(${fix.score}/10)</span>:</strong> ${esc(fix.fix)}</span></li>` : ''}
                     </ul>
+                    ${canAct ? (() => { const rb = busy[`slide-${id}-${s.n}`]; return `<form class="us-sy-remake" data-sy-remake="${esc(id)}" data-n="${s.n}">
+                        <label class="us-sy-why" for="rm-${s.n}">What to fix (optional)</label>
+                        <textarea class="us-input" id="rm-${s.n}" name="note" rows="2" placeholder="e.g. the photo strip shows Tess, no other face">${esc((q?.issues || []).map((i) => i.note).join(' '))}</textarea>
+                        <button type="submit" class="us-btn"${rb ? ' disabled' : ''}>${icon('refresh')}<span>${rb ? esc(rb) : 'Re-make slide · <span class="us-num">$0.06</span>'}</span></button>
+                    </form>`; })() : ''}
                 </div>
             </li>`;
         }).join('');
@@ -442,6 +447,12 @@
     }
     function onSubmit(e) {
         const f = e.target;
+        if (f.matches('[data-sy-remake]')) {
+            e.preventDefault();
+            const id = f.dataset.syRemake, n = f.dataset.n, note = f.querySelector('textarea').value.trim();
+            job(`slide-${id}-${n}`, 'Making the slide again… about 1 min', `/studio/system/clones/${id}/slide/${n}/remake`, { note }, async () => { await S.state.refresh('top5s'); await load(); });
+            return;
+        }
         if (f.matches('[data-sy-link]')) {
             e.preventDefault();
             const url = f.querySelector('input').value.trim();

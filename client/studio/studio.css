@@ -1023,6 +1023,9 @@ a.us-proof-item:active { transform: scale(0.98); }
 .us-sy-rv-n { display: flex; gap: 8px; align-items: baseline; font-size: 0.84rem; font-weight: 600; }
 .us-sy-rv-text { white-space: pre-line; font-weight: 500; line-height: 1.4; color: var(--us-text); max-width: 60ch; text-wrap: pretty; }
 .us-sy-rv-notes .us-sy-qalist { margin: 2px 0 0; }
+.us-sy-remake { display: grid; gap: 6px; margin-top: 10px; }
+.us-sy-remake textarea.us-input { min-height: 0; resize: vertical; font-size: 13px; line-height: 1.4; padding: 8px 10px; }
+.us-sy-remake .us-btn { justify-self: start; }
 .us-sy-qalist li.is-ok { border-left-color: var(--us-good); }
 .us-sy-rv-dims { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; font-size: 0.8rem; color: var(--us-text-2); }
 .us-sy-rv-dims strong { font-weight: 600; color: var(--us-text); }
