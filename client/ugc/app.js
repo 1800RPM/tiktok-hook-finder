@@ -760,6 +760,7 @@
         return `<div class="d-inner">
             <div class="d-src">
                 ${own ? '<span class="tag own">Eigene Idee</span>' : '<span class="tag clone">Nach Vorlage</span>'}
+                ${v.voicePlan === 'talking' ? '<span class="tag clone">Talking-Head · du sprichst</span>' : ''}
                 <span>${esc([own ? '' : `Struktur-Klon von @${v.referenceHandle || proof?.handle || '?'}`, v.skill ? `DBT-Skill: ${v.skill}` : '', formatName(v.formatId) !== 'Eigene Idee' && own ? '' : ''].filter(Boolean).join(' · ') || (own ? 'ohne Vorlage' : ''))}</span>
             </div>
             <span class="hook-eyebrow" id="hook-label-${esc(v.id)}">Hook · On-Screen-Text im Video (hier direkt editierbar)</span>
@@ -818,12 +819,16 @@
         </div>`;
     }
 
+    const FAM_LABELS = { 'product-talking-head': 'Talking-Head', 'hook-demo': 'Hook + Demo', 'long-text': 'Long Text' };
+    function famLabel(f) { return FAM_LABELS[f] || f; }
+
     function agentPaneHtml() {
         const cards = (ui.agentIdeas || []).map((idea, i) => {
             const key = `adopt:${i}`;
             return `<article class="agent-idea">
                 <div class="row-line">
                     <span class="chip kind num">${esc(String(idea.score || '?'))}/10</span>
+                    ${idea.family ? `<span class="chip own">${esc(famLabel(idea.family))}</span>` : ''}
                     ${idea.category ? `<span class="chip">${esc(idea.category)}</span>` : ''}
                     ${idea.skill ? `<span class="chip">${esc(idea.skill)}</span>` : ''}
                 </div>
@@ -877,7 +882,7 @@
         if (!idea || ui.busy.has(key)) return;
         ui.busy.add(key); ui.errs.delete(key); renderAll();
         try {
-            await api('/studio/own-idea', { method: 'POST', body: { idea: `${idea.scene} DBT-Skill: ${idea.skill || ''}. ${idea.fix ? `Hinweis: ${idea.fix}` : ''}`.trim(), hook: idea.hook || '' } });
+            await api('/studio/own-idea', { method: 'POST', body: { idea: `${idea.scene} DBT-Skill: ${idea.skill || ''}. ${idea.fix ? `Hinweis: ${idea.fix}` : ''}`.trim(), hook: idea.hook || '', ...(idea.family ? { family: idea.family } : {}) } });
             ui.busy.delete(key);
             ui.agentIdeas = ui.agentIdeas.filter((_, x) => x !== i);
             ui.done.set('idea-agent', 'Script liegt unter Scripts – prüfen und freigeben');
@@ -957,6 +962,7 @@
             <div class="task-kind">
                 <span class="chip kind">Drehfertig</span>
                 ${isOwnIdea(v) ? `<span class="chip own">Eigene Idee</span>` : `<span class="chip">${esc(formatName(v.formatId))}</span>`}
+                ${v.voicePlan === 'talking' ? '<span class="chip kind">Talking-Head · du sprichst</span>' : ''}
                 ${v.referenceHandle ? `<span class="chip">adaptiert @${esc(v.referenceHandle)}</span>` : ''}
             </div>
             <p class="tp-hook">${esc(v.hook || '')}</p>

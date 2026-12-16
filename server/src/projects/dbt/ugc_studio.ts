@@ -229,7 +229,7 @@ const words = (t: string) => s(t).replace(/#\w+/g, '').split(/\s+/).filter((w) =
 const hashtagsIn = (t: string) => (s(t).match(/#[\p{L}\p{N}_]+/gu) || []).map((h) => h.toLowerCase());
 const short = (t: string) => (t.length > 60 ? t.slice(0, 57) + '...' : t);
 
-export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string; formatId?: string }, opts?: { evidenceIds?: Set<string>; reference?: any }): { ok: boolean; issues: Issue[] } {
+export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string; formatId?: string; voicePlan?: string }, opts?: { evidenceIds?: Set<string>; reference?: any }): { ok: boolean; issues: Issue[] } {
     const issues: Issue[] = [];
     const add = (rule: string, severity: 'block' | 'warn', text: string) => {
         if (!issues.some((i) => i.rule === rule && i.text === text)) issues.push({ rule, severity, text });
@@ -282,10 +282,12 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
         }
     }
 
-    // Rule 4: silent. Flag shot lists or on-screen text that ask for talking or a voiceover.
-    const shotText = (Array.isArray(v.shots) ? v.shots : []).map((sh: any) => `${s(sh?.what)} ${s(sh?.framing)} ${s(sh?.tip)}`).join(' ');
-    const talk = `${shotText} ${timeline.map((b) => b.text).join(' ')}`.match(TALK_TO_CAMERA);
-    if (talk) add('silent', 'block', `"${talk[0]}" breaks the silent rule. No talking to camera: text on screen plus music or a borrowed sound.`);
+    // Rule 4: silent by default. Flag talking/voiceover — except for explicit talking-head plans.
+    if (s((v as any).voicePlan) !== 'talking') {
+        const shotText = (Array.isArray(v.shots) ? v.shots : []).map((sh: any) => `${s(sh?.what)} ${s(sh?.framing)} ${s(sh?.tip)}`).join(' ');
+        const talk = `${shotText} ${timeline.map((b) => b.text).join(' ')}`.match(TALK_TO_CAMERA);
+        if (talk) add('silent', 'block', `"${talk[0]}" breaks the silent rule. No talking to camera: text on screen plus music or a borrowed sound. (Talking is only allowed when the plan is marked voicePlan "talking".)`);
+    }
 
     // Rule 5: no app name in the hook or the first 3 seconds.
     if (APP_NAME.test(hook)) add('app-in-hook', 'block', 'The app name is in the hook. Show the app after the hook; put the name in the caption and pinned comment.');
@@ -392,7 +394,7 @@ const HARD_RULES = `HARD RULES (a linter rejects violations):
 1. No fake discovery. He is the founder. Never "i overheard", "i found this app", "my friend showed me", "someone told me about", "i stumbled on". Honest "i built" lines only.
 2. No BPD-behaviour punchlines: no texting panic, double texting, rage, "i ruin everything", splitting jokes, "crazy ex". Use a universal feeling plus the DBT skill.
 3. No healing promises: no "cured", "fixed my bpd", "no more anxiety", "never again".
-4. Silent. No talking to camera, no voiceover. Text on screen plus music or a borrowed sound.
+4. Voice: silent by default — text on screen plus music or a borrowed sound. EXCEPTION: a plan marked "voicePlan":"talking" (product-talking-head family only) has the founder speak to camera: short, calm, honest spoken lines written out in the shots ("say: ..."). Never voiceover over b-roll, never lip-sync.
 5. No app name in the hook text or the first 3 seconds. The app shows after the hook (UI, phone in hand). The name "dbt-mind" (lowercase) goes in the caption and pinned comment.
 6. Every on-screen text block must be READABLE in its on-screen time: aim for 4 words per second or less (hard stop 10 w/s), never more than 24 words. A hook that stays on screen the whole clip may run 15-24 words when the seconds allow it (two 24-word hooks in our evidence set sit at 9M+ plays); a block that leaves after ~3 s stays at 12 words or fewer.
 7. Caption: 3-5 hashtags total, always including #dbtmind.
@@ -410,7 +412,7 @@ The 6 mechanics that work, ranked. Pick ONE per hook and execute it fully:
 6. Honest community question only the audience can answer ("does the constant gut feeling that he might be cheating on me ever go away?", 770K). Real question, never rhetorical.
 Wording rules from the winners: short wins by default (5-9 words beats 12), but a hook that stands on screen the whole clip may run long (up to ~24 words) when it reads like a typed comment — lowercase, "wdym"/"no because"/"not me"/"the way" openers, a trailing honest aside like "it worked tho" — never when it reads like ad copy. Reads like a text message, not an ad; one concrete noun or number per hook; feeling first, app later; no top hook ever contains "mental health", "self care", "game changer", "life hack", "you need this" or "trust me".`;
 
-const PERSONA = `PERSONA: a male German founder who built dbt-mind, a DBT skills app for people with BPD. He films silent phone UGC (hands, phone, desk, room; face optional, never talking). Voice: honest "i built this" founder, US TikTok English, lowercase casual, short, specific, a little dry. No AI tells: no em dashes, no "game-changer", "unlock", "journey", "elevate", "here's the thing", "let's dive in", no rhetorical triads, no emoji spam (max 1 emoji, usually 0). Never clinical, never preachy, never stigma.`;
+const PERSONA = `PERSONA: a male German founder who built dbt-mind, a DBT skills app for people with BPD. He films phone UGC in two modes: silent (hands, phone, desk, room; text on screen) and, since 12/2026, simple product-focused talking heads (face to camera, calm short spoken sentences, zero performance energy — only for plans marked voicePlan "talking"). Voice: honest "i built this" founder, US TikTok English, lowercase casual, short, specific, a little dry. No AI tells: no em dashes, no "game-changer", "unlock", "journey", "elevate", "here's the thing", "let's dive in", no rhetorical triads, no emoji spam (max 1 emoji, usually 0). Never clinical, never preachy, never stigma.`;
 
 function formatBrief(f: any) {
     const lines = [
@@ -437,6 +439,7 @@ function formatBrief(f: any) {
 const VARIANT_SCHEMA = `Return ONLY a JSON object, no prose, no code fences:
 {"variants":[{
   "axis": "which variant axis this one changes",
+  "voicePlan": "silent | talking — talking ONLY for product-talking-head plans; spoken lines then go into shots as what: \"say: ...\"",
   "skill": "the DBT skill used, e.g. paced breathing",
   "hook": "on-screen hook text, lowercase; as short as it can be — up to 24 words only when the hook stays on screen the whole clip",
   "textTimeline": [{"from":0,"to":7,"text":"same as hook","role":"hook"}],
@@ -492,7 +495,7 @@ async function callClaude(apiKey: string, system: string, messages: { role: 'use
     throw new Error('Anthropic is overloaded. Try again in a minute.');
 }
 
-function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string>; reference?: any }) {
+function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string>; reference?: any; voicePlan?: string }) {
     const at = nowIso();
     const timeline: TextBlock[] = (Array.isArray(raw?.textTimeline) ? raw.textTimeline : [])
         .map((b: any) => ({ from: n(b?.from), to: n(b?.to), text: s(b?.text), role: s(b?.role) || 'beat' }))
@@ -513,6 +516,7 @@ function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: stri
         sound: { search: (Array.isArray(raw?.sound?.search) ? raw.sound.search : []).map(s).filter(Boolean), note: s(raw?.sound?.note) },
         caption, pinnedComment: s(raw?.pinnedComment), hashtags,
         axis: s(raw?.axis) || extra.axis || undefined,
+        voicePlan: (s(raw?.voicePlan) === 'talking' || extra.voicePlan === 'talking') ? 'talking' : 'silent',
         seedPostId: extra.seedPostId || undefined,
         referenceId: extra.referenceId || undefined,
         notes: s(raw?.notes) || undefined,
@@ -706,6 +710,7 @@ async function generateOwnIdeaVariant(deps: Deps, body: any) {
     if (!deps.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is not set'), { status: 500 });
     const idea = s(body?.idea).slice(0, 1500);
     const givenHook = s(body?.hook).slice(0, 300);
+    const family = ['product-talking-head', 'hook-demo', 'long-text'].includes(s(body?.family)) ? s(body?.family) : '';
     if (!idea) throw Object.assign(new Error('Pass "idea": one or two sentences describing the scene and the DBT skill.'), { status: 400 });
 
     const existing = await loadVariants(deps);
@@ -718,7 +723,13 @@ ${givenHook
         ? `The founder already wrote the hook. Use it VERBATIM — keep the lowercase, the punctuation, even intentional typos: "${givenHook}". Change it only if it breaks a hard rule, and then as little as possible.`
         : 'Write the hook in comment-speak: lowercase, reads like a typed comment ("wdym …", "no because …", "not me …", "the way …"), optionally a trailing honest aside like "it worked tho". Generic "dbt app" in the hook is allowed and welcome (comment bait); the app NAME stays banned.'}
 
-STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline — the hook, on screen the whole clip. One static shot, 5-8 s total, no app demo, silent. The app lives in the caption and pinned comment only.`;
+${family === 'product-talking-head'
+        ? `STRUCTURE (family: product-talking-head — the download-strongest family): the founder speaks to camera. 15-35 s, 2-4 short spoken beats written into the shots as what: "say: ...". The hook also appears as on-screen text in second 1 (textTimeline). App screen may appear after the hook. Set "voicePlan":"talking".`
+        : family === 'hook-demo'
+        ? `STRUCTURE (family: hook-demo): silent. Hook overlay in seconds 0-3, then a screen recording or over-shoulder phone demo (5-20 s) that cashes the hook's promise exactly. Set "voicePlan":"silent".`
+        : family === 'long-text'
+        ? `STRUCTURE (family: long-text — volume play): silent. One long on-screen text (15-24 word hook on screen the whole clip, or sequential blocks), 8-20 s, static shot, no demo needed. Set "voicePlan":"silent".`
+        : `STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline — the hook, on screen the whole clip. One static shot, 5-8 s total, no app demo, silent. The app lives in the caption and pinned comment only. Set "voicePlan":"silent".`}`;
     const system = [
         'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
         PERSONA, HARD_RULES, HOOK_CRAFT, ideaBlock,
@@ -740,7 +751,8 @@ STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline
     }
     if (!raw) throw new Error('Claude did not return a variant.');
 
-    let v = normaliseVariant(raw, 'eigene-idee', {});
+    const extra = family === 'product-talking-head' ? { voicePlan: 'talking' } : {};
+    let v = normaliseVariant(raw, 'eigene-idee', extra);
     const dup = !givenHook && seen.has(hookKey(v.hook));
     if (!v.lint.ok || dup) {
         const problems = [
@@ -755,7 +767,7 @@ STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline
             ]);
             const fixed = extractJsonObject(text);
             const item = Array.isArray(fixed?.variants) ? fixed.variants[0] : null;
-            if (item) v = normaliseVariant(item, 'eigene-idee', {});
+            if (item) v = normaliseVariant(item, 'eigene-idee', extra);
         } catch (e) {
             console.warn('[Studio] own-idea retry failed:', (e as Error).message);
         }
@@ -786,6 +798,14 @@ const IDEA_REGISTER = `HOOK REGISTER (analysed from all 84 sourced winner hooks,
 Only 5 of 84 winners use slang markers (wdym, no because, atp, tho, ??). 18 of the top 20 by plays are PLAIN: a simple lowercase sentence whose power is the hyper-specific situation, not the wording ("texts I get from my daughter when I'm already overstimulated" 16.5M, "imagine finding your people just by comparing your music tastes" 13M).
 Therefore: the DEFAULT register is plain-specific - write like a calm person describing one exact moment. Comment-speak slang is seasoning for AT MOST 3 of the 12 ideas, never more than ONE slang marker per hook. A hook that needs slang to be interesting is a weak hook.`;
 
+// The three format families that convert to DOWNLOADS, not just views (Holly Frick / Playkit,
+// 13 apps' UGC campaigns 2026, founder-confirmed 16.12.2026). The idea agent pitches ONLY these.
+const FORMAT_FAMILIES = `FORMAT FAMILIES — proven download drivers (analysis of 13 apps' UGC campaigns, Playkit 2026). Every idea MUST carry a "family" and follow its structure. Quota: exactly 4 ideas per family per batch of 12.
+A. "product-talking-head" — the founder speaks to camera about ONE real feature or one honest founder moment. Fewest views, MOST downloads. Structure: face to camera, calm and dry, 15-35 s, 2-4 short spoken beats (write them as spoken lines), hook also as on-screen text in second 1, app screen may appear after the hook. voicePlan "talking".
+B. "hook-demo" — a strong text hook, then the app visibly does the thing. Strong downloads. Structure: silent, hook overlay in 0-3 s, then screen recording or over-shoulder phone demo (5-20 s) that cashes the promise exactly. voicePlan "silent".
+C. "long-text" — one long on-screen text (story, confession, list) over a static shot. Volume play: most views, feeds the funnel. Structure: silent, 15-24 word hook on screen the whole clip OR sequential blocks, 8-20 s, no demo needed. voicePlan "silent".
+Shocked-face-then-demo, AI creators and copying competitor Meta ads are proven LOSERS — never pitch them.`;
+
 const IDEA_CATEGORIES = `DIVERSITY IS MANDATORY. The 12 ideas must cover at least 6 of these proven categories, max 2 ideas per category:
 1. app-voice absurdity: the app as deadpan character ordering a weird-but-real skill.
 2. ask-the-comments: one honest question to the audience on screen, answer lives in the comments.
@@ -800,7 +820,7 @@ const IDEA_CATEGORIES = `DIVERSITY IS MANDATORY. The 12 ideas must cover at leas
 const IDEA_RULES = `Rules for a GOOD idea:
 - EQUIPMENT: only the phone and things EVERY flat already has (blanket, mug, tap water, mirror, bed, window, notebook, keys). NOTHING that needs buying or hunting first. If in doubt, fewer props, down to zero.
 - Every scene must be filmable by one man alone at home in under 5 minutes with a phone.
-- The VISUAL carries the idea. If the frozen frame alone is not interesting, the idea is dead.
+- In the silent families (hook-demo, long-text) the VISUAL carries the idea: if the frozen frame alone is not interesting, the idea is dead. In product-talking-head the SPOKEN FIRST SENTENCE carries it: if the first line would not stop you, the idea is dead.
 - The DBT skill or feeling must be real and the action honest.
 - Generic "dbt app" in the hook is welcome (comment bait); the app NAME stays banned. Every caption carries the founder disclosure ("i built dbt-mind"), so "my dbt app" is honest, never fake discovery.`;
 
@@ -826,13 +846,15 @@ async function runIdeaAgent(deps: Deps, body: any) {
     const history = await Bun.file(historyFile).json().catch(() => ({ runs: [] as any[] }));
 
     const judgeSystem = [
-        'You are the ideal viewer: 24, gen-z, has BPD, uses DBT skills, scrolls TikTok at night. You are ALSO a strict UGC judge. Score each idea 1-10: would YOU stop scrolling, and does the video deliver what the hook promises?',
+        'You are the ideal viewer: 24, gen-z, has BPD, uses DBT skills, scrolls TikTok at night. You are ALSO a strict UGC judge. Score each idea 1-10 against ITS OWN family\'s job: product-talking-head and hook-demo are judged on download intent (would you tap the caption and get the app?); long-text is a volume play and is judged on scroll-stop, read-to-the-end and share/save urge - never dock long-text for soft download pull.',
         HARD_RULES,
+        FORMAT_FAMILIES,
         `Scoring, calibrated hard (default 6 unless it earns more):
-- 9-10: you would stop, rewatch, and comment "which app??". Visual joke lands in frame 1, skill is honestly absurd-but-real.
-- 7-8: solid, you would watch to the end. Filmable exactly as written.
-- 5-6: mechanic diluted - generic feeling words, visual not funny on its own, or hook is ad-shaped.
-- 1-4: rule broken (stigma joke, healing promise, not filmable alone, talking needed) or boring.
+- 9-10: nails its family's job (download pull for talking-head/hook-demo; rewatch/share urge for long-text). The idea fits its family's structure exactly.
+- 7-8: solid, you would watch to the end; does its family's job clearly. Filmable exactly as written.
+- 5-6: mechanic diluted - generic feeling words, weak first frame/first line, hook is ad-shaped, or misses its family's job.
+- 1-4: rule broken (stigma joke, healing promise, not filmable alone, talking in a silent family, wrong/missing family) or boring.
+Balance guard: do not let one family sweep the list - when two ideas are equally strong, give the higher score to the family with fewer strong ideas so the founder always sees a mix.
 Hard penalties: equipment not already in every flat = cap 5. Same joke as another idea in the list = cap 6 for the weaker one. More than one slang marker (wdym/no because/atp/not me/tho/??) in a hook = cap 6.
 Not a risk: "my dbt app" / "the dbt app" - the caption carries the founder disclosure.
 Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise the score most.`,
@@ -856,9 +878,9 @@ Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise
         ].map(hookKey));
 
         const system = [
-            'You invent original silent TikTok UGC video ideas for one founder. You are NOT adapting reference videos - you invent, but you have studied what wins.',
+            'You invent original TikTok UGC video ideas for one founder. You are NOT adapting reference videos - you invent, but you have studied what wins.',
             PERSONA, HARD_RULES, IDEA_RULES,
-            'WINNER STRUCTURE (default for every idea): ONE text overlay = the hook, on screen the whole clip; one static shot; 5-8 s; no app demo; silent; the app lives in the caption only.',
+            FORMAT_FAMILIES,
             IDEA_REGISTER,
             appFacts ? `APP FACTS (only reference features that exist):\n${appFacts.slice(0, 4000)}` : '',
             genz ? `COMMENT-SPEAK NOTES (for the few slang-register ideas only):\n${genz.slice(0, 2200)}` : '',
@@ -866,7 +888,7 @@ Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise
             usedHooks.length ? `HOOKS ALREADY USED (never repeat or lightly reword):\n${usedHooks.slice(-40).map((h: string) => `- ${h}`).join('\n')}` : '',
             pastIdeas.length ? `IDEAS FROM EARLIER AGENT RUNS (already pitched - a strict judge kept only the best, so invent something ELSE, in different corners):\n${pastIdeas.slice(-48).map((i: any) => `- ${s(i.title)} ("${s(i.hook).slice(0, 60)}")`).join('\n')}` : '',
             IDEA_CATEGORIES,
-            `Return ONLY JSON: {"ideas":[{"title":"2-4 words","category":"one of the 9 category names","scene":"what the camera sees, one static shot, filmable alone in minutes","skill":"the real DBT skill or feeling","hook":"the on-screen hook, lowercase","mechanic":"which hook mechanic and why it stops the scroll","equipment":"what is needed beyond the phone - must already be in every flat"}]} with exactly 12 ideas. Keep every field short so the JSON stays complete.`,
+            `Return ONLY JSON: {"ideas":[{"title":"2-4 words","family":"product-talking-head | hook-demo | long-text","category":"one of the 9 category names","scene":"what the camera sees, filmable alone in minutes; for product-talking-head include the 2-4 spoken lines verbatim","skill":"the real DBT skill or feeling","hook":"the on-screen hook, lowercase","mechanic":"which hook mechanic and why it stops the scroll","equipment":"what is needed beyond the phone - must already be in every flat"}]} with exactly 12 ideas: 4 per family. Keep every field short so the JSON stays complete.`,
         ].filter(Boolean).join('\n\n');
 
         let ideas: any[] = [];
@@ -887,7 +909,7 @@ Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise
             .map((idea: any, i: number) => ({ ...idea, ...((scores[i]?.title ? scores[i] : scores.find((x: any) => x.title === idea.title)) || {}) }))
             .map((x: any) => ({ ...x, score: Math.round(n(x.score)) || 0 }));
         generated += scored.length;
-        history.runs = [...(history.runs || []), { at: nowIso(), scored: scored.map(({ title, hook, category, score }: any) => ({ title, hook, category, score })) }].slice(-20);
+        history.runs = [...(history.runs || []), { at: nowIso(), scored: scored.map(({ title, hook, family, category, score }: any) => ({ title, hook, family, category, score })) }].slice(-20);
         kept.push(...scored.filter((x: any) => x.score >= MIN_SCORE));
         console.log(`[Studio] idea agent round ${rounds}: ${scored.length} judged, ${kept.length} total at >=${MIN_SCORE}`);
     }
@@ -906,7 +928,7 @@ async function judgeVariant(deps: Deps, v: any, reference: any, ownIdea?: string
     if (!deps.ANTHROPIC_API_KEY || (!reference && !s(ownIdea || ''))) return null;
     const st = reference?.stats || {};
     const system = [
-        'You are a strict judge for TikTok UGC scripts. A founder adapts proven viral videos into his niche (dbt-mind, a DBT skills app for people with BPD; silent videos, honest founder voice, US TikTok English). Your only job: does the adaptation keep the power of the original?',
+        'You are a strict judge for TikTok UGC scripts. A founder adapts proven viral videos into his niche (dbt-mind, a DBT skills app for people with BPD; silent videos plus product-focused talking heads, honest founder voice, US TikTok English). Your only job: does the adaptation keep the power of the original?',
         HOOK_CRAFT,
         `Score 1-10, calibrated hard. 9-10 = would stop the scroll as reliably as the original. 7-8 = solid, filmable as is. 5-6 = mechanic diluted (generic wording, promise too big or too vague, demo cannot prove it in time). 1-4 = mechanic lost or ad-speak. Most adaptations lose power in translation: default to 6 unless the script earns more.
 Judge five things:
@@ -924,7 +946,9 @@ mechanic: ${s(reference.hookMechanic)}
 ${st.plays ? `${Math.round(st.plays / 1000)}k plays` : 'no stats'} · voice: ${s(reference.voice)} · demo: ${s(reference.demoType)}${refSt ? `
 structure (verified from frames): ${n(refSt.durationSec) ? `${refSt.durationSec}s` : '?'} · ${n(refSt.overlays)} text overlay(s) · ${n(refSt.shots)} shot(s) · demo in video: ${refSt.demo ? 'yes' : 'NO'}${s(refSt.notes) ? ` · ${s(refSt.notes)}` : ''}` : ''}` : `SOURCE (the founder's OWN idea — there is no reference video; judge against the idea and the winner-default structure):
 idea: ${s(ownIdea)}
-expected structure: ONE text overlay (the hook) on screen the whole clip · one static shot · 5-8 s · no app demo · silent. For criterion 1, judge whether the script keeps what makes the idea funny/recognisable instead of flattening it.`;
+expected structure: ${s(v?.voicePlan) === 'talking'
+        ? 'product-talking-head — founder speaks to camera, 15-35 s, 2-4 short spoken beats in the shots, hook as on-screen text in second 1, app screen allowed after the hook. Talking is explicitly allowed here.'
+        : 'ONE text overlay (the hook) on screen the whole clip · one static shot · 5-8 s · no app demo · silent.'} For criterion 1, judge whether the script keeps what makes the idea funny/recognisable instead of flattening it.`;
     const user = `${source}
 
 ADAPTATION (the script to judge):
