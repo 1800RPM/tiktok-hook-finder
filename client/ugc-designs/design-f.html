@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>UGC Studio · Design F · Control Room</title>
 <style>
-/* Design F v2 · „Control Room". Master-Detail wie ein Review-Werkzeug.
-   v2 nach Feedback „noch übersichtlicher": Detail ist EINE ruhige Spalte ohne
-   Panel-Boxen (Sektionen mit Hairlines), Aktionen kleben unten und sind immer
-   sichtbar, die Warteschlange ist nach Herkunft gruppiert (statt Filter-Chips),
-   Zeilen einzeilig. Graphit + ein Amber-Akzent. Statischer Prototyp. */
+/* Design F v3 · „Control Room" im DBT-Mind-Branding.
+   Master-Detail wie ein Review-Werkzeug, Layout aus v2 (von Timo abgenommen).
+   Farben aus der DBT-Mind-App (docs/colors.md): warmes Beige #fff9f6,
+   Navy-Buttons #0D3B66, Peach-Akzent #FF9E69, dunkle Schrift #192126,
+   Auswahl #d9967c. Statischer Prototyp, keine API-Calls. */
 
 @font-face {
     font-family: 'TikTok Sans';
@@ -18,23 +18,26 @@
 }
 
 :root {
-    --bg: #121316;
-    --panel: #18191d;
-    --raise: #1f2126;
-    --edge: #26282e;
-    --edge-2: #34373f;
-    --text: #f2f3f5;
-    --text-2: #a3a7b0;
-    --text-3: #6b6f79;
-    --accent: #f5a524;
-    --accent-ink: #1c1303;
-    --accent-dim: rgba(245, 165, 36, 0.12);
-    --violet: #b9a3f2;
-    --violet-dim: rgba(185, 163, 242, 0.12);
-    --good: #4ade80;
-    --warn: #e8b26a;
+    --bg: #fff9f6;            /* DBT-Mind Screen-Hintergrund */
+    --panel: #fffdfb;         /* Karten: warmes Fast-Weiß */
+    --raise: #f6eee6;         /* angehobene Flächen */
+    --edge: #efe5da;          /* warme Hairlines */
+    --edge-2: #e0d3c4;
+    --text: #192126;          /* DBT-Mind Dark Font */
+    --text-2: #5f6468;
+    --text-3: #9a948c;
+    --accent: #0d3b66;        /* DBT-Mind Button-Navy: primäre Aktionen */
+    --accent-ink: #ffffff;
+    --accent-dim: rgba(13, 59, 102, 0.08);
+    --peach: #ff9e69;         /* DBT-Mind FAB-Peach: Highlights, eigene Ideen */
+    --peach-text: #b4531f;    /* lesbares Peach für Text auf hellem Grund */
+    --peach-dim: rgba(255, 158, 105, 0.16);
+    --select: #d9967c;        /* DBT-Mind Auswahl/Aktiv */
+    --good: #1e7a4c;
+    --warn: #a16a12;
     --r: 10px;
     --r-lg: 14px;
+    --shadow: 0 2px 4px rgba(176, 184, 187, 0.10), 0 10px 28px -16px rgba(176, 184, 187, 0.45);
     --font: 'TikTok Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -83,7 +86,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .btn:hover { color: var(--text); border-color: var(--text-3); }
 .btn:active { transform: translateY(1px); }
 .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.pri:hover { filter: brightness(1.06); }
+.btn.pri:hover { filter: brightness(1.22); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--text-3); }
 .btn.ghost:hover { color: var(--text); background: var(--raise); }
 .btn.big { height: 40px; padding: 0 20px; font-size: 13px; }
@@ -112,11 +115,11 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
     transition: background 140ms ease;
 }
 .qrow:hover { background: var(--panel); }
-.qrow.on { background: var(--raise); box-shadow: inset 3px 0 0 var(--accent); }
+.qrow.on { background: var(--raise); box-shadow: inset 3px 0 0 var(--select); }
 .qrow .mini { width: 36px; height: 48px; border-radius: 6px; overflow: hidden; background: var(--raise); flex-shrink: 0; }
 .qrow .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.qrow .mini.own { display: grid; place-items: center; background: var(--violet-dim); border: 1px solid #3c3356; }
-.qrow .mini.own span { font-size: 10px; font-weight: 800; color: var(--violet); }
+.qrow .mini.own { display: grid; place-items: center; background: var(--peach-dim); border: 1px solid #f2cdb2; }
+.qrow .mini.own span { font-size: 10px; font-weight: 800; color: var(--peach-text); }
 .qrow .mid { min-width: 0; display: grid; gap: 1px; }
 .qrow .h { font-size: 13px; font-weight: 650; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qrow .m { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -134,7 +137,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .d-inner { max-width: 660px; width: 100%; margin: 0 auto; padding: 44px 48px 30px; flex: 1; }
 .d-src { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
 .tag { padding: 4px 11px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.tag.own { color: var(--violet); background: var(--violet-dim); }
+.tag.own { color: var(--peach-text); background: var(--peach-dim); }
 .tag.clone { color: var(--accent); background: var(--accent-dim); }
 .d-src span { font-size: 12.5px; color: var(--text-3); font-weight: 600; }
 .d-hook { margin: 0 0 10px; font-size: 29px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.28; text-wrap: balance; }
@@ -153,9 +156,9 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .judge-head .warnt { font-size: 12px; font-weight: 700; color: var(--warn); }
 .fixline {
     display: grid; gap: 2px; margin-top: 14px; padding: 10px 14px;
-    border-left: 2px solid var(--accent); background: var(--accent-dim); border-radius: 0 8px 8px 0;
+    border-left: 2px solid var(--peach); background: var(--peach-dim); border-radius: 0 8px 8px 0;
 }
-.fixline .fk { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.fixline .fk { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--peach-text); }
 .fixline p { font-size: 13px; color: var(--text); }
 .refstrip { display: flex; align-items: center; gap: 14px; }
 .refstrip img { width: 56px; height: 76px; border-radius: 8px; object-fit: cover; }
@@ -172,7 +175,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 }
 .d-acts .in { max-width: 660px; margin: 0 auto; padding: 14px 48px; display: flex; gap: 10px; align-items: center; }
 .d-acts .spacer { flex: 1; }
-.kbd { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; margin-left: 8px; border-radius: 5px; background: rgba(0,0,0,0.25); border: 1px solid var(--edge-2); font-size: 10.5px; font-weight: 700; }
+.kbd { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; margin-left: 8px; border-radius: 5px; background: rgba(25, 33, 38, 0.05); border: 1px solid var(--edge-2); font-size: 10.5px; font-weight: 700; }
 
 /* ---------- Heute ---------- */
 .wrap { max-width: 1040px; margin: 0 auto; padding: 30px 40px 80px; }
@@ -182,16 +185,16 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
     padding: 26px 28px; border-radius: var(--r-lg); border: 1px solid var(--edge);
     background: linear-gradient(180deg, rgba(18,19,22,0.05) 15%, rgba(18,19,22,0.93) 72%), url('https://picsum.photos/seed/film-desk-amber/900/600') center/cover;
 }
-.hero .k { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
-.hero h2 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.28; max-width: 24ch; }
-.hero p { margin: 0; font-size: 13px; color: var(--text-2); max-width: 52ch; }
+.hero .k { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--peach); }
+.hero h2 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.28; max-width: 24ch; color: #fff; }
+.hero p { margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.85); max-width: 52ch; }
 .hero .acts { display: flex; gap: 10px; margin-top: 8px; }
 .cards { display: grid; gap: 14px; align-content: start; }
-.kpi { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px; align-items: center; padding: 16px 20px; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg); }
+.kpi { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px; align-items: center; padding: 16px 20px; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .kpi b { font-size: 25px; font-weight: 850; letter-spacing: -0.03em; grid-row: span 2; }
 .kpi .l { font-size: 12.5px; font-weight: 700; }
 .kpi .d { font-size: 11.5px; color: var(--text-3); }
-.flow { padding: 18px 20px; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg); display: grid; gap: 10px; }
+.flow { padding: 18px 20px; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg); display: grid; gap: 10px; box-shadow: var(--shadow); }
 .flow h3 { margin: 0 0 2px; font-size: 12.5px; font-weight: 750; }
 .flow .st { display: grid; grid-template-columns: 70px 26px 1fr; align-items: center; gap: 10px; font-size: 12px; }
 .flow .st span { color: var(--text-3); font-weight: 600; }
@@ -202,13 +205,13 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .flow .st.now .tr i { background: var(--accent); }
 
 /* ---------- Drehliste ---------- */
-.shoot { display: grid; grid-template-columns: 280px minmax(0, 1fr); border: 1px solid var(--edge); border-radius: var(--r-lg); overflow: hidden; background: var(--panel); }
+.shoot { display: grid; grid-template-columns: 280px minmax(0, 1fr); border: 1px solid var(--edge); border-radius: var(--r-lg); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
 .shoot .ref { position: relative; border-right: 1px solid var(--edge); min-height: 100%; }
 .shoot .ref img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .shoot .ref .meta { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 16px 14px; background: linear-gradient(180deg, transparent, rgba(12,13,16,0.92)); display: grid; gap: 2px; }
-.shoot .ref .meta .k { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
-.shoot .ref .meta b { font-size: 13px; }
-.shoot .ref .meta span { font-size: 11.5px; color: var(--text-2); }
+.shoot .ref .meta .k { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.75); }
+.shoot .ref .meta b { font-size: 13px; color: #fff; }
+.shoot .ref .meta span { font-size: 11.5px; color: rgba(255, 255, 255, 0.85); }
 .shoot .plan { padding: 26px 30px; display: grid; gap: 16px; align-content: start; }
 .shoot .plan h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
 .beat { display: grid; grid-template-columns: 74px 1fr; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--edge); font-size: 13px; }
