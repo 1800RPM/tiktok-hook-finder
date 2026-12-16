@@ -40,6 +40,9 @@
         { id: 'ss:endo_hacks', label: 'Endo Slideshow · Endo-Hacks (DE)', kind: 'ss', format: 'endo_hacks', profile: 'endo', cta: true },
         // Text cards in the @fieflow look ("So erklärst du Endometriose ..."), client/explain-cards.js.
         { id: 'cards:endo', label: 'Endo Slideshow · Endo erklären, Textkarten (DE)', kind: 'cards', cta: true, niche: 'endo' },
+        // "Endo Deep" (2026-12-15): Endumi's German DBTmaxxing port. Odd parts "Endo-Tipps jenseits von Wärmflasche und
+        // Tee", even parts "Endo Deep Dive", slide 2 a 3x3 grid of checked deep hacks, Endumi in cell 5. client/endo-deep.js.
+        { id: 'endodeep', label: 'Endo Slideshow · Endo Deep (3x3 Raster, DE)', kind: 'endodeep', niche: 'endo' },
         { id: 'meme', label: 'Meme Slides · bpd cat', kind: 'meme', tab: 'dbtMemeSlides' },
         { id: 'pack', label: 'Starter pack · bpd girls (women)', kind: 'pack', cta: true },
         { id: 'pack:endo', label: 'Endo Starter Pack · Endo-Girls (DE)', kind: 'pack', cta: true, niche: 'endo' },
@@ -660,6 +663,68 @@
             theme: data.theme || '', slides: explainCards.buildSlides(data),
         });
     }
+    // "Endo Deep" (server/src/projects/endo/endo_deep.ts, client/endo-deep.js). Parts count from 1 per account;
+    // 1 to 6 come from the checked hack bank, later ones from Claude with the earlier labels sent along.
+    const ENDO_DEEP_PART_KEY = 'endodeep_part', ENDO_DEEP_LABELS_KEY = 'endodeep_labels';
+    const endoDeepNext = (channelId) => Math.max(Number(seriesValue(readMap(ENDO_DEEP_PART_KEY), channelId)) || 0,
+        ...posts.filter((x) => x.kind === 'endodeep' && x.channelId && seriesKey(x.channelId) === seriesKey(channelId)).map((x) => Number(x.part) || 0)) + 1;
+    async function endoDeepAccents(p, hero) {
+        const heroes = (await maxxingNames(endoDeep.SET.hero)).map((n) => `${n}.png`).filter((n) => n !== hero);
+        return shuffle(heroes).slice(0, 2).map((name) => ({ set: endoDeep.SET.hero, name }));
+    }
+    async function generateEndoDeep(p, batchTopics) {
+        p.part ||= endoDeepNext(p.channelId);
+        const parts = readMap(ENDO_DEEP_PART_KEY), key = seriesKey(p.channelId);
+        parts[key] = Math.max(Number(parts[key]) || 0, p.part); writeMap(ENDO_DEEP_PART_KEY, parts);
+        batchTopics.endoDeep ||= { labels: [] };
+        const [stickers, heroes] = await Promise.all([endoDeep.SET.sticker, endoDeep.SET.hero].map(maxxingNames));
+        if (stickers.length < 12) throw new Error(`"${endoDeep.SET.sticker}" needs at least 12 PNG stickers.`);
+        if (heroes.length < 3) throw new Error(`"${endoDeep.SET.hero}" needs at least 3 PNG heroes.`);
+        const data = await api('/generate-endo-deep', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: BATCH_MODEL, part: p.part, stickers, previousLabels: [...readList(ENDO_DEEP_LABELS_KEY), ...batchTopics.endoDeep.labels].slice(-160) }),
+        });
+        if (!Array.isArray(data.cells) || data.cells.length !== 8) throw new Error('The generator returned no grid.');
+        const labels = data.cells.map((c) => c.label);
+        batchTopics.endoDeep.labels.push(...labels);
+        if (data.source === 'claude') writeList(ENDO_DEEP_LABELS_KEY, [...readList(ENDO_DEEP_LABELS_KEY), ...labels], 200);
+        const hero = pickFresh(p.channelId, endoDeep.SET.hero, heroes.map((n) => `${n}.png`), 1)[0];
+        const accents = await endoDeepAccents(p, hero);
+        Object.assign(p, {
+            title: endoDeep.coverTitle(p.part), description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            theme: data.series || '', stickers,
+            slides: endoDeep.buildSlides(data, { part: p.part, hero: { set: endoDeep.SET.hero, name: hero }, accents }),
+        });
+    }
+    function endoDeepImageTools(p, slide, locked) {
+        const box = el('div', { className: 'batch-pack-tools' });
+        const act = (label, fn) => {
+            const b = el('button', { type: 'button', className: 'btn btn-secondary', textContent: label });
+            b.disabled = locked;
+            b.addEventListener('click', async () => {
+                try { await fn(); save(); scheduleRerender(p, currentSlide); renderAll(); } catch (error) { notify(error.message, 'error'); }
+            });
+            return b;
+        };
+        if (slide.role === 'cover') {
+            box.append(act('New hero', async () => {
+                const heroes = (await maxxingNames(endoDeep.SET.hero)).map((n) => `${n}.png`).filter((n) => n !== slide.hero?.name);
+                if (!heroes.length) throw new Error('No other hero in the folder.');
+                slide.hero = { set: endoDeep.SET.hero, name: pickFresh(p.channelId, endoDeep.SET.hero, heroes, 1)[0] };
+            }), act('New corner objects', async () => { slide.accents = await endoDeepAccents(p, slide.hero?.name); }));
+            return box;
+        }
+        (slide.cells || []).forEach((c, i) => {
+            if (c.app) return;
+            box.append(act(`Cell ${i + 1}: ${(c.image?.name || 'none').replace(/\.png$/, '')} → next`, async () => {
+                const used = new Set(slide.cells.map((x) => x.image?.name));
+                const names = (await maxxingNames(endoDeep.SET.sticker)).map((n) => `${n}.png`).filter((n) => !used.has(n));
+                if (!names.length) throw new Error('No unused sticker left.');
+                c.image = { set: endoDeep.SET.sticker, name: names[Math.floor(Math.random() * names.length)] };
+            }));
+        });
+        return box;
+    }
     // "How to DBTmaxxing ptN" (server/src/projects/dbt/dbt_maxxing.ts, client/dbt-maxxing.js). Pt1 to pt6 were
     // made by hand on 2026-12-14/15, so an account's first batch post is pt7 unless "Start at part" says
     // otherwise. The labels of earlier parts go along so no idea comes twice; the theme rotates.
@@ -929,12 +994,12 @@
     // "Start at part" shows only when unhinged tips are in the batch. Empty means: carry on from
     // the account's counter, whose next part the placeholder names.
     function syncPartField() {
-        const show = selectedFormats().some((f) => f.kind === 'unhinged' || f.kind === 'maxxing');
+        const show = selectedFormats().some((f) => f.kind === 'unhinged' || f.kind === 'maxxing' || f.kind === 'endodeep');
         $('part-field').hidden = !show;
         const channelId = $('account').value;
         if (!show || !channelId) { $('part-start').placeholder = 'auto'; return; }
         const picked = selectedFormats().filter((f) => f.kind === 'unhinged');
-        if (!picked.length) { $('part-start').placeholder = `auto: ${maxxingNext(channelId)}`; return; }
+        if (!picked.length) { $('part-start').placeholder = `auto: ${selectedFormats().some((f) => f.kind === 'maxxing') ? maxxingNext(channelId) : endoDeepNext(channelId)}`; return; }
         const series = picked.some((f) => !f.variant) ? '' : picked[0]?.variant || '';
         const next = Math.max(Number(seriesValue(readMap(partKey(series)), channelId)) || 0, listedPart(channelId, series)) + 1;
         $('part-start').placeholder = `auto: ${next}`;
@@ -1427,6 +1492,12 @@
             const parts = readMap(MAXXING_PART_KEY); parts[seriesKey(channelId)] = start + maxxing.length - 1; writeMap(MAXXING_PART_KEY, parts);
             $('part-start').value = ''; syncPartField();
         }
+        const endoDeepPosts = fresh.filter((p) => p.kind === 'endodeep');
+        if (start >= 1 && start <= 999 && endoDeepPosts.length) {
+            endoDeepPosts.forEach((p, i) => { p.part = start + i; });
+            const parts = readMap(ENDO_DEEP_PART_KEY); parts[seriesKey(channelId)] = start + endoDeepPosts.length - 1; writeMap(ENDO_DEEP_PART_KEY, parts);
+            $('part-start').value = ''; syncPartField();
+        }
         posts = [...posts, ...fresh]; save(); renderAll();
         await generatePosts(fresh);
         running = false; syncControls();
@@ -1450,6 +1521,7 @@
                     else if (p.kind === 'pack') await generatePack(p, batchTopics);
                     else if (p.kind === 'cards') await generateCards(p, batchTopics);
                     else if (p.kind === 'maxxing') await generateMaxxing(p, batchTopics);
+                    else if (p.kind === 'endodeep') await generateEndoDeep(p, batchTopics);
                     else if (p.kind === 'unhinged') await generateUnhinged(p, batchTopics);
                     else if (p.kind === 'story') await generateStory(p, batchTopics);
                     else if (p.kind === 'video') await generateVideo(p, batchTopics);
@@ -1539,6 +1611,7 @@
         if (p.kind === 'pack') return (await starterPack.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         if (p.kind === 'cards') return (await explainCards.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         if (p.kind === 'maxxing') return (await dbtMaxxing.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
+        if (p.kind === 'endodeep') return (await endoDeep.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         if (p.kind === 'unhinged') return (await unhingedTips.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         if (p.kind === 'story') return (await storySlides.render(p.slides[index])).toDataURL('image/jpeg', 0.85);
         const blob = await withEditor(p, async (editor) => { loadIntoEditor(editor, p); return editor.png(index); });
@@ -1988,7 +2061,7 @@
     const slidePng = (p, i) => (p.kind === 'ss'
         ? renderSsSlide(p, p.slides[i], 'image/png')
         : p.kind === 'cards' ? cardsPng(p.slides[i])
-        : p.kind === 'maxxing' ? dbtMaxxing.render(p.slides[i]).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png')))
+        : p.kind === 'maxxing' || p.kind === 'endodeep' ? (p.kind === 'endodeep' ? endoDeep : dbtMaxxing).render(p.slides[i]).then((canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png')))
         : p.kind === 'unhinged' ? unhingedPng(p.slides[i])
         : p.kind === 'story' ? storyPng(p.slides[i])
         : p.kind === 'pack'
@@ -2388,11 +2461,11 @@
         const urls = previews.get(p.id) || [];
         const url = urls[currentSlide];
         if (p.kind === 'ss') renderSsStage(p);
-        else if (p.kind === 'cards' || p.kind === 'maxxing') {
+        else if (p.kind === 'cards' || p.kind === 'maxxing' || p.kind === 'endodeep') {
             // A finished render; the text is edited in the panel.
             stageKey = '';
             stage.replaceChildren(url
-                ? el('div', { className: `batch-pack-stage${p.kind === 'maxxing' ? ' is-portrait' : ''}` }, [el('img', { src: url, alt: `Slide ${currentSlide + 1}` })])
+                ? el('div', { className: `batch-pack-stage${p.kind === 'maxxing' || p.kind === 'endodeep' ? ' is-portrait' : ''}` }, [el('img', { src: url, alt: `Slide ${currentSlide + 1}` })])
                 : el('p', { className: 'batch-empty', textContent: 'Rendering…' }));
         }
         else if (p.kind === 'unhinged' || p.kind === 'story') {
@@ -2534,6 +2607,20 @@
                 slide.colors = all[(at + 1) % all.length]; save(); scheduleRerender(p, currentSlide);
             });
             textBody.push(colours);
+        } else if (p.kind === 'endodeep') {
+            const changed = () => { save(); scheduleRerender(p, currentSlide); };
+            if (slide.role === 'cover') {
+                textBody.push(field('Teil (ungerade = jenseits von Wärmflasche und Tee, gerade = Deep Dive)', String(slide.part || ''), (v) => {
+                    const n = Math.round(Number(v));
+                    if (n >= 1 && n <= 999) { slide.part = n; p.part = n; slide.series = n % 2 ? 'jenseits' : 'deepdive'; p.title = endoDeep.coverTitle(n); slide.headline = p.title; changed(); }
+                }, 1));
+            } else {
+                textBody.push(field('Title', slide.title || '', (v) => { slide.title = v; changed(); }, 1));
+                (slide.cells || []).forEach((c, i) => textBody.push(
+                    field(`Cell ${i + 1} label${c.app ? ' (Endumi)' : ''}`, c.label, (v) => { c.label = v; changed(); }, 1),
+                    field(`Cell ${i + 1} text`, c.body, (v) => { c.body = v; changed(); }, 2)));
+                textBody.push(el('p', { className: 'batch-hint', textContent: 'Cell 9 is always "? deine option (kommentar)". Write effects with "kann", no healing promises, no drug names.' }));
+            }
         } else if (p.kind === 'maxxing') {
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
             if (slide.role === 'cover') {
@@ -2697,6 +2784,9 @@
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';
+        } else if (p.kind === 'endodeep') {
+            photoBody.push(endoDeepImageTools(p, slide, locked));
+            photoMeta = slide.role === 'cover' ? (slide.hero?.name || '').replace(/\.png$/, '') : `${(slide.cells || []).filter((c) => c.image).length} pictures`;
         } else if (p.kind === 'maxxing') {
             photoBody.push(maxxingImageTools(p, slide, locked));
             photoMeta = slide.role === 'cover' ? (slide.hero?.name || '').replace(/\.png$/, '') : `${(slide.cells || []).filter((c) => c.image).length} pictures`;

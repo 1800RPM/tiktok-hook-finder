@@ -20,6 +20,7 @@ import { generateShortScript, getShortJob, listShortJobs, sceneCatalog, setShort
 import { generateEndoStarterPack } from "./projects/endo/endo_starter_pack";
 import { generateEndoExplain } from "./projects/endo/endo_explain";
 import { generateDbtMaxxing, generateDbtMaxxingTier } from "./projects/dbt/dbt_maxxing";
+import { generateEndoDeep } from "./projects/endo/endo_deep";
 import { generateKitty, kittyExport, kittyVideoFile, listKittyJobs, startKittyRender } from "./projects/endo/endo_kitty";
 import { generateEndoMemeSlideshow } from "./projects/endo/endo_meme_slideshow";
 import { endoCtaMode, generateEndoHacksSlideshow } from "./projects/endo/endo_ss_hacks";
@@ -3442,6 +3443,20 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 }));
             } catch (error) {
                 console.error("[DBTmaxxing] Generation failed:", error);
+                return sendJSON({ error: error instanceof Error ? error.message : "Generation failed. Please retry." }, 500);
+            }
+        }
+        // POST /generate-endo-deep - "Endo Deep" 3x3 grid (Endumi, German): parts 1-6 from the checked bank, then Claude
+        else if (cleanPath === "/generate-endo-deep" && method === "POST") {
+            try {
+                const body = await req.json() as any;
+                const names = (v: unknown, max: number) => Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^[a-z0-9_]{2,40}$/.test(t)).slice(0, max) : [];
+                const previousLabels = Array.isArray(body?.previousLabels) ? body.previousLabels.filter((t: unknown): t is string => typeof t === 'string' && t.length <= 60).slice(-160) : [];
+                return sendJSON(await generateEndoDeep({
+                    model: body?.model, part: Number(body?.part) || 1, previousLabels, stickers: names(body?.stickers, 600), ANTHROPIC_API_KEY: ANTHROPIC_API_KEY || '',
+                }));
+            } catch (error) {
+                console.error("[Endo Deep] Generation failed:", error);
                 return sendJSON({ error: error instanceof Error ? error.message : "Generation failed. Please retry." }, 500);
             }
         }
