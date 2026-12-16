@@ -700,9 +700,76 @@
             ${statusHtml('own-idea', 'Script wird geschrieben und vom Richter bewertet … ~60 s')}
         </form>`;
         if (!items.length) {
-            return head + ideaForm + `<div class="empty plain"><p><strong>Keine offenen Scripts.</strong> Behalte eine Vorlage oder tipp oben eine eigene Idee ein.</p></div>`;
+            return head + ideaForm + ideaAgentHtml() + `<div class="empty plain"><p><strong>Keine offenen Scripts.</strong> Behalte eine Vorlage oder tipp oben eine eigene Idee ein.</p></div>`;
         }
-        return head + ideaForm + `<div class="list">${items.map(scriptRowHtml).join('')}</div>`;
+        return head + ideaForm + ideaAgentHtml() + `<div class="list">${items.map(scriptRowHtml).join('')}</div>`;
+    }
+
+    // ---------- Idee-Agent: erfindet gescorte, drehbare Ideen ----------
+    function ideaAgentHtml() {
+        const btn = `<button type="button" class="btn small" data-act="idea-agent"${ui.busy.has('idea-agent') ? ' disabled' : ''}>
+            ${ui.busy.has('idea-agent') ? '<span class="spinner"></span>Agent denkt … ~90 s' : `${ic('refresh', 1.8)}Ideen erfinden lassen`}</button>`;
+        const cards = (ui.agentIdeas || []).map((idea, i) => {
+            const key = `adopt:${i}`;
+            return `<article class="agent-idea">
+                <div class="row-line">
+                    <span class="chip kind num">${esc(String(idea.score || '?'))}/10</span>
+                    <span class="chip">${esc(idea.category || '')}</span>
+                    <span class="chip">${esc(idea.skill || '')}</span>
+                </div>
+                <p class="agent-hook">&ldquo;${esc(idea.hook || '')}&rdquo;</p>
+                <p class="agent-scene">${esc(idea.scene || '')}</p>
+                ${idea.verdict ? `<p class="agent-note">${esc(idea.verdict)}</p>` : ''}
+                ${idea.risk ? `<p class="agent-note is-risk">Risiko: ${esc(idea.risk)}</p>` : ''}
+                ${idea.fix ? `<p class="agent-note">Fix: ${esc(idea.fix)}</p>` : ''}
+                <div class="row-actions">
+                    <button type="button" class="btn primary small" data-act="adopt-idea" data-i="${i}"${ui.busy.has(key) ? ' disabled' : ''}>
+                        ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Script erzeugen</button>
+                </div>
+                ${statusHtml(key, 'Script wird geschrieben … ~60 s')}
+            </article>`;
+        }).join('');
+        return `<div class="agent-box">
+            <div class="row-line" style="justify-content:space-between">
+                <span class="hook-eyebrow">Idee-Agent · erfindet selbst, Richter bewertet als Zielviewer</span>
+                ${btn}
+            </div>
+            ${statusHtml('idea-agent', 'Agent erfindet 12 Ideen und richtet sie … ~90 s')}
+            ${cards}
+        </div>`;
+    }
+
+    async function runIdeaAgent() {
+        if (ui.busy.has('idea-agent')) return;
+        ui.busy.add('idea-agent'); ui.errs.delete('idea-agent'); ui.done.delete('idea-agent'); renderAll();
+        try {
+            const j = await api('/studio/idea-agent', { method: 'POST', body: { count: 6 } });
+            ui.agentIdeas = Array.isArray(j.ideas) ? j.ideas : [];
+            ui.busy.delete('idea-agent');
+            ui.done.set('idea-agent', `${ui.agentIdeas.length} Ideen (von ${j.total || ui.agentIdeas.length}) – Lauf ${j.runs || ''}`);
+        } catch (e) {
+            ui.busy.delete('idea-agent');
+            ui.errs.set('idea-agent', e.message || 'Fehlgeschlagen');
+        }
+        renderAll();
+    }
+
+    async function adoptIdea(i) {
+        const idea = (ui.agentIdeas || [])[i];
+        const key = `adopt:${i}`;
+        if (!idea || ui.busy.has(key)) return;
+        ui.busy.add(key); ui.errs.delete(key); renderAll();
+        try {
+            await api('/studio/own-idea', { method: 'POST', body: { idea: `${idea.scene} DBT-Skill: ${idea.skill || ''}. ${idea.fix ? `Hinweis: ${idea.fix}` : ''}`.trim(), hook: idea.hook || '' } });
+            ui.busy.delete(key);
+            ui.agentIdeas = ui.agentIdeas.filter((_, x) => x !== i);
+            ui.done.set('idea-agent', 'Script liegt unter Scripts – prüfen und freigeben');
+            await load({ quiet: true });
+        } catch (e) {
+            ui.busy.delete(key);
+            ui.errs.set(key, e.message || 'Fehlgeschlagen');
+        }
+        renderAll();
     }
 
     async function submitOwnIdea(form) {
@@ -1197,6 +1264,8 @@
             ui.animating = true;
             advanceStack(() => rotate(prio));
         }
+        else if (a === 'idea-agent') runIdeaAgent();
+        else if (a === 'adopt-idea') adoptIdea(+b.dataset.i);
         else if (a === 'discard-variant') discardVariant(id);
         else if (a === 'filmed') filmedVariant(id);
         else if (a === 'refresh-all') refreshAll();

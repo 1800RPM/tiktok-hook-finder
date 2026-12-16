@@ -778,6 +778,108 @@ STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline
 }
 
 // ---------------------------------------------------------------------------------------------
+// Idea agent: invents filmable UGC ideas from everything the studio knows (app facts, hook
+// register analysis, proven mechanics, used hooks), then scores them as the ideal viewer.
+// Prototype + tuning history: research/.../studio/idea_agent.mjs (4 local runs, 16.12.).
+// ---------------------------------------------------------------------------------------------
+const IDEA_REGISTER = `HOOK REGISTER (analysed from all 84 sourced winner hooks, 16.12.):
+Only 5 of 84 winners use slang markers (wdym, no because, atp, tho, ??). 18 of the top 20 by plays are PLAIN: a simple lowercase sentence whose power is the hyper-specific situation, not the wording ("texts I get from my daughter when I'm already overstimulated" 16.5M, "imagine finding your people just by comparing your music tastes" 13M).
+Therefore: the DEFAULT register is plain-specific - write like a calm person describing one exact moment. Comment-speak slang is seasoning for AT MOST 3 of the 12 ideas, never more than ONE slang marker per hook. A hook that needs slang to be interesting is a weak hook.`;
+
+const IDEA_CATEGORIES = `DIVERSITY IS MANDATORY. The 12 ideas must cover at least 6 of these proven categories, max 2 ideas per category:
+1. app-voice absurdity: the app as deadpan character ordering a weird-but-real skill.
+2. ask-the-comments: one honest question to the audience on screen, answer lives in the comments.
+3. how-it-feels skit: frozen body + one recognition line, the gap IS the joke.
+4. meme reaction: blank face + one hyper-specific relatable line, 5 s loop.
+5. send-this: a line written to be forwarded to one specific person.
+6. day-count / progress: "day N of ..." with a real visible routine (numbers must be real or clearly plannable).
+7. pov scenario: "pov:" + a scene the viewer is inside of.
+8. screen-as-content: what the app or phone literally shows IS the video.
+9. founder honesty: "i built this because ..." text over a scene, zero selling.`;
+
+const IDEA_RULES = `Rules for a GOOD idea:
+- EQUIPMENT: only the phone and things EVERY flat already has (blanket, mug, tap water, mirror, bed, window, notebook, keys). NOTHING that needs buying or hunting first. If in doubt, fewer props, down to zero.
+- Every scene must be filmable by one man alone at home in under 5 minutes with a phone.
+- The VISUAL carries the idea. If the frozen frame alone is not interesting, the idea is dead.
+- The DBT skill or feeling must be real and the action honest.
+- Generic "dbt app" in the hook is welcome (comment bait); the app NAME stays banned. Every caption carries the founder disclosure ("i built dbt-mind"), so "my dbt app" is honest, never fake discovery.`;
+
+async function runIdeaAgent(deps: Deps, body: any) {
+    if (!deps.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is not set'), { status: 500 });
+    const topN = Math.max(1, Math.min(12, Math.round(n(body?.count, 6))));
+    const dir = studioDir(deps);
+    const readText = (f: string) => Bun.file(path.join(dir, f)).text().catch(() => '');
+    const appFacts = (await readText('APP_FACTS.md')).trim();
+    const genz = (await readText('GENZ_HOOKS.md')).trim();
+
+    const evidence = await loadEvidence(deps);
+    const topMechanics = evidence
+        .filter((e: any) => e?.hookText && e?.stats?.plays)
+        .sort((a: any, b: any) => b.stats.plays - a.stats.plays)
+        .slice(0, 12)
+        .map((e: any) => `- ${Math.round(e.stats.plays / 1e5) / 10}M plays · "${s(e.hookText).slice(0, 90)}" · mechanic: ${s(e.hookMechanic).slice(0, 140)}`)
+        .join('\n');
+
+    const variants = await loadVariants(deps);
+    const usedHooks = variants.map((v: any) => s(v.hook)).filter(Boolean);
+    const historyFile = path.join(dir, 'idea_agent_history.json');
+    const history = await Bun.file(historyFile).json().catch(() => ({ runs: [] as any[] }));
+    const pastIdeas = (history.runs || []).flatMap((r: any) => r.scored || []);
+    const usedKeys = new Set([...usedHooks, ...pastIdeas.map((i: any) => s(i.hook))].map(hookKey));
+
+    const system = [
+        'You invent original silent TikTok UGC video ideas for one founder. You are NOT adapting reference videos - you invent, but you have studied what wins.',
+        PERSONA, HARD_RULES, IDEA_RULES,
+        'WINNER STRUCTURE (default for every idea): ONE text overlay = the hook, on screen the whole clip; one static shot; 5-8 s; no app demo; silent; the app lives in the caption only.',
+        IDEA_REGISTER,
+        appFacts ? `APP FACTS (only reference features that exist):\n${appFacts.slice(0, 4000)}` : '',
+        genz ? `COMMENT-SPEAK NOTES (for the few slang-register ideas only):\n${genz.slice(0, 2200)}` : '',
+        topMechanics ? `PROVEN MECHANICS from our evidence set (steal the WHY, never the wording):\n${topMechanics}` : '',
+        usedHooks.length ? `HOOKS ALREADY USED (never repeat or lightly reword):\n${usedHooks.slice(-40).map((h: string) => `- ${h}`).join('\n')}` : '',
+        pastIdeas.length ? `IDEAS FROM EARLIER AGENT RUNS (already on the table - invent something ELSE):\n${pastIdeas.slice(-36).map((i: any) => `- ${s(i.title)} ("${s(i.hook).slice(0, 60)}")`).join('\n')}` : '',
+        IDEA_CATEGORIES,
+        `Return ONLY JSON: {"ideas":[{"title":"2-4 words","category":"one of the 9 category names","scene":"what the camera sees, one static shot, filmable alone in minutes","skill":"the real DBT skill or feeling","hook":"the on-screen hook, lowercase","mechanic":"which hook mechanic and why it stops the scroll","equipment":"what is needed beyond the phone - must already be in every flat"}]} with exactly 12 ideas. Keep every field short so the JSON stays complete.`,
+    ].filter(Boolean).join('\n\n');
+
+    let ideas: any[] = [];
+    for (let attempt = 0; attempt < 2 && !ideas.length; attempt++) {
+        const text = await callClaude(deps.ANTHROPIC_API_KEY, system, [{ role: 'user', content: 'Invent 12 ideas. Spread categories, skills, rooms and hook mechanics as wide as you can.' }]);
+        try { ideas = extractJsonObject(text).ideas || []; } catch { /* retry */ }
+    }
+    if (!ideas.length) throw new Error('The idea agent returned no parsable ideas. Try again.');
+    ideas = ideas.filter((i: any) => s(i?.hook) && !usedKeys.has(hookKey(s(i.hook))));
+
+    const judgeSystem = [
+        'You are the ideal viewer: 24, gen-z, has BPD, uses DBT skills, scrolls TikTok at night. You are ALSO a strict UGC judge. Score each idea 1-10: would YOU stop scrolling, and does the video deliver what the hook promises?',
+        HARD_RULES,
+        `Scoring, calibrated hard (default 6 unless it earns more):
+- 9-10: you would stop, rewatch, and comment "which app??". Visual joke lands in frame 1, skill is honestly absurd-but-real.
+- 7-8: solid, you would watch to the end. Filmable exactly as written.
+- 5-6: mechanic diluted - generic feeling words, visual not funny on its own, or hook is ad-shaped.
+- 1-4: rule broken (stigma joke, healing promise, not filmable alone, talking needed) or boring.
+Hard penalties: equipment not already in every flat = cap 5. Same joke as another idea in the list = cap 6 for the weaker one. More than one slang marker (wdym/no because/atp/not me/tho/??) in a hook = cap 6.
+Not a risk: "my dbt app" / "the dbt app" - the caption carries the founder disclosure.
+Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise the score most.`,
+        'Return ONLY JSON: {"scores":[{"title":"...","score":n,"verdict":"one short German sentence","risk":"empty or the worry","fix":"empty or one short German suggestion"}]} in the same order as given. Keep every sentence short.',
+    ].join('\n\n');
+
+    let scores: any[] = [];
+    for (let attempt = 0; attempt < 2 && !scores.length; attempt++) {
+        const text = await callClaude(deps.ANTHROPIC_API_KEY, judgeSystem, [{ role: 'user', content: `Judge these ${ideas.length} ideas:\n${JSON.stringify({ ideas }, null, 1)}` }]);
+        try { scores = extractJsonObject(text).scores || []; } catch { /* retry */ }
+    }
+    const scored = ideas
+        .map((idea: any, i: number) => ({ ...idea, ...((scores[i]?.title ? scores[i] : scores.find((x: any) => x.title === idea.title)) || {}) }))
+        .map((x: any) => ({ ...x, score: Math.round(n(x.score)) || 0 }))
+        .sort((a: any, b: any) => b.score - a.score);
+
+    history.runs = [...(history.runs || []), { at: nowIso(), scored: scored.map(({ title, hook, category, score }: any) => ({ title, hook, category, score })) }].slice(-20);
+    await Bun.write(historyFile, JSON.stringify(history, null, 2));
+    console.log(`[Studio] idea agent: ${scored.length} ideas, top ${scored[0]?.score || 0}/10 "${s(scored[0]?.hook).slice(0, 60)}"`);
+    return { ideas: scored.slice(0, topN), total: scored.length, runs: history.runs.length };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Quality judge: scores a variant against the proof it adapts. "Lint ok" means rule-compliant;
 // the judge answers the other question: did the adaptation keep the original's scroll-stop power?
 // ---------------------------------------------------------------------------------------------
@@ -1247,6 +1349,12 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 verdict: { posts, summary: summarise(posts, formats) },
                 week: { posted7d, filmed7d, scriptsReady: scriptCounts.ready, today: today.slice(0, 3) },
             });
+        }
+
+        // ---- idea agent: invents scored, filmable UGC ideas; best ones feed the own-idea intake
+        if (cleanPath === '/studio/idea-agent' && method === 'POST') {
+            const body = await readBody(req);
+            return sendJSON(await runIdeaAgent(deps, body));
         }
 
         // ---- own idea -> script: the founder's idea is the source, no reference video
