@@ -205,6 +205,72 @@ Return ONLY JSON: {"scores":{${CONTENT_DIMS.map((k) => `"${k}":0`).join(',')}},"
     return { pass, overall, scores, why: String(o.why || '').slice(0, 300), fixes, vague, usd: r.usd, at: new Date().toISOString() };
 }
 
+// --- 3c. line polish (owner 2026-12-16: clone slide text "super casual and boring") ---
+// The writer drafts each slide once from rule lists. Here every text slide after the hook gets 5 new drafts written
+// against the owner's gold/cringe ratings (research/tiktok/hook_lab/gold_cringe.json, lines from top carousels in
+// LINE_BANK.md), then a separate judge call picks per slide between the current line and the 5 drafts (shuffled
+// labels, current line included so a polish can never make it worse). 2 Claude calls, ~$0.04-0.07 per clone.
+const LINE_CRAFT = `Line craft (every line must earn its slide):
+- each line carries ONE of: a weird specific detail (a time, an object, a named skill, a number), a twist or reframe that turns the sentence over, or an exact sentence a person would say out loud
+- generic labels and noun lists are banned ("informational diet", "self care", "boundaries" alone); orders with no detail are banned ("go run."); so are greeting-card comfort promises ("i will always be by your side no matter what")
+- say the scary or tender sentence plainly, in the reader's own words, not a therapist's
+GOLD (owner rated: "our slides should sound like this"), with the reason:
+- "me? leave you??." / "you think i'm not serious?" (teasing, talks straight to one person)
+- "the person who sent you this wants you to know," (the post becomes the sender's message)
+- "what men don't understand about women but SHOULD" (a twist at the end)
+- "The Feelings Wheel" (a named tool you can look up, not a label)
+- "Struggling to answer the question "where do you want to be when you grow up?" because you can't see a life beyond your struggle" (an exact quoted question plus the real feeling behind it)
+- "behind all the crying, behind all the anger, is just a kid who is trying to make everyone proud." (reframe: what it looks like vs what it is)
+- "awareness is what turns anxious love into secure love" (one line that turns a state into another)
+- "never stop flirting. ... women don't want to be chased once, they want to feel chosen over and over again." (rule + a reason with a twist)
+MID (owner: flat, not ours): "this is for you" · "go run. even if your unmotivated." · "informational diet" · "i just want to tell you, thank you for coming into my life ... i really appreciate you so much." · "I wanna know your struggles so I can help and love you the right way."
+CRINGE (owner: never): "example: he takes longer than usual to text back" (BPD stigma) · "When you feel sad, always remember you have me. I will always be by your side no matter what or where." (empty promise)`;
+
+export async function polishLines(d: Deps, recipe: any): Promise<{ usd: number; changed: { n: number; from: string; to: string }[] }> {
+    const slides = (recipe.slides || []) as any[];
+    const targets = slides.filter((s) => s.n > 1 && !s.app && s.kind !== 'app' && String(s.text || '').trim());
+    if (!targets.length) return { usd: 0, changed: [] };
+    const words = (t: string) => String(t || '').split(/\s+/).filter(Boolean).length;
+    const ctx = slides.map((s) => `${s.n}.${s.app || s.kind === 'app' ? ' [app slide]' : ''} "${String(s.text || '').replace(/\n/g, ' / ')}"`).join('\n');
+    const spec = targets.map((s) => `slide ${s.n}: original "${String(s.origText || '').replace(/\n/g, ' / ')}" · ours now "${String(s.text).replace(/\n/g, ' / ')}" · ${s.textInImage ? 'written in the picture: same space and line breaks as the original' : `overlay: at most ${Math.max(words(s.origText || s.text) + Math.ceil(words(s.origText || s.text) * 0.3), 3)} words`}`).join('\n');
+    const w = await claude(d, [{ type: 'text', text: `We cloned a winning TikTok carousel for DBT-Mind (a DBT skills app for people with BPD and big emotions). Our post now, slide by slide:
+${ctx}
+${VOICE}
+
+${LINE_CRAFT}
+
+For each slide below write 5 NEW drafts of our line. Same role and shape as the original line (a list item stays a list item, a confession stays a confession), same topic thread as the post, lowercase unless the original is caps. The 5 drafts must differ in approach (detail / twist / exact sentence / reframe), not just wording. Use " / " for line breaks.
+${spec}
+Return ONLY JSON: {"slides":[{"n":2,"drafts":["...","...","...","...","..."]}]}` }]);
+    const drafts = new Map<number, string[]>();
+    for (const x of (Array.isArray(w.out?.slides) ? w.out.slides : [])) drafts.set(Number(x.n), (Array.isArray(x.drafts) ? x.drafts : []).map(String).filter(Boolean).slice(0, 5));
+    // Judge: current line + drafts, shuffled, labelled A-F, so position and "the original wording" carry no weight.
+    const sets = targets.map((s) => {
+        const pool = [String(s.text).replace(/\n/g, ' / '), ...(drafts.get(s.n) || [])];
+        const order = pool.map((t, i) => ({ t, cur: i === 0, r: Math.random() })).sort((a, b) => a.r - b.r);
+        return { s, order };
+    });
+    const j = await claude(d, [{ type: 'text', text: `You are a strict TikTok editor. For each slide of this DBT-Mind carousel pick the ONE line that a reader is most likely to screenshot, save or send, judged by the owner's taste below. The whole post for context:
+${ctx}
+
+${LINE_CRAFT}
+
+Disqualify any line that breaks a voice rule (BPD behaviour as a punchline, checking replies, therapy-speak, cure promises, fake app discovery) or does not fit the slide's role in the post.
+${sets.map(({ s, order }) => `slide ${s.n} (original: "${String(s.origText || '').replace(/\n/g, ' / ')}"):\n${order.map((o, i) => `  ${String.fromCharCode(65 + i)}. ${o.t}`).join('\n')}`).join('\n')}
+Return ONLY JSON: {"slides":[{"n":2,"pick":"C","why":"one short reason"}]}` }]);
+    const picks = new Map<number, string>((Array.isArray(j.out?.slides) ? j.out.slides : []).map((x: any) => [Number(x.n), String(x.pick || '').trim().toUpperCase().slice(0, 1)]));
+    const changed: { n: number; from: string; to: string }[] = [];
+    for (const { s, order } of sets) {
+        const k = (picks.get(s.n) || 'A').charCodeAt(0) - 65;
+        const win = order[k];
+        if (!win || win.cur) continue;
+        const to = win.t.split(' / ').join('\n');
+        changed.push({ n: s.n, from: s.text, to });
+        s.text = to;
+    }
+    return { usd: w.usd + j.usd, changed };
+}
+
 export type RemixAccount = { id: string; name: string; character: string | null; rules: string; shots: string[] };
 export type FetchedPost = Awaited<ReturnType<typeof fetchPost>>;
 
@@ -264,7 +330,10 @@ ${recipeSchema}`;
     putBest();
     // Content check on faithful clones: judged against the original's slides; one rewrite with its notes if it fails.
     let content: any = null;
+    const polish: any[] = [];
+    const runPolish = async () => { try { const p = await polishLines(d, item.recipe); usd += p.usd; polish.push(...p.changed); } catch (e: any) { console.warn('[remix] line polish failed', e.message); } };
     if (opts.faithful) {
+        await runPolish();
         content = await contentCheck(d, post, item.recipe);
         usd += content.usd;
         if (!content.pass) {
@@ -283,6 +352,7 @@ ${recipeSchema}`;
             usd += g.costUsd;
             rounds.push({ hooks: item.recipe.textOnScreen.options, band: g.band, flags: g.flags.map((f: any) => f.text), pass: g.pass, content: true });
             putBest();
+            await runPolish();
             content = await contentCheck(d, post, item.recipe);
             usd += content.usd;
             content.before = { overall: prev.overall, scores: prev.scores, why: prev.why };
@@ -303,6 +373,7 @@ ${recipeSchema}`;
         analysis, recipe: item.recipe,
         gate: { pass: g.pass, band: g.band, relative: g.relative, flags: g.flags, reason: g.reason, agree: g.agree, rounds },
         ...(content ? { content } : {}),
+        ...(polish.length ? { polish } : {}),
         costUsd: Math.round(usd * 10000) / 10000,
     };
     await saveRemixes(d, [...existing.filter((x) => x.id !== id), out]);

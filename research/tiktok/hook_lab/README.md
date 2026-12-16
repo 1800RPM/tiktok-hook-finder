@@ -73,3 +73,9 @@ Server `server/src/projects/dbt/hook_lab.ts`, screen `client/studio/hooks.js`. P
 4. **Order** = scorer 30 % + judge 40 % + kept template words ×25 + clarity, minus 100 per lint flag (fight angle twice, implies she causes trouble, skill jargon, "i'm fine", longer than original +3 words, two-idea bracket, lost the BPD angle, faceless claiming to be her, "saved my life", clickbait, series framing, emoji, app name).
 
 **Test rounds** (`test_run_1..3.json`, same 12 hooks, $2.38 total): round 1 had fight angles in 6 of 12 #1 picks, softened charged words (bizarre → honest), generic "big emotions", "from a girl with bpd" in 27 of 96, skill jargon, long brackets, and the ranking ignored faithfulness (blind review by a separate agent). Round 2 fixed that but copied the example moments from the prompt literally ("quiet sunday", "drive home") and lost the BPD angle. Round 3: example moments removed, at least 5 of 8 must say bpd/dbt/therapist, faceless voice lint, 16k token headroom (Sonnet's thinking had eaten a 4k budget → empty JSON in 4 of 12).
+
+## Line bank (2026-12-16): text of every slide, not only hooks
+- `slide_lines_local.mjs` -> `slide_lines.jsonl`: carousels we already had downloaded (refs, refs_apps, heather_2026-11, mentalapp, studio scout cache), Gemini Flash reads each slide's text + role. `slide_lines.mjs` does the same for the top bank posts via ScrapeCreators (1 credit each; not run yet, credits were empty).
+- `clean_lines.mjs` -> `slide_lines_clean.jsonl`: keeps feelings/relationship/healing posts, joins sentences that run across slides.
+- `line_bank.py` -> `line_bank.json` (all lines), `LINE_BANK.md` (best per role by (shares+saves)/plays), `RATE_LINES.md` + `rate_30.json` (lines for the owner's gold/cringe pass).
+- Cost of the first build: $1.17 Gemini, 0 credits. 79 relevant posts, 426 lines.
