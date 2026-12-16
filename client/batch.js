@@ -2080,7 +2080,9 @@
         ctx.drawImage(bitmap, 0, 0); bitmap.close();
         return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('JPEG export failed'))), 'image/jpeg', 0.92));
     }
-    const captionText = (p, withSound) => [p.description, (p.hashtags || []).join(' '), withSound ? soundLine(p.sound) : ''].filter(Boolean).join('\n\n');
+    // TikTok: at most 5 hashtags, each with a leading #, no duplicates.
+    const cleanHashtags = (tags) => [...new Set((tags || []).map((h) => String(h).trim().replace(/^#+/, '').toLowerCase()).filter(Boolean))].slice(0, 5).map((h) => `#${h}`);
+    const captionText = (p, withSound) => [p.description, cleanHashtags(p.hashtags).join(' '), withSound ? soundLine(p.sound) : ''].filter(Boolean).join('\n\n');
 
     // One .zip with a folder per post (slide PNGs or the video, title, caption, sound), for any
     // account. TokPortal posts are marked downloaded (approving one again downloads it again).

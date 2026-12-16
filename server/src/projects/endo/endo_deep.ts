@@ -90,7 +90,7 @@ const BANNED = /\b(heilt|heilen|heilung|garantiert|auf jeden fall|immer hilft|hi
 function caption(part: number, title: string) {
     return `teil ${part}: ${title}. welcher tipp war neu für dich? schreib deinen in die kommentare. kein ersatz für ärztlichen rat.`;
 }
-const HASHTAGS = ['endometriose', 'endo', 'endowarrior', 'periodenschmerzen', 'chronischkrank', 'frauengesundheit'];
+const HASHTAGS = ['#endometriose', '#endo', '#endowarrior', '#periodenschmerzen', '#frauengesundheit'];
 
 function buildPrompt(part: number, stickers: string[], previous: string[]) {
     const gold = ENDO_BANK.flatMap((p) => p.cells).map((c) => `${c.app ? 'APP CELL: ' : ''}${c.label} | ${c.body}`).join('\n');

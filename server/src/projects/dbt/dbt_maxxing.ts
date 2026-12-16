@@ -193,7 +193,7 @@ export async function generateDbtMaxxing(params: {
         theme: theme.id, title: s(parsed.title).toLowerCase(), cells,
         // The caption keeps its emoji (the shipped captions end on one); buildDescription would strip it.
         description: s(parsed.caption).replace(/#\S+/g, '').replace(/\s+/g, ' ').trim().toLowerCase(),
-        hashtags: ['dbt', 'bpd', 'borderlinepersonalitydisorder', 'dbtskills', 'mentalhealth', theme.id === 'body' ? 'nervoussystem' : 'healingjourney'],
+        hashtags: ['#dbt', '#bpd', '#dbtskills', '#mentalhealth', theme.id === 'body' ? '#nervoussystem' : '#healingjourney'],
     };
 }
 
@@ -369,6 +369,6 @@ export async function generateDbtMaxxingTier(params: {
             appLine: s(parsed.splus.app_line).toLowerCase(), cta: s(parsed.splus.cta).replace(/\.$/, '').toLowerCase(),
         },
         description: s(parsed.caption).replace(/#\S+/g, '').replace(/\s+/g, ' ').trim().toLowerCase(),
-        hashtags: ['dbt', 'bpd', 'borderlinepersonalitydisorder', 'dbtskills', 'mentalhealth', 'tierlist'],
+        hashtags: ['#dbt', '#bpd', '#dbtskills', '#mentalhealth', '#tierlist'],
     };
 }
