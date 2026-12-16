@@ -708,7 +708,7 @@
     // ---------- Idee-Agent: erfindet gescorte, drehbare Ideen ----------
     function ideaAgentHtml() {
         const btn = `<button type="button" class="btn small" data-act="idea-agent"${ui.busy.has('idea-agent') ? ' disabled' : ''}>
-            ${ui.busy.has('idea-agent') ? '<span class="spinner"></span>Agent denkt … ~90 s' : `${ic('refresh', 1.8)}Ideen erfinden lassen`}</button>`;
+            ${ui.busy.has('idea-agent') ? '<span class="spinner"></span>Agent denkt … bis ~4 min' : `${ic('refresh', 1.8)}Ideen erfinden lassen`}</button>`;
         const cards = (ui.agentIdeas || []).map((idea, i) => {
             const key = `adopt:${i}`;
             return `<article class="agent-idea">
@@ -731,10 +731,10 @@
         }).join('');
         return `<div class="agent-box">
             <div class="row-line" style="justify-content:space-between">
-                <span class="hook-eyebrow">Idee-Agent · erfindet selbst, Richter bewertet als Zielviewer</span>
+                <span class="hook-eyebrow">Idee-Agent · zeigt nur Ideen, die der Zielviewer-Richter mit 8+ bewertet</span>
                 ${btn}
             </div>
-            ${statusHtml('idea-agent', 'Agent erfindet 12 Ideen und richtet sie … ~90 s')}
+            ${statusHtml('idea-agent', 'Agent erfindet Ideen in bis zu 3 Runden, bis genug 8+ dabei sind … bis ~4 min')}
             ${cards}
         </div>`;
     }
@@ -746,7 +746,9 @@
             const j = await api('/studio/idea-agent', { method: 'POST', body: { count: 6 } });
             ui.agentIdeas = Array.isArray(j.ideas) ? j.ideas : [];
             ui.busy.delete('idea-agent');
-            ui.done.set('idea-agent', `${ui.agentIdeas.length} Ideen (von ${j.total || ui.agentIdeas.length}) – Lauf ${j.runs || ''}`);
+            ui.done.set('idea-agent', ui.agentIdeas.length
+                ? `${ui.agentIdeas.length} Ideen mit ${j.minScore || 8}+/10 – aus ${j.generated || '?'} erfundenen in ${j.rounds || 1} Runde${j.rounds === 1 ? '' : 'n'}`
+                : `Keine Idee hat ${j.minScore || 8}/10 geschafft (${j.generated || 0} geprüft) – nochmal versuchen`);
         } catch (e) {
             ui.busy.delete('idea-agent');
             ui.errs.set('idea-agent', e.message || 'Fehlgeschlagen');

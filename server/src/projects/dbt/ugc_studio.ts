@@ -824,30 +824,6 @@ async function runIdeaAgent(deps: Deps, body: any) {
     const usedHooks = variants.map((v: any) => s(v.hook)).filter(Boolean);
     const historyFile = path.join(dir, 'idea_agent_history.json');
     const history = await Bun.file(historyFile).json().catch(() => ({ runs: [] as any[] }));
-    const pastIdeas = (history.runs || []).flatMap((r: any) => r.scored || []);
-    const usedKeys = new Set([...usedHooks, ...pastIdeas.map((i: any) => s(i.hook))].map(hookKey));
-
-    const system = [
-        'You invent original silent TikTok UGC video ideas for one founder. You are NOT adapting reference videos - you invent, but you have studied what wins.',
-        PERSONA, HARD_RULES, IDEA_RULES,
-        'WINNER STRUCTURE (default for every idea): ONE text overlay = the hook, on screen the whole clip; one static shot; 5-8 s; no app demo; silent; the app lives in the caption only.',
-        IDEA_REGISTER,
-        appFacts ? `APP FACTS (only reference features that exist):\n${appFacts.slice(0, 4000)}` : '',
-        genz ? `COMMENT-SPEAK NOTES (for the few slang-register ideas only):\n${genz.slice(0, 2200)}` : '',
-        topMechanics ? `PROVEN MECHANICS from our evidence set (steal the WHY, never the wording):\n${topMechanics}` : '',
-        usedHooks.length ? `HOOKS ALREADY USED (never repeat or lightly reword):\n${usedHooks.slice(-40).map((h: string) => `- ${h}`).join('\n')}` : '',
-        pastIdeas.length ? `IDEAS FROM EARLIER AGENT RUNS (already on the table - invent something ELSE):\n${pastIdeas.slice(-36).map((i: any) => `- ${s(i.title)} ("${s(i.hook).slice(0, 60)}")`).join('\n')}` : '',
-        IDEA_CATEGORIES,
-        `Return ONLY JSON: {"ideas":[{"title":"2-4 words","category":"one of the 9 category names","scene":"what the camera sees, one static shot, filmable alone in minutes","skill":"the real DBT skill or feeling","hook":"the on-screen hook, lowercase","mechanic":"which hook mechanic and why it stops the scroll","equipment":"what is needed beyond the phone - must already be in every flat"}]} with exactly 12 ideas. Keep every field short so the JSON stays complete.`,
-    ].filter(Boolean).join('\n\n');
-
-    let ideas: any[] = [];
-    for (let attempt = 0; attempt < 2 && !ideas.length; attempt++) {
-        const text = await callClaude(deps.ANTHROPIC_API_KEY, system, [{ role: 'user', content: 'Invent 12 ideas. Spread categories, skills, rooms and hook mechanics as wide as you can.' }]);
-        try { ideas = extractJsonObject(text).ideas || []; } catch { /* retry */ }
-    }
-    if (!ideas.length) throw new Error('The idea agent returned no parsable ideas. Try again.');
-    ideas = ideas.filter((i: any) => s(i?.hook) && !usedKeys.has(hookKey(s(i.hook))));
 
     const judgeSystem = [
         'You are the ideal viewer: 24, gen-z, has BPD, uses DBT skills, scrolls TikTok at night. You are ALSO a strict UGC judge. Score each idea 1-10: would YOU stop scrolling, and does the video deliver what the hook promises?',
@@ -863,20 +839,63 @@ Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise
         'Return ONLY JSON: {"scores":[{"title":"...","score":n,"verdict":"one short German sentence","risk":"empty or the worry","fix":"empty or one short German suggestion"}]} in the same order as given. Keep every sentence short.',
     ].join('\n\n');
 
-    let scores: any[] = [];
-    for (let attempt = 0; attempt < 2 && !scores.length; attempt++) {
-        const text = await callClaude(deps.ANTHROPIC_API_KEY, judgeSystem, [{ role: 'user', content: `Judge these ${ideas.length} ideas:\n${JSON.stringify({ ideas }, null, 1)}` }]);
-        try { scores = extractJsonObject(text).scores || []; } catch { /* retry */ }
-    }
-    const scored = ideas
-        .map((idea: any, i: number) => ({ ...idea, ...((scores[i]?.title ? scores[i] : scores.find((x: any) => x.title === idea.title)) || {}) }))
-        .map((x: any) => ({ ...x, score: Math.round(n(x.score)) || 0 }))
-        .sort((a: any, b: any) => b.score - a.score);
+    // Quality gate: only ideas the judge scores >= 8 reach the founder. Up to 3 brainstorm
+    // rounds; every round sees all earlier ideas (history) so rejects are not re-pitched.
+    const MIN_SCORE = 8;
+    const MAX_ROUNDS = 3;
+    const kept: any[] = [];
+    let generated = 0;
+    let rounds = 0;
+    while (rounds < MAX_ROUNDS && kept.length < topN) {
+        rounds++;
+        const pastIdeas = (history.runs || []).flatMap((r: any) => r.scored || []);
+        const usedKeys = new Set([
+            ...usedHooks,
+            ...pastIdeas.map((i: any) => s(i.hook)),
+            ...kept.map((i: any) => s(i.hook)),
+        ].map(hookKey));
 
-    history.runs = [...(history.runs || []), { at: nowIso(), scored: scored.map(({ title, hook, category, score }: any) => ({ title, hook, category, score })) }].slice(-20);
+        const system = [
+            'You invent original silent TikTok UGC video ideas for one founder. You are NOT adapting reference videos - you invent, but you have studied what wins.',
+            PERSONA, HARD_RULES, IDEA_RULES,
+            'WINNER STRUCTURE (default for every idea): ONE text overlay = the hook, on screen the whole clip; one static shot; 5-8 s; no app demo; silent; the app lives in the caption only.',
+            IDEA_REGISTER,
+            appFacts ? `APP FACTS (only reference features that exist):\n${appFacts.slice(0, 4000)}` : '',
+            genz ? `COMMENT-SPEAK NOTES (for the few slang-register ideas only):\n${genz.slice(0, 2200)}` : '',
+            topMechanics ? `PROVEN MECHANICS from our evidence set (steal the WHY, never the wording):\n${topMechanics}` : '',
+            usedHooks.length ? `HOOKS ALREADY USED (never repeat or lightly reword):\n${usedHooks.slice(-40).map((h: string) => `- ${h}`).join('\n')}` : '',
+            pastIdeas.length ? `IDEAS FROM EARLIER AGENT RUNS (already pitched - a strict judge kept only the best, so invent something ELSE, in different corners):\n${pastIdeas.slice(-48).map((i: any) => `- ${s(i.title)} ("${s(i.hook).slice(0, 60)}")`).join('\n')}` : '',
+            IDEA_CATEGORIES,
+            `Return ONLY JSON: {"ideas":[{"title":"2-4 words","category":"one of the 9 category names","scene":"what the camera sees, one static shot, filmable alone in minutes","skill":"the real DBT skill or feeling","hook":"the on-screen hook, lowercase","mechanic":"which hook mechanic and why it stops the scroll","equipment":"what is needed beyond the phone - must already be in every flat"}]} with exactly 12 ideas. Keep every field short so the JSON stays complete.`,
+        ].filter(Boolean).join('\n\n');
+
+        let ideas: any[] = [];
+        for (let attempt = 0; attempt < 2 && !ideas.length; attempt++) {
+            const text = await callClaude(deps.ANTHROPIC_API_KEY, system, [{ role: 'user', content: 'Invent 12 ideas. Spread categories, skills, rooms and hook mechanics as wide as you can. Only your very best ideas survive a strict judge, so no filler.' }]);
+            try { ideas = extractJsonObject(text).ideas || []; } catch { /* retry */ }
+        }
+        if (!ideas.length) break;
+        ideas = ideas.filter((i: any) => s(i?.hook) && !usedKeys.has(hookKey(s(i.hook))));
+        if (!ideas.length) continue;
+
+        let scores: any[] = [];
+        for (let attempt = 0; attempt < 2 && !scores.length; attempt++) {
+            const text = await callClaude(deps.ANTHROPIC_API_KEY, judgeSystem, [{ role: 'user', content: `Judge these ${ideas.length} ideas:\n${JSON.stringify({ ideas }, null, 1)}` }]);
+            try { scores = extractJsonObject(text).scores || []; } catch { /* retry */ }
+        }
+        const scored = ideas
+            .map((idea: any, i: number) => ({ ...idea, ...((scores[i]?.title ? scores[i] : scores.find((x: any) => x.title === idea.title)) || {}) }))
+            .map((x: any) => ({ ...x, score: Math.round(n(x.score)) || 0 }));
+        generated += scored.length;
+        history.runs = [...(history.runs || []), { at: nowIso(), scored: scored.map(({ title, hook, category, score }: any) => ({ title, hook, category, score })) }].slice(-20);
+        kept.push(...scored.filter((x: any) => x.score >= MIN_SCORE));
+        console.log(`[Studio] idea agent round ${rounds}: ${scored.length} judged, ${kept.length} total at >=${MIN_SCORE}`);
+    }
+
     await Bun.write(historyFile, JSON.stringify(history, null, 2));
-    console.log(`[Studio] idea agent: ${scored.length} ideas, top ${scored[0]?.score || 0}/10 "${s(scored[0]?.hook).slice(0, 60)}"`);
-    return { ideas: scored.slice(0, topN), total: scored.length, runs: history.runs.length };
+    const ideasOut = kept.sort((a: any, b: any) => b.score - a.score).slice(0, topN);
+    console.log(`[Studio] idea agent: ${ideasOut.length}/${topN} ideas >=${MIN_SCORE} from ${generated} generated in ${rounds} round(s)`);
+    return { ideas: ideasOut, kept: kept.length, generated, rounds, minScore: MIN_SCORE };
 }
 
 // ---------------------------------------------------------------------------------------------
