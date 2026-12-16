@@ -236,7 +236,8 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
     };
     // Evidence rule (spec v5): every variant hangs off one proof in evidence.json.
     // Only checked when the caller passes the known evidence ids (server routes do).
-    if (opts?.evidenceIds) {
+    // Exception: "eigene-idee" scripts — the founder's own idea is the source, no reference exists.
+    if (opts?.evidenceIds && s((v as any).formatId) !== 'eigene-idee') {
         const rid = s(v.referenceId);
         if (!rid) add('no-reference', 'block', 'No reference: the variant needs a referenceId pointing at a proof in evidence.json (evidence rule, spec v5).');
         else if (!opts.evidenceIds.has(rid)) add('no-reference', 'block', `referenceId "${rid}" is not a row in evidence.json.`);
@@ -699,12 +700,89 @@ ${structureLine(e)}
     return out;
 }
 
+// Own-idea intake: the founder's idea is the source, no reference video. Winner-default
+// structure (one overlay, one shot, 5-8 s, no demo), same lint + judge as every script.
+async function generateOwnIdeaVariant(deps: Deps, body: any) {
+    if (!deps.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is not set'), { status: 500 });
+    const idea = s(body?.idea).slice(0, 1500);
+    const givenHook = s(body?.hook).slice(0, 300);
+    if (!idea) throw Object.assign(new Error('Pass "idea": one or two sentences describing the scene and the DBT skill.'), { status: 400 });
+
+    const existing = await loadVariants(deps);
+    const seen = new Set(existing.map((v: any) => hookKey(v.hook)));
+    const appFacts = (await Bun.file(path.join(studioDir(deps), 'APP_FACTS.md')).text().catch(() => '')).trim();
+    const ideaBlock = `FOUNDER'S OWN IDEA (this is the source — not an adaptation of a reference video):
+${idea}
+
+${givenHook
+        ? `The founder already wrote the hook. Use it VERBATIM — keep the lowercase, the punctuation, even intentional typos: "${givenHook}". Change it only if it breaks a hard rule, and then as little as possible.`
+        : 'Write the hook in comment-speak: lowercase, reads like a typed comment ("wdym …", "no because …", "not me …", "the way …"), optionally a trailing honest aside like "it worked tho". Generic "dbt app" in the hook is allowed and welcome (comment bait); the app NAME stays banned.'}
+
+STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline — the hook, on screen the whole clip. One static shot, 5-8 s total, no app demo, silent. The app lives in the caption and pinned comment only.`;
+    const system = [
+        'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
+        PERSONA, HARD_RULES, HOOK_CRAFT, ideaBlock,
+        appFacts ? `APP FACTS (only show or claim what is listed here; exact screen names):\n${appFacts}` : '',
+        existing.length ? `HOOKS ALREADY USED (do not repeat or lightly reword):\n${existing.slice(-40).map((v: any) => `- ${s(v.hook)}`).join('\n')}` : '',
+        VARIANT_SCHEMA,
+    ].filter(Boolean).join('\n\n');
+    const ask = 'Write 1 variant from the founder\'s own idea above. axis: "own idea".';
+
+    const messages: { role: 'user' | 'assistant'; content: string }[] = [{ role: 'user', content: ask }];
+    let raw: any = null;
+    for (let attempt = 0; attempt < 2 && !raw; attempt++) {
+        const text = await callClaude(deps.ANTHROPIC_API_KEY, system, messages);
+        try {
+            const parsed = extractJsonObject(text);
+            raw = (Array.isArray(parsed?.variants) ? parsed.variants[0] : null) || null;
+        } catch { raw = null; }
+        if (!raw) messages.push({ role: 'assistant', content: text || '(empty)' }, { role: 'user', content: 'That was not valid JSON. Return only the JSON object with a "variants" array.' });
+    }
+    if (!raw) throw new Error('Claude did not return a variant.');
+
+    let v = normaliseVariant(raw, 'eigene-idee', {});
+    const dup = !givenHook && seen.has(hookKey(v.hook));
+    if (!v.lint.ok || dup) {
+        const problems = [
+            ...v.lint.issues.filter((i: Issue) => i.severity === 'block').map((i: Issue) => i.text),
+            ...(dup ? ['The hook repeats an existing hook. Write a different one.'] : []),
+        ];
+        try {
+            const text = await callClaude(deps.ANTHROPIC_API_KEY, system, [
+                { role: 'user', content: ask },
+                { role: 'assistant', content: JSON.stringify({ variants: [raw] }) },
+                { role: 'user', content: `Fix this one variant and return it as {"variants":[...]} with exactly one item. Problems:\n${problems.map((p) => `- ${p}`).join('\n')}` },
+            ]);
+            const fixed = extractJsonObject(text);
+            const item = Array.isArray(fixed?.variants) ? fixed.variants[0] : null;
+            if (item) v = normaliseVariant(item, 'eigene-idee', {});
+        } catch (e) {
+            console.warn('[Studio] own-idea retry failed:', (e as Error).message);
+        }
+    }
+    try {
+        v.judge = await judgeVariant(deps, v, null, idea);
+        // No rewrite loop below 7: with a founder-given hook the judge critiques shots/caption,
+        // and a rewrite would be free to drop the hook the founder chose.
+    } catch (e) {
+        console.warn('[Studio] own-idea judge failed:', (e as Error).message);
+    }
+    v.notes = v.notes || 'own idea';
+    await withLock('variants', async () => {
+        const all = await loadVariants(deps);
+        all.push(v);
+        await saveVariants(deps, all);
+    });
+    console.log(`[Studio] own idea -> ${v.lint.ok ? 'ok' : 'BLOCK'}${v.judge ? ` ${v.judge.score}/10` : ''} "${v.hook}"`);
+    return v;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Quality judge: scores a variant against the proof it adapts. "Lint ok" means rule-compliant;
 // the judge answers the other question: did the adaptation keep the original's scroll-stop power?
 // ---------------------------------------------------------------------------------------------
-async function judgeVariant(deps: Deps, v: any, reference: any): Promise<any | null> {
-    if (!deps.ANTHROPIC_API_KEY || !reference) return null;
+async function judgeVariant(deps: Deps, v: any, reference: any, ownIdea?: string): Promise<any | null> {
+    if (!deps.ANTHROPIC_API_KEY || (!reference && !s(ownIdea || ''))) return null;
     const st = reference?.stats || {};
     const system = [
         'You are a strict judge for TikTok UGC scripts. A founder adapts proven viral videos into his niche (dbt-mind, a DBT skills app for people with BPD; silent videos, honest founder voice, US TikTok English). Your only job: does the adaptation keep the power of the original?',
@@ -719,11 +797,14 @@ Judge five things:
         'Return ONLY JSON: {"score": n, "verdict": "one short German sentence: why this score", "fix": "one short German sentence: the single change that would raise the score most (empty string if score >= 9)"}',
     ].join('\n\n');
     const refSt = reference?.structure && typeof reference.structure === 'object' ? reference.structure : null;
-    const user = `ORIGINAL (the proof it adapts):
+    const source = reference ? `ORIGINAL (the proof it adapts):
 hook: "${s(reference.hookText)}"
 mechanic: ${s(reference.hookMechanic)}
 ${st.plays ? `${Math.round(st.plays / 1000)}k plays` : 'no stats'} · voice: ${s(reference.voice)} · demo: ${s(reference.demoType)}${refSt ? `
-structure (verified from frames): ${n(refSt.durationSec) ? `${refSt.durationSec}s` : '?'} · ${n(refSt.overlays)} text overlay(s) · ${n(refSt.shots)} shot(s) · demo in video: ${refSt.demo ? 'yes' : 'NO'}${s(refSt.notes) ? ` · ${s(refSt.notes)}` : ''}` : ''}
+structure (verified from frames): ${n(refSt.durationSec) ? `${refSt.durationSec}s` : '?'} · ${n(refSt.overlays)} text overlay(s) · ${n(refSt.shots)} shot(s) · demo in video: ${refSt.demo ? 'yes' : 'NO'}${s(refSt.notes) ? ` · ${s(refSt.notes)}` : ''}` : ''}` : `SOURCE (the founder's OWN idea — there is no reference video; judge against the idea and the winner-default structure):
+idea: ${s(ownIdea)}
+expected structure: ONE text overlay (the hook) on screen the whole clip · one static shot · 5-8 s · no app demo · silent. For criterion 1, judge whether the script keeps what makes the idea funny/recognisable instead of flattening it.`;
+    const user = `${source}
 
 ADAPTATION (the script to judge):
 ${JSON.stringify({ hook: v.hook, skill: v.skill, textTimeline: v.textTimeline, shots: v.shots, caption: v.caption }, null, 1)}`;
@@ -1166,6 +1247,13 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 verdict: { posts, summary: summarise(posts, formats) },
                 week: { posted7d, filmed7d, scriptsReady: scriptCounts.ready, today: today.slice(0, 3) },
             });
+        }
+
+        // ---- own idea -> script: the founder's idea is the source, no reference video
+        if (cleanPath === '/studio/own-idea' && method === 'POST') {
+            const body = await readBody(req);
+            const variant = await generateOwnIdeaVariant(deps, body);
+            return sendJSON({ variant });
         }
 
         // ---- proof -> draft (UGC_PIPELINE_BUILD.md): mark kept, resolve the format, generate ONE pinned variant

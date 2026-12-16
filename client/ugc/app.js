@@ -689,10 +689,37 @@
     function scriptsHtml() {
         const items = ideaScripts();
         const head = headHtml('Scripts', '', 'Alle offenen Scripts. <strong>Freigeben</strong> schiebt eins in die Drehliste, <strong>Verwerfen</strong> löscht es (5 s Rückgängig).');
+        const ideaForm = `<form class="own-idea" data-ownidea>
+            <span class="hook-eyebrow">Eigene Idee · ohne Vorlage</span>
+            <textarea name="idea" rows="2" required placeholder="Szene + Skill beschreiben: wo bist du, was sieht man, welcher DBT-Skill … (stumm, 5–8 s, App nur in der Caption)"></textarea>
+            <input name="hook" type="text" autocomplete="off" placeholder="Hook (optional) – leer lassen, dann schreibt der Generator einen in Comment-Speak">
+            <div class="row-actions">
+                <button type="submit" class="btn primary small"${ui.busy.has('own-idea') ? ' disabled' : ''}>${ui.busy.has('own-idea') ? '<span class="spinner"></span>' : ''}Script erzeugen</button>
+                <span class="own-idea-sub">Lint + Richter laufen automatisch · ~60 s</span>
+            </div>
+            ${statusHtml('own-idea', 'Script wird geschrieben und vom Richter bewertet … ~60 s')}
+        </form>`;
         if (!items.length) {
-            return head + `<div class="empty plain"><p><strong>Keine offenen Scripts.</strong> Behalte eine Vorlage, dann liegt hier das nächste Script.</p></div>`;
+            return head + ideaForm + `<div class="empty plain"><p><strong>Keine offenen Scripts.</strong> Behalte eine Vorlage oder tipp oben eine eigene Idee ein.</p></div>`;
         }
-        return head + `<div class="list">${items.map(scriptRowHtml).join('')}</div>`;
+        return head + ideaForm + `<div class="list">${items.map(scriptRowHtml).join('')}</div>`;
+    }
+
+    async function submitOwnIdea(form) {
+        const idea = form.querySelector('[name="idea"]').value.trim();
+        const hook = form.querySelector('[name="hook"]').value.trim();
+        if (!idea || ui.busy.has('own-idea')) return;
+        ui.busy.add('own-idea'); ui.errs.delete('own-idea'); renderAll();
+        try {
+            await api('/studio/own-idea', { method: 'POST', body: hook ? { idea, hook } : { idea } });
+            ui.busy.delete('own-idea');
+            ui.done.set('own-idea', 'Script liegt jetzt unter Scripts – prüfen und freigeben');
+            await load({ quiet: true });
+        } catch (e) {
+            ui.busy.delete('own-idea');
+            ui.errs.set('own-idea', e.message || 'Fehlgeschlagen');
+        }
+        renderAll();
     }
 
     function scriptRowHtml(v) {
@@ -1182,6 +1209,8 @@
     });
 
     root.addEventListener('submit', (e) => {
+        const ideaForm = e.target.closest('[data-ownidea]');
+        if (ideaForm) { e.preventDefault(); submitOwnIdea(ideaForm); return; }
         const form = e.target.closest('[data-posturl]');
         if (!form) return;
         e.preventDefault();
