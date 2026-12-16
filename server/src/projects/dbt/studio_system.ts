@@ -462,7 +462,9 @@ async function faithfulImage(d: Deps, itemId: string, s: any, src: { mime: strin
     const srcJpg = await sharp(src.buf).jpeg({ quality: 90 }).toBuffer();
     const refs: { mimeType: string; data: string }[] = [{ mimeType: 'image/jpeg', data: srcJpg.toString('base64') }];
     const person = s.kind === 'person_photo';
-    if (person && acc.character) {
+    // Tess also when the change puts her into a photo inside the scene (2026-12-16: a photo strip "shows Tess" got a stranger).
+    const tessRefs = !!acc.character && (person || /\btess\b/i.test(String(s.change || '')));
+    if (tessRefs) {
         const fw = path.resolve(d.OUTLIER_DIR, '..', 'ugc_image_framework', 'persona_tess');
         const kit = await readJSON<any>(path.join(fw, 'kit.json'), {});
         for (const k of ['selfie', 'close']) if (kit.refs?.[k]) refs.push({ mimeType: 'image/jpeg', data: (await readFile(path.join(fw, kit.refs[k]))).toString('base64') });
@@ -472,7 +474,7 @@ async function faithfulImage(d: Deps, itemId: string, s: any, src: { mime: strin
         ? `Replace all of image 1's writing (handwriting, printed text, lettering) with exactly this text, written the same way: same handwriting or typeface, pen, size, colour, slant, position and line layout, as if the same person wrote it there: "${String(s.text).replace(/"/g, "'")}". Every word spelled exactly like that, nothing of the old writing left, no other text, no overlay.`
         : `Remove the typed TikTok overlay text (captions, titles and description lines sitting on top of the photo) and any watermark completely; leave that area as clean background, our text is added later in the same spot. Writing, stickers and lettering that are physically part of the scene (journal pages, notes, labels) stay, changed only as the change above says, and must not repeat the overlay.`;
     // Real people from the original never stay (review 2026-12-16: a photo strip kept the creator's face).
-    const faces = person ? '' : `If image 1 shows any real person's face inside the scene (prints, a photo strip, a polaroid, a poster, a phone or TV screen), replace those photos with photos of ${acc.character ? 'the same kind of moment without a recognisable face (hands, a back view, a pet, a place)' : 'a place, a pet or objects'} in the same frames; no face from image 1 may remain.`;
+    const faces = person ? '' : `If image 1 shows any real person's face inside the scene (prints, a photo strip, a polaroid, a poster, a phone or TV screen), replace those photos with photos of ${tessRefs ? 'the young woman in images 2 and 3 (her face exactly as there)' : acc.character ? 'the same kind of moment without a recognisable face (hands, a back view, a pet, a place)' : 'a place, a pet or objects'} in the same frames; no face from image 1 may remain.`;
     const prompt = [
         `Image 1 is a slide from a TikTok photo slideshow. Recreate it as closely as possible: same layout, composition, camera angle, framing, colours, lighting, graphic style and photo quality. It must look like the same creator made it.`,
         `Change only this: ${s.change || 'nothing else'}.`,
@@ -926,6 +928,29 @@ export async function qaClone(d: Deps, itemId: string, autoFix = true) {
     return qa;
 }
 
+// One slide made again with an optional note (Review screen; 2026-12-16), then checked once.
+export async function remakeSlide(d: Deps, itemId: string, n: number, note = '') {
+    const it = (await loadRemixes(d.OUTLIER_DIR)).find((x) => x.id === itemId);
+    if (!it?.finished) throw err('Clone not found', 404);
+    const s = (it.recipe.slides as any[]).find((x) => x.n === n), cur = (it.finished.slides as any[]).find((x) => x.n === n);
+    if (!s || !cur) throw err('Slide not found', 404);
+    const idea = (await readJSON<any>(F.ideas(d), { ideas: [] })).ideas?.find((x: any) => x.id === it.ideaId);
+    if (!idea) throw err('The original post is gone, so the slide cannot be re-made');
+    await checkBudget(d, UGC_PHOTO_USD + 0.02, 0);
+    const post = await postFromCache(d, idea);
+    const { accounts } = await loadAccounts(d);
+    const acc = accounts.find((a) => a.id === it.account) || accounts[0];
+    const firstPhoto = await rawImage(d, itemId, 1);
+    const res = await faithfulSlide(d, it, s, post, acc, firstPhoto ? path.relative(d.OUTLIER_DIR, firstPhoto).replace(/\\/g, '/') : null, note.trim() || undefined);
+    if (!res) throw err('Upload an app screenshot under Accounts first');
+    Object.assign(cur, await saveSlide(d, itemId, n, res.done, res.base));
+    delete cur.error;
+    it.finished.at = new Date().toISOString();
+    await saveRemixField(d, itemId, { finished: it.finished, recipe: it.recipe });
+    await logSpend(d, 'clone-images', res.usd, 0, itemId);
+    return { n, file: cur.file };
+}
+
 // ---------------------------------------------------------------- check 3: measured match + realism
 // Similarity: Sonnet scores the whole clone against its original, 0-10 per dimension and per slide.
 // Realism: blind test against server/data/real_standard (40 real UGC photos from 40 accounts). Each of our raw photos
@@ -1349,6 +1374,8 @@ export async function handleSystemRoute(req: Request, cleanPath: string, method:
             if (!it?.ideaId) throw err('Clone not found', 404);
             return d.sendJSON(bg(`more-${it.id}`, 'Making a new version… about 2 min', () => cloneIdea(d, it.ideaId, it.account)));
         }
+        m = p.match(/^\/clones\/([\w-]+)\/slide\/(\d+)\/remake$/);
+        if (m && method === 'POST') { const id = m[1], n = Number(m[2]), note = String((await body()).note || ''); return d.sendJSON(bg(`slide-${id}-${n}`, 'Making the slide again… about 1 min', () => remakeSlide(d, id, n, note))); }
         m = p.match(/^\/clones\/([\w-]+)\/qa$/);
         if (m && method === 'POST') { const id = m[1], fix = (await body()).fix !== false; return d.sendJSON(bg(`qa-${id}`, 'Checking slides… about 1 min', async () => { const qa = await qaClone(d, id, fix); const match = await matchClone(d, id).catch(() => null); await setReadiness(d, id, qa, match); return { qa, match }; })); }
         m = p.match(/^\/clones\/([\w-]+)\/(hooks|hook)$/);
