@@ -413,7 +413,7 @@ export async function overlayText(input: Buffer, text: string, yFrac = 0.5) {
 
 // Faithful clone: text styled like the original slide (position, colour, outline, TikTok background box, size,
 // alignment) on the original's aspect ratio.
-type TextStyle = { y?: number; color?: string; outline?: string; box?: string | null; size?: string; align?: string };
+type TextStyle = { y?: number; color?: string; outline?: string; box?: string | null; size?: string; align?: string; sub?: boolean };
 const HEX = /^#[0-9a-f]{3,8}$/i;
 export async function overlayStyled(input: Buffer, text: string, st: TextStyle | null, W = 1080, H = 1440, anchorTop = false) {
     const base = await sharp(input).rotate().resize(W, H, { fit: 'cover' }).toBuffer();
@@ -422,14 +422,17 @@ export async function overlayStyled(input: Buffer, text: string, st: TextStyle |
     const sz = st?.size === 'l' ? 58 : st?.size === 's' ? 38 : 46;
     const size = text.length > 140 ? Math.round(sz * 0.8) : anchorTop && text.length > 45 ? Math.round(sz * 0.85) : sz;
     const color = HEX.test(String(st?.color)) ? String(st!.color) : '#ffffff';
-    const align = st?.align === 'left' ? 'left' : 'centre';
+    const align = st?.align === 'left' ? 'left' : st?.align === 'right' ? 'right' : 'centre';
     const box = st?.box && HEX.test(String(st.box)) ? String(st.box) : null;
-    const width = 900;
-    const mk = (c: string) => sharp({ text: { text: `<span foreground="${c}">${escPango(text)}</span>`, font: `TikTok Sans Medium ${size}`, fontfile: FONT, width, align, rgba: true, spacing: 6 } }).png().toBuffer();
+    const width = st?.sub ? 620 : 900;
+    // sub: a title plus a small description line (2026-12-16: the journal post's title and subtitle came out one big block).
+    const [head, ...rest] = text.split('\n');
+    const markup = st?.sub && rest.length ? `${escPango(head)}\n<span size="${Math.round(size * 0.55 * 1024)}">${escPango(rest.join('\n'))}</span>` : escPango(text);
+    const mk = (c: string) => sharp({ text: { text: `<span foreground="${c}">${markup}</span>`, font: `TikTok Sans Medium ${size}`, fontfile: FONT, width, align, rgba: true, spacing: 6 } }).png().toBuffer();
     const t = await mk(color);
     const m = await sharp(t).metadata();
     const tw = m.width || width, th = m.height || 100;
-    const left = align === 'left' ? 80 : Math.round((W - tw) / 2);
+    const left = align === 'left' ? 80 : align === 'right' ? W - tw - 80 : Math.round((W - tw) / 2);
     // anchorTop: a swapped-in hook keeps the original's first line where it was and grows downwards less far
     // (centre on y would push a longer hook over the face); top-half text grows down, bottom-half text grows up.
     const line = size * 1.35;
@@ -467,11 +470,14 @@ async function faithfulImage(d: Deps, itemId: string, s: any, src: { mime: strin
     const who = person ? (acc.character ? `Replace the person with the young woman in images 2 and 3: her face, hair and marks exactly as there. Keep the original's pose, body angle, framing and vibe. Her outfit is similar in style to image 1 but not the same piece.` : `Remove the person completely; the same scene stays, filled naturally where they stood.`) : '';
     const textRule = s.textInImage
         ? `Replace all of image 1's writing (handwriting, printed text, lettering) with exactly this text, written the same way: same handwriting or typeface, pen, size, colour, slant, position and line layout, as if the same person wrote it there: "${String(s.text).replace(/"/g, "'")}". Every word spelled exactly like that, nothing of the old writing left, no other text, no overlay.`
-        : `Remove all on-screen text, captions, stickers, emojis and watermarks from image 1; leave the area as clean background (the text is added later).`;
+        : `Remove the typed TikTok overlay text (captions, titles and description lines sitting on top of the photo) and any watermark completely; leave that area as clean background, our text is added later in the same spot. Writing, stickers and lettering that are physically part of the scene (journal pages, notes, labels) stay, changed only as the change above says, and must not repeat the overlay.`;
+    // Real people from the original never stay (review 2026-12-16: a photo strip kept the creator's face).
+    const faces = person ? '' : `If image 1 shows any real person's face inside the scene (prints, a photo strip, a polaroid, a poster, a phone or TV screen), replace those photos with photos of ${acc.character ? 'the same kind of moment without a recognisable face (hands, a back view, a pet, a place)' : 'a place, a pet or objects'} in the same frames; no face from image 1 may remain.`;
     const prompt = [
         `Image 1 is a slide from a TikTok photo slideshow. Recreate it as closely as possible: same layout, composition, camera angle, framing, colours, lighting, graphic style and photo quality. It must look like the same creator made it.`,
         `Change only this: ${s.change || 'nothing else'}.`,
         who,
+        faces,
         `Remove any brand names, app icons, logos, @handles and watermarks that the change does not mention.`,
         textRule,
     ].filter(Boolean).join('\n');
@@ -825,7 +831,7 @@ const rawImage = async (d: Deps, itemId: string, n: number) => {
 const small = (buf: Buffer) => sharp(buf).rotate().resize({ width: 512, withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer();
 const img = async (buf: Buffer) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: (await small(buf)).toString('base64') } });
 
-const QA_KINDS = ['leftover_text', 'brand_or_mascot', 'change_missing', 'face_drift', 'faint_text', 'wrong_text', 'artifact'];
+const QA_KINDS = ['leftover_text', 'brand_or_mascot', 'change_missing', 'face_drift', 'original_person', 'text_overlap', 'faint_text', 'wrong_text', 'artifact'];
 async function checkSlides(d: Deps, it: any, post: FetchedPost, acc: Account, ns: number[]) {
     const content: any[] = [];
     const slides = it.recipe.slides.filter((s: any) => ns.includes(s.n));
@@ -847,6 +853,8 @@ Issue kinds:
 - brand_or_mascot: a logo, app icon, brand name, mascot or cartoon character from the original still in ours
 - change_missing: the requested change was not made, or ours is nearly identical to the original where it should differ
 - face_drift: on a person photo the woman does not look like the reference (face, hair, age), or any person appears on a faceless account
+- original_person: a real person's face from the original is still visible anywhere (a print, photo strip, poster, screen in the scene)
+- text_overlap: our overlay sits on or doubles other writing (leftover overlay, the journal's own lettering), or two text blocks overlap
 - faint_text: our text is hard to read in 1 second (low contrast, busy background, cut off) or covers a face
 - wrong_text: text drawn into the picture differs from our text or is misspelled
 - artifact: visible AI errors: warped hands or fingers, melted objects, gibberish lettering, doubled limbs
