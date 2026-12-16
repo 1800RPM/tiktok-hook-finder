@@ -229,7 +229,7 @@ const words = (t: string) => s(t).replace(/#\w+/g, '').split(/\s+/).filter((w) =
 const hashtagsIn = (t: string) => (s(t).match(/#[\p{L}\p{N}_]+/gu) || []).map((h) => h.toLowerCase());
 const short = (t: string) => (t.length > 60 ? t.slice(0, 57) + '...' : t);
 
-export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string; formatId?: string; voicePlan?: string; pov?: string }, opts?: { evidenceIds?: Set<string>; reference?: any }): { ok: boolean; issues: Issue[] } {
+export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string; formatId?: string; voicePlan?: string; pov?: string; family?: string }, opts?: { evidenceIds?: Set<string>; reference?: any }): { ok: boolean; issues: Issue[] } {
     const issues: Issue[] = [];
     const add = (rule: string, severity: 'block' | 'warn', text: string) => {
         if (!issues.some((i) => i.rule === rule && i.text === text)) issues.push({ rule, severity, text });
@@ -312,8 +312,16 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
         ...(hook && !timeline.some((b) => s(b.text) === hook) ? [{ where: 'Hook', text: hook }] : []),
         ...timeline.map((b, i) => ({ where: `Text block ${i + 1}`, text: s(b.text), dur: n(b.to) - n(b.from) })),
     ];
+    const isWall = s((v as any).family) === 'long-text';
     for (const b of blocks) {
         const w = words(b.text);
+        if (isWall) {
+            // Wall of text: one 40-150 word paragraph; the clip loops while the viewer reads,
+            // so words-per-second does not apply (FORMAT_RESEARCH_LONGTEXT_TALKINGHEAD.md).
+            if (w > 150) add('text-length', 'block', `${b.where} has ${w} words. A wall of text stays readable on a phone at arm's length — 150 words is the ceiling.`);
+            else if (w > 24 && w < 40) add('text-length', 'warn', `${b.where} has ${w} words — too long for a hook, too short for a wall of text. Either cut to 24 or tell the full 40-150 word story.`);
+            continue;
+        }
         // Length scales with on-screen time: a block that stands >=5 s may carry a longer line
         // (33 of 84 evidence winners run past 12 words; the longest proven hook is 24).
         const longStanding = b.dur !== undefined && b.dur >= 5;
@@ -402,7 +410,7 @@ const HARD_RULES = `HARD RULES (a linter rejects violations):
 3. No healing promises: no "cured", "fixed my bpd", "no more anxiety", "never again".
 4. Voice: silent by default — text on screen plus music or a borrowed sound. EXCEPTION: a plan marked "voicePlan":"talking" (product-talking-head family only) has the founder speak to camera: short, calm, honest spoken lines written out in the shots ("say: ..."). Never voiceover over b-roll, never lip-sync.
 5. No app name in the hook text or the first 3 seconds. The app shows after the hook (UI, phone in hand). The name "dbt-mind" (lowercase) goes in the caption and pinned comment.
-6. Every on-screen text block must be READABLE in its on-screen time: aim for 4 words per second or less (hard stop 10 w/s), never more than 24 words. A hook that stays on screen the whole clip may run 15-24 words when the seconds allow it (two 24-word hooks in our evidence set sit at 9M+ plays); a block that leaves after ~3 s stays at 12 words or fewer.
+6. Every on-screen text block must be READABLE in its on-screen time: aim for 4 words per second or less (hard stop 10 w/s), never more than 24 words. EXCEPTION long-text family: ONE story paragraph of 40-150 words that stays the whole clip while the background loops — the readability test is a phone at arm's length, not words per second. A hook that stays on screen the whole clip may run 15-24 words when the seconds allow it (two 24-word hooks in our evidence set sit at 9M+ plays); a block that leaves after ~3 s stays at 12 words or fewer.
 7. Caption: 3-5 hashtags total, always including #dbtmind.
 8. Text sits in the safe zone (not top 15 %, bottom 25 %, right 12 %).`;
 
@@ -447,6 +455,7 @@ const VARIANT_SCHEMA = `Return ONLY a JSON object, no prose, no code fences:
   "axis": "which variant axis this one changes",
   "voicePlan": "silent | talking — talking ONLY for product-talking-head plans; spoken lines then go into shots as what: \"say: ...\"",
   "pov": "founder | user — follow the pov the brief names; it changes voice, caption and pinned comment",
+  "family": "product-talking-head | hook-demo | long-text — when the brief names one",
   "skill": "the DBT skill used, e.g. paced breathing",
   "hook": "on-screen hook text, lowercase; as short as it can be — up to 24 words only when the hook stays on screen the whole clip",
   "textTimeline": [{"from":0,"to":7,"text":"same as hook","role":"hook"}],
@@ -502,7 +511,7 @@ async function callClaude(apiKey: string, system: string, messages: { role: 'use
     throw new Error('Anthropic is overloaded. Try again in a minute.');
 }
 
-function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string>; reference?: any; voicePlan?: string; pov?: string }) {
+function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string>; reference?: any; voicePlan?: string; pov?: string; family?: string }) {
     const at = nowIso();
     const timeline: TextBlock[] = (Array.isArray(raw?.textTimeline) ? raw.textTimeline : [])
         .map((b: any) => ({ from: n(b?.from), to: n(b?.to), text: s(b?.text), role: s(b?.role) || 'beat' }))
@@ -525,6 +534,7 @@ function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: stri
         axis: s(raw?.axis) || extra.axis || undefined,
         voicePlan: (s(raw?.voicePlan) === 'talking' || extra.voicePlan === 'talking') ? 'talking' : 'silent',
         pov: (s(raw?.pov) === 'user' || extra.pov === 'user') ? 'user' : 'founder',
+        family: ['product-talking-head', 'hook-demo', 'long-text'].includes(s(raw?.family) || s(extra.family)) ? (s(raw?.family) || s(extra.family)) : undefined,
         seedPostId: extra.seedPostId || undefined,
         referenceId: extra.referenceId || undefined,
         notes: s(raw?.notes) || undefined,
@@ -737,11 +747,11 @@ ${givenHook
         : 'Write the hook in comment-speak: lowercase, reads like a typed comment ("wdym …", "no because …", "not me …", "the way …"), optionally a trailing honest aside like "it worked tho". Generic "dbt app" in the hook is allowed and welcome (comment bait); the app NAME stays banned.'}
 
 ${family === 'product-talking-head'
-        ? `STRUCTURE (family: product-talking-head — the download-strongest family): the founder speaks to camera. 15-35 s, 2-4 short spoken beats written into the shots as what: "say: ...". The hook also appears as on-screen text in second 1 (textTimeline). App screen may appear after the hook. Set "voicePlan":"talking".`
+        ? `STRUCTURE (family: product-talking-head — the download-strongest family): NOT a feature explainer. First spoken line = ONE specific, checkable claim from his own life (doubles as the on-screen hook in second 1), then the app appears DOING the thing that caused the claim — seamless, no feature tour. 15-40 s, 2-4 spoken beats written into the shots as what: "say: ...". Set "voicePlan":"talking" and "family":"product-talking-head".`
         : family === 'hook-demo'
-        ? `STRUCTURE (family: hook-demo): silent. Hook overlay in seconds 0-3, then a screen recording or over-shoulder phone demo (5-20 s) that cashes the hook's promise exactly. Set "voicePlan":"silent".`
+        ? `STRUCTURE (family: hook-demo): silent. Hook overlay in seconds 0-3, then a screen recording or over-shoulder phone demo (5-20 s) that cashes the hook's promise exactly. Set "voicePlan":"silent" and "family":"hook-demo".`
         : family === 'long-text'
-        ? `STRUCTURE (family: long-text — volume play): silent. One long on-screen text (15-24 word hook on screen the whole clip, or sequential blocks), 8-20 s, static shot, no demo needed. Set "voicePlan":"silent".`
+        ? `STRUCTURE (family: long-text — the wall of text, volume play): silent. textTimeline = exactly ONE block carrying the full 40-150 word first-person story paragraph (on screen the whole clip; the 5-15 s background loop repeats while the viewer reads 20-40 s). Story arc: trouble, what you tried, the turn, how it is now; the app enters ONCE at the turn, named by what it does — the app name stays in the caption. The "hook" field = the paragraph's first line. Background: one still or ambient loop, music fills the silence. Set "voicePlan":"silent" and "family":"long-text".`
         : `STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline — the hook, on screen the whole clip. One static shot, 5-8 s total, no app demo, silent. The app lives in the caption and pinned comment only. Set "voicePlan":"silent".`}`;
     const system = [
         'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
@@ -764,7 +774,7 @@ ${family === 'product-talking-head'
     }
     if (!raw) throw new Error('Claude did not return a variant.');
 
-    const extra = { pov, ...(family === 'product-talking-head' ? { voicePlan: 'talking' } : {}) };
+    const extra = { pov, ...(family ? { family } : {}), ...(family === 'product-talking-head' ? { voicePlan: 'talking' } : {}) };
     let v = normaliseVariant(raw, 'eigene-idee', extra);
     const dup = !givenHook && seen.has(hookKey(v.hook));
     if (!v.lint.ok || dup) {
@@ -815,9 +825,9 @@ Therefore: the DEFAULT register is plain-specific - write like a calm person des
 // 13 apps' UGC campaigns 2026, founder-confirmed 16.12.2026). The idea agent pitches ONLY these.
 const FORMAT_FAMILIES = `FORMAT FAMILIES — proven download drivers (analysis of 13 apps' UGC campaigns, Playkit 2026). Every idea MUST carry a "family" and follow its structure. Quota: exactly 4 ideas per family per batch of 12.
 Every idea ALSO declares a "pov": "founder" (honest "i built") or "user" (a regular person showing the app they use — no builder claims, no invented discovery story). Per batch of 12: at least 4 founder-pov and at least 4 user-pov ideas.
-A. "product-talking-head" — the creator speaks to camera about ONE real feature (founder pov: an honest builder moment; user pov: a plain "this is what it does for me" walk-through). Fewest views, MOST downloads. Structure: face to camera, calm and dry, 15-35 s, 2-4 short spoken beats (write them as spoken lines), hook also as on-screen text in second 1, app screen may appear after the hook. voicePlan "talking".
+A. "product-talking-head" — NOT a feature explainer. Formula: ONE specific, checkable claim from the creator's own life, SPOKEN in second 1 ("i have bpd and i haven't lost a friday night to a spiral in 5 weeks"), then the app appears DOING the thing that caused the claim — seamless demo woven in mid-video, no feature tour. Life first, product second; complaint-as-hook works too. founder pov: the claim may be a builder moment; user pov: a plain life result. Fewest views, MOST downloads; strongest as the reply video to a "what app is that?" comment. Structure: face to camera, calm and dry, 15-40 s, 2-4 spoken beats (write them as spoken lines), the spoken claim doubles as on-screen hook text in second 1. voicePlan "talking".
 B. "hook-demo" — a strong text hook, then the app visibly does the thing. Strong downloads. Structure: silent, hook overlay in 0-3 s, then screen recording or over-shoulder phone demo (5-20 s) that cashes the promise exactly. voicePlan "silent".
-C. "long-text" — one long on-screen text (story, confession, list) over a static shot. Volume play: most views, feeds the funnel. Structure: silent, 15-24 word hook on screen the whole clip OR sequential blocks, 8-20 s, no demo needed. voicePlan "silent".
+C. "long-text" — the WALL OF TEXT: ONE first-person story paragraph of 40-150 words over a still image or a 5-15 s ambient loop (desk at night, kitchen, face looking at camera). Story arc: trouble, what you tried, the turn, how it is now. The app enters ONCE at the turn, named by what it does (app name only in the caption); cut that sentence and the story must still stand. The first line is the hook — the only line everybody reads. The viewer reads 20-40 s while the clip loops; that read time is the play. Volume play: most views and "same"-comments, feeds the funnel. In the idea JSON: hook = the paragraph's FIRST LINE, scene = story outline + background shot. voicePlan "silent".
 Shocked-face-then-demo, AI creators and copying competitor Meta ads are proven LOSERS — never pitch them.`;
 
 const IDEA_CATEGORIES = `DIVERSITY IS MANDATORY. The 12 ideas must cover at least 6 of these proven categories, max 2 ideas per category:
@@ -961,7 +971,9 @@ ${st.plays ? `${Math.round(st.plays / 1000)}k plays` : 'no stats'} · voice: ${s
 structure (verified from frames): ${n(refSt.durationSec) ? `${refSt.durationSec}s` : '?'} · ${n(refSt.overlays)} text overlay(s) · ${n(refSt.shots)} shot(s) · demo in video: ${refSt.demo ? 'yes' : 'NO'}${s(refSt.notes) ? ` · ${s(refSt.notes)}` : ''}` : ''}` : `SOURCE (the founder's OWN idea — there is no reference video; judge against the idea and the winner-default structure):
 idea: ${s(ownIdea)}
 expected structure: ${s(v?.voicePlan) === 'talking'
-        ? 'product-talking-head — founder speaks to camera, 15-35 s, 2-4 short spoken beats in the shots, hook as on-screen text in second 1, app screen allowed after the hook. Talking is explicitly allowed here.'
+        ? 'product-talking-head — first spoken line is ONE checkable claim from his own life (also the on-screen hook), then the app appears doing the thing, seamlessly. 15-40 s, 2-4 spoken beats in the shots. Talking is explicitly allowed here; a feature tour with no life claim is a structure failure.'
+        : s((v as any)?.family) === 'long-text'
+        ? 'wall of text — ONE 40-150 word first-person story paragraph on screen the whole clip over a looping 5-15 s background; the app enters once at the turn, by what it does. Long text is CORRECT here, do not dock it for length; a 15-word hook with no story is the structure failure.'
         : 'ONE text overlay (the hook) on screen the whole clip · one static shot · 5-8 s · no app demo · silent.'} For criterion 1, judge whether the script keeps what makes the idea funny/recognisable instead of flattening it.`;
     const user = `${source}
 

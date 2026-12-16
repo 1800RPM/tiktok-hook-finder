@@ -762,6 +762,7 @@
                 ${own ? '<span class="tag own">Eigene Idee</span>' : '<span class="tag clone">Nach Vorlage</span>'}
                 ${v.voicePlan === 'talking' ? '<span class="tag clone">Talking-Head · du sprichst</span>' : ''}
                 ${v.pov === 'user' ? '<span class="tag clone">User-POV</span>' : ''}
+                ${v.family ? `<span class="tag clone">${esc(famLabel(v.family))}</span>` : ''}
                 <span>${esc([own ? '' : `Struktur-Klon von @${v.referenceHandle || proof?.handle || '?'}`, v.skill ? `DBT-Skill: ${v.skill}` : '', formatName(v.formatId) !== 'Eigene Idee' && own ? '' : ''].filter(Boolean).join(' · ') || (own ? 'ohne Vorlage' : ''))}</span>
             </div>
             <span class="hook-eyebrow" id="hook-label-${esc(v.id)}">Hook · On-Screen-Text im Video (hier direkt editierbar)</span>
@@ -966,6 +967,7 @@
                 ${isOwnIdea(v) ? `<span class="chip own">Eigene Idee</span>` : `<span class="chip">${esc(formatName(v.formatId))}</span>`}
                 ${v.voicePlan === 'talking' ? '<span class="chip kind">Talking-Head · du sprichst</span>' : ''}
                 ${v.pov === 'user' ? '<span class="chip">User-POV</span>' : ''}
+                ${v.family ? `<span class="chip">${esc(famLabel(v.family))}</span>` : ''}
                 ${v.referenceHandle ? `<span class="chip">adaptiert @${esc(v.referenceHandle)}</span>` : ''}
             </div>
             <p class="tp-hook">${esc(v.hook || '')}</p>
