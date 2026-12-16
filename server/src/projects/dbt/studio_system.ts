@@ -23,6 +23,7 @@ import { relativeFor, addLoopEntry, loopReport, scorePost, FEATS } from './post_
 import { generateUgcPhoto } from './ugc_photo';
 import { generateNanoBanana } from './nano_banana';
 import { hooksForClone } from './hook_lab';
+import { detectText, eraseBoxes } from './text_boxes';
 import { monidRun, monidKey } from '../../monid';
 import { runLibrary, libraryState, checkLibraryPost, uncheckedDirectionPosts } from './studio_library';
 import { listPublishAccounts, createTikTokDraft, getDraftStatus, listScheduledTimes, uploadSlideImage } from '../../publish';
@@ -459,7 +460,15 @@ async function faithfulImage(d: Deps, itemId: string, s: any, src: { mime: strin
     const meta = await sharp(src.buf).metadata();
     const ratio = (meta.width || 3) / (meta.height || 4);
     const [aspect, r] = ASPECT_LIST.reduce((b, a) => (Math.abs(a[1] - ratio) < Math.abs(b[1] - ratio) ? a : b));
-    const srcJpg = await sharp(src.buf).jpeg({ quality: 90 }).toBuffer();
+    // The original's overlay text is blurred out before the image model sees it (2026-12-16: it redrew old captions and
+    // ours landed on top). Scene writing stays. If detection fails, the original goes in as before.
+    let srcJpg = await sharp(src.buf).jpeg({ quality: 90 }).toBuffer(), erased = 0;
+    try {
+        const { boxes, usd } = await detectText(d.GEMINI_API_KEY, src.buf);
+        await logSpend(d, 'clone-text-boxes', usd, 0, itemId);
+        const over = boxes.filter((b) => b.kind === 'overlay');
+        if (over.length) { srcJpg = await eraseBoxes(src.buf, over); erased = over.length; }
+    } catch (e) { console.warn('[system] text boxes', (e as Error).message); }
     const refs: { mimeType: string; data: string }[] = [{ mimeType: 'image/jpeg', data: srcJpg.toString('base64') }];
     const person = s.kind === 'person_photo';
     // Tess also when the change puts her into a photo inside the scene (2026-12-16: a photo strip "shows Tess" got a stranger).
@@ -482,8 +491,26 @@ async function faithfulImage(d: Deps, itemId: string, s: any, src: { mime: strin
         faces,
         `Remove any brand names, app icons, logos, @handles and watermarks that the change does not mention.`,
         textRule,
+        erased ? `Soft blurred patches in image 1 are where its caption text was removed: paint them as clean background that matches the surroundings, with no text.` : '',
     ].filter(Boolean).join('\n');
     const out = await generateNanoBanana(d as any, { itemId, slide: s.n, aspectRatio: aspect, prompt, refImages: refs });
+    // Second look: overlay-style text left in our picture (not scene writing) is blurred out and painted over once.
+    if (!s.textInImage) {
+        try {
+            const file = path.join(d.OUTLIER_DIR, out.file);
+            const gen = await readFile(file);
+            const { boxes, usd } = await detectText(d.GEMINI_API_KEY, gen);
+            await logSpend(d, 'clone-text-boxes', usd, 0, itemId);
+            const left = boxes.filter((b) => b.kind === 'overlay');
+            if (left.length) {
+                const patched = await eraseBoxes(gen, left);
+                const fix = await generateNanoBanana(d as any, { itemId, slide: s.n, aspectRatio: aspect, refImages: [{ mimeType: 'image/jpeg', data: patched.toString('base64') }],
+                    prompt: `Image 1 has soft blurred patches where text was removed. Repaint only those patches so they match the surroundings exactly (same surface, light, objects continuing naturally). Change nothing else in the picture and add no text anywhere.` });
+                console.log('[system] leftover overlay text repainted', itemId, s.n, left.map((b) => b.text.slice(0, 30)).join(' | '));
+                return { file: fix.file as string, W: 1080, H: Math.round(1080 / r) };
+            }
+        } catch (e) { console.warn('[system] leftover text check', (e as Error).message); }
+    }
     return { file: out.file as string, W: 1080, H: Math.round(1080 / r) };
 }
 
