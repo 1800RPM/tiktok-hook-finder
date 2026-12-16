@@ -144,7 +144,8 @@
     const proofOf = (referenceId) => state.fullQueue.find((e) => String(e.id) === String(referenceId))
         || (state.data?.proofs?.queue || []).find((e) => String(e.id) === String(referenceId))
         || state.evidence.find((e) => String(e.id) === String(referenceId));
-    const formatName = (id) => state.formats.get(String(id || '')) || String(id || '').replace(/-/g, ' ');
+    const formatName = (id) => String(id) === 'eigene-idee' ? 'Eigene Idee' : (state.formats.get(String(id || '')) || String(id || '').replace(/-/g, ' '));
+    const isOwnIdea = (v) => String(v?.formatId) === 'eigene-idee' || (!v?.referenceId && !v?.seedPostId);
 
     // Heute: die eine nächste Aktion. Reihenfolge aus der Spec.
     function priority() {
@@ -702,7 +703,13 @@
         if (!items.length) {
             return head + ideaForm + ideaAgentHtml() + `<div class="empty plain"><p><strong>Keine offenen Scripts.</strong> Behalte eine Vorlage oder tipp oben eine eigene Idee ein.</p></div>`;
         }
-        return head + ideaForm + ideaAgentHtml() + `<div class="list">${items.map(scriptRowHtml).join('')}</div>`;
+        const own = items.filter(isOwnIdea);
+        const cloned = items.filter((v) => !isOwnIdea(v));
+        const sections = [
+            own.length ? `<div class="sect-bar"><span class="label">Eigene Ideen · ohne Vorlage</span><span class="count num">${own.length}</span></div><div class="list">${own.map(scriptRowHtml).join('')}</div>` : '',
+            cloned.length ? `<div class="sect-bar"><span class="label">Nach Vorlage · Struktur-Klon eines UGC-Videos</span><span class="count num">${cloned.length}</span></div><div class="list">${cloned.map(scriptRowHtml).join('')}</div>` : '',
+        ].filter(Boolean).join('');
+        return head + ideaForm + ideaAgentHtml() + sections;
     }
 
     // ---------- Idee-Agent: erfindet gescorte, drehbare Ideen ----------
@@ -793,11 +800,13 @@
 
     function scriptRowHtml(v) {
         const key = `variant:${v.id}`;
+        const own = isOwnIdea(v);
         const proof = proofOf(v.referenceId);
         const cover = proof ? mediaUrl(coverPathOf(proof)) : '';
         return `<article class="row" data-id="${esc(v.id)}">
-            <div class="row-thumb ${gradOf(proof?.handle)}">
-                ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="initials" aria-hidden="true">${esc(initialsOf(proof?.handle))}</span>`}
+            <div class="row-thumb ${own ? 'own' : gradOf(proof?.handle)}">
+                ${own ? `<span class="initials" aria-hidden="true">Du</span>`
+                : cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="initials" aria-hidden="true">${esc(initialsOf(proof?.handle))}</span>`}
             </div>
             <div class="row-body">
                 <span class="hook-eyebrow">Hook · On-Screen-Text im Video</span>
@@ -805,7 +814,7 @@
                 ${v.shots?.[0]?.what ? `<p class="row-shot"><span class="k">Dein Dreh</span>${esc(v.shots[0].what)}${v.skill ? ` · Skill: ${esc(v.skill)}` : ''}</p>` : ''}
                 ${judgeLine(v)}
                 <div class="row-line">
-                    <span class="chip">${esc(formatName(v.formatId))}</span>
+                    ${own ? `<span class="chip own">Eigene Idee</span>` : `<span class="chip">${esc(formatName(v.formatId))}</span>`}
                     ${v.referenceHandle ? `<span class="chip">Vorlage @${esc(v.referenceHandle)}${v.referencePlays ? ` · ${k(v.referencePlays)}` : ''}</span>` : ''}
                     ${lintChip(v)}
                     ${judgeChip(v)}
@@ -870,7 +879,7 @@
         return `<article class="tp" data-id="${esc(v.id)}">
             <div class="task-kind">
                 <span class="chip kind">Drehfertig</span>
-                <span class="chip">${esc(formatName(v.formatId))}</span>
+                ${isOwnIdea(v) ? `<span class="chip own">Eigene Idee</span>` : `<span class="chip">${esc(formatName(v.formatId))}</span>`}
                 ${v.referenceHandle ? `<span class="chip">adaptiert @${esc(v.referenceHandle)}</span>` : ''}
             </div>
             <p class="tp-hook">${esc(v.hook || '')}</p>
