@@ -32,6 +32,17 @@
         { id: 'unhinged:clean', label: 'Slideshow · BPD tips but make it unhinged (white)', kind: 'unhinged', variant: 'clean', cta: true },
         // The format of the old account @lifewithbpd479 (580k, 297k plays), on the couple story renderer.
         { id: 'story:hack', label: 'Slideshow · Weird hacks from my therapist (classic)', kind: 'story', story: 'hack' },
+        // A test against the line above (2026-12-16): the look of the old posts themselves. A photo made for each
+        // hack that shows it being done, 22 words per hack at most, 2:3 slides, larger text, no dark layer.
+        // The five photos are generated and cost money, which is why the price is in the name.
+        // The classic format with the mirror selfie hook (2026-12-16): the user found the selfies more UGC-like than
+        // the crying hook photos. Slides 2 to 7 stay classic (folder photos, nothing to pay for photos).
+        { id: 'story:hack_classic_mirror', label: 'Slideshow · Weird hacks from my therapist (classic, mirror selfie hook, changing hooks)', kind: 'story', story: 'hack', hook: 'mirror' },
+        { id: 'story:hack_old', label: 'Slideshow · Weird hacks from my therapist (old look test, 5 new photos, about $0.27)', kind: 'story', story: 'hack', look: 'old' },
+        // The old look with another hook slide (2026-12-16): a mirror selfie with the hook as keywords in two
+        // fonts (story-slides.js, drawMirrorHook) and a hook wording that changes from post to post
+        // (weird_hacks.ts, HOOK_SHAPES). Its own entry, so the line above stays the test with the fixed hook.
+        { id: 'story:hack_mirror', label: 'Slideshow · Weird hacks from my therapist (mirror selfie hook, changing hooks, 5 new photos, about $0.27)', kind: 'story', story: 'hack', look: 'old', hook: 'mirror' },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
         { id: 'ss:family_hacks', label: 'Slideshow · Weird hacks from mum, dad or aunt', kind: 'ss', format: 'family_hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
@@ -1270,7 +1281,22 @@
     // A dark layer over the photos of slides 2 to 7 keeps the white text readable; how dark is set
     // in the review (Photos) and kept as the default for new posts.
     const HACK_TOPIC_KEY = 'hack_topic_next', HACK_LINES_KEY = 'hack_lines', HACK_DIM_KEY = 'hack_dim';
-    const hackDim = () => { try { const v = localStorage.getItem(HACK_DIM_KEY); return v === null || !Number.isFinite(Number(v)) ? 0.35 : Math.max(0, Math.min(0.9, Number(v))); } catch { return 0.35; } };
+    // The old look keeps its own dark layer value and starts without one: its photos are made for
+    // the slide, in evening light, and the old posts had no layer.
+    const hackDimKey = (look) => (look === 'old' ? 'hack_dim_old' : HACK_DIM_KEY);
+    const hackDim = (look) => { const fallback = look === 'old' ? 0 : 0.35; try { const v = localStorage.getItem(hackDimKey(look)); return v === null || !Number.isFinite(Number(v)) ? fallback : Math.max(0, Math.min(0.9, Number(v))); } catch { return fallback; } };
+    // Measured on ten photos (2026-12-16): $0.044 to $0.062 each, the image plus the model's thinking.
+    const HACK_PHOTO_PRICE = 0.05;
+    // One generated photo per scene ({ scene, shot, slide }); a failed one comes back as { error }.
+    async function makeHackPhotos(p, scenes) {
+        const data = await api('/generate-hack-photos', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ itemId: `hack-${p.id}`, scenes }),
+        });
+        listCache.delete(storySlides.HACK_GEN_SET);
+        // Made for this slide, so it is shown whole: no zoom and no shifted crop.
+        return (data.photos || []).map((x) => (x?.name ? { set: x.set, name: x.name, zoom: 1, fx: 0.5, fy: 0.5 } : null));
+    }
     async function hackLibrary(fresh = false) {
         const root = storySlides.HACK_SET, hook = storySlides.HACK_HOOK_SET, cta = storySlides.HACK_CTA_SET;
         const subs = ((await api('/image-library')).sets || []).map((s) => String(s.id).replace(/\\/g, '/')).filter((id) => id.startsWith(`${root}/`));
@@ -1290,8 +1316,15 @@
         return { set, name, ...storySlides.freshCrop() };
     }
     async function generateHack(p, batchTopics) {
-        const lib = await hackLibrary(!batchTopics.hack);
-        if (!lib.hooks.length) throw new Error(`No hook photos in "${storySlides.HACK_HOOK_SET}".`);
+        const format = FORMATS.find((f) => f.id === p.formatId);
+        const look = format?.look || '', mirror = format?.hook === 'mirror';
+        const fresh = !batchTopics.hack;
+        const lib = await hackLibrary(fresh);
+        // The mirror hook takes its photo from its own folder of mirror selfies.
+        const hookSet = mirror ? storySlides.HACK_MIRROR_SET : storySlides.HACK_HOOK_SET;
+        if (mirror && fresh) listCache.delete(hookSet);
+        const hookNames = mirror ? await folderImages(hookSet).catch(() => []) : lib.hooks;
+        if (!hookNames.length) throw new Error(`No hook photos in "${hookSet}".`);
         if (!lib.folders.length) throw new Error(`No slide photos in "${storySlides.HACK_SET}".`);
         const batch = (batchTopics.hack ||= { lines: [] });
         // The counter moves on the moment it is read, so two workers never get the same topic.
@@ -1299,9 +1332,11 @@
         const previousLines = [...new Set([...(readMap(HACK_LINES_KEY)[p.channelId] || []), ...batch.lines])].slice(-90);
         const data = await api('/generate-ss-slideshow', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ format: 'weird_hacks', model: BATCH_MODEL, topicIndex, photos: lib.folders.map((f) => f.kind).filter((k) => k !== 'any'), previousLines }),
+            body: JSON.stringify({ format: 'weird_hacks', look, hook: mirror ? 'mirror' : undefined, model: BATCH_MODEL, topicIndex, photos: lib.folders.map((f) => f.kind).filter((k) => k !== 'any'), previousLines }),
         });
         if (!data.hook || !Array.isArray(data.slides) || data.slides.length !== 5 || !data.app) throw new Error('The generator returned no hacks.');
+        // (A server that still runs older code answers with the one-sentence hook.)
+        if (mirror && data.hookStyle !== 'mirror') throw new Error('The server does not know the mirror hook yet. Restart the API server and try again.');
         // The bonus line goes into the history too, so its wording does not come back either.
         const titles = [...data.slides.map((x) => x.title || x.text), String(data.app || '').split('\n')[0]].filter(Boolean);
         batch.lines.push(...titles);
@@ -1312,13 +1347,24 @@
             const folder = lib.folders.find((f) => f.kind === kind && f.names.some((n) => !taken.has(`${f.set}|${n}`))) || lib.folders.find((f) => f.kind === 'any') || lib.folders[0];
             return pickHackPhoto(p.channelId, folder.set, folder.names, taken);
         };
-        const photos = [pickHackPhoto(p.channelId, storySlides.HACK_HOOK_SET, lib.hooks, taken), ...data.slides.map((x) => slidePhoto(x.photo)),
+        // Old look: a photo made for each hack. A hack whose photo fails keeps a folder photo, and the post says so.
+        let made = [];
+        if (look === 'old') {
+            try { made = await makeHackPhotos(p, data.slides.map((x, i) => ({ scene: x.scene || '', shot: x.shot || 'object', slide: i + 2 }))); }
+            catch (error) { p.warning = `The hack photos could not be made (${error.message}), so the slides have folder photos.`; }
+            const missing = data.slides.length - made.filter(Boolean).length;
+            if (made.length && missing) p.warning = `${missing} of ${data.slides.length} hack photos could not be made; those slides have folder photos. "Make a new photo" in the review tries again.`;
+        }
+        const hookPhoto = pickHackPhoto(p.channelId, hookSet, hookNames, taken);
+        if (mirror && hookPhoto) Object.assign(hookPhoto, storySlides.MIRROR_CROP);
+        const photos = [hookPhoto, ...data.slides.map((x, i) => made[i] || slidePhoto(x.photo)),
             lib.ctas.length ? pickHackPhoto(p.channelId, storySlides.HACK_CTA_SET, lib.ctas, taken) : slidePhoto('any')];
         if (!lib.ctas.length) p.warning = `The folder "${storySlides.HACK_CTA_SET}" is empty, so the app hack has a normal slide photo. Add photos there.`;
         Object.assign(p, {
             title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
-            storyMode: 'hack', storySource: { topic: data.topic || '' }, dim: hackDim(),
-            slides: storySlides.buildHackSlides(data, photos, hackDim()),
+            // hookShape: which hook wording this post got, so the wordings can be compared by plays later.
+            storyMode: 'hack', hackLook: look, hackHook: mirror ? 'mirror' : '', storySource: { topic: data.topic || '', ...(data.hookShape ? { hookShape: data.hookShape } : {}) }, dim: hackDim(look),
+            slides: storySlides.buildHackSlides(data, photos, hackDim(look), look),
         });
     }
     // Any photo of the format's folders for the slide on screen: a folder list and its thumbnails.
@@ -1333,7 +1379,8 @@
                 button.disabled = locked;
                 button.append(el('img', { className: 'ss-library-thumb', loading: 'lazy', src: ssLibraryFileUrl(set, name), alt: `Photo ${name}` }));
                 button.addEventListener('click', () => {
-                    slide.photo = { set, name, ...storySlides.freshCrop() };
+                    // (A mirror hook keeps the top of the selfie in the frame, where its big words go.)
+                    slide.photo = { set, name, ...(storySlides.isMirrorHook(slide) ? storySlides.MIRROR_CROP : storySlides.freshCrop()) };
                     markUsed(p.channelId, set, [name]);
                     save(); renderStage(); ensurePreviews(p, currentSlide);
                     grid.querySelectorAll('.is-selected').forEach((b) => b.classList.remove('is-selected'));
@@ -1344,7 +1391,8 @@
             if (!names.length) grid.append(el('p', { className: 'batch-hint', textContent: 'No photos in this folder.' }));
         }
         const folders = p.storyMode === 'hack'
-            ? hackLibrary().then((lib) => [storySlides.HACK_HOOK_SET, storySlides.HACK_CTA_SET, ...lib.folders.map((f) => f.set)])
+            // (The folder of generated photos exists once an old-look post was made.)
+            ? hackLibrary().then((lib) => [...(p.hackHook === 'mirror' ? [storySlides.HACK_MIRROR_SET] : []), storySlides.HACK_HOOK_SET, storySlides.HACK_CTA_SET, ...lib.folders.map((f) => f.set), ...(p.hackLook === 'old' ? [storySlides.HACK_GEN_SET] : [])])
             : Promise.resolve([storySlides.SET, storySlides.APP_SET]);
         folders.then((ids) => {
             select.append(...ids.map((id) => new Option(id.split('/').slice(-2).join(' / '), id)));
@@ -1377,7 +1425,7 @@
         range.addEventListener('input', apply);
         range.addEventListener('change', () => {
             apply(); save();
-            if (p.storyMode === 'hack') { try { localStorage.setItem(HACK_DIM_KEY, String(Number(range.value) / 100)); } catch { /* storage blocked */ } }
+            if (p.storyMode === 'hack') { try { localStorage.setItem(hackDimKey(p.hackLook), String(Number(range.value) / 100)); } catch { /* storage blocked */ } }
         });
         range.disabled = locked;
         return el('div', {}, [
@@ -1386,10 +1434,12 @@
     }
     async function newStoryPhoto(p, slide) {
         if (p.storyMode === 'hack') {
-            const set = slide.photo?.set || (slide.role === 'hook' ? storySlides.HACK_HOOK_SET : slide.role === 'cta' ? storySlides.HACK_CTA_SET : storySlides.HACK_SET);
+            // (A generated photo belongs to one hack, so "New photo" on it goes back to the folder photos.)
+            const own = slide.photo?.set === storySlides.HACK_GEN_SET ? '' : slide.photo?.set;
+            const set = own || (slide.role === 'hook' ? storySlides.HACK_HOOK_SET : slide.role === 'cta' ? storySlides.HACK_CTA_SET : storySlides.HACK_SET);
             const photo = pickHackPhoto(p.channelId, set, await folderImages(set), new Set(p.slides.map((x) => (x.photo ? `${x.photo.set}|${x.photo.name}` : ''))));
             if (!photo) throw new Error(`"${set}" has no photo`);
-            slide.photo = photo;
+            slide.photo = storySlides.isMirrorHook(slide) ? { ...photo, ...storySlides.MIRROR_CROP } : photo;
             return;
         }
         const lib = await storyLibrary();
@@ -2279,7 +2329,7 @@
             const item = el('button', { type: 'button', className: `batch-chip is-${p.status}${p.id === currentId ? ' is-current' : ''}`, title: p.error || p.formatLabel });
             item.disabled = ['queued', 'generating'].includes(p.status);
             item.append(el('span', { className: 'batch-chip-n', textContent: String(i + 1) }),
-                el('span', { className: 'batch-chip-text', textContent: p.kind === 'video' ? `${p.video?.type === 'quiz' ? '🎬 Quiz' : p.video?.type === 'kitty' ? '🎬 Kitty' : '🎬 Chat'} · ${p.title || p.formatLabel}` : p.slides?.[0] ? (p.kind === 'ss' ? p.slides[0].text.split('\n')[0] : p.slides[0].headline) : p.formatLabel }),
+                el('span', { className: 'batch-chip-text', textContent: p.kind === 'video' ? `${p.video?.type === 'quiz' ? '🎬 Quiz' : p.video?.type === 'kitty' ? '🎬 Kitty' : '🎬 Chat'} · ${p.title || p.formatLabel}` : p.slides?.[0] ? (p.kind === 'ss' ? p.slides[0].text.split('\n')[0] : p.hackHook === 'mirror' ? p.title : p.slides[0].headline) : p.formatLabel }),
                 el('span', { className: 'batch-chip-status', textContent: p.status === 'sent' ? (p.delivery === 'delivered' ? (isInstagram(p.channelId) ? 'Live on Instagram' : 'In TikTok inbox') : p.delivery === 'checking' ? 'Sent, checking…' : p.delivery === 'scheduled' ? `Arrives ${when(p.scheduledFor)}` : STATUS_LABEL.sent) : STATUS_LABEL[p.status] || p.status }));
             item.addEventListener('click', () => openPost(p.id));
             // The remove button sits beside the chip, not inside it: a button cannot hold a button.
@@ -2391,12 +2441,15 @@
         // 9:16, so the text frame's vertical percentages run over 1920, not 1080.
         story: { render: (s) => storySlides.render(s), at: (s, x, y) => storySlides.textAt(s, x, y), toPoint: (x, y) => ({ x, y }), title: 'Drag the text to move it, the corner square to resize it', className: ' is-story', box: (s) => storySlides.textBox(s), height: 1920, width: 760 },
     };
+    const isTwoByThree = (p, slide) => p?.kind === 'story' && storySlides.heightOf(slide) !== storySlides.H;
     function packStage(p, index, url) {
         const slide = p.slides[index];
         // White "but make it unhinged" slides are 9:16 and have nothing to drag: text is edited in the panel.
         if (isClean(p)) return el('div', { className: 'batch-pack-stage is-story' }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
         const kind = DRAG_KINDS[p.kind] || DRAG_KINDS.pack;
         const box = el('div', { className: `batch-pack-stage${kind.className || ''}` }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
+        // The old weird-hack look is 2:3: the box takes the slide's shape, or its sides would be cut off.
+        if (isTwoByThree(p, slide)) box.classList.add('is-2x3');
         if (['sent', 'sending'].includes(p.status)) return box;
         box.classList.add('is-draggable');
         box.title = kind.title;
@@ -2413,7 +2466,8 @@
             frame.hidden = false;
             const pct = (v) => `${(v / 1080) * 100}%`;
             const right = Math.max(b.x1, b.wrapRight || b.x1);
-            const pctY = (v) => `${(v / (kind.height || 1080)) * 100}%`;
+            // (A story slide in the old weird-hack look is 2:3, 1620 high.)
+            const pctY = (v) => `${(v / ((p.kind === 'story' && storySlides.heightOf(slide)) || kind.height || 1080)) * 100}%`;
             Object.assign(frame.style, { left: pct(2 * (b.x0 + b.x1) / 2 - right), top: pctY(b.y0), width: pct(2 * (right - (b.x0 + b.x1) / 2)), height: pctY(b.y1 - b.y0) });
         };
         // Centre guides: a vertical and a horizontal line through the slide's middle. A dragged text
@@ -2553,7 +2607,7 @@
             liveEditor.exporting = ['sent', 'sending'].includes(p.status);
         }
         strip.replaceChildren(...p.slides.map((_, i) => {
-            const b = el('button', { type: 'button', className: `batch-thumb${i === currentSlide ? ' is-current' : ''}${p.slides[i]?.aspect === '3:4' ? ' is-3x4' : ''}`, title: `Slide ${i + 1}` });
+            const b = el('button', { type: 'button', className: `batch-thumb${i === currentSlide ? ' is-current' : ''}${p.slides[i]?.aspect === '3:4' ? ' is-3x4' : ''}${isTwoByThree(p, p.slides[i]) ? ' is-2x3' : ''}`, title: `Slide ${i + 1}` });
             b.setAttribute('aria-label', `Show slide ${i + 1}`);
             if (urls[i]) b.append(el('img', { src: urls[i], alt: '' })); else b.textContent = String(i + 1);
             b.addEventListener('click', () => { currentSlide = i; renderReview(); });
@@ -2771,8 +2825,9 @@
         } else if (p.kind === 'story') {
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
             const hack = p.storyMode === 'hack';
-            textBody.push(field(slide.role === 'hook' ? 'Hook' : slide.role === 'cta' ? (hack ? 'App hack' : 'App slide') : hack ? 'Hack (blank line between the hack and its reason)' : 'Story', slide.headline, (v) => { slide.headline = v; changed(); }, hack ? 6 : slide.role === 'hook' ? 2 : 3));
-            if (hack) textBody.push(el('p', { className: 'batch-hint', textContent: slide.role === 'hook' ? `Topic: ${p.storySource?.topic || 'none'}. Drag the text to move it, the corner square to resize it.` : 'Check that the hack is something you would stand behind, and that the app hack says only what the app does.' }));
+            const mirrorHook = storySlides.isMirrorHook(slide);
+            textBody.push(field(mirrorHook ? 'Hook (four blocks with a blank line between them: big words, connector, symptom, last line)' : slide.role === 'hook' ? 'Hook' : slide.role === 'cta' ? (hack ? 'App hack' : 'App slide') : hack ? 'Hack (blank line between the hack and its reason)' : 'Story', slide.headline, (v) => { slide.headline = v; changed(); }, hack ? 6 : slide.role === 'hook' ? 2 : 3));
+            if (hack) textBody.push(el('p', { className: 'batch-hint', textContent: mirrorHook ? `Topic: ${p.storySource?.topic || 'none'}. Hook wording: ${p.storySource?.hookShape || 'your own'}. Drag each of the three text blocks on its own; the corner square resizes all three.` : slide.role === 'hook' ? `Topic: ${p.storySource?.topic || 'none'}. Drag the text to move it, the corner square to resize it.` : 'Check that the hack is something you would stand behind, and that the app hack says only what the app does.' }));
             // What this post was written from, so the user can check every line is true for them.
             else if (slide.role === 'hook') {
                 const src = p.storySource || {};
@@ -2861,7 +2916,17 @@
                 });
                 return button;
             };
-            photoBody.push(act('New photo', () => newStoryPhoto(p, slide)));
+            // Old look of the weird hacks: the photo is made from this description, and can be made again.
+            if (p.hackLook === 'old' && slide.role === 'story') {
+                photoBody.push(field('What the photo shows (words in "quotation marks" are written in the photo)', slide.scene || '', (v) => { slide.scene = v; save(); }, 4));
+                photoBody.push(act(`Make a new photo (about $${HACK_PHOTO_PRICE.toFixed(2)})`, async () => {
+                    if (!String(slide.scene || '').trim()) throw new Error('describe what the photo shows first');
+                    const [photo] = await makeHackPhotos(p, [{ scene: slide.scene, shot: slide.shot || 'object', slide: currentSlide + 1 }]);
+                    if (!photo) throw new Error('the image model returned no photo, try again');
+                    slide.photo = photo;
+                }));
+            }
+            photoBody.push(act(p.hackLook === 'old' && slide.role === 'story' ? 'Folder photo instead' : 'New photo', () => newStoryPhoto(p, slide)));
             if (slide.role !== 'cta') photoBody.push(act('New crop', () => { slide.photo = { ...slide.photo, ...storySlides.freshCrop() }; }));
             photoBody.push(el('p', { className: 'batch-hint', textContent: `From "${slide.photo?.set || storySlides.SET}", least used first. Add photos to that folder and they join the next batch.` }));
             photoBody.push(storyPhotoPicker(p, slide, locked), storyDimControl(p, slide, locked));

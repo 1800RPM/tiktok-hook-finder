@@ -29,6 +29,7 @@ import { generateHealingSlideshow } from "./projects/dbt/ss_healing";
 import { generateUnhingedTips, generateUnhingedMath } from "./projects/dbt/unhinged_tips";
 import { generateCoupleStory } from "./projects/dbt/couple_story";
 import { generateWeirdHacks } from "./projects/dbt/weird_hacks";
+import { generateHackPhotos } from "./projects/dbt/hack_photo";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
 import { handleStudioRoute } from "./projects/dbt/ugc_studio";
@@ -3633,6 +3634,16 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 return sendJSON({ error: "Topic seed generation failed", details: String(e) }, 500);
             }
         }
+        // POST /generate-hack-photos - one photo per hack for the old look of "Weird hacks from my
+        // therapist" (hack_photo.ts). Paid: about $0.05 per photo (measured 2026-12-16), logged in
+        // studio/costs.jsonl like every Nano Banana image.
+        else if (cleanPath === "/generate-hack-photos" && method === "POST") {
+            try {
+                return sendJSON(await generateHackPhotos({ sendJSON, OUTLIER_DIR, GEMINI_API_KEY, IMAGE_LIBRARY_ROOT }, await req.json() as any));
+            } catch (e: any) {
+                return sendJSON({ error: e?.message || "Photo generation failed" }, e?.status || 500);
+            }
+        }
         // POST /generate-ss-slideshow - write copy for one aesthetic photo slideshow (copy only)
         else if (cleanPath === "/generate-ss-slideshow" && method === "POST") {
             try {
@@ -3684,6 +3695,11 @@ Output ONLY the JSON object.No markdown, no explanation.`
                         topicIndex: Number(body?.topicIndex) || 0,
                         photos: Array.isArray(body?.photos) ? body.photos : [],
                         previousLines: Array.isArray(body?.previousLines) ? body.previousLines.filter((t: unknown) => typeof t === 'string').slice(-90) : [],
+                        // 'old' = the test look of 2026-12-16: 22 words per hack at most and a photo scene per hack.
+                        look: body?.look === 'old' ? 'old' : undefined,
+                        // 'mirror' = the rotating hook in three parts for the mirror-selfie hook slide (weird_hacks.ts, HOOK_SHAPES).
+                        hook: body?.hook === 'mirror' ? 'mirror' : undefined,
+                        hookShape: typeof body?.hookShape === 'string' ? body.hookShape.slice(0, 40) : undefined,
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));
                 }

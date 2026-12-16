@@ -319,6 +319,14 @@ body[data-service="quiz"] #floating-download-btn { display: none !important; }
 .batch-pack-stage.is-square { aspect-ratio: 1 / 1; position: relative; }
 /* DBTmaxxing slides are 4:5 (1080x1350), shown whole. */
 .batch-pack-stage.is-portrait { aspect-ratio: 4 / 5; }
+/* The old weird-hack look is 2:3 (1080x1620), shown whole. TikTok letterboxes it in its 9:16
+   frame, so its safe zone is SS_SAFE_ZONE mapped onto the 2:3 slide. */
+.batch-pack-stage.is-2x3 { aspect-ratio: 2 / 3; }
+body.show-safe-zone .batch-pack-stage.is-2x3::after {
+    content: ''; position: absolute; top: 19.2%; bottom: 21.6%; left: 10%; right: 20%;
+    border: 1.5px dashed rgba(255, 255, 255, .9); outline: 1px dashed rgba(0, 0, 0, .55); outline-offset: 1px;
+    border-radius: 4px; pointer-events: none; z-index: 5;
+}
 /* A square photo post shows letterboxed in TikTok's 9:16 frame: SS_SAFE_ZONE mapped onto the square. */
 body.show-safe-zone .batch-pack-stage.is-square::after {
     content: ''; position: absolute; top: 3.8%; bottom: 7.4%; left: 10%; right: 20%;
@@ -370,6 +378,7 @@ body.show-safe-zone .batch-pack-stage.is-square::after {
 .batch-thumb { width: 44px; aspect-ratio: 9 / 16; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 6px; background: var(--bg-tertiary); color: var(--text-muted); cursor: pointer; font-size: .75rem; }
 .batch-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .batch-thumb.is-3x4 { width: 54px; aspect-ratio: 3 / 4; }
+.batch-thumb.is-2x3 { width: 50px; aspect-ratio: 2 / 3; }
 .batch-thumb.is-current { border-color: var(--accent-cyan); }
 .batch-thumb:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 1px; }
 .batch-keys { text-align: center; margin: 0; }
