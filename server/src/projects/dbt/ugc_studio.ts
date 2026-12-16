@@ -305,12 +305,16 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
     ];
     for (const b of blocks) {
         const w = words(b.text);
-        if (w > 18) add('text-length', 'block', `${b.where} has ${w} words ("${short(b.text)}"). Max 12, hard stop at 18.`);
-        else if (w > 12) add('text-length', 'warn', `${b.where} has ${w} words ("${short(b.text)}"). Aim for 12 or fewer.`);
-        else if (b.text.length > 70) add('text-length', 'warn', `${b.where} has ${b.text.length} characters. Aim for 70 or fewer.`);
+        // Length scales with on-screen time: a block that stands >=5 s may carry a longer line
+        // (33 of 84 evidence winners run past 12 words; the longest proven hook is 24).
+        const longStanding = b.dur !== undefined && b.dur >= 5;
+        if (w > 24) add('text-length', 'block', `${b.where} has ${w} words ("${short(b.text)}"). No proven hook in the evidence set beats 24 — cut it down.`);
+        else if (w > (longStanding ? 20 : 12)) add('text-length', 'warn', `${b.where} has ${w} words ("${short(b.text)}"). ${longStanding ? 'Long-standing blocks top out around 20.' : 'A block that leaves the screen quickly should stay at 12 or fewer.'}`);
+        else if (b.text.length > (longStanding ? 110 : 70)) add('text-length', 'warn', `${b.where} has ${b.text.length} characters. Aim for ${longStanding ? 110 : 70} or fewer.`);
         if (b.dur !== undefined) {
             if (b.dur <= 0) add('timing', 'warn', `${b.where} has no on-screen time (to must be after from).`);
-            else if (w / b.dur > 10) add('reading-speed', 'warn', `${b.where} needs ${(w / b.dur).toFixed(1)} words per second. Keep it at 10 or less (give it more time or cut words).`);
+            else if (w / b.dur > 10) add('reading-speed', 'block', `${b.where} needs ${(w / b.dur).toFixed(1)} words per second — unreadable. Give it more time or cut words.`);
+            else if (w / b.dur > 4) add('reading-speed', 'warn', `${b.where} runs ${(w / b.dur).toFixed(1)} words per second. Winners sit at 4 or less.`);
         }
     }
     const hookBlock = timeline.find((b) => s(b.role) === 'hook');
@@ -389,7 +393,7 @@ const HARD_RULES = `HARD RULES (a linter rejects violations):
 3. No healing promises: no "cured", "fixed my bpd", "no more anxiety", "never again".
 4. Silent. No talking to camera, no voiceover. Text on screen plus music or a borrowed sound.
 5. No app name in the hook text or the first 3 seconds. The app shows after the hook (UI, phone in hand). The name "dbt-mind" (lowercase) goes in the caption and pinned comment.
-6. Every on-screen text block: max 12 words and ~70 characters, readable at 5-10 words per second of its on-screen time. The hook must be readable in 3 s or less.
+6. Every on-screen text block must be READABLE in its on-screen time: aim for 4 words per second or less (hard stop 10 w/s), never more than 24 words. A hook that stays on screen the whole clip may run 15-24 words when the seconds allow it (two 24-word hooks in our evidence set sit at 9M+ plays); a block that leaves after ~3 s stays at 12 words or fewer.
 7. Caption: 3-5 hashtags total, always including #dbtmind.
 8. Text sits in the safe zone (not top 15 %, bottom 25 %, right 12 %).`;
 
@@ -403,7 +407,7 @@ The 6 mechanics that work, ranked. Pick ONE per hook and execute it fully:
 4. A real number as anchor ("i'm 20 with $2,100 in savings… am i fineeee?", 1.8M). Only numbers from his real usage (tension 90 → 40, day 23 streak). Never invented.
 5. Send-to-someone: address the recipient, not the viewer ("If she's special to you, send her this:", 2.2M). "your favorite person" fits BPD language perfectly.
 6. Honest community question only the audience can answer ("does the constant gut feeling that he might be cheating on me ever go away?", 770K). Real question, never rhetorical.
-Wording rules from the winners: 5-9 words beats 12; reads like a text message, not an ad; one concrete noun or number per hook; feeling first, app later; no top hook ever contains "mental health", "self care", "game changer", "life hack", "you need this" or "trust me".`;
+Wording rules from the winners: short wins by default (5-9 words beats 12), but a hook that stands on screen the whole clip may run long (up to ~24 words) when it reads like a typed comment — lowercase, "wdym"/"no because"/"not me"/"the way" openers, a trailing honest aside like "it worked tho" — never when it reads like ad copy. Reads like a text message, not an ad; one concrete noun or number per hook; feeling first, app later; no top hook ever contains "mental health", "self care", "game changer", "life hack", "you need this" or "trust me".`;
 
 const PERSONA = `PERSONA: a male German founder who built dbt-mind, a DBT skills app for people with BPD. He films silent phone UGC (hands, phone, desk, room; face optional, never talking). Voice: honest "i built this" founder, US TikTok English, lowercase casual, short, specific, a little dry. No AI tells: no em dashes, no "game-changer", "unlock", "journey", "elevate", "here's the thing", "let's dive in", no rhetorical triads, no emoji spam (max 1 emoji, usually 0). Never clinical, never preachy, never stigma.`;
 
@@ -433,7 +437,7 @@ const VARIANT_SCHEMA = `Return ONLY a JSON object, no prose, no code fences:
 {"variants":[{
   "axis": "which variant axis this one changes",
   "skill": "the DBT skill used, e.g. paced breathing",
-  "hook": "on-screen hook text, max 12 words, lowercase",
+  "hook": "on-screen hook text, lowercase; as short as it can be — up to 24 words only when the hook stays on screen the whole clip",
   "textTimeline": [{"from":0,"to":7,"text":"same as hook","role":"hook"}],
   "shots": [{"n":1,"what":"...","sec":3,"framing":"...","tip":"..."}],
   "sound": {"search":["..."],"note":"..."},
