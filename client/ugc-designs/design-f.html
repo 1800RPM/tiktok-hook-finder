@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UGC Studio · Design F · Control Room</title>
+<style>
+/* Design F · „Control Room". Master-Detail wie ein Review-Werkzeug.
+   Idee: links eine kompakte Warteschlange, rechts IMMER ein voll ausgebautes
+   Detail des gewählten Scripts (Hook riesig, Dreh, Richter komplett, Vorlage).
+   Entscheidungen fallen im Detail, nie in der Liste. Top-Navigation statt Rail.
+   Graphit + ein Amber-Akzent. Statischer Prototyp, keine API-Calls. */
+
+@font-face {
+    font-family: 'TikTok Sans';
+    src: url('../assets/font/TikTok_Sans/TikTokSans-VariableFont_opsz,slnt,wdth,wght.ttf') format('truetype');
+    font-weight: 100 900; font-display: swap;
+}
+
+:root {
+    --bg: #121316;
+    --panel: #18191d;
+    --raise: #1f2126;
+    --edge: #26282e;
+    --edge-2: #34373f;
+    --text: #f2f3f5;
+    --text-2: #a3a7b0;
+    --text-3: #6b6f79;
+    --accent: #f5a524;
+    --accent-ink: #1c1303;
+    --accent-dim: rgba(245, 165, 36, 0.12);
+    --violet: #b9a3f2;
+    --violet-dim: rgba(185, 163, 242, 0.12);
+    --good: #4ade80;
+    --warn: #e8b26a;
+    --r: 10px;
+    --r-lg: 14px;
+    --font: 'TikTok Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 14px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+.num { font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
+:is(button, a, input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- top bar ---------- */
+.top {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 22px; height: 58px; padding: 0 28px;
+    border-bottom: 1px solid var(--edge);
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 850; font-size: 11.5px; }
+.brand b { font-size: 13.5px; font-weight: 750; letter-spacing: -0.01em; }
+.tabs { display: flex; gap: 2px; height: 100%; }
+.tabs button {
+    position: relative; display: flex; align-items: center; gap: 7px; padding: 0 14px;
+    font-size: 13px; font-weight: 600; color: var(--text-2);
+    transition: color 150ms ease;
+}
+.tabs button:hover { color: var(--text); }
+.tabs button.on { color: var(--text); }
+.tabs button.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--accent); border-radius: 1px; }
+.tabs .n { font-size: 11px; font-weight: 750; color: var(--text-3); background: var(--raise); padding: 1px 7px; border-radius: 999px; }
+.tabs button.on .n { color: var(--accent-ink); background: var(--accent); }
+.top .status { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--text-3); }
+.top .status b { color: var(--text-2); font-weight: 700; }
+
+.btn {
+    display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 15px;
+    border-radius: 9px; font-size: 12.5px; font-weight: 700;
+    border: 1px solid var(--edge-2); color: var(--text-2); background: var(--raise);
+    transition: all 150ms ease;
+}
+.btn:hover { color: var(--text); border-color: var(--text-3); }
+.btn:active { transform: translateY(1px); }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.pri:hover { filter: brightness(1.06); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-3); }
+.btn.ghost:hover { color: var(--text); background: var(--raise); }
+.btn.big { height: 40px; padding: 0 20px; font-size: 13px; }
+
+.screen { display: none; }
+.screen.on { display: block; }
+
+/* ---------- Scripts: Master-Detail ---------- */
+.md { display: grid; grid-template-columns: 384px minmax(0, 1fr); min-height: calc(100dvh - 58px); }
+.queue { border-right: 1px solid var(--edge); display: flex; flex-direction: column; }
+.queue-head { display: grid; gap: 12px; padding: 18px 18px 14px; border-bottom: 1px solid var(--edge); }
+.queue-head h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+.queue-head .filters { display: flex; gap: 6px; }
+.fchip { padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 650; color: var(--text-2); border: 1px solid var(--edge-2); transition: all 150ms ease; }
+.fchip:hover { color: var(--text); }
+.fchip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.queue-list { overflow-y: auto; }
+.qrow {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+    width: 100%; text-align: left; padding: 13px 18px; border-bottom: 1px solid var(--edge);
+    transition: background 140ms ease;
+}
+.qrow:hover { background: var(--panel); }
+.qrow.on { background: var(--raise); box-shadow: inset 3px 0 0 var(--accent); }
+.qrow .mini { width: 40px; height: 54px; border-radius: 7px; overflow: hidden; background: var(--raise); }
+.qrow .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qrow .mini.own { display: grid; place-items: center; background: var(--violet-dim); border: 1px solid #3c3356; }
+.qrow .mini.own span { font-size: 10.5px; font-weight: 800; color: var(--violet); }
+.qrow .mid { min-width: 0; display: grid; gap: 2px; }
+.qrow .h { font-size: 13px; font-weight: 650; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.qrow .m { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score { font-size: 12px; font-weight: 800; padding: 4px 9px; border-radius: 7px; background: var(--raise); border: 1px solid var(--edge-2); }
+.qrow.on .score { background: var(--bg); }
+.score.hi { color: var(--good); }
+.score.mid { color: var(--text-2); }
+.score.lo { color: var(--warn); }
+.queue-foot { margin-top: auto; padding: 14px 18px; border-top: 1px solid var(--edge); display: grid; gap: 8px; }
+.queue-foot .btn { justify-content: center; }
+.queue-foot .hint { font-size: 11px; color: var(--text-3); text-align: center; }
+
+/* detail */
+.detail { padding: 34px 44px 60px; max-width: 880px; }
+.d-src { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.tag { padding: 4px 11px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.tag.own { color: var(--violet); background: var(--violet-dim); }
+.tag.clone { color: var(--accent); background: var(--accent-dim); }
+.d-src span { font-size: 12.5px; color: var(--text-3); font-weight: 600; }
+.d-hook { margin: 0 0 8px; font-size: 30px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.25; text-wrap: balance; max-width: 24ch; }
+.d-sub { margin: 0 0 26px; font-size: 13px; color: var(--text-3); }
+.d-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; }
+.d-main { display: grid; gap: 14px; }
+.panel { padding: 18px 20px; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg); }
+.panel .k { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-3); margin-bottom: 8px; }
+.panel p { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.6; }
+.panel p + p { margin-top: 8px; }
+.panel .fix { color: var(--text); }
+.panel .fix b { color: var(--accent); font-weight: 750; }
+.judge-top { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.judge-top .big { font-size: 26px; font-weight: 850; letter-spacing: -0.03em; }
+.judge-top .big.hi { color: var(--good); }
+.judge-top .big.mid { color: var(--text); }
+.judge-top .ok { font-size: 12px; font-weight: 700; color: var(--good); }
+.d-ref { display: grid; gap: 0; border: 1px solid var(--edge); border-radius: var(--r-lg); overflow: hidden; background: var(--panel); }
+.d-ref img { width: 100%; aspect-ratio: 9 / 13; object-fit: cover; display: block; }
+.d-ref .body { padding: 14px 16px; display: grid; gap: 4px; }
+.d-ref .k { font-size: 10px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-3); }
+.d-ref b { font-size: 13px; }
+.d-ref span { font-size: 11.5px; color: var(--text-3); }
+.d-acts { display: flex; gap: 10px; margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--edge); }
+.d-acts .spacer { flex: 1; }
+.kbd { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; margin-left: 8px; border-radius: 5px; background: rgba(0,0,0,0.25); border: 1px solid var(--edge-2); font-size: 10.5px; font-weight: 700; }
+
+/* ---------- Heute ---------- */
+.wrap { max-width: 1040px; margin: 0 auto; padding: 30px 40px 80px; }
+.today { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; }
+.hero {
+    position: relative; overflow: hidden; display: grid; align-content: end; gap: 10px; min-height: 320px;
+    padding: 26px 28px; border-radius: var(--r-lg); border: 1px solid var(--edge);
+    background: linear-gradient(180deg, rgba(18,19,22,0.05) 15%, rgba(18,19,22,0.93) 72%), url('https://picsum.photos/seed/film-desk-amber/900/600') center/cover;
+}
+.hero .k { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.hero h2 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.28; max-width: 24ch; }
+.hero p { margin: 0; font-size: 13px; color: var(--text-2); max-width: 52ch; }
+.hero .acts { display: flex; gap: 10px; margin-top: 8px; }
+.cards { display: grid; gap: 14px; align-content: start; }
+.kpi { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px; align-items: center; padding: 16px 20px; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg); }
+.kpi b { font-size: 25px; font-weight: 850; letter-spacing: -0.03em; grid-row: span 2; }
+.kpi .l { font-size: 12.5px; font-weight: 700; }
+.kpi .d { font-size: 11.5px; color: var(--text-3); }
+.flow { padding: 18px 20px; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg); display: grid; gap: 10px; }
+.flow h3 { margin: 0 0 2px; font-size: 12.5px; font-weight: 750; }
+.flow .st { display: grid; grid-template-columns: 70px 26px 1fr; align-items: center; gap: 10px; font-size: 12px; }
+.flow .st span { color: var(--text-3); font-weight: 600; }
+.flow .st b { text-align: right; }
+.flow .st .tr { height: 4px; border-radius: 2px; background: var(--raise); overflow: hidden; }
+.flow .st .tr i { display: block; height: 100%; background: var(--edge-2); }
+.flow .st.now span, .flow .st.now b { color: var(--text); }
+.flow .st.now .tr i { background: var(--accent); }
+
+/* ---------- Drehliste ---------- */
+.shoot { display: grid; grid-template-columns: 280px minmax(0, 1fr); border: 1px solid var(--edge); border-radius: var(--r-lg); overflow: hidden; background: var(--panel); }
+.shoot .ref { position: relative; border-right: 1px solid var(--edge); min-height: 100%; }
+.shoot .ref img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shoot .ref .meta { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 16px 14px; background: linear-gradient(180deg, transparent, rgba(12,13,16,0.92)); display: grid; gap: 2px; }
+.shoot .ref .meta .k { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.shoot .ref .meta b { font-size: 13px; }
+.shoot .ref .meta span { font-size: 11.5px; color: var(--text-2); }
+.shoot .plan { padding: 26px 30px; display: grid; gap: 16px; align-content: start; }
+.shoot .plan h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
+.beat { display: grid; grid-template-columns: 74px 1fr; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--edge); font-size: 13px; }
+.beat:last-of-type { border-bottom: 0; }
+.beat .t { color: var(--text-3); font-weight: 700; font-size: 12px; }
+.beat.hookline .x { color: var(--text); font-weight: 700; }
+.beat .x { color: var(--text-2); }
+.check { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); }
+.check .box { width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid var(--edge-2); flex-shrink: 0; }
+.check.done .box { background: var(--accent); border-color: var(--accent); }
+.check.done { color: var(--text-3); text-decoration: line-through; }
+
+@media (max-width: 1000px) {
+    .md { grid-template-columns: 1fr; }
+    .queue { border-right: 0; border-bottom: 1px solid var(--edge); }
+    .today, .shoot, .d-grid { grid-template-columns: 1fr; }
+    .detail { padding: 24px 20px 60px; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+    <div class="brand"><div class="mark">UG</div><b>UGC Studio</b></div>
+    <nav class="tabs">
+        <button data-s="heute" class="on">Heute</button>
+        <button data-s="scripts">Scripts<span class="n num">9</span></button>
+        <button data-s="drehliste">Drehliste<span class="n num">9</span></button>
+        <button>Vorlagen<span class="n num">13</span></button>
+        <button>Gepostet<span class="n num">0</span></button>
+    </nav>
+    <div class="status"><span><b>0 von 3</b> diese Woche</span><span>Posttage Di · Do · Sa</span></div>
+</header>
+
+<!-- ============ HEUTE ============ -->
+<section class="screen on" id="s-heute">
+    <div class="wrap">
+        <div class="today">
+            <div class="hero">
+                <span class="k">Dein nächster Zug</span>
+                <h2>Dreh heute das Burrito-Script, dann bleibst du im Plan.</h2>
+                <p>9 Scripts sind freigegeben. Das stärkste: eine eigene Idee mit Richter 8/10, in einem Take drehbar.</p>
+                <div class="acts"><button class="btn pri big">Drehliste öffnen</button><button class="btn big">Script ansehen</button></div>
+            </div>
+            <div class="cards">
+                <div class="kpi"><b class="num">9</b><span class="l">Drehbereit</span><span class="d">Freigegebene Scripts in der Drehliste</span></div>
+                <div class="kpi"><b class="num">5</b><span class="l">Zu prüfen</span><span class="d">Offene Scripts warten auf Freigabe</span></div>
+                <div class="flow">
+                    <h3>Pipeline</h3>
+                    <div class="st"><span>Vorlagen</span><b class="num">13</b><div class="tr"><i style="width:100%"></i></div></div>
+                    <div class="st"><span>Scripts</span><b class="num">5</b><div class="tr"><i style="width:38%"></i></div></div>
+                    <div class="st now"><span>Drehliste</span><b class="num">9</b><div class="tr"><i style="width:69%"></i></div></div>
+                    <div class="st"><span>Gedreht</span><b class="num">0</b><div class="tr"><i style="width:0%"></i></div></div>
+                    <div class="st"><span>Gepostet</span><b class="num">0</b><div class="tr"><i style="width:0%"></i></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ SCRIPTS: Master-Detail ============ -->
+<section class="screen" id="s-scripts">
+    <div class="md">
+        <aside class="queue">
+            <div class="queue-head">
+                <h1>Warteschlange · <span class="num">9</span></h1>
+                <div class="filters">
+                    <button class="fchip on">Alle</button>
+                    <button class="fchip">Eigene <span class="num">4</span></button>
+                    <button class="fchip">Vorlage <span class="num">5</span></button>
+                </div>
+            </div>
+            <div class="queue-list">
+                <button class="qrow on">
+                    <div class="mini own"><span>Du</span></div>
+                    <div class="mid">
+                        <span class="h">my dbt app said wrap yourself like a burrito and honestly? best advice all week</span>
+                        <span class="m">Eigene Idee · Self-Soothe</span>
+                    </div>
+                    <span class="score hi num">8</span>
+                </button>
+                <button class="qrow">
+                    <div class="mini"><img src="https://picsum.photos/seed/tension-screenrec/100/135" alt=""></div>
+                    <div class="mid">
+                        <span class="h">what the app told me at tension 85</span>
+                        <span class="m">@hellokilotango · 1,7M · TIPP</span>
+                    </div>
+                    <span class="score mid num">7</span>
+                </button>
+                <button class="qrow">
+                    <div class="mini"><img src="https://picsum.photos/seed/coffee-counter-morning/100/135" alt=""></div>
+                    <div class="mid">
+                        <span class="h">day 23 of doing one skill a day. am i fine or just stubborn?</span>
+                        <span class="m">@lifewithlaj · 1,8M · Paced Breathing</span>
+                    </div>
+                    <span class="score mid num">7</span>
+                </button>
+                <button class="qrow">
+                    <div class="mini own"><span>Du</span></div>
+                    <div class="mid">
+                        <span class="h">wdym my dbt app told me to use an ice pack instead of spiraling for the 100th time?? genuiley feels good tho</span>
+                        <span class="m">Eigene Idee · TIPP</span>
+                    </div>
+                    <span class="score lo num">6</span>
+                </button>
+                <button class="qrow">
+                    <div class="mini"><img src="https://picsum.photos/seed/night-lamp-phone/100/135" alt=""></div>
+                    <div class="mid">
+                        <span class="h">imagine calming down by just following a light with your eyes</span>
+                        <span class="m">@mindful.mara · 2,3M · Eye-Tracking</span>
+                    </div>
+                    <span class="score mid num">7</span>
+                </button>
+                <button class="qrow">
+                    <div class="mini own"><span>Du</span></div>
+                    <div class="mid">
+                        <span class="h">trying the half smile thing my dbt app keeps suggesting. jury is still out</span>
+                        <span class="m">Eigene Idee · Half-Smile</span>
+                    </div>
+                    <span class="score mid num">7</span>
+                </button>
+            </div>
+            <div class="queue-foot">
+                <button class="btn">+ Eigene Idee einwerfen</button>
+                <button class="btn">Idee-Agent: Ideen erfinden lassen</button>
+                <span class="hint">Agent zeigt nur Ideen, die der Zielviewer-Richter mit 8+ bewertet · bis ~4 min</span>
+            </div>
+        </aside>
+
+        <main class="detail">
+            <div class="d-src">
+                <span class="tag own">Eigene Idee</span>
+                <span>Decken-Burrito · DBT-Skill: Self-Soothe · heute 14:32 erzeugt</span>
+            </div>
+            <h1 class="d-hook">&ldquo;my dbt app said wrap yourself like a burrito and honestly? best advice all week&rdquo;</h1>
+            <p class="d-sub">On-Screen-Text, steht die ganzen 6 Sekunden. App nur in Caption + angepinntem Kommentar (&ldquo;i built dbt-mind&rdquo;).</p>
+
+            <div class="d-grid">
+                <div class="d-main">
+                    <div class="panel">
+                        <span class="k">Dein Dreh · 1 Take, stumm</span>
+                        <p>Auf dem Sofa: fest in die Decke gerollt, nur Gesicht frei, Blick zur Decke. Nicht reden, einmal tief ausatmen. Handy filmt leicht von oben, 6 Sekunden halten.</p>
+                    </div>
+                    <div class="panel">
+                        <span class="k">Richter · Zielviewer Gen-Z, 24, BPD</span>
+                        <div class="judge-top"><span class="big hi num">8/10</span><span class="ok">Ehrlichkeits-Check bestanden</span></div>
+                        <p>Visuell sofort lesbar, die Szene erzählt den Skill ohne ein Wort. &ldquo;my dbt app said&rdquo; löst die Kommentarfrage &ldquo;which app??&rdquo; aus, Disclosure in der Caption hält es ehrlich.</p>
+                        <p class="fix"><b>Noch besser:</b> Augen erst geschlossen, beim Ausatmen öffnen. Gibt dem Take eine Mikro-Bewegung.</p>
+                    </div>
+                </div>
+                <div class="d-ref">
+                    <img src="https://picsum.photos/seed/cozy-blanket-sofa/360/520" alt="Moodboard Szene">
+                    <div class="body">
+                        <span class="k">Szenen-Referenz</span>
+                        <b>Decken-Burrito, von oben</b>
+                        <span>5–8 s · 1 Overlay · 1 Shot · keine Demo · stumm</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-acts">
+                <button class="btn pri big">Freigeben<span class="kbd">F</span></button>
+                <button class="btn big">Hook bearbeiten<span class="kbd">E</span></button>
+                <span class="spacer"></span>
+                <button class="btn ghost big">Verwerfen<span class="kbd">D</span></button>
+            </div>
+        </main>
+    </div>
+</section>
+
+<!-- ============ DREHLISTE ============ -->
+<section class="screen" id="s-drehliste">
+    <div class="wrap">
+        <div class="shoot">
+            <div class="ref">
+                <img src="https://picsum.photos/seed/tension-screenrec/400/700" alt="Original-Vorlage">
+                <div class="meta">
+                    <span class="k">Original-Vorlage · daran messen</span>
+                    <b>@hellokilotango · 1,7M Plays</b>
+                    <span>20 s · 1 Overlay · 1 Shot · keine Demo · Frame-geprüft</span>
+                </div>
+            </div>
+            <div class="plan">
+                <h2>&ldquo;what the app told me at tension 85&rdquo;</h2>
+                <div>
+                    <div class="beat hookline"><span class="t num">0–20 s</span><span class="x">what the app told me at tension 85</span></div>
+                    <div class="beat"><span class="t num">Shot</span><span class="x">Screen-Recording ohne Schnitt: Tension-Check öffnen, Regler auf 85, Skills erscheinen, TIPP antippen, Timer läuft</span></div>
+                </div>
+                <div style="display:grid; gap:9px">
+                    <div class="check done"><span class="box"></span>Bildschirm aufgeräumt, Benachrichtigungen aus</div>
+                    <div class="check"><span class="box"></span>Tension-Check vorbereitet, Regler bei 0</div>
+                    <div class="check"><span class="box"></span>Aufnahme in einem Durchlauf, 18–22 s</div>
+                </div>
+                <div style="display:flex; gap:10px"><button class="btn pri big">Gedreht ✓</button><button class="btn big">Hook bearbeiten</button></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+document.querySelectorAll('.tabs button[data-s]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on');
+    document.querySelectorAll('.screen').forEach((s) => s.classList.remove('on'));
+    document.getElementById('s-' + b.dataset.s).classList.add('on');
+}));
+document.querySelectorAll('.qrow').forEach((r) => r.addEventListener('click', () => {
+    document.querySelectorAll('.qrow').forEach((x) => x.classList.remove('on'));
+    r.classList.add('on');
+}));
+document.querySelectorAll('.fchip').forEach((c) => c.addEventListener('click', () => {
+    document.querySelectorAll('.fchip').forEach((x) => x.classList.remove('on'));
+    c.classList.add('on');
+}));
+</script>
+</body>
+</html>
