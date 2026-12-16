@@ -229,7 +229,7 @@ const words = (t: string) => s(t).replace(/#\w+/g, '').split(/\s+/).filter((w) =
 const hashtagsIn = (t: string) => (s(t).match(/#[\p{L}\p{N}_]+/gu) || []).map((h) => h.toLowerCase());
 const short = (t: string) => (t.length > 60 ? t.slice(0, 57) + '...' : t);
 
-export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string; formatId?: string; voicePlan?: string }, opts?: { evidenceIds?: Set<string>; reference?: any }): { ok: boolean; issues: Issue[] } {
+export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string; formatId?: string; voicePlan?: string; pov?: string }, opts?: { evidenceIds?: Set<string>; reference?: any }): { ok: boolean; issues: Issue[] } {
     const issues: Issue[] = [];
     const add = (rule: string, severity: 'block' | 'warn', text: string) => {
         if (!issues.some((i) => i.rule === rule && i.text === text)) issues.push({ rule, severity, text });
@@ -257,7 +257,13 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
     for (const { where, text } of sources) {
         for (const re of FAKE_DISCOVERY) {
             const m = text.match(re);
-            if (m) add('fake-discovery', 'block', `The ${where} sounds like fake discovery ("${m[0]}"). You built the app: say "i built" instead.`);
+            if (m) add('fake-discovery', 'block', s((v as any).pov) === 'user'
+                ? `The ${where} invents a discovery story ("${m[0]}"). user pov: the app is simply in use — no origin story.`
+                : `The ${where} sounds like fake discovery ("${m[0]}"). You built the app: say "i built" instead.`);
+        if (s((v as any).pov) === 'user') {
+            const built = text.match(/\bi\s+(built|made|created|designed|coded|developed)\b/i);
+            if (built) add('pov-break', 'block', `The ${where} says "${built[0]}" but this plan is user pov. Either drop the builder claim or switch the plan to founder pov.`);
+        }
         }
         for (const re of BEHAVIOUR_PUNCHLINES) {
             const m = text.match(re);
@@ -391,7 +397,7 @@ export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; capt
 // Claude generation
 // ---------------------------------------------------------------------------------------------
 const HARD_RULES = `HARD RULES (a linter rejects violations):
-1. No fake discovery. He is the founder. Never "i overheard", "i found this app", "my friend showed me", "someone told me about", "i stumbled on". Honest "i built" lines only.
+1. Perspective honesty. Every plan declares "pov": "founder" or "user". founder pov: honest "i built" lines, never fake discovery ("i found this app", "my friend showed me", "someone told me about"). user pov: speaks as a regular user of the app ("this dbt app", "the app i use", "my dbt app") — NEVER "i built/made/designed", and ALSO never an invented discovery story; the app is simply there and in use. Fake discovery is banned in BOTH povs.
 2. No BPD-behaviour punchlines: no texting panic, double texting, rage, "i ruin everything", splitting jokes, "crazy ex". Use a universal feeling plus the DBT skill.
 3. No healing promises: no "cured", "fixed my bpd", "no more anxiety", "never again".
 4. Voice: silent by default — text on screen plus music or a borrowed sound. EXCEPTION: a plan marked "voicePlan":"talking" (product-talking-head family only) has the founder speak to camera: short, calm, honest spoken lines written out in the shots ("say: ..."). Never voiceover over b-roll, never lip-sync.
@@ -406,13 +412,13 @@ const HOOK_CRAFT = `HOOK CRAFT (distilled from 84 proven viral hooks in our evid
 The 6 mechanics that work, ranked. Pick ONE per hook and execute it fully:
 1. Self-recognition: name one hyper-specific feeling or moment ("texts I get from my daughter when I'm already overstimulated", 16.5M). The more specific, the stronger. Generic = dead.
 2. Promise line the demo then proves: one small concrete promise a 10 s demo can cash ("heres an alarm clock that wakes you up only when youre almost awake", 12.4M).
-3. Honest curiosity gap: announce without showing ("I built an app that…", 20M). Honest openers only: "i built", "i added", "nobody asked but".
+3. Honest curiosity gap: announce without showing ("I built an app that…", 20M). founder pov openers: "i built", "i added", "nobody asked but". user pov openers: "this app", "the way this app", "pov:", never a discovery claim.
 4. A real number as anchor ("i'm 20 with $2,100 in savings… am i fineeee?", 1.8M). Only numbers from his real usage (tension 90 → 40, day 23 streak). Never invented.
 5. Send-to-someone: address the recipient, not the viewer ("If she's special to you, send her this:", 2.2M). "your favorite person" fits BPD language perfectly.
 6. Honest community question only the audience can answer ("does the constant gut feeling that he might be cheating on me ever go away?", 770K). Real question, never rhetorical.
 Wording rules from the winners: short wins by default (5-9 words beats 12), but a hook that stands on screen the whole clip may run long (up to ~24 words) when it reads like a typed comment — lowercase, "wdym"/"no because"/"not me"/"the way" openers, a trailing honest aside like "it worked tho" — never when it reads like ad copy. Reads like a text message, not an ad; one concrete noun or number per hook; feeling first, app later; no top hook ever contains "mental health", "self care", "game changer", "life hack", "you need this" or "trust me".`;
 
-const PERSONA = `PERSONA: a male German founder who built dbt-mind, a DBT skills app for people with BPD. He films phone UGC in two modes: silent (hands, phone, desk, room; text on screen) and, since 12/2026, simple product-focused talking heads (face to camera, calm short spoken sentences, zero performance energy — only for plans marked voicePlan "talking"). Voice: honest "i built this" founder, US TikTok English, lowercase casual, short, specific, a little dry. No AI tells: no em dashes, no "game-changer", "unlock", "journey", "elevate", "here's the thing", "let's dive in", no rhetorical triads, no emoji spam (max 1 emoji, usually 0). Never clinical, never preachy, never stigma.`;
+const PERSONA = `PERSONA: a male German founder who built dbt-mind, a DBT skills app for people with BPD. He films phone UGC in two modes: silent (hands, phone, desk, room; text on screen) and, since 12/2026, simple product-focused talking heads (face to camera, calm short spoken sentences, zero performance energy — only for plans marked voicePlan "talking"). He posts in two povs, chosen per video: "founder" (honest "i built this") and "user" (a regular person showing the app they use, no origin story, no builder claims). US TikTok English, lowercase casual, short, specific, a little dry. No AI tells: no em dashes, no "game-changer", "unlock", "journey", "elevate", "here's the thing", "let's dive in", no rhetorical triads, no emoji spam (max 1 emoji, usually 0). Never clinical, never preachy, never stigma.`;
 
 function formatBrief(f: any) {
     const lines = [
@@ -440,6 +446,7 @@ const VARIANT_SCHEMA = `Return ONLY a JSON object, no prose, no code fences:
 {"variants":[{
   "axis": "which variant axis this one changes",
   "voicePlan": "silent | talking — talking ONLY for product-talking-head plans; spoken lines then go into shots as what: \"say: ...\"",
+  "pov": "founder | user — follow the pov the brief names; it changes voice, caption and pinned comment",
   "skill": "the DBT skill used, e.g. paced breathing",
   "hook": "on-screen hook text, lowercase; as short as it can be — up to 24 words only when the hook stays on screen the whole clip",
   "textTimeline": [{"from":0,"to":7,"text":"same as hook","role":"hook"}],
@@ -495,7 +502,7 @@ async function callClaude(apiKey: string, system: string, messages: { role: 'use
     throw new Error('Anthropic is overloaded. Try again in a minute.');
 }
 
-function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string>; reference?: any; voicePlan?: string }) {
+function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string>; reference?: any; voicePlan?: string; pov?: string }) {
     const at = nowIso();
     const timeline: TextBlock[] = (Array.isArray(raw?.textTimeline) ? raw.textTimeline : [])
         .map((b: any) => ({ from: n(b?.from), to: n(b?.to), text: s(b?.text), role: s(b?.role) || 'beat' }))
@@ -517,6 +524,7 @@ function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: stri
         caption, pinnedComment: s(raw?.pinnedComment), hashtags,
         axis: s(raw?.axis) || extra.axis || undefined,
         voicePlan: (s(raw?.voicePlan) === 'talking' || extra.voicePlan === 'talking') ? 'talking' : 'silent',
+        pov: (s(raw?.pov) === 'user' || extra.pov === 'user') ? 'user' : 'founder',
         seedPostId: extra.seedPostId || undefined,
         referenceId: extra.referenceId || undefined,
         notes: s(raw?.notes) || undefined,
@@ -711,6 +719,7 @@ async function generateOwnIdeaVariant(deps: Deps, body: any) {
     const idea = s(body?.idea).slice(0, 1500);
     const givenHook = s(body?.hook).slice(0, 300);
     const family = ['product-talking-head', 'hook-demo', 'long-text'].includes(s(body?.family)) ? s(body?.family) : '';
+    const pov = s(body?.pov) === 'user' ? 'user' : 'founder';
     if (!idea) throw Object.assign(new Error('Pass "idea": one or two sentences describing the scene and the DBT skill.'), { status: 400 });
 
     const existing = await loadVariants(deps);
@@ -718,6 +727,10 @@ async function generateOwnIdeaVariant(deps: Deps, body: any) {
     const appFacts = (await Bun.file(path.join(studioDir(deps), 'APP_FACTS.md')).text().catch(() => '')).trim();
     const ideaBlock = `FOUNDER'S OWN IDEA (this is the source — not an adaptation of a reference video):
 ${idea}
+
+POV for this plan: ${pov === 'user'
+        ? 'user — he appears as a regular person using the app. No "i built" lines anywhere, no invented discovery story; caption and pinned comment name the app neutrally ("app is dbt-mind"). Set "pov":"user".'
+        : 'founder — honest "i built" voice; the caption carries the founder disclosure ("i built dbt-mind"). Set "pov":"founder".'}
 
 ${givenHook
         ? `The founder already wrote the hook. Use it VERBATIM — keep the lowercase, the punctuation, even intentional typos: "${givenHook}". Change it only if it breaks a hard rule, and then as little as possible.`
@@ -751,7 +764,7 @@ ${family === 'product-talking-head'
     }
     if (!raw) throw new Error('Claude did not return a variant.');
 
-    const extra = family === 'product-talking-head' ? { voicePlan: 'talking' } : {};
+    const extra = { pov, ...(family === 'product-talking-head' ? { voicePlan: 'talking' } : {}) };
     let v = normaliseVariant(raw, 'eigene-idee', extra);
     const dup = !givenHook && seen.has(hookKey(v.hook));
     if (!v.lint.ok || dup) {
@@ -801,7 +814,8 @@ Therefore: the DEFAULT register is plain-specific - write like a calm person des
 // The three format families that convert to DOWNLOADS, not just views (Holly Frick / Playkit,
 // 13 apps' UGC campaigns 2026, founder-confirmed 16.12.2026). The idea agent pitches ONLY these.
 const FORMAT_FAMILIES = `FORMAT FAMILIES — proven download drivers (analysis of 13 apps' UGC campaigns, Playkit 2026). Every idea MUST carry a "family" and follow its structure. Quota: exactly 4 ideas per family per batch of 12.
-A. "product-talking-head" — the founder speaks to camera about ONE real feature or one honest founder moment. Fewest views, MOST downloads. Structure: face to camera, calm and dry, 15-35 s, 2-4 short spoken beats (write them as spoken lines), hook also as on-screen text in second 1, app screen may appear after the hook. voicePlan "talking".
+Every idea ALSO declares a "pov": "founder" (honest "i built") or "user" (a regular person showing the app they use — no builder claims, no invented discovery story). Per batch of 12: at least 4 founder-pov and at least 4 user-pov ideas.
+A. "product-talking-head" — the creator speaks to camera about ONE real feature (founder pov: an honest builder moment; user pov: a plain "this is what it does for me" walk-through). Fewest views, MOST downloads. Structure: face to camera, calm and dry, 15-35 s, 2-4 short spoken beats (write them as spoken lines), hook also as on-screen text in second 1, app screen may appear after the hook. voicePlan "talking".
 B. "hook-demo" — a strong text hook, then the app visibly does the thing. Strong downloads. Structure: silent, hook overlay in 0-3 s, then screen recording or over-shoulder phone demo (5-20 s) that cashes the promise exactly. voicePlan "silent".
 C. "long-text" — one long on-screen text (story, confession, list) over a static shot. Volume play: most views, feeds the funnel. Structure: silent, 15-24 word hook on screen the whole clip OR sequential blocks, 8-20 s, no demo needed. voicePlan "silent".
 Shocked-face-then-demo, AI creators and copying competitor Meta ads are proven LOSERS — never pitch them.`;
@@ -822,7 +836,7 @@ const IDEA_RULES = `Rules for a GOOD idea:
 - Every scene must be filmable by one man alone at home in under 5 minutes with a phone.
 - In the silent families (hook-demo, long-text) the VISUAL carries the idea: if the frozen frame alone is not interesting, the idea is dead. In product-talking-head the SPOKEN FIRST SENTENCE carries it: if the first line would not stop you, the idea is dead.
 - The DBT skill or feeling must be real and the action honest.
-- Generic "dbt app" in the hook is welcome (comment bait); the app NAME stays banned. Every caption carries the founder disclosure ("i built dbt-mind"), so "my dbt app" is honest, never fake discovery.`;
+- Generic "dbt app" in the hook is welcome (comment bait); the app NAME stays banned. founder-pov captions carry the founder disclosure ("i built dbt-mind"); user-pov captions/pinned comments name the app neutrally ("app is dbt-mind"), never a discovery story and never builder claims.`;
 
 async function runIdeaAgent(deps: Deps, body: any) {
     if (!deps.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is not set'), { status: 500 });
@@ -856,7 +870,7 @@ async function runIdeaAgent(deps: Deps, body: any) {
 - 1-4: rule broken (stigma joke, healing promise, not filmable alone, talking in a silent family, wrong/missing family) or boring.
 Balance guard: do not let one family sweep the list - when two ideas are equally strong, give the higher score to the family with fewer strong ideas so the founder always sees a mix.
 Hard penalties: equipment not already in every flat = cap 5. Same joke as another idea in the list = cap 6 for the weaker one. More than one slang marker (wdym/no because/atp/not me/tho/??) in a hook = cap 6.
-Not a risk: "my dbt app" / "the dbt app" - the caption carries the founder disclosure.
+Not a risk: "my dbt app" / "the dbt app" (founder pov carries the disclosure in the caption; user pov means the app he uses). Hard block: user-pov idea with "i built/made" lines, or ANY pov with an invented discovery story.
 Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise the score most.`,
         'Return ONLY JSON: {"scores":[{"title":"...","score":n,"verdict":"one short German sentence","risk":"empty or the worry","fix":"empty or one short German suggestion"}]} in the same order as given. Keep every sentence short.',
     ].join('\n\n');
@@ -888,7 +902,7 @@ Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise
             usedHooks.length ? `HOOKS ALREADY USED (never repeat or lightly reword):\n${usedHooks.slice(-40).map((h: string) => `- ${h}`).join('\n')}` : '',
             pastIdeas.length ? `IDEAS FROM EARLIER AGENT RUNS (already pitched - a strict judge kept only the best, so invent something ELSE, in different corners):\n${pastIdeas.slice(-48).map((i: any) => `- ${s(i.title)} ("${s(i.hook).slice(0, 60)}")`).join('\n')}` : '',
             IDEA_CATEGORIES,
-            `Return ONLY JSON: {"ideas":[{"title":"2-4 words","family":"product-talking-head | hook-demo | long-text","category":"one of the 9 category names","scene":"what the camera sees, filmable alone in minutes; for product-talking-head include the 2-4 spoken lines verbatim","skill":"the real DBT skill or feeling","hook":"the on-screen hook, lowercase","mechanic":"which hook mechanic and why it stops the scroll","equipment":"what is needed beyond the phone - must already be in every flat"}]} with exactly 12 ideas: 4 per family. Keep every field short so the JSON stays complete.`,
+            `Return ONLY JSON: {"ideas":[{"title":"2-4 words","family":"product-talking-head | hook-demo | long-text","pov":"founder | user","category":"one of the 9 category names","scene":"what the camera sees, filmable alone in minutes; for product-talking-head include the 2-4 spoken lines verbatim","skill":"the real DBT skill or feeling","hook":"the on-screen hook, lowercase","mechanic":"which hook mechanic and why it stops the scroll","equipment":"what is needed beyond the phone - must already be in every flat"}]} with exactly 12 ideas: 4 per family. Keep every field short so the JSON stays complete.`,
         ].filter(Boolean).join('\n\n');
 
         let ideas: any[] = [];
@@ -909,7 +923,7 @@ Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise
             .map((idea: any, i: number) => ({ ...idea, ...((scores[i]?.title ? scores[i] : scores.find((x: any) => x.title === idea.title)) || {}) }))
             .map((x: any) => ({ ...x, score: Math.round(n(x.score)) || 0 }));
         generated += scored.length;
-        history.runs = [...(history.runs || []), { at: nowIso(), scored: scored.map(({ title, hook, family, category, score }: any) => ({ title, hook, family, category, score })) }].slice(-20);
+        history.runs = [...(history.runs || []), { at: nowIso(), scored: scored.map(({ title, hook, family, pov, category, score }: any) => ({ title, hook, family, pov, category, score })) }].slice(-20);
         kept.push(...scored.filter((x: any) => x.score >= MIN_SCORE));
         console.log(`[Studio] idea agent round ${rounds}: ${scored.length} judged, ${kept.length} total at >=${MIN_SCORE}`);
     }
@@ -935,7 +949,7 @@ Judge five things:
 1. Mechanic kept: the reason the original stopped the scroll survives the topic swap.
 2. Hook strength per the hook craft rules above.
 3. Payoff: the shots and text timeline actually prove the hook's promise.
-4. Niche fit: universal feeling plus a real DBT skill, no BPD cliches, honest founder voice.
+4. Niche fit: universal feeling plus a real DBT skill, no BPD cliches, voice matches the plan's pov (founder: honest builder voice; user: regular user of the app, no builder claims, no discovery story).
 5. Structure fidelity: same number of on-screen text overlays as the original, total length close to the original's, no demo if the original has none. A one-sentence original turned into a multi-beat tutorial is a structure failure — cap the score at 5.`,
         'Return ONLY JSON: {"score": n, "verdict": "one short German sentence: why this score", "fix": "one short German sentence: the single change that would raise the score most (empty string if score >= 9)"}',
     ].join('\n\n');
