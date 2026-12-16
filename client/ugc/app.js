@@ -109,14 +109,9 @@
         hookSaved: new Set(),      // variant ids mit frisch gespeichertem Hook (Hint-Text)
         refreshBusy: false,
         animating: false,
-        collapsed: new Set(),      // Scripts-Tab: eingeklappte Sektionen ('own' | 'cloned'), persistiert
+        scriptSel: null,           // Scripts: id des gewählten Scripts (Master-Detail)
+        scriptPane: null,          // Scripts: 'detail' | 'intake' | 'agent'
     };
-    try { JSON.parse(localStorage.getItem('UGC_SECT_COLLAPSED') || '[]').forEach((k) => ui.collapsed.add(String(k))); } catch { /* frisch starten */ }
-    function toggleSect(k) {
-        if (ui.collapsed.has(k)) ui.collapsed.delete(k); else ui.collapsed.add(k);
-        localStorage.setItem('UGC_SECT_COLLAPSED', JSON.stringify([...ui.collapsed]));
-        renderAll();
-    }
     // Vorlagen-Review (ein Proof im Fokus, keyboard-first)
     const rv = {
         items: null,    // snapshot of the "new" proofs under review (null = not started)
@@ -216,10 +211,11 @@
     function renderAll() {
         if (isEditing()) { pendingRender = true; return; }
         pendingRender = false;
+        const flush = ui.view === 'scripts' && state.status === 'ok';
         root.innerHTML = `<div class="shell">
-            ${railHtml()}
-            <main class="main"><div class="main-inner">${mainHtml()}</div></main>
-            ${sideHtml()}
+            ${tabsbarHtml()}
+            ${flush ? `<main class="main is-flush">${mainHtml()}</main>`
+                : `<main class="main"><div class="main-inner">${mainHtml()}</div></main>`}
         </div>`;
         if (ui.view === 'vorlagen') renderRvMedia();
         autosizeHooks();
@@ -232,8 +228,8 @@
         });
     }
 
-    // ---------- nav rail ----------
-    function railHtml() {
+    // ---------- Tabs-Leiste (Design F: Top-Nav mit Labels + Zählern) ----------
+    function tabsbarHtml() {
         const badge = {
             vorlagen: proofCounts().new,
             scripts: ideaScripts().length,
@@ -241,17 +237,18 @@
             gepostet: postables().length,
         };
         const items = VIEWS.map((v, i) => `
-            <button type="button" class="nav-item${ui.view === v.id ? ' is-active' : ''}" data-nav="${v.id}"
-                data-tip="${esc(v.tip)}" title="${esc(v.tip)} (${i + 1})"${ui.view === v.id ? ' aria-current="page"' : ''}>
-                ${ic(v.icon)}
-                ${dataOk() && badge[v.id] ? `<span class="badge num">${badge[v.id]}</span>` : ''}
+            <button type="button"${ui.view === v.id ? ' class="is-active" aria-current="page"' : ''} data-nav="${v.id}" title="${esc(v.tip)} (${i + 1})">
+                ${esc(v.tip)}${dataOk() && badge[v.id] ? `<span class="n num">${badge[v.id]}</span>` : ''}
             </button>`).join('');
-        return `<nav class="rail" aria-label="Bereiche">
-            <div class="logo" aria-hidden="true">UG</div>
-            ${items}
-            <div class="rail-spacer"></div>
-            <a class="nav-item" href="#tools" data-tip="Studio-Tools" title="Studio-Tools">${ic('tools')}</a>
-        </nav>`;
+        const w = dataOk() ? (state.data.week || {}) : null;
+        const status = w
+            ? `<div class="status"><span><b class="num">${num(w.posted7d)} von 3</b> diese Woche</span><span>Posttage Di · Do · Sa</span></div>`
+            : '<div class="status"></div>';
+        return `<header class="tabsbar">
+            <div class="mark" aria-hidden="true">UG</div>
+            <nav class="tabs" aria-label="Bereiche">${items}<a href="#tools">Studio-Tools</a></nav>
+            ${status}
+        </header>`;
     }
 
     // ---------- main ----------
@@ -694,56 +691,141 @@
             });
     }
 
-    // ---------- view: Scripts ----------
+    // ---------- view: Scripts (Master-Detail, Design F) ----------
     function scriptsHtml() {
         const items = ideaScripts();
-        const head = headHtml('Scripts', '', 'Alle offenen Scripts. <strong>Freigeben</strong> schiebt eins in die Drehliste, <strong>Verwerfen</strong> löscht es (5 s Rückgängig).');
-        const ideaForm = `<form class="own-idea" data-ownidea>
-            <span class="hook-eyebrow">Eigene Idee · ohne Vorlage</span>
-            <textarea name="idea" rows="2" required placeholder="Szene + Skill beschreiben: wo bist du, was sieht man, welcher DBT-Skill … (stumm, 5–8 s, App nur in der Caption)"></textarea>
-            <input name="hook" type="text" autocomplete="off" placeholder="Hook (optional) – leer lassen, dann schreibt der Generator einen in Comment-Speak">
-            <div class="row-actions">
-                <button type="submit" class="btn primary small"${ui.busy.has('own-idea') ? ' disabled' : ''}>${ui.busy.has('own-idea') ? '<span class="spinner"></span>' : ''}Script erzeugen</button>
-                <span class="own-idea-sub">Lint + Richter laufen automatisch · ~60 s</span>
-            </div>
-            ${statusHtml('own-idea', 'Script wird geschrieben und vom Richter bewertet … ~60 s')}
-        </form>`;
         const own = items.filter(isOwnIdea);
         const cloned = items.filter((v) => !isOwnIdea(v));
-        const sectHead = (k, title, sub, n) => `<button type="button" class="sect-toggle${ui.collapsed.has(k) ? ' is-closed' : ''}" data-act="toggle-sect" data-k="${k}" aria-expanded="${ui.collapsed.has(k) ? 'false' : 'true'}">
-            <span class="chev">${ic('chev', 2.2)}</span>
-            <span class="t">${title}<small>${sub}</small></span>
-            <span class="count num">${n}</span>
-        </button>`;
-        const left = `<section class="col${ui.collapsed.has('own') ? ' is-closed' : ''}">
-            ${sectHead('own', 'Eigene Ideen', 'ohne Vorlage · Intake & Idee-Agent', own.length)}
-            <div class="col-body">
-                ${ideaForm}
-                ${ideaAgentHtml()}
-                ${own.length ? `<div class="list">${own.map(scriptRowHtml).join('')}</div>` : ''}
+        const sel = items.find((v) => String(v.id) === String(ui.scriptSel)) || items[0] || null;
+        if (sel) ui.scriptSel = String(sel.id);
+        const pane = ['intake', 'agent'].includes(ui.scriptPane) ? ui.scriptPane : (sel ? 'detail' : 'intake');
+        const queue = `<aside class="queue">
+            <div class="queue-head">
+                <h1>Scripts · <span class="num">${items.length}</span></h1>
+                <p><strong>Freigeben</strong> schiebt in die Drehliste · <strong>Verwerfen</strong> löscht (5 s Rückgängig)</p>
             </div>
-        </section>`;
-        const right = `<section class="col${ui.collapsed.has('cloned') ? ' is-closed' : ''}">
-            ${sectHead('cloned', 'Nach Vorlage', 'Struktur-Klone aus gesourcten UGC-Videos', cloned.length)}
-            <div class="col-body">
-                ${cloned.length ? `<div class="list">${cloned.map(scriptRowHtml).join('')}</div>`
-                    : `<div class="empty plain"><p><strong>Keine Vorlagen-Scripts offen.</strong> Behalte im Vorlagen-Tab ein Video, dann liegt hier der Struktur-Klon.</p></div>`}
+            <div class="queue-list">
+                ${own.length ? `<div class="qgroup">Eigene Ideen<span class="n">${own.length}</span></div>${own.map((v) => qrowHtml(v, pane, sel)).join('')}` : ''}
+                ${cloned.length ? `<div class="qgroup">Nach Vorlage<span class="n">${cloned.length}</span></div>${cloned.map((v) => qrowHtml(v, pane, sel)).join('')}` : ''}
+                ${!items.length ? `<div class="qgroup">Keine offenen Scripts</div>` : ''}
             </div>
-        </section>`;
-        return head + `<div class="scripts-cols">${left}${right}</div>`;
+            <div class="queue-foot">
+                <button type="button" class="btn${pane === 'intake' ? ' is-on' : ''}" data-act="pane-intake">+ Eigene Idee einwerfen</button>
+                <button type="button" class="btn${pane === 'agent' ? ' is-on' : ''}" data-act="pane-agent">Idee-Agent starten</button>
+                <span class="hint">Agent zeigt nur Ideen mit 8+ vom Zielviewer-Richter · bis ~4 min</span>
+            </div>
+        </aside>`;
+        const detail = pane === 'intake' ? intakePaneHtml()
+            : pane === 'agent' ? agentPaneHtml()
+            : sel ? detailPaneHtml(sel)
+            : intakePaneHtml();
+        return `<div class="md">${queue}<main class="detail">${detail}</main></div>`;
     }
 
-    // ---------- Idee-Agent: erfindet gescorte, drehbare Ideen ----------
-    function ideaAgentHtml() {
-        const btn = `<button type="button" class="btn small" data-act="idea-agent"${ui.busy.has('idea-agent') ? ' disabled' : ''}>
-            ${ui.busy.has('idea-agent') ? '<span class="spinner"></span>Agent denkt … bis ~4 min' : `${ic('refresh', 1.8)}Ideen erfinden lassen`}</button>`;
+    function qrowHtml(v, pane, sel) {
+        const on = pane === 'detail' && sel && String(sel.id) === String(v.id);
+        const own = isOwnIdea(v);
+        const proof = proofOf(v.referenceId);
+        const cover = proof ? mediaUrl(coverPathOf(proof)) : '';
+        const sc = v.judge?.score;
+        const scCls = !sc ? 'none' : sc >= 8 ? 'hi' : sc >= 7 ? 'mid' : 'lo';
+        const issues = (v.lint?.issues || []).length;
+        const meta = own
+            ? [v.skill, issues ? `${issues} Hinweis${issues === 1 ? '' : 'e'}` : ''].filter(Boolean).join(' · ') || 'Eigene Idee'
+            : [`@${v.referenceHandle || proof?.handle || '?'}`, v.referencePlays ? k(v.referencePlays) : plays(proof) ? k(plays(proof)) : '', v.skill || ''].filter(Boolean).join(' · ');
+        return `<button type="button" class="qrow${on ? ' is-on' : ''}" data-act="sel-script" data-id="${esc(v.id)}"${on ? ' aria-current="true"' : ''}>
+            <span class="mini${own ? ' own' : ''}">${own ? '<span>Du</span>' : cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+            <span class="mid"><span class="h">${esc(v.hook || 'Ohne Hook')}</span><span class="m">${esc(meta)}</span></span>
+            <span class="qscore ${scCls} num">${sc || '·'}</span>
+        </button>`;
+    }
+
+    function detailPaneHtml(v) {
+        const key = `variant:${v.id}`;
+        const own = isOwnIdea(v);
+        const proof = proofOf(v.referenceId);
+        const cover = proof ? mediaUrl(coverPathOf(proof)) : '';
+        const shot = v.shots?.[0]?.what || '';
+        const lintOk = v.lint && v.lint.ok && !(v.lint.issues || []).length;
+        const lintIssues = v.lint?.issues || [];
+        const sc = v.judge?.score;
+        const scCls = !sc ? '' : sc >= 8 ? 'hi' : sc >= 7 ? 'mid' : 'lo';
+        const hookSecs = v.textTimeline?.length === 1 && v.textTimeline[0].to ? `steht die ganzen ${num(v.textTimeline[0].to)} Sekunden` : 'On-Screen-Text';
+        const struct = proof?.structure ? [
+            proof.structure.durationSec ? `${proof.structure.durationSec} s` : '',
+            proof.structure.overlays != null ? `${proof.structure.overlays} Overlay${proof.structure.overlays === 1 ? '' : 's'}` : '',
+            proof.structure.shots != null ? `${proof.structure.shots} Shot${proof.structure.shots === 1 ? '' : 's'}` : '',
+            proof.structure.demo === false ? 'keine Demo' : proof.structure.demo ? 'mit Demo' : '',
+        ].filter(Boolean).join(' · ') : '';
+        return `<div class="d-inner">
+            <div class="d-src">
+                ${own ? '<span class="tag own">Eigene Idee</span>' : '<span class="tag clone">Nach Vorlage</span>'}
+                <span>${esc([own ? '' : `Struktur-Klon von @${v.referenceHandle || proof?.handle || '?'}`, v.skill ? `DBT-Skill: ${v.skill}` : '', formatName(v.formatId) !== 'Eigene Idee' && own ? '' : ''].filter(Boolean).join(' · ') || (own ? 'ohne Vorlage' : ''))}</span>
+            </div>
+            <span class="hook-eyebrow" id="hook-label-${esc(v.id)}">Hook · On-Screen-Text im Video (hier direkt editierbar)</span>
+            <textarea class="hook d-hook" data-hook="${esc(v.id)}" rows="1" spellcheck="false" aria-labelledby="hook-label-${esc(v.id)}">${esc(v.hook || '')}</textarea>
+            <p class="d-sub">${esc(hookSecs)} · App nur in Caption + angepinntem Kommentar (&ldquo;i built dbt-mind&rdquo;)</p>
+            ${shot ? `<div class="sect">
+                <span class="k">Dein Dreh · 1 Take, stumm</span>
+                <p>${esc(shot)}</p>
+            </div>` : ''}
+            ${v.judge?.verdict || sc ? `<div class="sect">
+                <span class="k">Richter · Zielviewer Gen-Z, 24, BPD</span>
+                <div class="judge-head">
+                    ${sc ? `<span class="big ${scCls} num">${sc}/10</span>` : ''}
+                    ${lintOk ? '<span class="ok">Ehrlichkeits-Check bestanden</span>'
+                        : lintIssues.length ? `<span class="warnt">${lintIssues.length} Hinweis${lintIssues.length === 1 ? '' : 'e'}: ${esc(lintIssues[0].text || lintIssues[0].rule || '')}</span>` : ''}
+                </div>
+                ${v.judge?.verdict ? `<p>${esc(v.judge.verdict)}</p>` : ''}
+                ${v.judge?.fix ? `<div class="fixline"><span class="fk">Noch besser</span><p>${esc(v.judge.fix)}</p></div>` : ''}
+            </div>` : ''}
+            ${proof ? `<div class="sect">
+                <span class="k">Original-Vorlage · daran messen</span>
+                <div class="refstrip">
+                    <span class="rthumb">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="initials">${esc(initialsOf(proof.handle))}</span>`}</span>
+                    <div class="t">
+                        <b>@${esc(proof.handle || '')}${plays(proof) ? ` · ${k(plays(proof))} Plays` : ''}</b>
+                        <span>${esc(struct)}${struct ? ' · ' : ''}${proof.voice === 'silent' ? 'ohne Reden' : ''}${proof.url ? ` · <a href="${esc(proof.url)}" target="_blank" rel="noopener">Original ansehen ${ic('ext', 1.8)}</a>` : ''}</span>
+                    </div>
+                </div>
+            </div>` : ''}
+        </div>
+        <div class="d-acts"><div class="in">
+            <button type="button" class="btn primary" data-act="approve" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
+                ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Freigeben</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn quiet danger" data-act="discard-variant" data-id="${esc(v.id)}">Verwerfen</button>
+            ${statusHtml(key, 'Wird freigegeben … ~2 s')}
+        </div></div>`;
+    }
+
+    function intakePaneHtml() {
+        return `<div class="d-inner">
+            <div class="d-src"><span class="tag own">Eigene Idee</span><span>ohne Vorlage · neues Script</span></div>
+            <h1 class="hook" style="margin-bottom:6px">Eigene Idee einwerfen</h1>
+            <p class="d-sub">Szene + DBT-Skill genügt. Hook optional, sonst schreibt ihn der Generator in Comment-Speak.</p>
+            <div class="sect">
+                <form class="own-idea" data-ownidea>
+                    <textarea name="idea" rows="3" required placeholder="Wo bist du, was sieht man, welcher DBT-Skill? (stumm, 5–8 s, App nur in der Caption)"></textarea>
+                    <input name="hook" type="text" autocomplete="off" placeholder="Hook (optional)">
+                    <div class="row-actions">
+                        <button type="submit" class="btn primary"${ui.busy.has('own-idea') ? ' disabled' : ''}>${ui.busy.has('own-idea') ? '<span class="spinner"></span>' : ''}Script erzeugen</button>
+                        <span class="own-idea-sub">Lint + Richter laufen automatisch · ~60 s</span>
+                    </div>
+                    ${statusHtml('own-idea', 'Script wird geschrieben und vom Richter bewertet … ~60 s')}
+                </form>
+            </div>
+        </div>`;
+    }
+
+    function agentPaneHtml() {
         const cards = (ui.agentIdeas || []).map((idea, i) => {
             const key = `adopt:${i}`;
             return `<article class="agent-idea">
                 <div class="row-line">
                     <span class="chip kind num">${esc(String(idea.score || '?'))}/10</span>
-                    <span class="chip">${esc(idea.category || '')}</span>
-                    <span class="chip">${esc(idea.skill || '')}</span>
+                    ${idea.category ? `<span class="chip">${esc(idea.category)}</span>` : ''}
+                    ${idea.skill ? `<span class="chip">${esc(idea.skill)}</span>` : ''}
                 </div>
                 <p class="agent-hook">&ldquo;${esc(idea.hook || '')}&rdquo;</p>
                 <p class="agent-scene">${esc(idea.scene || '')}</p>
@@ -757,13 +839,18 @@
                 ${statusHtml(key, 'Script wird geschrieben … ~60 s')}
             </article>`;
         }).join('');
-        return `<div class="agent-box">
-            <div class="row-line" style="justify-content:space-between">
-                <span class="hook-eyebrow">Idee-Agent · zeigt nur Ideen, die der Zielviewer-Richter mit 8+ bewertet</span>
-                ${btn}
+        return `<div class="d-inner">
+            <div class="d-src"><span class="tag own">Idee-Agent</span><span>zeigt nur Ideen, die der Zielviewer-Richter mit 8+ bewertet</span></div>
+            <h1 class="hook" style="margin-bottom:6px">Ideen erfinden lassen</h1>
+            <p class="d-sub">Bis zu 3 Runden à 12 Ideen, nur 8+/10 kommen durch · bis ~4 min</p>
+            <div class="sect">
+                <div class="row-actions" style="margin-bottom:${cards ? '16px' : '0'}">
+                    <button type="button" class="btn primary" data-act="idea-agent"${ui.busy.has('idea-agent') ? ' disabled' : ''}>
+                        ${ui.busy.has('idea-agent') ? '<span class="spinner"></span>Agent denkt … bis ~4 min' : `${ic('refresh', 1.8)}Ideen erfinden lassen`}</button>
+                </div>
+                ${statusHtml('idea-agent', 'Agent erfindet Ideen in bis zu 3 Runden, bis genug 8+ dabei sind … bis ~4 min')}
+                ${cards ? `<div class="agent-list" style="margin-top:14px">${cards}</div>` : ''}
             </div>
-            ${statusHtml('idea-agent', 'Agent erfindet Ideen in bis zu 3 Runden, bis genug 8+ dabei sind … bis ~4 min')}
-            ${cards}
         </div>`;
     }
 
@@ -817,37 +904,6 @@
             ui.errs.set('own-idea', e.message || 'Fehlgeschlagen');
         }
         renderAll();
-    }
-
-    function scriptRowHtml(v) {
-        const key = `variant:${v.id}`;
-        const own = isOwnIdea(v);
-        const proof = proofOf(v.referenceId);
-        const cover = proof ? mediaUrl(coverPathOf(proof)) : '';
-        return `<article class="row" data-id="${esc(v.id)}">
-            <div class="row-thumb ${own ? 'own' : gradOf(proof?.handle)}">
-                ${own ? `<span class="initials" aria-hidden="true">Du</span>`
-                : cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="initials" aria-hidden="true">${esc(initialsOf(proof?.handle))}</span>`}
-            </div>
-            <div class="row-body">
-                <span class="hook-eyebrow">Hook · On-Screen-Text im Video</span>
-                <h3 class="row-hook">&ldquo;${esc(v.hook || '')}&rdquo;</h3>
-                ${v.shots?.[0]?.what ? `<p class="row-shot clamp" data-act="expand-text" title="Klicken zum Auf-/Zuklappen"><span class="k">Dein Dreh</span>${esc(v.shots[0].what)}${v.skill ? ` · Skill: ${esc(v.skill)}` : ''}</p>` : ''}
-                ${judgeLine(v, { clamp: true })}
-                <div class="row-line">
-                    ${own ? `<span class="chip own">Eigene Idee</span>` : `<span class="chip">${esc(formatName(v.formatId))}</span>`}
-                    ${v.referenceHandle ? `<span class="chip">Vorlage @${esc(v.referenceHandle)}${v.referencePlays ? ` · ${k(v.referencePlays)}` : ''}</span>` : ''}
-                    ${lintChip(v)}
-                    ${judgeChip(v)}
-                </div>
-                <div class="row-actions">
-                    <button type="button" class="btn primary small" data-act="approve" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
-                        ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Freigeben</button>
-                    <button type="button" class="btn quiet small danger" data-act="discard-variant" data-id="${esc(v.id)}">Verwerfen</button>
-                </div>
-                ${statusHtml(key, 'Wird freigegeben …')}
-            </div>
-        </article>`;
     }
 
     // ---------- view: Drehliste ----------
@@ -976,98 +1032,6 @@
                 ${p.url ? `<a class="post-link" href="${esc(p.url)}" target="_blank" rel="noopener">Öffnen ${ic('ext')}</a>` : ''}
             </div>
         </article>`;
-    }
-
-    // ---------- side rail ----------
-    function sideHtml() {
-        if (!dataOk()) return '<aside class="side"></aside>';
-        const w = state.data.week || {};
-        const posted = Math.min(3, num(w.posted7d));
-        const C = 188.5;
-        const c = proofCounts();
-        const stages = [
-            ['Vorlagen', c.new, 'proofs'],
-            ['Scripts', ideaScripts().length, 'scripts'],
-            ['Drehliste', shootList().length, 'shoot'],
-            ['Gedreht', postables().length, 'post'],
-            ['Gepostet', posts().length, 'posted'],
-        ];
-        const max = Math.max(1, ...stages.map(([, n]) => n));
-        const prio = priority();
-        const funnel = stages.map(([name, n, id]) => `
-            <div class="stage${id === prio ? ' is-now' : ''}${n === 0 ? ' is-zero' : ''}">
-                <span class="name">${name}</span>
-                <span class="n num">${n}</span>
-                <span class="bar"><i style="width:${Math.round(n / max * 100)}%"></i></span>
-            </div>`).join('');
-        const acts = activityItems();
-        return `<aside class="side">
-            <section>
-                <h2>Diese Woche</h2>
-                <div class="goal">
-                    <div class="ring">
-                        <svg viewBox="0 0 72 72" aria-hidden="true">
-                            <circle class="track" cx="36" cy="36" r="30" fill="none" stroke-width="5"/>
-                            <circle class="prog" cx="36" cy="36" r="30" fill="none" stroke-width="5"
-                                stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - posted / 3)).toFixed(1)}"/>
-                        </svg>
-                        <span class="val num">${num(w.posted7d)}<small>/3</small></span>
-                    </div>
-                    <div class="goal-copy">
-                        <b>${num(w.posted7d)} von 3 gepostet</b>
-                        Dreh heute einen Clip, dann bleibst du im Plan. Posttage: Di, Do, Sa.
-                    </div>
-                </div>
-            </section>
-            <section>
-                <h2>Wo alles steht</h2>
-                <div class="funnel">${funnel}</div>
-                <p class="funnel-note">Jede Freigabe schiebt ein Script in die Drehliste, den Schritt direkt vor dem Dreh.</p>
-            </section>
-            ${acts.length ? `<section>
-                <h2>Zuletzt passiert</h2>
-                <ul class="activity">${acts.map((a) => `<li><span class="what" title="${esc(a.what)}">${esc(a.what)}</span><span class="when">${esc(a.when)}</span></li>`).join('')}</ul>
-            </section>` : ''}
-        </aside>`;
-    }
-
-    // "Zuletzt passiert": aus echten Zeitstempeln abgeleitet, best effort, kein Fake.
-    function activityItems() {
-        const out = [];
-        const push = (at, what) => {
-            const t = Date.parse(at);
-            if (Number.isFinite(t)) out.push({ t, what, dayOnly: String(at).length <= 10 });
-        };
-        const short = (s, n = 30) => {
-            const x = String(s || '').trim();
-            return x.length > n ? `"${x.slice(0, n)}…"` : `"${x}"`;
-        };
-        for (const p of posts()) push(p.postedAt || p.createdAt, `Gepostet · ${p.hook ? short(p.hook) : p.formatId ? formatName(p.formatId) : 'Video'}`);
-        for (const v of postables()) push(v.updatedAt, `Gedreht · ${short(v.hook)}`);
-        for (const v of allScripts()) {
-            if (v.status === 'ready') push(v.updatedAt, `Script freigegeben · ${short(v.hook)}`);
-            else push(v.createdAt, `Script geschrieben · ${short(v.hook)}`);
-        }
-        for (const e of state.fullQueue) {
-            if (qstate(e) === 'kept' && e.queue?.decidedAt) push(e.queue.decidedAt, `Vorlage behalten · @${e.handle || 'unknown'}${plays(e) ? ` · ${k(plays(e))}` : ''}`);
-        }
-        out.sort((a, b) => b.t - a.t);
-        return out.slice(0, 6).map((a) => ({ what: a.what, when: relTime(a.t, a.dayOnly) }));
-    }
-
-    function relTime(t, dayOnly) {
-        const d = Date.now() - t;
-        const min = Math.round(d / 60000);
-        if (dayOnly) {
-            const days = Math.floor((Date.now() - t) / 86400000);
-            return days <= 0 ? 'heute' : days === 1 ? 'gestern' : `vor ${days} T`;
-        }
-        if (min < 2) return 'gerade eben';
-        if (min < 60) return `vor ${min} min`;
-        const h = Math.round(min / 60);
-        if (h < 24) return `vor ${h} h`;
-        const days = Math.round(h / 24);
-        return days === 1 ? 'gestern' : `vor ${days} T`;
     }
 
     // ---------- actions ----------
@@ -1298,8 +1262,9 @@
         }
         else if (a === 'idea-agent') runIdeaAgent();
         else if (a === 'adopt-idea') adoptIdea(+b.dataset.i);
-        else if (a === 'toggle-sect') toggleSect(b.dataset.k);
-        else if (a === 'expand-text') b.classList.toggle('is-open');
+        else if (a === 'sel-script') { ui.scriptSel = String(id); ui.scriptPane = 'detail'; renderAll(); }
+        else if (a === 'pane-intake') { ui.scriptPane = 'intake'; renderAll(); }
+        else if (a === 'pane-agent') { ui.scriptPane = 'agent'; renderAll(); }
         else if (a === 'discard-variant') discardVariant(id);
         else if (a === 'filmed') filmedVariant(id);
         else if (a === 'refresh-all') refreshAll();
