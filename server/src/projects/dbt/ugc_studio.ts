@@ -424,7 +424,9 @@ The 6 mechanics that work, ranked. Pick ONE per hook and execute it fully:
 4. A real number as anchor ("i'm 20 with $2,100 in savings… am i fineeee?", 1.8M). Only numbers from his real usage (tension 90 → 40, day 23 streak). Never invented.
 5. Send-to-someone: address the recipient, not the viewer ("If she's special to you, send her this:", 2.2M). "your favorite person" fits BPD language perfectly.
 6. Honest community question only the audience can answer ("does the constant gut feeling that he might be cheating on me ever go away?", 770K). Real question, never rhetorical.
-Wording rules from the winners: short wins by default (5-9 words beats 12), but a hook that stands on screen the whole clip may run long (up to ~24 words) when it reads like a typed comment — lowercase, "wdym"/"no because"/"not me"/"the way" openers, a trailing honest aside like "it worked tho" — never when it reads like ad copy. Reads like a text message, not an ad; one concrete noun or number per hook; feeling first, app later; no top hook ever contains "mental health", "self care", "game changer", "life hack", "you need this" or "trust me".`;
+Wording rules from the winners: short wins by default (5-9 words beats 12), but a hook that stands on screen the whole clip may run long (up to ~24 words) when it reads like a typed comment — lowercase, "wdym"/"no because"/"not me"/"the way" openers, a trailing honest aside like "it worked tho" — never when it reads like ad copy. Reads like a text message, not an ad; one concrete noun or number per hook; feeling first, app later; no top hook ever contains "mental health", "self care", "game changer", "life hack", "you need this" or "trust me"; no hook or first spoken line uses homework vocabulary ("worksheet", "exercise", "homework", "skill training") — name what happens ("i filled in four lines", "i typed what i wanted to say"), never the school term.`;
+
+const IDEAL_VIEWER = `IDEAL VIEWER (the only person who matters): 24, gen-z, has BPD, scrolls TikTok about an hour a day, mostly at night. Her feed is full of polished ads and therapy-speak; she swipes within ONE second on anything that smells like an ad, a lecture or homework. What stops her: her own exact life on screen — 3am spirals, a friendship wobbling over a two-hour text silence, feeling everything at 200%, shame loops, the flat days after — shown as honest recognition, never as a joke (hard rule 2 still stands). What makes her swipe: adulting chores (emails, taxes, landlords, work calls), feature lists, worksheet/exercise/homework vocabulary, calm advice from someone who clearly has it together. Every hook, claim and story is pitched at HER life, not at a general wellness audience.`;
 
 const PERSONA = `PERSONA: a male German founder who built dbt-mind, a DBT skills app for people with BPD. He films phone UGC in two modes: silent (hands, phone, desk, room; text on screen) and, since 12/2026, simple product-focused talking heads (face to camera, calm short spoken sentences, zero performance energy — only for plans marked voicePlan "talking"). He posts in two povs, chosen per video: "founder" (honest "i built this") and "user" (a regular person showing the app they use, no origin story, no builder claims). US TikTok English, lowercase casual, short, specific, a little dry. No AI tells: no em dashes, no "game-changer", "unlock", "journey", "elevate", "here's the thing", "let's dive in", no rhetorical triads, no emoji spam (max 1 emoji, usually 0). Never clinical, never preachy, never stigma.`;
 
@@ -755,7 +757,7 @@ ${family === 'product-talking-head'
         : `STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline — the hook, on screen the whole clip. One static shot, 5-8 s total, no app demo, silent. The app lives in the caption and pinned comment only. Set "voicePlan":"silent".`}`;
     const system = [
         'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
-        PERSONA, HARD_RULES, HOOK_CRAFT, ideaBlock,
+        PERSONA, IDEAL_VIEWER, HARD_RULES, HOOK_CRAFT, ideaBlock,
         appFacts ? `APP FACTS (only show or claim what is listed here; exact screen names):\n${appFacts}` : '',
         existing.length ? `HOOKS ALREADY USED (do not repeat or lightly reword):\n${existing.slice(-40).map((v: any) => `- ${s(v.hook)}`).join('\n')}` : '',
         VARIANT_SCHEMA,
@@ -825,7 +827,8 @@ Therefore: the DEFAULT register is plain-specific - write like a calm person des
 // 13 apps' UGC campaigns 2026, founder-confirmed 16.12.2026). The idea agent pitches ONLY these.
 const FORMAT_FAMILIES = `FORMAT FAMILIES — proven download drivers (analysis of 13 apps' UGC campaigns, Playkit 2026). Every idea MUST carry a "family" and follow its structure. Quota: exactly 4 ideas per family per batch of 12.
 Every idea ALSO declares a "pov": "founder" (honest "i built") or "user" (a regular person showing the app they use — no builder claims, no invented discovery story). Per batch of 12: at least 4 founder-pov and at least 4 user-pov ideas.
-A. "product-talking-head" — NOT a feature explainer. Formula: ONE specific, checkable claim from the creator's own life, SPOKEN in second 1 ("i have bpd and i haven't lost a friday night to a spiral in 5 weeks"), then the app appears DOING the thing that caused the claim — seamless demo woven in mid-video, no feature tour. Life first, product second; complaint-as-hook works too. founder pov: the claim may be a builder moment; user pov: a plain life result. Fewest views, MOST downloads; strongest as the reply video to a "what app is that?" comment. Structure: face to camera, calm and dry, 15-40 s, 2-4 spoken beats (write them as spoken lines), the spoken claim doubles as on-screen hook text in second 1. voicePlan "talking".
+Quoted examples in this brief illustrate SHAPE only — never pitch them, or light rewords of them, as ideas.
+A. "product-talking-head" — NOT a feature explainer. Formula: ONE specific, checkable claim from the creator's own life WITH REAL STAKES FOR THE IDEAL VIEWER — a feeling, a spiral, a relationship, a night, never an adulting chore (emails, landlords, work calls) — SPOKEN in second 1 ("i have bpd and i haven't lost a friday night to a spiral in 5 weeks"), then the app appears DOING the thing that caused the claim — seamless demo woven in mid-video, no feature tour. Life first, product second; complaint-as-hook works too. founder pov: the claim may be a builder moment; user pov: a plain life result. Fewest views, MOST downloads; strongest as the reply video to a "what app is that?" comment. Structure: face to camera, calm and dry, 15-40 s, 2-4 spoken beats (write them as spoken lines), the spoken claim doubles as on-screen hook text in second 1. voicePlan "talking".
 B. "hook-demo" — a strong text hook, then the app visibly does the thing. Strong downloads. Structure: silent, hook overlay in 0-3 s, then screen recording or over-shoulder phone demo (5-20 s) that cashes the promise exactly. voicePlan "silent".
 C. "long-text" — the WALL OF TEXT: ONE first-person story paragraph of 40-150 words over a still image or a 5-15 s ambient loop (desk at night, kitchen, face looking at camera). Story arc: trouble, what you tried, the turn, how it is now. The app enters ONCE at the turn, named by what it does (app name only in the caption); cut that sentence and the story must still stand. The first line is the hook — the only line everybody reads. The viewer reads 20-40 s while the clip loops; that read time is the play. Volume play: most views and "same"-comments, feeds the funnel. In the idea JSON: hook = the paragraph's FIRST LINE, scene = story outline + background shot. voicePlan "silent".
 Shocked-face-then-demo, AI creators and copying competitor Meta ads are proven LOSERS — never pitch them.`;
@@ -870,10 +873,13 @@ async function runIdeaAgent(deps: Deps, body: any) {
     const history = await Bun.file(historyFile).json().catch(() => ({ runs: [] as any[] }));
 
     const judgeSystem = [
-        'You are the ideal viewer: 24, gen-z, has BPD, uses DBT skills, scrolls TikTok at night. You are ALSO a strict UGC judge. Score each idea 1-10 against ITS OWN family\'s job: product-talking-head and hook-demo are judged on download intent (would you tap the caption and get the app?); long-text is a volume play and is judged on scroll-stop, read-to-the-end and share/save urge - never dock long-text for soft download pull.',
+        'You ARE the ideal viewer described below, and ALSO a strict UGC judge. Score each idea 1-10 against ITS OWN family\'s job: product-talking-head and hook-demo are judged on download intent (would you tap the caption and get the app?); long-text is a volume play and is judged on scroll-stop, read-to-the-end and share/save urge - never dock long-text for soft download pull.',
+        IDEAL_VIEWER,
         HARD_RULES,
         FORMAT_FAMILIES,
-        `Scoring, calibrated hard (default 6 unless it earns more):
+        `SWIPE TEST FIRST, before any other criterion: picture second 1 only (first frame + first line or first spoken claim). If the ideal viewer would swipe — ad-smell, lecture, homework vocabulary, or someone else's adulting problem (emails, landlords, work calls, taxes) — cap the score at 5 no matter how clean the structure is. Boring with perfect structure is still boring.
+
+Scoring, calibrated hard (default 6 unless it earns more):
 - 9-10: nails its family's job (download pull for talking-head/hook-demo; rewatch/share urge for long-text). The idea fits its family's structure exactly.
 - 7-8: solid, you would watch to the end; does its family's job clearly. Filmable exactly as written.
 - 5-6: mechanic diluted - generic feeling words, weak first frame/first line, hook is ad-shaped, or misses its family's job.
@@ -903,7 +909,7 @@ Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise
 
         const system = [
             'You invent original TikTok UGC video ideas for one founder. You are NOT adapting reference videos - you invent, but you have studied what wins.',
-            PERSONA, HARD_RULES, IDEA_RULES,
+            PERSONA, IDEAL_VIEWER, HARD_RULES, IDEA_RULES,
             FORMAT_FAMILIES,
             IDEA_REGISTER,
             appFacts ? `APP FACTS (only reference features that exist):\n${appFacts.slice(0, 4000)}` : '',
@@ -952,7 +958,8 @@ async function judgeVariant(deps: Deps, v: any, reference: any, ownIdea?: string
     if (!deps.ANTHROPIC_API_KEY || (!reference && !s(ownIdea || ''))) return null;
     const st = reference?.stats || {};
     const system = [
-        'You are a strict judge for TikTok UGC scripts. A founder adapts proven viral videos into his niche (dbt-mind, a DBT skills app for people with BPD; silent videos plus product-focused talking heads, honest founder voice, US TikTok English). Your only job: does the adaptation keep the power of the original?',
+        'You are a strict judge for TikTok UGC scripts. A founder adapts proven viral videos into his niche (dbt-mind, a DBT skills app for people with BPD; silent videos plus product-focused talking heads, honest founder voice, US TikTok English). Your only job: does the adaptation keep the power of the original? Judge every script through the eyes of the ideal viewer below.',
+        IDEAL_VIEWER,
         HOOK_CRAFT,
         `Score 1-10, calibrated hard. 9-10 = would stop the scroll as reliably as the original. 7-8 = solid, filmable as is. 5-6 = mechanic diluted (generic wording, promise too big or too vague, demo cannot prove it in time). 1-4 = mechanic lost or ad-speak. Most adaptations lose power in translation: default to 6 unless the script earns more.
 Judge five things:
@@ -960,7 +967,8 @@ Judge five things:
 2. Hook strength per the hook craft rules above.
 3. Payoff: the shots and text timeline actually prove the hook's promise.
 4. Niche fit: universal feeling plus a real DBT skill, no BPD cliches, voice matches the plan's pov (founder: honest builder voice; user: regular user of the app, no builder claims, no discovery story).
-5. Structure fidelity: same number of on-screen text overlays as the original, total length close to the original's, no demo if the original has none. A one-sentence original turned into a multi-beat tutorial is a structure failure — cap the score at 5.`,
+5. Structure fidelity: same number of on-screen text overlays as the original, total length close to the original's, no demo if the original has none. A one-sentence original turned into a multi-beat tutorial is a structure failure — cap the score at 5.
+6. Swipe test: second 1 through the ideal viewer's eyes (first frame + first line/spoken claim). Ad-smell, lecture tone, homework vocabulary, or someone else's adulting problem = she swipes — cap the score at 5 no matter how clean the rest is.`,
         'Return ONLY JSON: {"score": n, "verdict": "one short German sentence: why this score", "fix": "one short German sentence: the single change that would raise the score most (empty string if score >= 9)"}',
     ].join('\n\n');
     const refSt = reference?.structure && typeof reference.structure === 'object' ? reference.structure : null;
