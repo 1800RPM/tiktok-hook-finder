@@ -29,6 +29,7 @@ import { generateHealingSlideshow } from "./projects/dbt/ss_healing";
 import { generateUnhingedTips, generateUnhingedMath } from "./projects/dbt/unhinged_tips";
 import { generateCoupleStory } from "./projects/dbt/couple_story";
 import { generateWeirdHacks } from "./projects/dbt/weird_hacks";
+import { generateMoodProof } from "./projects/dbt/mood_proof";
 import { generateHackPhotos } from "./projects/dbt/hack_photo";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
@@ -3700,6 +3701,15 @@ Output ONLY the JSON object.No markdown, no explanation.`
                         // 'mirror' = the rotating hook in three parts for the mirror-selfie hook slide (weird_hacks.ts, HOOK_SHAPES).
                         hook: body?.hook === 'mirror' ? 'mirror' : undefined,
                         hookShape: typeof body?.hookShape === 'string' ? body.hookShape.slice(0, 40) : undefined,
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
+                // Mood chart proof (research/tiktok/format_proof4_2026-12): hook, the app's mood chart, 4 tips, a checklist.
+                if (body?.format === 'mood_proof') {
+                    return sendJSON(await generateMoodProof({
+                        model,
+                        angle: typeof body?.angle === 'string' ? body.angle.slice(0, 40) : undefined,
+                        previousMoves: Array.isArray(body?.previousMoves) ? body.previousMoves.filter((t: unknown) => typeof t === 'string' && t.length <= 160).slice(-60) : [],
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));
                 }

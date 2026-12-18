@@ -252,7 +252,183 @@
 
     // Where each slide's text block sat in its last render, for the Batch stage's hit test.
     const textBoxes = new WeakMap();
+
+    // Mood chart proof (2026-12-18, server/src/projects/dbt/mood_proof.ts; designed in
+    // research/tiktok/format_proof4_2026-12). Slides: mirror-selfie hook, the app's Mood Progress
+    // chart on cream (a fixed picture rendered from the design, MOOD_CARD), four tips in the small
+    // Vent Now text over a photo, and a checklist card to screenshot. Everything sits inside TikTok's
+    // safe zone: below y 150, above y 1470, and left of x 930 (the button rail), so text is centred
+    // on x 495 in a 720 px column instead of on the slide's middle.
+    const MOOD_CARD = 'assets/mood/mood_card.png';
+    // The PNG is the card at its own size (1012 px wide) with 70 px left and 50 px top for its shadow;
+    // on the slide it is scaled to 0.86, its left edge at x 60 and its top at y 170.
+    const MOOD_CARD_AT = { x: 60 - 70 * 0.86, y: 170 - 50 * 0.86, scale: 0.86 };
+    const MOOD_CX = 495, MOOD_COL = 720;
+    let moodCardImg = null;
+    const moodCard = () => (moodCardImg ||= loadImg(MOOD_CARD).catch((e) => { moodCardImg = null; throw e; }));
+    const blocksOf = (text) => String(text || '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+    let grainTile = null;
+    function cream(ctx, h) {
+        ctx.fillStyle = '#f7ece5'; ctx.fillRect(0, 0, W, h);
+        ctx.save(); ctx.globalAlpha = 0.85;
+        for (const [x, y, r, c] of [[86, 77, 830, '#f9cdb6'], [1080, 883, 860, '#f6dccb'], [216, 1920, 820, '#f9cdb6']]) {
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+            g.addColorStop(0, c); g.addColorStop(1, 'rgba(247,236,229,0)');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, W, h);
+        }
+        ctx.restore();
+        // A fine grain, so the cream reads like a photo of paper and not like a flat fill.
+        if (!grainTile) {
+            const t = document.createElement('canvas'); t.width = t.height = 160;
+            const tc = t.getContext('2d'), img = tc.createImageData(160, 160);
+            for (let i = 0; i < img.data.length; i += 4) { const v = 70 + Math.random() * 60; img.data[i] = v; img.data[i + 1] = v * 0.75; img.data[i + 2] = v * 0.65; img.data[i + 3] = Math.random() * 26; }
+            tc.putImageData(img, 0, 0); grainTile = t;
+        }
+        ctx.fillStyle = ctx.createPattern(grainTile, 'repeat'); ctx.fillRect(0, 0, W, h);
+    }
+    // Paragraphs typed in TikTok's editor: centred, line height 1.21, a gap between paragraphs.
+    // sizes/gaps: per paragraph. Returns the lines with their y, and the block's height.
+    function layoutParas(ctx, paras, sizes, gaps, width) {
+        let y = 0; const out = [];
+        paras.forEach((p, i) => {
+            const size = sizes[i];
+            if (i) y += gaps[i];
+            ctx.font = `600 ${size}px ${FONT}`;
+            for (const line of wrap(ctx, p, width)) { out.push({ line, size, y: y + size * 0.605 }); y += size * 1.21; }
+        });
+        return { lines: out, height: y };
+    }
+    function drawParas(ctx, laid, top, cx, color, shadow) {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (const l of laid.lines) {
+            ctx.font = `600 ${l.size}px ${FONT}`;
+            if (shadow) {
+                ctx.save(); ctx.fillStyle = color;
+                ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 26; ctx.fillText(l.line, cx, top + l.y);
+                ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1; ctx.fillText(l.line, cx, top + l.y);
+                ctx.restore();
+            } else { ctx.fillStyle = color; ctx.fillText(l.line, cx, top + l.y); }
+        }
+    }
+    const moodBox = (slide, cx, top, laid, ctx) => {
+        const width = Math.max(0, ...laid.lines.map((l) => { ctx.font = `600 ${l.size}px ${FONT}`; return ctx.measureText(l.line).width; }));
+        textBoxes.set(slide, { x0: cx - width / 2 - 20, x1: cx + width / 2 + 20, y0: top - 10, y1: top + laid.height + 10, wrapRight: cx + MOOD_COL / 2 });
+    };
+    // A tip: head, when (smaller), the move, why (smaller), a little above the middle.
+    function moodTip(ctx, slide, h) {
+        const k = Math.max(0.4, Math.min(2.5, slide.textSize?.scale || 1)), off = slide.offsets?.text || {};
+        const paras = blocksOf(slide.headline), last = paras.length - 1;
+        const sizes = paras.map((_, i) => Math.round((i === 1 ? 37 : i === last && i > 1 ? 36 : 45) * k));
+        const gaps = paras.map((_, i) => (i === 1 ? sizes[i] * 0.6 : i === last && i > 1 ? sizes[i] * 1.5 : sizes[i] * 1.21));
+        const width = Math.max(240, Math.min(900, slide.textSize?.width || MOOD_COL));
+        const laid = layoutParas(ctx, paras, sizes, gaps, width);
+        const cx = MOOD_CX + (off.dx || 0), top = h * 0.46 - laid.height / 2 + (off.dy || 0);
+        drawParas(ctx, laid, top, cx, '#ffffff', true);
+        moodBox(slide, cx, top, laid, ctx);
+    }
+    // The hook: the big serif lines at the top (the last one largest), one line under the photo.
+    function moodHook(ctx, slide) {
+        const off = slide.offsets?.text || {}, k = Math.max(0.4, Math.min(2.5, slide.textSize?.scale || 1));
+        const [bigBlock, ...rest] = blocksOf(slide.headline);
+        const big = String(bigBlock || '').split('\n').map((l) => l.trim()).filter(Boolean);
+        const serif = (px) => `italic 600 ${px}px ${SERIF}`;
+        const fitPx = (lines, px) => { let s = px; for (const l of lines) { ctx.font = serif(s); const w = ctx.measureText(l).width; if (w > 770) s = Math.floor(s * 770 / w); } return s; };
+        const lastLine = big.length > 1 ? big[big.length - 1] : null, firsts = lastLine ? big.slice(0, -1) : big;
+        const s1 = fitPx(firsts, 84 * k), s2 = lastLine ? fitPx([lastLine], 168 * k) : 0;
+        const cx = MOOD_CX + (off.dx || 0);
+        let y = 178 + (off.dy || 0);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        firsts.forEach((l) => { ctx.font = serif(s1); softText(ctx, l, cx, y + s1 * 0.8, s1, '#f8f1e2'); y += s1 * 1.02; });
+        if (lastLine) { ctx.font = serif(s2); softText(ctx, lastLine, cx, y + s2 * 0.78, s2, '#f8f1e2'); y += s2 * 0.98; }
+        textBoxes.set(slide, { x0: cx - 400, x1: cx + 400, y0: 168 + (off.dy || 0), y1: y + 10, wrapRight: cx + 400 });
+        const teaser = rest.join('\n');
+        if (teaser) {
+            const sT = Math.round(46 * k);
+            ctx.font = `500 ${sT}px ${SANS}`;
+            const lines = wrap(ctx, teaser, 780), height = lines.length * sT * 1.25, top = 1290;
+            const width = Math.max(...lines.map((l) => ctx.measureText(l).width));
+            scrim(ctx, MOOD_CX - width / 2 + 20, top + 8, MOOD_CX + width / 2 - 20, top + height - 8, 0.28);
+            lines.forEach((l, i) => { ctx.font = `500 ${sT}px ${SANS}`; softText(ctx, l, MOOD_CX, top + sT * 0.9 + i * sT * 1.25, sT, '#ffffff', 1.5); });
+        }
+    }
+    // The chart: the card from the app and the text typed under it.
+    async function moodChart(ctx, slide, h) {
+        cream(ctx, h);
+        const img = await moodCard(), a = MOOD_CARD_AT;
+        ctx.drawImage(img, a.x, a.y, img.width * a.scale, img.height * a.scale);
+        const k = Math.max(0.4, Math.min(2.5, slide.textSize?.scale || 1)), off = slide.offsets?.text || {};
+        const paras = blocksOf(slide.headline);
+        const sizes = paras.map(() => Math.round(43 * k)), gaps = sizes.map((s) => s * 1.21);
+        const laid = layoutParas(ctx, paras, sizes, gaps, Math.max(240, Math.min(900, slide.textSize?.width || MOOD_COL)));
+        const cx = MOOD_CX + (off.dx || 0), top = 1130 + (off.dy || 0);
+        drawParas(ctx, laid, top, cx, '#1d1b1a', false);
+        moodBox(slide, cx, top, laid, ctx);
+    }
+    // The checklist: title, then one "when | what" line per item, an optional foot line as a third block.
+    function moodPlan(ctx, slide, h) {
+        cream(ctx, h);
+        const [title = '', itemBlock = '', foot = 'screenshot this for your next bad day'] = blocksOf(slide.headline);
+        const items = itemBlock.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((x) => x[0]);
+        const off = slide.offsets?.text || {};
+        const X = 84 + (off.dx || 0), Y = 230 + (off.dy || 0), CW = 790, PADX = 54, textX = X + PADX + 66, textW = CW - PADX * 2 - 66;
+        const font = (px) => `600 ${px}px ${FONT}`;
+        // Measure first: the card is as tall as its items.
+        let y = 64 + 60 * 1.1 + 40;
+        const rows = items.map(([when, what = '']) => {
+            ctx.font = font(38);
+            const lines = wrap(ctx, what, textW);
+            const row = { when, lines, top: y };
+            y += 26 + 30 * 1.2 + 8 + lines.length * 38 * 1.25 + 26;
+            return row;
+        });
+        const CH = y + 30 + 32 * 1.2 + 54;
+        ctx.save();
+        ctx.translate(X + CW / 2, Y + CH / 2); ctx.rotate(-1.2 * Math.PI / 180); ctx.translate(-CW / 2, -CH / 2);
+        ctx.save();
+        ctx.shadowColor = 'rgba(150,86,70,0.32)'; ctx.shadowBlur = 70; ctx.shadowOffsetY = 34;
+        ctx.fillStyle = '#fffdf9'; ctx.beginPath(); ctx.roundRect(0, 0, CW, CH, 44); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(170,120,100,0.1)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(0, 0, CW, CH, 44); ctx.stroke();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#1d1b1a';
+        ctx.font = font(60); ctx.fillText(title, PADX + 4, 64 + 60 * 0.8);
+        const tx = textX - X;
+        for (const r of rows) {
+            ctx.save(); ctx.setLineDash([8, 8]); ctx.strokeStyle = '#ecdcd3'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(PADX, r.top); ctx.lineTo(CW - PADX, r.top); ctx.stroke(); ctx.restore();
+            let ty = r.top + 26;
+            ctx.strokeStyle = '#dc6440'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(PADX + 20, ty + 22, 18, 0, Math.PI * 2); ctx.stroke();
+            ctx.font = font(30); ctx.fillStyle = '#c25a3a'; ctx.fillText(r.when.toLowerCase(), tx, ty + 30 * 0.85); ty += 30 * 1.2 + 8;
+            ctx.font = font(38); ctx.fillStyle = '#1d1b1a';
+            r.lines.forEach((l, i) => ctx.fillText(l, tx, ty + 38 * 0.9 + i * 38 * 1.25));
+        }
+        ctx.font = font(32); ctx.fillStyle = '#9a8a85'; ctx.textAlign = 'center';
+        ctx.fillText(foot, CW / 2, y + 30 + 32 * 0.85);
+        ctx.restore();
+        textBoxes.set(slide, { x0: X, x1: X + CW, y0: Y, y1: Y + CH, wrapRight: X + CW });
+    }
+    async function renderMood(slide) {
+        await Promise.all(['600 50px "TikTok Native"', 'italic 600 120px "Explain Serif"', '500 60px "TikTok Sans"'].map((f) => document.fonts?.load?.(f).catch(() => {})));
+        const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d');
+        if (slide.role === 'chart') { await moodChart(ctx, slide, H); return canvas; }
+        if (slide.role === 'plan') { moodPlan(ctx, slide, H); return canvas; }
+        ctx.drawImage(await base(slide), 0, 0);
+        if (slide.role === 'hook') moodHook(ctx, slide); else moodTip(ctx, slide, H);
+        return canvas;
+    }
+    // data: the answer of /generate-ss-slideshow with format 'mood_proof'. photos: hook photo, then one per tip.
+    function buildMoodSlides(data, photos, dim) {
+        const size = { width: MOOD_COL, scale: 1 };
+        return [
+            { role: 'hook', look: 'mood', headline: data.hook, photo: photos[0], dim: MIRROR_DIM, textSize: size },
+            { role: 'chart', look: 'mood', headline: data.chart, textSize: size },
+            ...data.slides.map((x, i) => ({ role: 'story', look: 'mood', headline: x.text, photo: photos[i + 1], dim, textSize: size })),
+            { role: 'plan', look: 'mood', headline: data.plan, textSize: size },
+        ];
+    }
+
     async function render(slide) {
+        if (slide?.look === 'mood') return renderMood(slide);
         await document.fonts?.load?.('600 50px "TikTok Native"').catch(() => {});
         const h = heightOf(slide);
         const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = h;
@@ -358,5 +534,5 @@
     };
     const textBox = (slide) => textBoxes.get(slide) || null;
 
-    window.storySlides = { render, textAt, textBox, buildSlides, buildHackSlides, candidates, tagOf, freshCrop, heightOf, isMirrorHook, SET, APP_SET, HACK_HOOK_SET, HACK_SET, HACK_CTA_SET, HACK_GEN_SET, HACK_MIRROR_SET, MIRROR_CROP, MIRROR_DIM, W, H };
+    window.storySlides = { render, textAt, textBox, buildSlides, buildHackSlides, buildMoodSlides, candidates, tagOf, freshCrop, heightOf, isMirrorHook, SET, APP_SET, HACK_HOOK_SET, HACK_SET, HACK_CTA_SET, HACK_GEN_SET, HACK_MIRROR_SET, MIRROR_CROP, MIRROR_DIM, W, H };
 })();

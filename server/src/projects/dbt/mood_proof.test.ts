@@ -1,0 +1,61 @@
+import { describe, expect, test } from 'bun:test';
+import { MOOD_ANGLES, shapeMoodProof, validateMoodProof } from './mood_proof';
+
+const good = () => ({
+    caption: ['my mood chart since i started dbt', 'the drops are still there. but they land higher now →'],
+    tips: [
+        { head: 'say it out loud', when: 'when: the dip hits and my brain says nothing worked', body: ['“this is a dip. not day one.”', 'yes out loud. to my plant.'], why: 'why: putting a feeling into words can turn its volume down a bit' },
+        { head: 'push a wall', when: 'when: jaw tight, shoulders up', body: ['both hands, as hard as i can, count to 20. then let go.'], why: 'why: tensing hard then letting go can help your body drop the tension' },
+        { head: 'do the small opposite', when: 'when: the dip says stay in bed', body: ['so i shower. or make toast. just toast.'], why: 'why: acting against the urge can slowly shrink the feeling' },
+        { head: 'look at where i started', when: 'when: i’m sure nothing has changed', body: ['i scroll back to week 1 on my chart.'], why: 'why: in a dip you mostly remember the bad days' },
+    ],
+    plan: { title: 'my bad day plan', items: [
+        { when: 'brain says nothing worked', what: 'say out loud: this is a dip' },
+        { when: 'body tense', what: 'push a wall for 20 seconds' },
+        { when: 'urge to hide all day', what: 'do the tiny opposite' },
+        { when: 'sure nothing changed', what: 'scroll back to week 1' },
+    ] },
+    description: 'for anyone on a 3 tonight',
+});
+
+describe('validateMoodProof', () => {
+    test('accepts a clean post', () => {
+        expect(validateMoodProof(good())).toEqual([]);
+    });
+    test('asks for a hedge in a why that promises', () => {
+        const p = good(); p.tips[0]!.why = 'why: naming the feeling turns its volume down right away';
+        expect(validateMoodProof(p).join(' ')).toContain('hedge');
+    });
+    test('rejects the app and ad voice on a slide', () => {
+        const p = good(); p.tips[3]!.body = ['i open the dbt-mind app and scroll back.'];
+        expect(validateMoodProof(p).join(' ')).toContain('no app');
+    });
+    test('rejects bpd stereotypes and capitals', () => {
+        const p = good(); p.caption[0] = 'Back then i would ruin everything';
+        const f = validateMoodProof(p).join(' ');
+        expect(f).toContain('stereotype');
+        expect(f).toContain('lowercase');
+    });
+    test('then-now heads need their prefixes', () => {
+        expect(validateMoodProof(good(), 'then-now').join(' ')).toContain('"then: "');
+    });
+    test('wants exactly 4 tips', () => {
+        const p = good(); p.tips.pop();
+        expect(validateMoodProof(p)).toContain('Return exactly 4 tips.');
+    });
+});
+
+describe('shapeMoodProof', () => {
+    test('numbers the moves and builds the plan lines', () => {
+        const out = shapeMoodProof(MOOD_ANGLES[0]!, good());
+        expect(out.slides[0].text.split('\n\n')).toEqual(['1) say it out loud', 'when: the dip hits and my brain says nothing worked', '“this is a dip. not day one.”', 'yes out loud. to my plant.', 'why: putting a feeling into words can turn its volume down a bit']);
+        expect(out.plan.split('\n\n')[1]!.split('\n')[1]).toBe('body tense | push a wall for 20 seconds');
+        expect(out.hook).toBe('what getting better\nactually looks like\nwith bpd\n\n(spoiler: it still dips.\nhere’s what i do when it does)');
+    });
+    test('the skeptic keeps "what i noticed" unnumbered', () => {
+        const skeptic = MOOD_ANGLES.find((a) => a.id === 'skeptic')!;
+        const out = shapeMoodProof(skeptic, good());
+        expect(out.slides[0].text.startsWith('say it out loud')).toBe(true);
+        expect(out.slides[1].text.startsWith('1) push a wall')).toBe(true);
+    });
+});

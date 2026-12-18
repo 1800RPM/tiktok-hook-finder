@@ -43,6 +43,9 @@
         // fonts (story-slides.js, drawMirrorHook) and a hook wording that changes from post to post
         // (weird_hacks.ts, HOOK_SHAPES). Its own entry, so the line above stays the test with the fixed hook.
         { id: 'story:hack_mirror', label: 'Slideshow · Weird hacks from my therapist (mirror selfie hook, changing hooks, 5 new photos, about $0.27)', kind: 'story', story: 'hack', look: 'old', hook: 'mirror' },
+        // Mood chart proof (2026-12-18, research/tiktok/format_proof4_2026-12): mirror hook, the app's mood
+        // chart as the plug, 4 tips with when + why, a checklist to screenshot. No app slide.
+        { id: 'story:mood', label: 'Slideshow · Mood chart proof (mirror hook, chart, 4 tips, checklist)', kind: 'story', story: 'mood' },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
         { id: 'ss:family_hacks', label: 'Slideshow · Weird hacks from mum, dad or aunt', kind: 'ss', format: 'family_hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
@@ -1239,6 +1242,7 @@
     async function generateStory(p, batchTopics) {
         const mode = FORMATS.find((f) => f.id === p.formatId)?.story || p.storyMode || 'did';
         if (mode === 'hack') return generateHack(p, batchTopics);
+        if (mode === 'mood') return generateMood(p, batchTopics);
         const lib = await storyLibrary(!batchTopics.story);
         if (!lib.photos.length) throw new Error(`No photos in "${storySlides.SET}".`);
         if (!lib.apps.length) throw new Error(`No app photo in "${storySlides.APP_SET}" (a file named app_...).`);
@@ -1367,6 +1371,41 @@
             slides: storySlides.buildHackSlides(data, photos, hackDim(look), look),
         });
     }
+    // Mood chart proof (server/src/projects/dbt/mood_proof.ts, client/story-slides.js look 'mood'):
+    // hook photo from the mirror selfies, tip photos from the weird hacks folders (least used first),
+    // the chart and the checklist are drawn on cream and have no photo. The moves already posted on
+    // this account go back to the server, so they do not repeat.
+    const MOOD_MOVES_KEY = 'mood_moves', MOOD_DIM_KEY = 'mood_dim';
+    const moodDim = () => { try { const v = localStorage.getItem(MOOD_DIM_KEY); return v === null || !Number.isFinite(Number(v)) ? 0.45 : Math.max(0, Math.min(0.9, Number(v))); } catch { return 0.45; } };
+    async function generateMood(p, batchTopics) {
+        const fresh = !batchTopics.mood;
+        const lib = await hackLibrary(fresh);
+        const hookSet = storySlides.HACK_MIRROR_SET;
+        if (fresh) listCache.delete(hookSet);
+        const hookNames = await folderImages(hookSet).catch(() => []);
+        if (!hookNames.length) throw new Error(`No mirror selfies in "${hookSet}".`);
+        if (!lib.folders.length) throw new Error(`No slide photos in "${storySlides.HACK_SET}".`);
+        const batch = (batchTopics.mood ||= { moves: [] });
+        const previousMoves = [...new Set([...(readMap(MOOD_MOVES_KEY)[p.channelId] || []), ...batch.moves])].slice(-60);
+        const data = await api('/generate-ss-slideshow', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ format: 'mood_proof', model: BATCH_MODEL, previousMoves }),
+        });
+        if (!data.hook || !data.chart || !Array.isArray(data.slides) || data.slides.length !== 4 || !data.plan) throw new Error('The generator returned no mood post. Restart the API server if it runs older code.');
+        const moves = data.slides.map((x) => x.head).filter(Boolean);
+        batch.moves.push(...moves);
+        const all = readMap(MOOD_MOVES_KEY); all[p.channelId] = [...(all[p.channelId] || []), ...moves].slice(-60); writeMap(MOOD_MOVES_KEY, all);
+        const taken = new Set();
+        const any = lib.folders.find((f) => f.kind === 'any') || lib.folders[0];
+        const hookPhoto = pickHackPhoto(p.channelId, hookSet, hookNames, taken);
+        if (hookPhoto) Object.assign(hookPhoto, storySlides.MIRROR_CROP);
+        const photos = [hookPhoto, ...data.slides.map(() => pickHackPhoto(p.channelId, any.set, any.names, taken))];
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            storyMode: 'mood', storySource: { angle: data.angle || '' }, dim: moodDim(),
+            slides: storySlides.buildMoodSlides(data, photos, moodDim()),
+        });
+    }
     // Any photo of the format's folders for the slide on screen: a folder list and its thumbnails.
     function storyPhotoPicker(p, slide, locked) {
         const wrap = el('div', { className: 'batch-hook-picker' });
@@ -1390,7 +1429,9 @@
             }));
             if (!names.length) grid.append(el('p', { className: 'batch-hint', textContent: 'No photos in this folder.' }));
         }
-        const folders = p.storyMode === 'hack'
+        const folders = p.storyMode === 'mood'
+            ? hackLibrary().then((lib) => [storySlides.HACK_MIRROR_SET, ...lib.folders.map((f) => f.set)])
+            : p.storyMode === 'hack'
             // (The folder of generated photos exists once an old-look post was made.)
             ? hackLibrary().then((lib) => [...(p.hackHook === 'mirror' ? [storySlides.HACK_MIRROR_SET] : []), storySlides.HACK_HOOK_SET, storySlides.HACK_CTA_SET, ...lib.folders.map((f) => f.set), ...(p.hackLook === 'old' ? [storySlides.HACK_GEN_SET] : [])])
             : Promise.resolve([storySlides.SET, storySlides.APP_SET]);
@@ -1426,6 +1467,7 @@
         range.addEventListener('change', () => {
             apply(); save();
             if (p.storyMode === 'hack') { try { localStorage.setItem(hackDimKey(p.hackLook), String(Number(range.value) / 100)); } catch { /* storage blocked */ } }
+            if (p.storyMode === 'mood') { try { localStorage.setItem(MOOD_DIM_KEY, String(Number(range.value) / 100)); } catch { /* storage blocked */ } }
         });
         range.disabled = locked;
         return el('div', {}, [
@@ -1433,6 +1475,14 @@
         ]);
     }
     async function newStoryPhoto(p, slide) {
+        if (p.storyMode === 'mood') {
+            if (slide.role === 'chart' || slide.role === 'plan') throw new Error('this slide has no photo');
+            const set = slide.photo?.set || (slide.role === 'hook' ? storySlides.HACK_MIRROR_SET : storySlides.HACK_SET);
+            const photo = pickHackPhoto(p.channelId, set, await folderImages(set), new Set(p.slides.map((x) => (x.photo ? `${x.photo.set}|${x.photo.name}` : ''))));
+            if (!photo) throw new Error(`"${set}" has no photo`);
+            slide.photo = slide.role === 'hook' ? { ...photo, ...storySlides.MIRROR_CROP } : photo;
+            return;
+        }
         if (p.storyMode === 'hack') {
             // (A generated photo belongs to one hack, so "New photo" on it goes back to the folder photos.)
             const own = slide.photo?.set === storySlides.HACK_GEN_SET ? '' : slide.photo?.set;
@@ -2826,8 +2876,17 @@
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
             const hack = p.storyMode === 'hack';
             const mirrorHook = storySlides.isMirrorHook(slide);
+            if (p.storyMode === 'mood') {
+                const label = slide.role === 'hook' ? 'Hook (big lines, the last one largest; a blank line, then the line under the photo)'
+                    : slide.role === 'chart' ? 'Text under the chart (a blank line between paragraphs)'
+                        : slide.role === 'plan' ? 'Checklist (title, a blank line, one "when | what" per line; a blank line and an optional foot line)'
+                            : 'Tip (blank lines between: move, when, what she does, why)';
+                textBody.push(field(label, slide.headline, (v) => { slide.headline = v; changed(); }, slide.role === 'hook' ? 4 : 7));
+                textBody.push(el('p', { className: 'batch-hint', textContent: slide.role === 'story' ? 'The second block (when) and the last (why) are set smaller. Keep the why hedged: "can", "often", never a promise.' : slide.role === 'chart' ? 'The chart is the app’s Mood Progress card (client/assets/mood/mood_card.png). Drag the text to move it.' : `Angle: ${p.storySource?.angle || 'your own'}. Drag to move.` }));
+            } else
             textBody.push(field(mirrorHook ? 'Hook (four blocks with a blank line between them: big words, connector, symptom, last line)' : slide.role === 'hook' ? 'Hook' : slide.role === 'cta' ? (hack ? 'App hack' : 'App slide') : hack ? 'Hack (blank line between the hack and its reason)' : 'Story', slide.headline, (v) => { slide.headline = v; changed(); }, hack ? 6 : slide.role === 'hook' ? 2 : 3));
-            if (hack) textBody.push(el('p', { className: 'batch-hint', textContent: mirrorHook ? `Topic: ${p.storySource?.topic || 'none'}. Hook wording: ${p.storySource?.hookShape || 'your own'}. Drag each of the three text blocks on its own; the corner square resizes all three.` : slide.role === 'hook' ? `Topic: ${p.storySource?.topic || 'none'}. Drag the text to move it, the corner square to resize it.` : 'Check that the hack is something you would stand behind, and that the app hack says only what the app does.' }));
+            if (p.storyMode === 'mood') { /* hint added above */ }
+            else if (hack) textBody.push(el('p', { className: 'batch-hint', textContent: mirrorHook ? `Topic: ${p.storySource?.topic || 'none'}. Hook wording: ${p.storySource?.hookShape || 'your own'}. Drag each of the three text blocks on its own; the corner square resizes all three.` : slide.role === 'hook' ? `Topic: ${p.storySource?.topic || 'none'}. Drag the text to move it, the corner square to resize it.` : 'Check that the hack is something you would stand behind, and that the app hack says only what the app does.' }));
             // What this post was written from, so the user can check every line is true for them.
             else if (slide.role === 'hook') {
                 const src = p.storySource || {};
@@ -2916,6 +2975,10 @@
                 });
                 return button;
             };
+            // The mood chart and the checklist are drawn on cream: nothing to pick.
+            if (p.storyMode === 'mood' && (slide.role === 'chart' || slide.role === 'plan')) {
+                photoBody.push(el('p', { className: 'batch-hint', textContent: 'This slide has no photo: it is drawn on cream.' }));
+            } else {
             // Old look of the weird hacks: the photo is made from this description, and can be made again.
             if (p.hackLook === 'old' && slide.role === 'story') {
                 photoBody.push(field('What the photo shows (words in "quotation marks" are written in the photo)', slide.scene || '', (v) => { slide.scene = v; save(); }, 4));
@@ -2930,7 +2993,8 @@
             if (slide.role !== 'cta') photoBody.push(act('New crop', () => { slide.photo = { ...slide.photo, ...storySlides.freshCrop() }; }));
             photoBody.push(el('p', { className: 'batch-hint', textContent: `From "${slide.photo?.set || storySlides.SET}", least used first. Add photos to that folder and they join the next batch.` }));
             photoBody.push(storyPhotoPicker(p, slide, locked), storyDimControl(p, slide, locked));
-            photoMeta = p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
+            }
+            photoMeta = p.storyMode === 'mood' ? (slide.role === 'chart' ? 'Mood chart' : slide.role === 'plan' ? 'Checklist' : slide.role === 'hook' ? 'Mirror selfie' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';
