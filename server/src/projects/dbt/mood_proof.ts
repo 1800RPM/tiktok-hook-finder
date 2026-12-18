@@ -26,7 +26,10 @@ import { drawBag } from '../../common/draw_bag';
 // 'photo' = a folder photo + serif, 'tt' = a folder photo + big TikTok text).
 export type ProofKind = 'mood' | 'skills' | 'day' | 'diary' | 'links';
 export type Heads = 'numbered' | 'then-now' | 'skeptic' | 'skills' | 'day' | 'links';
-export type MoodAngle = { id: string; kind?: ProofKind; hook?: 'mirror' | 'photo' | 'tt'; layout: 'mirror' | 'chart-hook'; tips: number; big: string[]; teaser: string; brief: string; heads: Heads; planTitle: string };
+// alt: more wordings of the hook for the same angle (2026-12-18: the user saw the same hook on every post of
+// a card). The angle's own big/teaser counts as one of them; one is drawn per post from a bag.
+export type HookWording = { id: string; big: string[]; teaser: string };
+export type MoodAngle = { id: string; kind?: ProofKind; hook?: 'mirror' | 'photo' | 'tt'; layout: 'mirror' | 'chart-hook'; tips: number; big: string[]; teaser: string; brief: string; heads: Heads; planTitle: string; alt?: HookWording[] };
 export const MOOD_ANGLES: MoodAngle[] = [
     { id: 'getting-better', layout: 'mirror', tips: 4, big: ['what getting better', 'actually looks like', 'with bpd'], teaser: '(spoiler: it still dips.\nhere’s what i do when it does)',
       brief: 'what she does on a bad day now, the moves that made the dips shallower', heads: 'numbered', planTitle: 'my bad day plan' },
@@ -34,7 +37,7 @@ export const MOOD_ANGLES: MoodAngle[] = [
       brief: 'the chart is the hook: the 3 things that moved it, in order (one of them is the nightly check-in)', heads: 'numbered', planTitle: 'the 3 things, in order' },
     { id: 'then-now', layout: 'mirror', tips: 3, big: ['a bad day with bpd', 'then vs now'], teaser: '',
       brief: 'a bad day back then vs. a bad day now: each tip is one thing she used to do and what she does now instead', heads: 'then-now', planTitle: 'my bad day, now' },
-    { id: 'skeptic', layout: 'mirror', tips: 3, big: ['i thought mood tracking', 'was pointless'], teaser: 'then i scrolled back 60 days',
+    { id: 'skeptic', layout: 'mirror', tips: 3, big: ['i thought tracking my', 'bpd moods was pointless'], teaser: 'then i scrolled back 60 days',
       brief: 'she did not believe in tracking her mood; what she noticed once she looked back, and the moves that go with the dips', heads: 'skeptic', planTitle: 'what i do now' },
     { id: 'bad-days', layout: 'mirror', tips: 4, big: ['how i get through', 'a bad day', 'with bpd'], teaser: '(it still happens.\nit just lands softer now)',
       brief: 'her small, specific routine for a rough day, step by step', heads: 'numbered', planTitle: 'my bad day plan' },
@@ -48,6 +51,85 @@ export const MOOD_ANGLES: MoodAngle[] = [
     { id: 'mood-links', kind: 'links', hook: 'mirror', layout: 'mirror', tips: 3, big: ['i tracked my mood', 'for 60 days', 'with bpd'], teaser: 'here’s what actually moves it\n(not what i expected)',
       brief: 'what 60 days of check-ins say moves her mood up or down, and the small change she made for each', heads: 'links', planTitle: 'my 3 changes' },
 ];
+// More hook wordings per angle (2026-12-18). Each is a winner of research/tiktok/hook_lab/bank.jsonl rebuilt
+// for the card, the source in the comment (plays, in-account save/share percentile). Rules from the bank:
+// say bpd or dbt (BPD hooks: 0.69 saves), borrowed authority and "bad day protocol" are the save shapes,
+// a credential bracket helps saves, self-recognition and "you" hooks flop. Every wording still promises
+// what the card and the tips deliver (60 days, the ranking, the 3 spikes, the 4 steps, the 3 changes).
+const HOOK_ALTS: Record<string, HookWording[]> = {
+    'getting-better': [
+        // "things learned that made my ... less scary (things WISH knew sooner)" (962k, 0.93/0.97)
+        { id: 'healing-looks', big: ['what healing from bpd', 'actually looks like'], teaser: '(spoiler: it still dips.\nhere’s what i do when it does)' },
+        // "Tiny Habits that changed my life in 21 Days" (84k, 0.97/1.00): a time frame + a visible change
+        { id: 'one-chart', big: ['60 days of dbt', 'in one chart'], teaser: '(the dips are still there.\nthey just stopped winning)' },
+    ],
+    'chart-hook': [
+        // "Do this for 21 days. Watch your life turn upside down." (18k, 0.82/0.73)
+        { id: 'did-to-chart', big: ['what 60 days of dbt', 'did to my mood chart'], teaser: '' },
+        // "how to change your life in 21 days" (21k, 0.88/0.65)
+        { id: 'week1-week8', big: ['my bpd mood,', 'week 1 vs week 8'], teaser: '' },
+    ],
+    'then-now': [
+        { id: 'bad-days-week', big: ['my bpd bad days', 'week 1 vs now'], teaser: '' },
+        // "how to restart without repeating the same ending" (355k, 0.94/0.96): the old pattern vs the new one
+        { id: 'used-to', big: ['what i used to do', 'on a bad bpd day'], teaser: '(vs what i do now)' },
+    ],
+    'skeptic': [
+        // "Bizarre things my therapist told me to start doing when I was depressed" (10k, 0.87/1.00)
+        { id: 'therapist-eyeroll', big: ['i rolled my eyes when', 'my dbt therapist said', 'track your mood'], teaser: 'then i scrolled back 60 days' },
+        { id: 'never-thought', big: ['i didn’t think logging my', 'mood would do anything', 'for my bpd'], teaser: '(then i looked back 60 days)' },
+    ],
+    'bad-days': [
+        // "simple 'bad day protocol' my boyfriend's mom taught me (she was therapist for years)" (5.2M, 0.98/0.98)
+        { id: 'bad-day-protocol', big: ['my bpd', 'bad day protocol'], teaser: '(it still happens.\nit just lands softer now)' },
+        // same source, the authority version
+        { id: 'protocol-therapist', big: ['what my dbt therapist calls', 'a bad day protocol'], teaser: '(simple, and i still use it every week)' },
+    ],
+    'skill-ranking': [
+        // "Best mental health tips I've ever heard" (1.0M, 0.98/0.95) as a ranking
+        { id: 'ranked', big: ['dbt skills that actually', 'help my bpd, ranked'], teaser: '(i tapped yes or no after every single one)' },
+        // "Bizarre mental health hacks my therapist taught me (THAT ACTUALLY WORK)" (5k, 1.00/0.87)
+        { id: 'therapist-ranked', big: ['every skill my dbt therapist', 'gave me, ranked'], teaser: '(after 60 days of keeping score)' },
+        // "how to stop ... (from a girl who [did it constantly])" credential bracket (0.65 saves)
+        { id: 'tried-all', big: ['ranking my bpd', 'coping skills'], teaser: '(from a girl who kept score\nof every single one)' },
+        { id: 'kept-score', big: ['i kept score of every', 'bpd coping skill', 'for 60 days'], teaser: '(the one i used most was the worst)' },
+    ],
+    'tension-day': [
+        // "simple 'bad day protocol' my mom taught me" (3.0M and 5.2M, 0.96 to 0.98)
+        { id: 'protocol-hourly', big: ['my bpd bad day protocol,', 'hour by hour'], teaser: '' },
+        // "Living with BPD feels like this (and what my therapist taught me that actually helps)" (29k, 0.94/0.98)
+        { id: 'looks-like', big: ['what a bad bpd day', 'actually looks like'], teaser: '' },
+        { id: 'three-spikes', big: ['3 times my bpd day spiked', '(and what brought it down)'], teaser: '' },
+    ],
+    'diary-card': [
+        // "Bizarre things my therapist told me to start doing when I was depressed" (10k, 0.87/1.00)
+        { id: 'therapist-habit', big: ['the 2 minute habit', 'my therapist made me', 'do for bpd'], teaser: '(i rolled my eyes. now i don’t skip it)' },
+        // "journaling hacks my therapist taught me" (9k, 1.00/0.92)
+        { id: 'weird-homework', big: ['weird dbt homework that', 'actually helps my bpd'], teaser: '(2 minutes a night, no journaling)' },
+        // "simple 'bad day protocol' my mom taught me" shape
+        { id: 'simple-card', big: ['the simple “diary card”', 'my dbt group taught me'], teaser: '(it takes 2 minutes a night)' },
+        // how-to + credential bracket
+        { id: 'how-to-card', big: ['how to actually keep', 'a dbt diary card'], teaser: '(from a girl with bpd\nwho skipped it for months)' },
+    ],
+    'mood-links': [
+        // "Tiny Habits to change your life in 21 days" (84k, 0.97/1.00)
+        { id: 'boring-habits', big: ['boring habits that', 'changed my bpd moods'], teaser: '(i have 60 days of check-ins\nto prove it)' },
+        { id: 'tiny-habits', big: ['tiny habits that', 'actually move my mood', 'with bpd'], teaser: '(60 days of check-ins.\n#1 is so boring)' },
+        // "how to feel DISGUSTINGLY better (backed by neuroscience)" (12k, 0.96/0.96): the evidence bracket, ours is the log
+        { id: 'lifts-mood', big: ['what actually lifts', 'a bpd mood'], teaser: '(i logged it every night for 60 days)' },
+    ],
+};
+for (const a of MOOD_ANGLES) a.alt = HOOK_ALTS[a.id] || [];
+// The wordings of an angle: its own first, then the alternatives; drawn from one bag per angle.
+export const hookWordings = (a: MoodAngle): HookWording[] => [{ id: 'base', big: a.big, teaser: a.teaser }, ...(a.alt || [])];
+const hookBags = new Map<string, () => HookWording>();
+function nextHook(a: MoodAngle, id?: string): HookWording {
+    const all = hookWordings(a);
+    const asked = all.find((w) => w.id === id);
+    if (asked) return asked;
+    if (!hookBags.has(a.id)) hookBags.set(a.id, drawBag(all));
+    return hookBags.get(a.id)!();
+}
 const kindOf = (a: MoodAngle): ProofKind => a.kind || 'mood';
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five'];
 export const MOOD_HASHTAGS = ['#bpd', '#dbt', '#bpdawareness', '#mentalhealthtiktok'];
@@ -264,8 +346,11 @@ export function validateMoodProof(candidate: any, heads: Heads = 'numbered', tip
 }
 
 // The words of one post. `previousMoves`: the heads already posted on this account, so moves do not repeat.
-export async function generateMoodProof(params: { angle?: string; previousMoves?: string[]; model?: string; ANTHROPIC_API_KEY: string }) {
-    const angle = MOOD_ANGLES.find((a) => a.id === params.angle) || nextAngle();
+export async function generateMoodProof(params: { angle?: string; hookId?: string; previousMoves?: string[]; model?: string; ANTHROPIC_API_KEY: string }) {
+    const base = MOOD_ANGLES.find((a) => a.id === params.angle) || nextAngle();
+    // The hook wording of this post; the rest of the prompt reads it from angle.big / angle.teaser.
+    const wording = nextHook(base, params.hookId);
+    const angle: MoodAngle & { hookId?: string } = { ...base, big: wording.big, teaser: wording.teaser, hookId: wording.id };
     const previous = (Array.isArray(params.previousMoves) ? params.previousMoves : []).filter((t) => typeof t === 'string' && t.trim()).map((t) => t.trim().slice(0, 120)).slice(-60);
     const model = params.model || 'claude-sonnet-5-5';
     const system = buildPrompt(angle, previous);
@@ -301,7 +386,7 @@ export async function generateMoodProof(params: { angle?: string; previousMoves?
 // What the client gets: every slide's text as blocks with an empty line between them, the way it
 // is edited in the review. A tip: head, when, body paragraphs, why (story-slides.js sets the
 // second and the last block smaller). The plan: title, then one "when | what" line per item.
-export function shapeMoodProof(angle: MoodAngle, parsed: any) {
+export function shapeMoodProof(angle: MoodAngle & { hookId?: string }, parsed: any) {
     // Numbers go on in front of the moves ("1) push a wall"); the skeptic's first tip ("what i noticed") has none.
     const tips = parsed.tips.map((t: any, i: number) => {
         let head = s(t.head);
@@ -311,9 +396,10 @@ export function shapeMoodProof(angle: MoodAngle, parsed: any) {
         const move = angle.heads === 'day' ? s(parsed.card.spikes[i].skill) : angle.heads === 'skills' && i === 3 ? s(t.when) : s(t.head);
         return { head: move, text: [head, s(t.when), ...t.body.map(s).filter(Boolean), s(t.why)].join('\n\n') };
     });
-    console.log(`[Mood proof] ${angle.id}: ${tips.map((t: any) => t.head).join(' | ')}`);
+    console.log(`[Mood proof] ${angle.id}/${angle.hookId || 'base'}: ${tips.map((t: any) => t.head).join(' | ')}`);
     return {
         angle: angle.id,
+        hookId: angle.hookId || 'base',
         kind: kindOf(angle),
         hookLook: angle.hook || 'mirror',
         card: kindOf(angle) === 'mood' ? null : parsed.card,

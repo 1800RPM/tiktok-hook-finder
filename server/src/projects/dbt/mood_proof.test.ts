@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { MOOD_ANGLES, shapeMoodProof, validateCard, validateMoodProof } from './mood_proof';
+import { MOOD_ANGLES, hookWordings, shapeMoodProof, validateCard, validateMoodProof } from './mood_proof';
 
 const good = () => ({
     caption: ['my mood chart since i started dbt', 'the drops are still there. but they land higher now →'],
@@ -59,6 +59,17 @@ describe('angle layouts', () => {
         const angle = MOOD_ANGLES.find((a) => a.id === 'chart-hook')!;
         const p = good(); p.tips.pop(); p.plan.items.pop();
         expect(shapeMoodProof(angle, p).layout).toBe('chart-hook');
+    });
+});
+
+describe('hook wordings', () => {
+    test('every angle has at least 3 wordings, ids unique, bpd or dbt in each', () => {
+        for (const a of MOOD_ANGLES) {
+            const all = hookWordings(a);
+            expect(all.length).toBeGreaterThanOrEqual(3);
+            expect(new Set(all.map((w) => w.id)).size).toBe(all.length);
+            for (const w of all) expect(/\b(bpd|dbt)\b/i.test(`${w.big.join(' ')} ${w.teaser}`)).toBe(true);
+        }
     });
 });
 

@@ -1412,7 +1412,7 @@
         const photos = [hookPhoto, ...data.slides.map(() => pickHackPhoto(p.channelId, any.set, any.names, taken))];
         Object.assign(p, {
             title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
-            storyMode: 'mood', storySource: { angle: data.angle || '', kind: data.kind || 'mood' }, dim: moodDim(),
+            storyMode: 'mood', storySource: { angle: data.angle || '', kind: data.kind || 'mood', hook: data.hookId || '' }, dim: moodDim(),
             slides: storySlides.buildMoodSlides(data, photos, moodDim()),
         });
     }

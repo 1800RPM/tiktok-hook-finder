@@ -3709,6 +3709,7 @@ Output ONLY the JSON object.No markdown, no explanation.`
                     return sendJSON(await generateMoodProof({
                         model,
                         angle: typeof body?.angle === 'string' ? body.angle.slice(0, 40) : undefined,
+                        hookId: typeof body?.hookId === 'string' ? body.hookId.slice(0, 40) : undefined,
                         previousMoves: Array.isArray(body?.previousMoves) ? body.previousMoves.filter((t: unknown) => typeof t === 'string' && t.length <= 160).slice(-60) : [],
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));
