@@ -43,9 +43,11 @@
         // fonts (story-slides.js, drawMirrorHook) and a hook wording that changes from post to post
         // (weird_hacks.ts, HOOK_SHAPES). Its own entry, so the line above stays the test with the fixed hook.
         { id: 'story:hack_mirror', label: 'Slideshow · Weird hacks from my therapist (mirror selfie hook, changing hooks, 5 new photos, about $0.27)', kind: 'story', story: 'hack', look: 'old', hook: 'mirror' },
-        // Mood chart proof (2026-12-18, research/tiktok/format_proof4_2026-12): mirror hook, the app's mood
-        // chart as the plug, 4 tips with when + why, a checklist to screenshot. No app slide.
-        { id: 'story:mood', label: 'Slideshow · Mood chart proof (mirror hook, chart, 4 tips, checklist)', kind: 'story', story: 'mood' },
+        // Proof post (2026-12-18, research/tiktok/format_proof4_2026-12): one card of "my own data" in the
+        // app's style, 3 to 4 tips with when + why, a checklist to screenshot. No app slide. The card rotates:
+        // mood chart (5 angles), skill ranking, tension day, diary card, what moves my mood (mood_proof.ts).
+        // The id stays story:mood so saved choices and posts keep working.
+        { id: 'story:mood', label: 'Slideshow · Proof post (my data card: mood chart, skill ranking, tension day, diary card, mood links)', kind: 'story', story: 'mood' },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
         { id: 'ss:family_hacks', label: 'Slideshow · Weird hacks from mum, dad or aunt', kind: 'ss', format: 'family_hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
@@ -65,6 +67,12 @@
         // "App slide" counts as the native Endumi beat: a video has no app slide.
         { id: 'video:kitty', label: 'Endo Video · Endo erklärt mit Katzen (DE, Stimme)', kind: 'video', video: 'kitty', niche: 'endo' }, // no CTA choice: the script always has its one Endumi App line
     ];
+    // The format menu is grouped by app, then by kind; the group headings carry what the label prefixes said.
+    const appOf = (f) => (f.niche === 'endo' || f.profile === 'endo' ? 'endo' : 'dbt');
+    const FORMAT_APPS = [['dbt', 'DBT-Mind (EN)'], ['endo', 'Endumi (DE)']];
+    const FORMAT_KINDS = [['slides', 'Slideshows'], ['memes', 'Memes and starter packs'], ['videos', 'Videos']];
+    const kindOf = (f) => (f.kind === 'video' ? 'videos' : f.kind === 'meme' || f.kind === 'pack' ? 'memes' : 'slides');
+    const shortLabel = (f) => f.label.replace(/^(Endo )?(Slideshow|Video|Meme Slides|Starter Pack|Starter pack) · /, '').replace(/ \(DE\)$/, '').replace(/, DE\)$/, ')');
     const STATUS_LABEL = { queued: 'Queued', generating: 'Writing', ready: 'To review', failed: 'Failed', approved: 'Approved', rejected: 'Rejected', sending: 'Sending', sent: 'Sent as draft', downloaded: 'Downloaded' };
     // A pseudo account: its posts never go to AdaptlyPost. Approved ones download as a .zip
     // (slides plus title and caption) to upload to TokPortal by hand.
@@ -1391,18 +1399,20 @@
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ format: 'mood_proof', model: BATCH_MODEL, previousMoves }),
         });
-        if (!data.hook || !data.chart || !Array.isArray(data.slides) || data.slides.length !== 4 || !data.plan) throw new Error('The generator returned no mood post. Restart the API server if it runs older code.');
+        if (!data.hook || !data.chart || !Array.isArray(data.slides) || data.slides.length < 2 || data.slides.length > 4 || !data.plan) throw new Error('The generator returned no mood post. Restart the API server if it runs older code.');
         const moves = data.slides.map((x) => x.head).filter(Boolean);
         batch.moves.push(...moves);
         const all = readMap(MOOD_MOVES_KEY); all[p.channelId] = [...(all[p.channelId] || []), ...moves].slice(-60); writeMap(MOOD_MOVES_KEY, all);
         const taken = new Set();
         const any = lib.folders.find((f) => f.kind === 'any') || lib.folders[0];
-        const hookPhoto = pickHackPhoto(p.channelId, hookSet, hookNames, taken);
-        if (hookPhoto) Object.assign(hookPhoto, storySlides.MIRROR_CROP);
+        // Mirror hooks take a mirror selfie; the 'photo' and 'tt' hooks of the drawn-card kinds a folder photo.
+        const mirrorHook = (data.hookLook || 'mirror') === 'mirror';
+        const hookPhoto = data.layout === 'chart-hook' ? null : mirrorHook ? pickHackPhoto(p.channelId, hookSet, hookNames, taken) : pickHackPhoto(p.channelId, any.set, any.names, taken);
+        if (hookPhoto && mirrorHook) Object.assign(hookPhoto, storySlides.MIRROR_CROP);
         const photos = [hookPhoto, ...data.slides.map(() => pickHackPhoto(p.channelId, any.set, any.names, taken))];
         Object.assign(p, {
             title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
-            storyMode: 'mood', storySource: { angle: data.angle || '' }, dim: moodDim(),
+            storyMode: 'mood', storySource: { angle: data.angle || '', kind: data.kind || 'mood' }, dim: moodDim(),
             slides: storySlides.buildMoodSlides(data, photos, moodDim()),
         });
     }
@@ -1477,10 +1487,11 @@
     async function newStoryPhoto(p, slide) {
         if (p.storyMode === 'mood') {
             if (slide.role === 'chart' || slide.role === 'plan') throw new Error('this slide has no photo');
-            const set = slide.photo?.set || (slide.role === 'hook' ? storySlides.HACK_MIRROR_SET : storySlides.HACK_SET);
+            const mirror = slide.role === 'hook' && (slide.hookLook || 'mirror') === 'mirror';
+            const set = slide.photo?.set || (mirror ? storySlides.HACK_MIRROR_SET : storySlides.HACK_SET);
             const photo = pickHackPhoto(p.channelId, set, await folderImages(set), new Set(p.slides.map((x) => (x.photo ? `${x.photo.set}|${x.photo.name}` : ''))));
             if (!photo) throw new Error(`"${set}" has no photo`);
-            slide.photo = slide.role === 'hook' ? { ...photo, ...storySlides.MIRROR_CROP } : photo;
+            slide.photo = mirror ? { ...photo, ...storySlides.MIRROR_CROP } : photo;
             return;
         }
         if (p.storyMode === 'hack') {
@@ -2878,7 +2889,7 @@
             const mirrorHook = storySlides.isMirrorHook(slide);
             if (p.storyMode === 'mood') {
                 const label = slide.role === 'hook' ? 'Hook (big lines, the last one largest; a blank line, then the line under the photo)'
-                    : slide.role === 'chart' ? 'Text under the chart (a blank line between paragraphs)'
+                    : slide.role === 'chart' ? (slide.chartHook ? 'Hook above the chart (one block), a blank line, then the text under the chart' : 'Text under the chart (a blank line between paragraphs)')
                         : slide.role === 'plan' ? 'Checklist (title, a blank line, one "when | what" per line; a blank line and an optional foot line)'
                             : 'Tip (blank lines between: move, when, what she does, why)';
                 textBody.push(field(label, slide.headline, (v) => { slide.headline = v; changed(); }, slide.role === 'hook' ? 4 : 7));
@@ -2994,7 +3005,7 @@
             photoBody.push(el('p', { className: 'batch-hint', textContent: `From "${slide.photo?.set || storySlides.SET}", least used first. Add photos to that folder and they join the next batch.` }));
             photoBody.push(storyPhotoPicker(p, slide, locked), storyDimControl(p, slide, locked));
             }
-            photoMeta = p.storyMode === 'mood' ? (slide.role === 'chart' ? 'Mood chart' : slide.role === 'plan' ? 'Checklist' : slide.role === 'hook' ? 'Mirror selfie' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
+            photoMeta = p.storyMode === 'mood' ? (slide.role === 'chart' ? (slide.card ? 'Data card' : 'Mood chart') : slide.role === 'plan' ? 'Checklist' : slide.role === 'hook' ? ((slide.hookLook || 'mirror') === 'mirror' ? 'Mirror selfie' : 'Hook photo') : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';
@@ -3371,10 +3382,19 @@
         let saved = null;
         try { const raw = localStorage.getItem(FORMAT_KEY); if (raw) saved = raw.startsWith('[') ? JSON.parse(raw) : [raw]; } catch { /* storage blocked */ }
         saved = Array.isArray(saved) ? saved.filter((id) => FORMATS.some((f) => f.id === id)) : [FORMATS[0].id];
-        $('format-menu').replaceChildren(...FORMATS.map((f) => el('label', { className: 'batch-format-option' }, [
-            el('input', { type: 'checkbox', value: f.id, checked: saved.includes(f.id) }),
-            el('span', { textContent: f.label }),
-        ])));
+        $('format-menu').replaceChildren(...FORMAT_APPS.flatMap(([app, appName]) => {
+            const mine = FORMATS.filter((f) => appOf(f) === app);
+            if (!mine.length) return [];
+            return [el('div', { className: 'batch-format-app', textContent: appName }),
+                ...FORMAT_KINDS.flatMap(([kind, kindName]) => {
+                    const list = mine.filter((f) => kindOf(f) === kind);
+                    return list.length ? [el('div', { className: 'batch-format-kind', textContent: kindName }),
+                        ...list.map((f) => el('label', { className: 'batch-format-option', title: f.label }, [
+                            el('input', { type: 'checkbox', value: f.id, checked: saved.includes(f.id) }),
+                            el('span', { textContent: shortLabel(f) }),
+                        ]))] : [];
+                })];
+        }));
         const syncFormatSummary = () => {
             const picked = selectedFormats();
             $('format-summary').textContent = !picked.length ? 'No format'

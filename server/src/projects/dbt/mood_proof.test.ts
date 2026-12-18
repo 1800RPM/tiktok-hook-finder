@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { MOOD_ANGLES, shapeMoodProof, validateMoodProof } from './mood_proof';
+import { MOOD_ANGLES, shapeMoodProof, validateCard, validateMoodProof } from './mood_proof';
 
 const good = () => ({
     caption: ['my mood chart since i started dbt', 'the drops are still there. but they land higher now →'],
@@ -42,6 +42,46 @@ describe('validateMoodProof', () => {
     test('wants exactly 4 tips', () => {
         const p = good(); p.tips.pop();
         expect(validateMoodProof(p)).toContain('Return exactly 4 tips.');
+    });
+});
+
+describe('angle layouts', () => {
+    test('the angles differ in layout and length', () => {
+        expect(new Set(MOOD_ANGLES.map((a) => a.layout)).size).toBe(2);
+        expect(new Set(MOOD_ANGLES.map((a) => a.tips)).size).toBeGreaterThan(1);
+    });
+    test('a 3-tip angle wants exactly 3 tips and 3 or 4 plan items', () => {
+        const p = good(); p.tips.pop(); p.plan.items.pop();
+        expect(validateMoodProof(p, 'numbered', 3)).toEqual([]);
+        expect(validateMoodProof(good(), 'numbered', 3)).toContain('Return exactly 3 tips.');
+    });
+    test('the chart-hook angle says its layout', () => {
+        const angle = MOOD_ANGLES.find((a) => a.id === 'chart-hook')!;
+        const p = good(); p.tips.pop(); p.plan.items.pop();
+        expect(shapeMoodProof(angle, p).layout).toBe('chart-hook');
+    });
+});
+
+describe('drawn cards', () => {
+    test('every new kind has an angle', () => {
+        expect(MOOD_ANGLES.map((a) => a.kind).filter(Boolean).sort()).toEqual(['day', 'diary', 'links', 'skills']);
+    });
+    test('a skill card: 5 rows, the last one a low habit', () => {
+        const rows = [['Paired muscle relaxation', 9, 11], ['Opposite action', 8, 11], ['Name the feeling', 7, 10], ['Check the facts', 5, 9], ['Scroll until it passes', 2, 10]]
+            .map(([name, helped, used]) => ({ name, how: 'two words here', helped, used }));
+        expect(validateCard('skills', { skills: rows })).toEqual([]);
+        rows[4]!.helped = 6;
+        expect(validateCard('skills', { skills: rows }).join(' ')).toContain('3 or less');
+    });
+    test('a day card: spikes apart and lower after', () => {
+        const card = { spikes: [{ hour: 10, time: '10am', peak: 82, after: 64, skill: 'push a wall' }, { hour: 15, time: '3pm', peak: 74, after: 55, skill: 'name it' }, { hour: 20, time: '8pm', peak: 66, after: 45, skill: 'tiny opposite' }], bedtime: 24 };
+        expect(validateCard('day', card)).toEqual([]);
+        card.spikes[1]!.hour = 11;
+        expect(validateCard('day', card).join(' ')).toContain('3 hours apart');
+    });
+    test('a links card: no food', () => {
+        const links = [['Slept 7 hours or more', 1.6], ['Used a skill', 1.1], ['Saw someone in person', 0.9], ['Skipped breakfast', -0.7], ['Phone in bed after 11pm', -1.3]].map(([label, delta]) => ({ label, delta }));
+        expect(validateCard('links', { links }).join(' ')).toContain('nothing about food');
     });
 });
 

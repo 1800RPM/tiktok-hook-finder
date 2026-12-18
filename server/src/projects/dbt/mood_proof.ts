@@ -1,7 +1,7 @@
 // "Mood chart proof" (2026-12-18): the slideshow built in research/tiktok/format_proof4_2026-12
-// (FORMAT.md, variants A, C and D). A mirror-selfie hook, the app's Mood Progress chart as slide 2
-// (a fixed picture, client/assets/mood/mood_card.png; the chart IS the plug, so there is no app
-// slide), four tips and a checklist to screenshot at the end. Seven slides.
+// (FORMAT.md, variants A to D). A mirror-selfie hook and the app's Mood Progress chart as slide 2, or
+// the chart itself as the hook (a fixed picture, client/assets/mood/mood_card.png; the chart IS the
+// plug, so there is no app slide), 3 or 4 tips and a checklist to screenshot. 5 to 7 slides.
 //
 // What every tip carries (the user's value pass, 2026-12-18):
 // - a "when": the moment or the mood number (the chart's scale) at which to use it
@@ -17,16 +17,39 @@ import { drawBag } from '../../common/draw_bag';
 
 // The hook: big lines (the last one set largest) and an optional line under the photo. The chart
 // slide's text and the voice of the tips follow the angle.
-export const MOOD_ANGLES: Array<{ id: string; big: string[]; teaser: string; brief: string; heads: 'numbered' | 'then-now' | 'skeptic'; planTitle: string }> = [
-    { id: 'getting-better', big: ['what getting better', 'actually looks like', 'with bpd'], teaser: '(spoiler: it still dips.\nhere’s what i do when it does)',
+// layout 'mirror': mirror-selfie hook, chart, tips, checklist. layout 'chart-hook': the chart itself is
+// slide 1 with the hook line above it (variant B), then tips and checklist. `tips`: how many tip slides,
+// so the posts differ in length too (7, 6 or 5 slides).
+// kind: which data card the post shows. 'mood' = the fixed Mood Progress picture; the other four are
+// drawn by client/story-slides.js from the numbers the model writes into "card" (proof_formats.mjs,
+// formats E to H). hook: the look of slide 1 when the card is not slide 1 ('mirror' selfie + serif,
+// 'photo' = a folder photo + serif, 'tt' = a folder photo + big TikTok text).
+export type ProofKind = 'mood' | 'skills' | 'day' | 'diary' | 'links';
+export type Heads = 'numbered' | 'then-now' | 'skeptic' | 'skills' | 'day' | 'links';
+export type MoodAngle = { id: string; kind?: ProofKind; hook?: 'mirror' | 'photo' | 'tt'; layout: 'mirror' | 'chart-hook'; tips: number; big: string[]; teaser: string; brief: string; heads: Heads; planTitle: string };
+export const MOOD_ANGLES: MoodAngle[] = [
+    { id: 'getting-better', layout: 'mirror', tips: 4, big: ['what getting better', 'actually looks like', 'with bpd'], teaser: '(spoiler: it still dips.\nhere’s what i do when it does)',
       brief: 'what she does on a bad day now, the moves that made the dips shallower', heads: 'numbered', planTitle: 'my bad day plan' },
-    { id: 'then-now', big: ['a bad day with bpd', 'then vs now'], teaser: '',
+    { id: 'chart-hook', layout: 'chart-hook', tips: 3, big: ['60 days of logging my mood', 'with bpd'], teaser: '',
+      brief: 'the chart is the hook: the 3 things that moved it, in order (one of them is the nightly check-in)', heads: 'numbered', planTitle: 'the 3 things, in order' },
+    { id: 'then-now', layout: 'mirror', tips: 3, big: ['a bad day with bpd', 'then vs now'], teaser: '',
       brief: 'a bad day back then vs. a bad day now: each tip is one thing she used to do and what she does now instead', heads: 'then-now', planTitle: 'my bad day, now' },
-    { id: 'skeptic', big: ['i thought mood tracking', 'was pointless'], teaser: 'then i scrolled back 60 days',
+    { id: 'skeptic', layout: 'mirror', tips: 3, big: ['i thought mood tracking', 'was pointless'], teaser: 'then i scrolled back 60 days',
       brief: 'she did not believe in tracking her mood; what she noticed once she looked back, and the moves that go with the dips', heads: 'skeptic', planTitle: 'what i do now' },
-    { id: 'bad-days', big: ['how i get through', 'a bad day', 'with bpd'], teaser: '(it still happens.\nit just lands softer now)',
+    { id: 'bad-days', layout: 'mirror', tips: 4, big: ['how i get through', 'a bad day', 'with bpd'], teaser: '(it still happens.\nit just lands softer now)',
       brief: 'her small, specific routine for a rough day, step by step', heads: 'numbered', planTitle: 'my bad day plan' },
+    // E to H (2026-12-18): other data than the mood chart, same idea.
+    { id: 'skill-ranking', kind: 'skills', hook: 'photo', layout: 'mirror', tips: 4, big: ['i rated every dbt skill', 'i tried for 60 days'], teaser: '(the last one hurt to see)',
+      brief: 'her own ranking of the skills she tried, the top 3 and how she does them, then the habit that did not help', heads: 'skills', planTitle: 'my top 3, in order' },
+    { id: 'tension-day', kind: 'day', layout: 'chart-hook', tips: 3, big: ['a bad day with bpd,', 'hour by hour'], teaser: '',
+      brief: 'one rough day as a tension curve 0 to 100; at each spike, what she did and how far it came down', heads: 'day', planTitle: 'when it spikes' },
+    { id: 'diary-card', kind: 'diary', hook: 'tt', layout: 'mirror', tips: 4, big: ['the dbt homework that', 'helped me the most'], teaser: '(it takes 2 minutes a night)',
+      brief: 'her DBT diary card this week, and how to keep one yourself in four small steps', heads: 'numbered', planTitle: 'copy this for your own card' },
+    { id: 'mood-links', kind: 'links', hook: 'mirror', layout: 'mirror', tips: 3, big: ['i tracked my mood', 'for 60 days', 'with bpd'], teaser: 'here’s what actually moves it\n(not what i expected)',
+      brief: 'what 60 days of check-ins say moves her mood up or down, and the small change she made for each', heads: 'links', planTitle: 'my 3 changes' },
 ];
+const kindOf = (a: MoodAngle): ProofKind => a.kind || 'mood';
+const NUM = ['zero', 'one', 'two', 'three', 'four', 'five'];
 export const MOOD_HASHTAGS = ['#bpd', '#dbt', '#bpdawareness', '#mentalhealthtiktok'];
 
 const s = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -41,53 +64,149 @@ const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 // ("mostly" and "most" cover an observation about the mind, like "in a dip you mostly remember the bad days".)
 const HEDGE = /\b(can|could|often|may|might|kind of|a bit|a little|tends to|usually|mostly|most|for me|helps? me)\b/i;
 
-const nextAngle = drawBag(MOOD_ANGLES);
+// Two bags: first the kind of data (all five equally often), then the angle within the mood chart.
+const KINDS: ProofKind[] = ['mood', 'skills', 'day', 'diary', 'links'];
+const nextKind = drawBag(KINDS);
+const nextMoodAngle = drawBag(MOOD_ANGLES.filter((a) => kindOf(a) === 'mood'));
+const nextAngle = () => { const k = nextKind(); return k === 'mood' ? nextMoodAngle() : MOOD_ANGLES.find((a) => kindOf(a) === k)!; };
 
-const headRule = (h: string) => h === 'then-now'
+const headRule = (h: string, n: number) => h === 'skills'
+    ? 'Tips 1 to 3 are rows 1 to 3 of the card, in that order: "head" is the move in 2 to 6 words (no number, no full stop), "when" starts with "when: " (3 to 9 words). Tip 4 is row 5, the habit that did not help: "head" is exactly "and the one i did the most", "when" is that habit in 2 to 6 words (no "when:"), the body says how it went with the card\'s numbers ("2 of 10. it never passed."), and "why" starts with "why: " and says what she does instead now and why it can help.'
+    : h === 'day'
+        ? 'Tip i is spike i of the card. "head": write "spike" (the time and number are set later). "when" starts with "when: " and says what set it off, a universal moment (3 to 10 words). The body says exactly what she did (the card\'s skill for that spike) and where the number went after.'
+        : h === 'links'
+            ? 'Each tip is one link from the card: two of the three biggest plus links and the biggest minus link. "head": the habit in 1 to 4 words, then " was " and its number from the card with its sign ("sleep was +1.6", "phone in bed was -1.3"). "when" is exactly "what i changed:". The body is the small change she made.'
+            : h === 'then-now'
     ? '"head": what she used to do on a bad day, starting with "then: " (4 to 10 words after it). "when": starts with "now, " and says the moment she catches it (3 to 8 words), for example "now, the second i notice it:".'
     : h === 'skeptic'
-        ? 'Tip 1 "head" is "what i noticed" and its "when" is "when i compared week 1 to now:"; its body says what changed in the chart in her words (the dips got shallower, her lowest day went from 2 to 7, she still has dips). Tips 2 to 4: "head" is a short move in 2 to 6 words (no number, no full stop), "when" starts with "when: " (3 to 9 words).'
+        ? 'Tip 1 "head" is "what i noticed" and its "when" is "when i compared week 1 to now:"; its body says what changed in the chart in her words (the dips got shallower, her lowest day went from 2 to 7, she still has dips). Tips 2 to ${n}: "head" is a short move in 2 to 6 words (no number, no full stop), "when" starts with "when: " (3 to 9 words).'
         : '"head": the move in 2 to 6 words (no number, no full stop; the number is added later). "when": starts with "when: " and names the moment or the mood number from the chart (1 = rough, 10 = good), 3 to 9 words, for example "when: i’m at a 3 or lower and it’s climbing".';
 
-function buildPrompt(angle: typeof MOOD_ANGLES[number], previous: string[]): string {
+// What the data slide shows, and the "card" part of the JSON for the drawn cards.
+const DATA_LINE: Record<ProofKind, string> = {
+    mood: 'is a screenshot of her Mood Progress chart: 60 days, her weekly average went from 3.2 to 7.8, her lowest day went from 2 (week 1) to 7 (now), and the dips are still there, just shallower. The chart is the proof; you never describe an app.',
+    skills: 'is her skill ranking card: after every skill she taps "did it help?", and the card ranks 60 days of that. You also write the card\'s numbers. You never describe an app.',
+    day: 'is a card with her tension over one rough day, 0 to 100, with the skill she used pinned at each spike. You also write the card\'s numbers. You never describe an app.',
+    diary: 'is her DBT diary card for this week: three feelings and one urge rated 0 to 5 each night, and the skills she tried. You also write the card\'s numbers. You never describe an app.',
+    links: 'is a card of what moved her average mood day (1 to 10) over 60 days of check-ins, compared with days without it. You also write the card\'s numbers. You never describe an app.',
+};
+const CARD_SPEC: Record<ProofKind, string> = {
+    mood: '',
+    skills: `"card": {"skills": [{"name": "Paired muscle relaxation", "how": "push a wall, then let go", "helped": 9, "used": 11}, ...]}: exactly 5 rows, ranked by helped/used, best first. Rows 1 to 4 are real DBT skills by their names (Title Case on the card is fine): pick fresh ones (opposite action, check the facts, TIPP, paced breathing, self soothe with one sense, half smile, willing hands, cope ahead, PLEASE, ride the wave, name the feeling...). Row 5 is not a skill but a common thing people do when low that did not help (scrolling until it passes, replaying the conversation, staying under the blanket...), with "helped" 3 or less. "used" 6 to 14, "helped" never more than "used". "how" 2 to 6 lowercase words.`,
+    day: `"card": {"spikes": [{"hour": 10, "time": "10am", "peak": 82, "after": 64, "skill": "push a wall"}, ...3 in total], "bedtime": 24}: 3 spikes in time order, "hour" 8 to 22 and at least 3 hours apart, "time" the same hour written like "10am" or "3pm" or "8:30pm", "peak" 60 to 95, "after" 30 to 70 and at least 12 below the peak, "skill" 1 to 3 lowercase words. "bedtime" 10 to 40.`,
+    diary: `"card": {"rows": [{"name": "Sad", "days": [2,3,4,2,1,2,1]}, {"name": "Anxious", "days": [...]}, {"name": "Shame", "days": [...]}, {"name": "Urge to hide", "days": [...]}], "skills": [1,1,2,1,0,1,1], "sleep": 5}: 3 feelings (1 or 2 words, Title Case) and one urge row starting "Urge to " (hide, cancel plans, quit, stay in bed...), 7 numbers each for Monday to Sunday, 0 to 5. One day is clearly the hardest (highest total) and the caption names it. "skills": skills tried per day, 0 to 3. "sleep": hours slept the night of the hardest day, 3 to 6.`,
+    links: `"card": {"links": [{"label": "Slept 7 hours or more", "delta": 1.6}, ...5 in total]}: 3 links that lifted her day first, biggest first, then 2 that pulled it down, the worst last. "delta" one decimal, 0.4 to 2.0 up or -0.4 to -2.0 down. "label" 2 to 6 words, an everyday habit (sleep, phone, people, light, moving, a skill...), sentence case. Nothing about food, weight, alcohol or medication.`,
+};
+const TIP_MIX: Record<ProofKind, string> = {
+    mood: 'Exactly one of them is about logging her mood or looking back at the chart.',
+    skills: 'The tips follow the card.',
+    day: 'The tips follow the card\'s spikes.',
+    diary: 'The tips are the steps to keep a diary card: rate the feelings, rate the urge (not what you did), tick each skill tried, and once a week look for one pattern; each with her own example from the card.',
+    links: 'The tips follow the card.',
+};
+const PLAN_RULE: Record<ProofKind, (n: number) => string> = {
+    mood: (n) => `the ${NUM[n]} tips again as ${n} or ${n + 1} pairs, in the order of the slides (one more may be "every night" + logging her mood if no tip covers it)`,
+    skills: () => 'the top 3 skills as pairs, then "after every skill" + noting if it helped: 4 pairs',
+    day: () => 'the 3 spikes as pairs: the kind of moment and what to do: 3 pairs',
+    diary: () => 'the 4 steps as pairs ("every night", "every sunday"): 4 pairs',
+    links: () => 'her 3 changes as pairs: when, and what: 3 or 4 pairs',
+};
+
+function buildPrompt(angle: MoodAngle, previous: string[]): string {
+    const n = angle.tips, chartFirst = angle.layout === 'chart-hook', kind = kindOf(angle);
     const avoid = previous.length
         ? `\n\nMOVES ALREADY POSTED on this account. Do not use these again, not even in new words:\n${previous.slice(-60).map((t) => `- ${t}`).join('\n')}`
         : '';
-    return `You write the words of one TikTok photo carousel for a young woman (about 24, gen z, US) who has BPD and does DBT. She posts it herself. Slide 2 is a screenshot of her Mood Progress chart: 60 days, her weekly average went from 3.2 to 7.8, her lowest day went from 2 (week 1) to 7 (now), and the dips are still there, just shallower. The chart is the proof; you never describe an app.
+    return `You write the words of one TikTok photo carousel for a young woman (about 24, gen z, US) who has BPD and does DBT. She posts it herself. ${chartFirst ? 'Slide 1' : 'Slide 2'} ${DATA_LINE[kind]}
 
-THE HOOK (fixed, on slide 1): "${angle.big.join(' ')}${angle.teaser ? ` ${angle.teaser.replace(/\n/g, ' ')}` : ''}"
+THE HOOK (fixed, on slide 1${chartFirst ? ', above the card' : ''}): "${angle.big.join(' ')}${angle.teaser ? ` ${angle.teaser.replace(/\n/g, ' ')}` : ''}"
 WHAT THIS POST IS ABOUT: ${angle.brief}
 
-"caption": the text typed under the chart on slide 2. Exactly 2 short paragraphs, 4 to 14 words each, that react to the chart in her voice. One of them admits the drops are still there. If the hook promises tips, the last paragraph may end with " →".
+"caption": the text typed under the ${kind === 'mood' ? 'chart' : 'card'} on slide ${chartFirst ? 1 : 2}. Exactly 2 short paragraphs, 4 to 14 words each, that react to it in her voice. ${kind === 'mood' ? 'One of them admits the drops are still there.' : 'One of them is honest about what is not perfect in it.'} If the hook promises tips, the last paragraph may end with " →".
 
-"tips": exactly 4, one per slide, over a photo. Each has:
-- ${headRule(angle.heads)}
-- "body": 1 or 2 short paragraphs, 4 to 16 words each: exactly what she does (the sentence she says, what her hands do, for how long). Concrete enough to do in the next ten minutes. One of the four may have a small, slightly funny real detail of her own that makes it human (where she does it, who saw, how dumb she felt the first time); invent a fresh one every post.
+"tips": exactly ${n}, one per slide, over a photo. Each has:
+- ${headRule(angle.heads, n)}
+- "body": 1 or 2 short paragraphs, 4 to 16 words each: exactly what she does (the sentence she says, what her hands do, for how long). Concrete enough to do in the next ten minutes. One of the ${NUM[n]} may have a small, slightly funny real detail of her own that makes it human (where she does it, who saw, how dumb she felt the first time); invent a fresh one every post.
 - "why": starts with "why: " and says in plain words why it can help, 6 to 16 words. It hedges ("can", "often", "a bit"), never promises. Where a DBT name fits, say it (opposite action, TIPP, check the facts, paired muscle relaxation); a body fact may be named only in a hedged way ("cold water on your face can slow your heart rate").
-The four tips work in four different ways (words she says, the body, a tiny action, looking at the chart or her log). Exactly one of them is about logging her mood or looking back at the chart. Real DBT skills, shrunk to something specific. Nothing anyone has heard a hundred times (breathe, journal, drink water, go for a walk, meditate). Nothing about pain, medication, food rules, alcohol or self-harm; cold water is fine.
+The ${NUM[n]} tips work in different ways (words she says, the body, a tiny action, looking at her log). ${TIP_MIX[kind]} Real DBT skills, shrunk to something specific. Nothing anyone has heard a hundred times (breathe, journal, drink water, go for a walk, meditate). Nothing about pain, medication, food rules, alcohol or self-harm; cold water is fine.
 
-"plan": the last slide, a checklist people screenshot. "title": "${angle.planTitle}". "items": the four tips again as 4 or 5 pairs, in the order of the slides (a fifth may be "every night" + logging her mood if no tip covers it):
+"plan": the last slide, a checklist people screenshot. "title": "${angle.planTitle}". "items": ${PLAN_RULE[kind](n)}:
 - "when": the moment, 2 to 6 words, no "when:" in front ("body tense, can’t sit still", "3 or lower and climbing")
 - "what": the move, 3 to 9 words ("push a wall for 20 seconds, let go")
 
-"description": the caption under the post, 3 to 8 words, a warm line to someone with the same problem, lowercase, may end with one emoji. Never about an app.
+${CARD_SPEC[kind] ? `${CARD_SPEC[kind]}\n\n` : ''}"description": the caption under the post, 3 to 8 words, a warm line to someone with the same problem, lowercase, may end with one emoji. Never about an app.
 
 VOICE: lowercase, typed fast in TikTok, first person, honest and a little funny where it fits, never preachy. Short lines. No hashtags or emoji on slides, no dashes of any kind (use a comma or a full stop), no "remember", no "it's okay to", no "you got this", no questions to the reader. Never a stereotype of BPD behaviour (texting panic, rage, "i ruin everything"): the bad day is a universal feeling (heavy, numb, convinced nothing worked), the moves are the point. A 14 year old understands every word.${avoid}
 
 Before you answer: would someone on a 3 save this post because tip 1 is something they have never tried and could do tonight? If not, change tip 1.
 
 Return ONLY this JSON:
-{"caption": ["...", "..."], "tips": [{"head": "...", "when": "...", "body": ["..."], "why": "why: ..."}, ...4 in total], "plan": {"title": "${angle.planTitle}", "items": [{"when": "...", "what": "..."}, ...]}, "description": "..."}`;
+{"caption": ["...", "..."], ${kind === 'mood' ? '' : '"card": {...}, '}"tips": [{"head": "...", "when": "...", "body": ["..."], "why": "why: ..."}, ...${n} in total], "plan": {"title": "${angle.planTitle}", "items": [{"when": "...", "what": "..."}, ...]}, "description": "..."}`;
 }
 
-export function validateMoodProof(candidate: any, heads: 'numbered' | 'then-now' | 'skeptic' = 'numbered'): string[] {
-    const failures: string[] = [];
+const isInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+// The numbers of a drawn card: within range, so the card looks like real data and fits its layout.
+export function validateCard(kind: ProofKind, card: any): string[] {
+    if (kind === 'mood') return [];
+    const f: string[] = [];
+    const text = (v: unknown) => s(v);
+    const checkText = (where: string, v: string) => { const u = v.match(UNSAFE); if (u) f.push(`${where} brings in "${u[0]}".`); if (AD_VOICE.test(v)) f.push(`${where}: no app on the card.`); if (/[–—]/.test(v)) f.push(`${where} uses a dash.`); };
+    if (kind === 'skills') {
+        const rows = Array.isArray(card?.skills) ? card.skills : [];
+        if (rows.length !== 5) return ['"card.skills" has exactly 5 rows.'];
+        rows.forEach((r: any, i: number) => {
+            if (!text(r?.name) || !text(r?.how)) f.push(`Card row ${i + 1} needs "name" and "how".`);
+            if (!isInt(r?.used, 6, 14) || !isInt(r?.helped, 0, 14) || r.helped > r.used) f.push(`Card row ${i + 1}: "used" 6 to 14, "helped" 0 to "used".`);
+            if (words(text(r?.name)) > 4) f.push(`Card row ${i + 1}: the name has 4 words at most.`);
+            if (words(text(r?.how)) > 7) f.push(`Card row ${i + 1}: "how" has 2 to 6 words.`);
+            checkText(`Card row ${i + 1}`, `${text(r?.name)} ${text(r?.how)}`);
+        });
+        if (isInt(rows[4]?.helped, 0, 14) && rows[4].helped > 3) f.push('Card row 5 (the habit that did not help) has "helped" 3 or less.');
+        for (let i = 1; i < 4; i++) if (rows[i]?.used && rows[i - 1]?.used && rows[i].helped / rows[i].used > rows[i - 1].helped / rows[i - 1].used + 0.001) f.push('Card rows 1 to 4 are ranked by helped/used, best first.');
+    } else if (kind === 'day') {
+        const sp = Array.isArray(card?.spikes) ? card.spikes : [];
+        if (sp.length !== 3) return ['"card.spikes" has exactly 3 spikes.'];
+        sp.forEach((x: any, i: number) => {
+            if (!isInt(x?.hour, 8, 22)) f.push(`Spike ${i + 1}: "hour" 8 to 22.`);
+            if (!isInt(x?.peak, 60, 95) || !isInt(x?.after, 30, 70) || x.after > x.peak - 12) f.push(`Spike ${i + 1}: "peak" 60 to 95, "after" 30 to 70 and at least 12 lower.`);
+            if (!text(x?.time) || !text(x?.skill) || words(text(x?.skill)) > 3) f.push(`Spike ${i + 1} needs "time" and a "skill" of 1 to 3 words.`);
+            if (i && isInt(x?.hour, 8, 22) && x.hour - sp[i - 1].hour < 3) f.push('Spikes are at least 3 hours apart, in time order.');
+            checkText(`Spike ${i + 1}`, text(x?.skill));
+        });
+        if (!isInt(card?.bedtime, 10, 40)) f.push('"card.bedtime" is 10 to 40.');
+    } else if (kind === 'diary') {
+        const rows = Array.isArray(card?.rows) ? card.rows : [];
+        if (rows.length !== 4) return ['"card.rows" has 3 feelings and 1 urge: 4 rows.'];
+        rows.forEach((r: any, i: number) => {
+            if (!text(r?.name) || words(text(r?.name)) > 4) f.push(`Diary row ${i + 1} needs a "name" of 1 to 4 words.`);
+            if (!Array.isArray(r?.days) || r.days.length !== 7 || !r.days.every((v: unknown) => isInt(v, 0, 5))) f.push(`Diary row ${i + 1}: 7 numbers, 0 to 5.`);
+            checkText(`Diary row ${i + 1}`, text(r?.name));
+        });
+        if (!/^urge to /i.test(text(rows[3]?.name))) f.push('Diary row 4 starts with "Urge to ".');
+        if (!Array.isArray(card?.skills) || card.skills.length !== 7 || !card.skills.every((v: unknown) => isInt(v, 0, 3))) f.push('"card.skills": 7 numbers, 0 to 3.');
+        if (!isInt(card?.sleep, 3, 6)) f.push('"card.sleep" is 3 to 6.');
+    } else if (kind === 'links') {
+        const ls = Array.isArray(card?.links) ? card.links : [];
+        if (ls.length !== 5) return ['"card.links" has exactly 5 links.'];
+        ls.forEach((l: any, i: number) => {
+            const d = Number(l?.delta);
+            if (!text(l?.label) || words(text(l?.label)) > 7) f.push(`Link ${i + 1} needs a "label" of 2 to 6 words.`);
+            if (!Number.isFinite(d) || Math.abs(d) < 0.4 || Math.abs(d) > 2 || (i < 3 ? d < 0 : d > 0)) f.push(`Link ${i + 1}: ${i < 3 ? '0.4 to 2.0 (up)' : '-0.4 to -2.0 (down)'}.`);
+            checkText(`Link ${i + 1}`, text(l?.label));
+            if (/\b(food|ate|eat\w*|calorie\w*|weight|diet\w*|breakfast|lunch|dinner|sugar)\b/i.test(text(l?.label))) f.push(`Link ${i + 1}: nothing about food.`);
+        });
+    }
+    return f;
+}
+
+export function validateMoodProof(candidate: any, heads: Heads = 'numbered', tipCount = 4, kind: ProofKind = 'mood'): string[] {
+    const failures: string[] = [...validateCard(kind, candidate?.card)];
     const caption = Array.isArray(candidate?.caption) ? candidate.caption.map(s).filter(Boolean) : [];
     const tips = Array.isArray(candidate?.tips) ? candidate.tips : [];
     const items = Array.isArray(candidate?.plan?.items) ? candidate.plan.items : [];
     if (caption.length !== 2) failures.push('"caption" has exactly 2 paragraphs.');
     caption.forEach((c: string, i: number) => { if (words(c) < 3 || words(c) > 16) failures.push(`Caption paragraph ${i + 1} has ${words(c)} words; keep it between 4 and 14.`); });
-    if (tips.length !== 4) return [...failures, 'Return exactly 4 tips.'];
+    if (tips.length !== tipCount) return [...failures, `Return exactly ${tipCount} tips.`];
     tips.forEach((t: any, i: number) => {
         const n = i + 1, head = s(t?.head), when = s(t?.when), why = s(t?.why);
         const body = Array.isArray(t?.body) ? t.body.map(s).filter(Boolean) : [];
@@ -95,6 +214,13 @@ export function validateMoodProof(candidate: any, heads: 'numbered' | 'then-now'
         if (heads === 'then-now') {
             if (!/^then: /.test(head)) failures.push(`Tip ${n}: "head" starts with "then: ".`);
             if (!/^now, /.test(when)) failures.push(`Tip ${n}: "when" starts with "now, ".`);
+        } else if (heads === 'links') {
+            if (!/ was [+-]\d(\.\d)?$/.test(head)) failures.push(`Tip ${n}: "head" ends with " was " and the card's number with its sign, like "sleep was +1.6".`);
+            if (when !== 'what i changed:') failures.push(`Tip ${n}: "when" is exactly "what i changed:".`);
+        } else if (heads === 'skills' && i === 3) {
+            if (head !== 'and the one i did the most') failures.push('Tip 4: "head" is exactly "and the one i did the most".');
+        } else if (heads === 'day') {
+            if (!/^when: /.test(when)) failures.push(`Tip ${n}: "when" starts with "when: ".`);
         } else if (!(heads === 'skeptic' && i === 0)) {
             if (/^\d+[.)]/.test(head)) failures.push(`Tip ${n}: "head" carries no number; it is added later.`);
             if (words(head) > 7) failures.push(`Tip ${n}: "head" has ${words(head)} words; 2 to 6.`);
@@ -108,7 +234,7 @@ export function validateMoodProof(candidate: any, heads: 'numbered' | 'then-now'
         else if (!HEDGE.test(why)) failures.push(`Tip ${n}: "why" promises; hedge it ("can", "often", "a bit").`);
         if (words([head, when, ...body, why].join(' ')) > 52) failures.push(`Tip ${n} has ${words([head, when, ...body, why].join(' '))} words in all; 48 at most, the slide is read in a few seconds.`);
     });
-    if (items.length < 4 || items.length > 5) failures.push('"plan.items" has 4 or 5 pairs.');
+    if (items.length < tipCount || items.length > tipCount + 1) failures.push(`"plan.items" has ${tipCount} or ${tipCount + 1} pairs.`);
     items.forEach((it: any, i: number) => {
         const w = s(it?.when), what = s(it?.what);
         if (!w || !what) { failures.push(`Plan item ${i + 1} needs "when" and "what".`); return; }
@@ -162,7 +288,7 @@ export async function generateMoodProof(params: { angle?: string; previousMoves?
         const raw = firstTextBlock(data);
         let candidate: any;
         try { candidate = extractJsonObject(raw); } catch { candidate = null; }
-        const failures = candidate ? validateMoodProof(candidate, angle.heads) : ['The response was not valid JSON. Return only the JSON object.'];
+        const failures = candidate ? validateMoodProof(candidate, angle.heads, angle.tips, kindOf(angle)) : ['The response was not valid JSON. Return only the JSON object.'];
         if (!failures.length) { parsed = candidate; break; }
         console.warn(`[Mood proof] check failed (attempt ${attempt + 1}):`, failures.join(' | '));
         if (attempt === 2) throw new Error(`Generation failed three times. Last reasons: ${failures.join(' ')}`);
@@ -175,16 +301,23 @@ export async function generateMoodProof(params: { angle?: string; previousMoves?
 // What the client gets: every slide's text as blocks with an empty line between them, the way it
 // is edited in the review. A tip: head, when, body paragraphs, why (story-slides.js sets the
 // second and the last block smaller). The plan: title, then one "when | what" line per item.
-export function shapeMoodProof(angle: typeof MOOD_ANGLES[number], parsed: any) {
+export function shapeMoodProof(angle: MoodAngle, parsed: any) {
     // Numbers go on in front of the moves ("1) push a wall"); the skeptic's first tip ("what i noticed") has none.
     const tips = parsed.tips.map((t: any, i: number) => {
         let head = s(t.head);
-        if (angle.heads === 'numbered' || (angle.heads === 'skeptic' && i > 0)) head = `${angle.heads === 'skeptic' ? i : i + 1}) ${head}`;
-        return { head: s(t.head), text: [head, s(t.when), ...t.body.map(s).filter(Boolean), s(t.why)].join('\n\n') };
+        if (angle.heads === 'numbered' || (angle.heads === 'skeptic' && i > 0) || (angle.heads === 'skills' && i < 3)) head = `${angle.heads === 'skeptic' ? i : i + 1}) ${head}`;
+        if (angle.heads === 'day') { const sp = parsed.card.spikes[i]; head = `${s(sp.time)}, at ${/^(8|11|18)/.test(String(sp.peak)) ? 'an' : 'a'} ${sp.peak}`; }
+        // "head" is what goes into the account's history of moves, so it is the move itself.
+        const move = angle.heads === 'day' ? s(parsed.card.spikes[i].skill) : angle.heads === 'skills' && i === 3 ? s(t.when) : s(t.head);
+        return { head: move, text: [head, s(t.when), ...t.body.map(s).filter(Boolean), s(t.why)].join('\n\n') };
     });
     console.log(`[Mood proof] ${angle.id}: ${tips.map((t: any) => t.head).join(' | ')}`);
     return {
         angle: angle.id,
+        kind: kindOf(angle),
+        hookLook: angle.hook || 'mirror',
+        card: kindOf(angle) === 'mood' ? null : parsed.card,
+        layout: angle.layout,
         hook: [angle.big.join('\n'), angle.teaser].filter(Boolean).join('\n\n'),
         chart: parsed.caption.map(s).join('\n\n'),
         slides: tips,

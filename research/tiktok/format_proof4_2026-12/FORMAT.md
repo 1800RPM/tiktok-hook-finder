@@ -359,3 +359,17 @@ Every tip now has a "when:" trigger (a moment or a mood number from the chart sc
 ## In the Batch tab (2026-12-18, not committed yet)
 
 Format "Slideshow · Mood chart proof" (`story:mood`): server/src/projects/dbt/mood_proof.ts (+ test), route format `mood_proof` in api.ts, renderer look 'mood' in client/story-slides.js, generateMood in client/batch.js. Angles rotate from a bag (getting-better, then-now, skeptic, bad-days). The chart is the fixed picture client/assets/mood/mood_card.png, made by card_asset.mjs from variants.html. Hook photos: Mirror selfies; tip photos: Weird Hacks Images (least used first); dark layer default 45%. Tested: generator via the API (clean first try), renderer of all 7 slides in the browser; not tested: a full batch run with photos and posting.
+
+### Layouts per angle (2026-12-18, after the first 5 Batch posts all looked the same)
+The first build gave every angle one layout (mirror hook, chart, 4 tips, checklist). Now each angle has its own: getting-better and bad-days 7 slides (4 tips), then-now and skeptic 6 slides (3 tips), and the new chart-hook angle (variant B) 5 slides: the chart is slide 1 with "60 days of logging my mood / with bpd" above it, no mirror photo. The angle bag rotates all 5.
+
+## Proof formats without the mood chart: E to H (2026-12-18, mock, demo data)
+User: the variants A to D are all the same format (mood chart). Wanted: other pieces of "my own data" in the same idea, invented in the app's card style; they don't have to exist in the app yet. Files: `proof_formats.mjs` -> `proof_formats.html` -> `proof_formats/slide_1..25.jpg`, `proof_formats/sheet.jpg`.
+- E skill ranking (7): "i rated every dbt skill i tried for 60 days". Card "What helps me": 5 skills, one dot per use, filled = it helped; the last one is "scroll until it passes, 2 of 10" (honest flop slide). Then top 3 how-to, the flop, checklist.
+- F tension day (5): the card is the hook, "a bad day with bpd, hour by hour". Curve 0 to 100 with three skill pins where it drops; one slide per spike (time, number, what i did).
+- G diary card (7): "the dbt homework that helped me the most (2 minutes a night)". Week grid of 3 feelings + 1 urge (0 to 5) + skills ticked; four how-to slides; checklist "copy this for your own card".
+- H what moves my mood (6): mirror hook "i tracked my mood for 60 days with bpd". Card: sleep +1.6, skill +1.1, people +0.9, skipped breakfast -0.7, phone in bed -1.3; one slide per change.
+All four stay inside the safe zones (checked on the sheet). Not judged by viewer agents yet. In the app today: skill effectiveness, tension curve, diary card week and mood links exist in some form (not checked in the emulator); the cards here are drawn for TikTok.
+
+### In the Batch tab: E to H inside the one format (2026-12-18)
+The Batch entry is now "Slideshow · Proof post" (id still `story:mood`). The server first draws the kind of card from a bag (mood, skills, day, diary, links, all equally often), then the mood angle when it is mood. The model writes the card's numbers in `"card"`; `validateCard` keeps them in range (ranking order, spikes 3 h apart, diary 0 to 5, no food in mood links). `story-slides.js` draws the cards on canvas (`drawProofCard`, App Serif + App Sans from the app). Hooks: E photo + serif, F the card itself, G photo + TikTok text, H mirror selfie. One test post per kind generated and rendered on 2026-12-18; 15 tests pass. The format menu is grouped by app (DBT-Mind / Endumi), then slideshows, memes, videos.

@@ -351,16 +351,27 @@
             lines.forEach((l, i) => { ctx.font = `500 ${sT}px ${SANS}`; softText(ctx, l, MOOD_CX, top + sT * 0.9 + i * sT * 1.25, sT, '#ffffff', 1.5); });
         }
     }
-    // The chart: the card from the app and the text typed under it.
+    // The chart: the card from the app and the text typed under it. With slide.chartHook the chart is
+    // slide 1 (variant B): its first block is the hook, set above a slightly smaller card.
+    const MOOD_CARD_HOOK_AT = { x: MOOD_CX - 1012 * 0.78 / 2 - 70 * 0.78, y: 330 - 50 * 0.78, scale: 0.78 };
     async function moodChart(ctx, slide, h) {
         cream(ctx, h);
-        const img = await moodCard(), a = MOOD_CARD_AT;
-        ctx.drawImage(img, a.x, a.y, img.width * a.scale, img.height * a.scale);
+        let captionTop = slide.chartHook ? 1212 : 1130;
+        if (slide.card) captionTop = (await drawProofCard(ctx, slide.card, 60, slide.chartHook ? 330 : 150, 0.86)) + 56;
+        else { const img = await moodCard(), a = slide.chartHook ? MOOD_CARD_HOOK_AT : MOOD_CARD_AT; ctx.drawImage(img, a.x, a.y, img.width * a.scale, img.height * a.scale); }
         const k = Math.max(0.4, Math.min(2.5, slide.textSize?.scale || 1)), off = slide.offsets?.text || {};
-        const paras = blocksOf(slide.headline);
+        let paras = blocksOf(slide.headline);
+        if (slide.chartHook) {
+            const lines = String(paras.shift() || '').split('\n').map((l) => l.trim()).filter(Boolean);
+            ctx.font = `600 58px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1d1b1a';
+            const s = Math.min(58, ...lines.map((l) => Math.floor(58 * 760 / Math.max(760, ctx.measureText(l).width))));
+            ctx.font = `600 ${s}px ${FONT}`;
+            const y0 = 168;
+            lines.forEach((l, i) => ctx.fillText(l, MOOD_CX, y0 + s * 0.6 + i * s * 1.18));
+        }
         const sizes = paras.map(() => Math.round(43 * k)), gaps = sizes.map((s) => s * 1.21);
         const laid = layoutParas(ctx, paras, sizes, gaps, Math.max(240, Math.min(900, slide.textSize?.width || MOOD_COL)));
-        const cx = MOOD_CX + (off.dx || 0), top = 1130 + (off.dy || 0);
+        const cx = MOOD_CX + (off.dx || 0), top = captionTop + (off.dy || 0);
         drawParas(ctx, laid, top, cx, '#1d1b1a', false);
         moodBox(slide, cx, top, laid, ctx);
     }
@@ -406,6 +417,237 @@
         ctx.restore();
         textBoxes.set(slide, { x0: X, x1: X + CW, y0: Y, y1: Y + CH, wrapRight: X + CW });
     }
+
+    // Drawn data cards (2026-12-18, research/tiktok/format_proof4_2026-12/proof_formats.mjs, E to H):
+    // the round-5 card's tray and plate, App Serif title, app mark, and one body per kind, filled
+    // with the numbers the generator wrote (data.card). Card units are the mock's CSS pixels: the
+    // card is 1012 wide, its plate 984; the slide draws it at 0.86 from x 60 (right edge at 930).
+    const APP_SERIF = '"App Serif", "Playfair Display", Georgia, serif', APP_SANS = '"App Sans", "TikTok Sans", sans-serif';
+    const C_INK = '#231f2e', C_MUTED = '#9a919c', C_CORAL = '#dc6440', C_LINE = '#f3e6df';
+    const C_RAMP = ['#fdf0e9', '#fbd3c0', '#f8c0a8', '#f4ab8d', '#ef9473', '#e87c58'];
+    let appIconImg = null;
+    const appIcon = () => (appIconImg ||= loadImg('assets/mood/app_icon.png').catch((e) => { appIconImg = null; throw e; }));
+    const CARD_TEXT = {
+        skills: ['What helps me', 'Skills rated after use, last 60 days'],
+        day: ['Tension today', 'Tuesday, 0 to 100'],
+        diary: ['Diary card', ''],
+        links: ['What moves my mood', '60 days of check-ins'],
+    };
+    const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    function weekLabel() {
+        const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+        return `Week of ${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()}, 0 to 5`;
+    }
+    const HEAD_H = 164, CHEER_H = 154;
+    function cardBodyHeight(card) {
+        if (card.kind === 'skills') return 18 + 5 * 150 + CHEER_H;
+        if (card.kind === 'day') return 560 + 136;
+        if (card.kind === 'diary') return 26 + 50 + 4 * 82 + 14 + 86 + CHEER_H;
+        return 26 + 5 * 92 + 50;
+    }
+    function fontPx(ctx, weight, px, family) { ctx.font = `${weight} ${px}px ${family}`; }
+    // A row label in maxW: one line at px, else two lines (split near the middle) a bit smaller,
+    // else shrunk until it fits. Drawn left-aligned around the middle line cy.
+    function fitLabel(ctx, text, x, cy, maxW, px, weight = 600) {
+        fontPx(ctx, weight, px, APP_SANS);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        if (ctx.measureText(text).width <= maxW) { ctx.fillText(text, x, cy); return; }
+        const w = text.split(' ');
+        let best = null;
+        for (let i = 1; i < w.length; i++) {
+            const a = w.slice(0, i).join(' '), b = w.slice(i).join(' ');
+            const m = Math.max(ctx.measureText(a).width, ctx.measureText(b).width);
+            if (!best || m < best.m) best = { a, b, m };
+        }
+        let s = px * 0.86;
+        if (best) {
+            fontPx(ctx, weight, s, APP_SANS);
+            while (s > 16 && Math.max(ctx.measureText(best.a).width, ctx.measureText(best.b).width) > maxW) { s -= 1; fontPx(ctx, weight, s, APP_SANS); }
+            ctx.fillText(best.a, x, cy - s * 0.58); ctx.fillText(best.b, x, cy + s * 0.58);
+            return;
+        }
+        while (s > 16 && ctx.measureText(text).width > maxW) { s -= 1; fontPx(ctx, weight, s, APP_SANS); }
+        ctx.fillText(text, x, cy);
+    }
+    function cheerBox(ctx, y, bold, small) {
+        ctx.fillStyle = '#fdf0e9'; ctx.beginPath(); ctx.roundRect(46, y + 30, 984 - 92, 124, 34); ctx.fill();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        fontPx(ctx, 600, 30, APP_SANS); ctx.fillStyle = C_INK; ctx.fillText(bold, 76, y + 30 + 24 + 28);
+        fontPx(ctx, 500, 25, APP_SANS); ctx.fillStyle = '#8d8490'; ctx.fillText(small, 76, y + 30 + 24 + 28 + 40);
+    }
+    function smooth(ctx, xy) {
+        ctx.moveTo(xy[0][0], xy[0][1]);
+        for (let k = 0; k < xy.length - 1; k++) {
+            const p0 = xy[Math.max(0, k - 1)], p1 = xy[k], p2 = xy[k + 1], p3 = xy[Math.min(xy.length - 1, k + 2)];
+            ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+        }
+    }
+    function bodySkills(ctx, c, y0) {
+        const rows = c.skills || [];
+        rows.forEach((r, i) => {
+            const y = y0 + 18 + i * 150, low = i === rows.length - 1;
+            if (i) { ctx.fillStyle = C_LINE; ctx.fillRect(54, y, 984 - 100, 1.5); }
+            ctx.fillStyle = low ? '#e9dfe4' : C_INK; ctx.beginPath(); ctx.arc(54 + 29, y + 22 + 29, 29, 0, Math.PI * 2); ctx.fill();
+            fontPx(ctx, 400, 34, APP_SERIF); ctx.fillStyle = low ? C_MUTED : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), 54 + 29, y + 22 + 30);
+            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+            const tx = 54 + 58 + 26;
+            fontPx(ctx, 600, 34, APP_SANS); ctx.fillStyle = C_INK;
+            { const nm = String(r.name || ''); let s = 34; while (s > 22 && ctx.measureText(nm).width > 984 - 46 - tx) { s -= 1; fontPx(ctx, 600, s, APP_SANS); } ctx.fillText(nm, tx, y + 22 + 30); }
+            fontPx(ctx, 500, 25, APP_SANS); ctx.fillStyle = C_MUTED; ctx.fillText(String(r.how || ''), tx, y + 22 + 30 + 36);
+            const dy = y + 22 + 30 + 36 + 34, used = Math.max(0, Math.min(14, r.used | 0)), helped = Math.min(used, r.helped | 0);
+            for (let k = 0; k < used; k++) {
+                const cx = tx + 11 + k * 31;
+                ctx.beginPath(); ctx.arc(cx, dy, k < helped ? 11 : 9.5, 0, Math.PI * 2);
+                if (k < helped) { ctx.fillStyle = low ? '#b9adb6' : C_CORAL; ctx.fill(); } else { ctx.strokeStyle = '#f1c7b5'; ctx.lineWidth = 3; ctx.stroke(); }
+            }
+            fontPx(ctx, 600, 25, APP_SANS); ctx.fillStyle = C_INK; ctx.fillText(`${helped} of ${used}`, tx + used * 31 + 14, dy + 9);
+        });
+        const best = rows[0] || {};
+        cheerBox(ctx, y0 + 18 + rows.length * 150 - 20, `Helped most: ${best.name || ''}`, `You tapped “it helped” ${best.helped | 0} of ${best.used | 0} times.`);
+    }
+    function bodyDay(ctx, c, y0) {
+        const W = 984, H = 560, PL = 120, PR = 56, top = 70, bot = 90;
+        const x = (h) => PL + ((h - 7) / 16) * (W - PL - PR), y = (v) => y0 + top + (1 - v / 100) * (H - top - bot);
+        const sp = (c.spikes || []).slice().sort((a, b) => a.hour - b.hour);
+        const pts = [[7, 38]];
+        let base = 40;
+        for (const s of sp) {
+            pts.push([s.hour - 1.1, base + 6], [s.hour, s.peak], [s.hour + 0.6, s.after], [s.hour + 1.6, Math.max(25, s.after - 9)]);
+            base = Math.max(30, s.after - 6);
+        }
+        pts.push([23, Number(c.bedtime) || 24]);
+        const xy = pts.filter((p, i) => i === 0 || p[0] > pts[i - 1][0]).map(([h, v]) => [x(h), y(v)]);
+        ctx.save(); ctx.setLineDash([8, 8]); ctx.strokeStyle = '#f0ddd3'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(PL, y(70)); ctx.lineTo(W - PR, y(70)); ctx.stroke(); ctx.restore();
+        fontPx(ctx, 500, 24, APP_SANS); ctx.fillStyle = '#b3a8ad'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (const v of [100, 70, 0]) ctx.fillText(String(v), PL - 26, y(v));
+        const area = ctx.createLinearGradient(0, y(100), 0, y(0));
+        area.addColorStop(0, 'rgba(244,171,141,.28)'); area.addColorStop(1, 'rgba(244,171,141,0)');
+        ctx.beginPath(); smooth(ctx, xy); ctx.lineTo(xy.at(-1)[0], y(0)); ctx.lineTo(xy[0][0], y(0)); ctx.closePath(); ctx.fillStyle = area; ctx.fill();
+        const stroke = ctx.createLinearGradient(0, y(90), 0, y(20));
+        stroke.addColorStop(0, C_RAMP[5]); stroke.addColorStop(1, '#d9cdf3');
+        ctx.beginPath(); smooth(ctx, xy); ctx.strokeStyle = stroke; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.stroke();
+        for (const s of sp) {
+            // The pin sits where it starts to come down, its label above the peak.
+            const cx = x(s.hour + 0.3), cy = y((s.peak + s.after) / 2 + 2), label = String(s.skill || '');
+            const ly = Math.max(y0 + 36, y(s.peak) - 44);
+            fontPx(ctx, 600, 26, APP_SANS); const w = ctx.measureText(label).width + 44;
+            const px = Math.max(PL - 40, Math.min(W - 20 - w, cx - w / 2));
+            ctx.strokeStyle = 'rgba(35,31,46,.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, ly + 22); ctx.lineTo(cx, cy - 13); ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = C_CORAL; ctx.lineWidth = 5; ctx.stroke();
+            ctx.fillStyle = C_INK; ctx.beginPath(); ctx.roundRect(px, ly - 24, w, 48, 24); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, px + w / 2, ly + 1);
+        }
+        fontPx(ctx, 500, 24, APP_SANS); ctx.fillStyle = '#b3a8ad'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        for (const [h, t] of [[8, '8am'], [12, '12pm'], [16, '4pm'], [20, '8pm'], [23, '11pm']]) ctx.fillText(t, x(h), y0 + H - 26);
+        // Foot: highest today and the bedtime number, skills used.
+        const fy = y0 + H + 6;
+        ctx.fillStyle = C_LINE; ctx.fillRect(54, fy, 984 - 108, 1.5);
+        const hi = Math.max(...sp.map((s) => s.peak)), lo = Number(c.bedtime) || 0;
+        fontPx(ctx, 400, 104, APP_SERIF); ctx.fillStyle = C_INK; ctx.textAlign = 'left';
+        const baseY = fy + 30 + 84;
+        ctx.fillText(String(hi), 54, baseY);
+        let ax = 54 + ctx.measureText(String(hi)).width + 20;
+        ctx.save(); ctx.globalAlpha = 0.35; ctx.fillRect(ax, baseY - 40, 62, 2.5); ctx.restore();
+        ctx.strokeStyle = C_INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ax + 52, baseY - 48); ctx.lineTo(ax + 61, baseY - 39); ctx.lineTo(ax + 52, baseY - 30); ctx.stroke();
+        ax += 62 + 20; ctx.fillText(String(lo), ax, baseY); ax += ctx.measureText(String(lo)).width + 26;
+        fontPx(ctx, 500, 27, APP_SANS); ctx.fillStyle = 'rgba(35,31,46,.78)';
+        ctx.fillText('highest today,', ax, baseY - 46); ctx.fillText('and at bedtime', ax, baseY - 11);
+        ctx.textAlign = 'right'; fontPx(ctx, 600, 40, APP_SANS); ctx.fillStyle = C_INK; ctx.fillText(String(sp.length), 984 - 54, baseY - 40);
+        fontPx(ctx, 500, 24, APP_SANS); ctx.fillStyle = C_MUTED; ctx.fillText('skills used', 984 - 54, baseY - 6);
+    }
+    function bodyDiary(ctx, c, y0) {
+        const rows = c.rows || [], skills = c.skills || [], days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+        const totals = days.map((_, d) => rows.reduce((s, r) => s + (Number(r.days?.[d]) || 0), 0));
+        const hard = totals.indexOf(Math.max(...totals));
+        const gx = 54 + 250 + 10, cw = (984 - 46 - gx - 6 * 10) / 7;
+        let y = y0 + 26;
+        fontPx(ctx, 600, 26, APP_SANS); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        days.forEach((d, i) => { ctx.fillStyle = i === hard ? C_CORAL : C_MUTED; ctx.fillText(d, gx + i * (cw + 10) + cw / 2, y + 18); });
+        y += 50;
+        const row = (name, draw, sep) => {
+            if (sep) y += 14;
+            ctx.fillStyle = C_INK; fitLabel(ctx, name, 54, y + 36, gx - 54 - 18, 28);
+            days.forEach((_, i) => draw(gx + i * (cw + 10), y, i));
+            y += 82;
+        };
+        rows.forEach((r, ri) => row(String(r.name || ''), (x, yy, i) => {
+            const v = Math.max(0, Math.min(5, Number(r.days?.[i]) || 0));
+            ctx.fillStyle = C_RAMP[v]; ctx.beginPath(); ctx.roundRect(x, yy, cw, 72, 20); ctx.fill();
+            fontPx(ctx, 600, 30, APP_SANS); ctx.fillStyle = v >= 4 ? '#fff' : C_INK; ctx.textAlign = 'center'; ctx.fillText(String(v), x + cw / 2, yy + 37);
+        }, ri === 3));
+        row('Skills used', (x, yy, i) => {
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(x, yy, cw, 72, 20); ctx.fill();
+            ctx.strokeStyle = C_LINE; ctx.lineWidth = 2; ctx.stroke();
+            const n = Math.max(0, Math.min(3, Number(skills[i]) || 0));
+            fontPx(ctx, 600, 26, APP_SANS); ctx.textAlign = 'center';
+            ctx.fillStyle = n ? C_CORAL : '#d3c7cc'; ctx.fillText(n ? '✓'.repeat(n) : '·', x + cw / 2, yy + 37);
+        }, true);
+        const n = Number(skills[hard]) || 0;
+        cheerBox(ctx, y - 20, `${WEEKDAYS[hard]} was your hardest day.`, n ? `You still used ${n} skill${n > 1 ? 's' : ''}. Sleep that night: ${c.sleep}h.` : `You logged it anyway. Sleep that night: ${c.sleep}h.`);
+    }
+    function bodyLinks(ctx, c, y0) {
+        const links = c.links || [];
+        const bx = 984 - 46 - 96 - 22 - 300, mid = bx + 150;
+        links.forEach((l, i) => {
+            const y = y0 + 26 + i * 92, d = Number(l.delta) || 0;
+            if (i) { ctx.fillStyle = C_LINE; ctx.fillRect(54, y, 984 - 100, 1.5); }
+            ctx.fillStyle = C_INK; fitLabel(ctx, String(l.label || ''), 54, y + 46, mid - 150 - 54 - 20, 31);
+            ctx.fillStyle = '#e6d7cf'; ctx.fillRect(mid - 1, y + 23, 2, 46);
+            const w = Math.min(150, Math.abs(d) * 84);
+            ctx.fillStyle = d > 0 ? C_RAMP[5] : '#a99fd6'; ctx.beginPath(); ctx.roundRect(d > 0 ? mid : mid - w, y + 33, w, 26, 13); ctx.fill();
+            fontPx(ctx, 400, 46, APP_SERIF); ctx.fillStyle = d > 0 ? '#c94f2e' : '#6f64ad'; ctx.textAlign = 'right';
+            ctx.fillText(`${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}`, 984 - 46, y + 48);
+        });
+        fontPx(ctx, 500, 24, APP_SANS); ctx.fillStyle = '#8d8490'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('points on a 1 to 10 mood day, compared to days without it', 54, y0 + 26 + links.length * 92 + 36);
+    }
+    // Draws the card with its top-left corner at (x, y), scaled; returns its bottom edge on the slide.
+    async function drawProofCard(ctx, card, x, y, scale) {
+        await Promise.all(['400 60px "App Serif"', '500 30px "App Sans"', '600 30px "App Sans"'].map((f) => document.fonts?.load?.(f).catch(() => {})));
+        const icon = await appIcon().catch(() => null);
+        const plateH = HEAD_H + cardBodyHeight(card) + 40, trayH = plateH + 28;
+        ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+        ctx.save();
+        ctx.shadowColor = 'rgba(150,86,70,.36)'; ctx.shadowBlur = 90; ctx.shadowOffsetY = 40;
+        ctx.fillStyle = 'rgba(255,255,255,.42)'; ctx.beginPath(); ctx.roundRect(0, 0, 1012, trayH, 74); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(0, 0, 1012, trayH, 74); ctx.stroke();
+        ctx.translate(14, 14);
+        ctx.fillStyle = '#fffaf6'; ctx.beginPath(); ctx.roundRect(0, 0, 984, plateH, 60); ctx.fill();
+        ctx.strokeStyle = 'rgba(170,120,100,.08)'; ctx.lineWidth = 1; ctx.stroke();
+        const [title, sub0] = CARD_TEXT[card.kind] || ['', ''], sub = card.kind === 'diary' ? weekLabel() : sub0;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        fontPx(ctx, 400, 62, APP_SERIF); ctx.fillStyle = C_INK; ctx.fillText(title, 54, 46 + 4 + 50);
+        fontPx(ctx, 500, 28, APP_SANS); ctx.fillStyle = C_MUTED; ctx.fillText(sub, 54, 46 + 4 + 62 + 16 + 22);
+        // The app mark, top right: icon + "DBT-Mind" in a white pill.
+        fontPx(ctx, 600, 28, APP_SANS); const mw = 9 + 50 + 12 + ctx.measureText('DBT-Mind').width + 24, mx = 984 - 46 - mw;
+        ctx.save(); ctx.shadowColor = 'rgba(150,86,70,.3)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(mx, 46, mw, 68, 34); ctx.fill(); ctx.restore();
+        if (icon) { ctx.save(); ctx.beginPath(); ctx.arc(mx + 9 + 25, 46 + 34, 25, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(icon, mx + 9, 46 + 9, 50, 50); ctx.restore(); }
+        ctx.fillStyle = C_INK; ctx.textBaseline = 'middle'; ctx.fillText('DBT-Mind', mx + 9 + 50 + 12, 46 + 35);
+        ctx.textBaseline = 'alphabetic';
+        if (card.kind === 'skills') bodySkills(ctx, card, HEAD_H);
+        else if (card.kind === 'day') bodyDay(ctx, card, HEAD_H);
+        else if (card.kind === 'diary') bodyDiary(ctx, card, HEAD_H);
+        else bodyLinks(ctx, card, HEAD_H);
+        ctx.restore();
+        return y + trayH * scale;
+    }
+    // The 'tt' hook: big TikTok text over a folder photo (format G), a smaller line under it.
+    function moodHookTT(ctx, slide) {
+        const off = slide.offsets?.text || {}, k = Math.max(0.4, Math.min(2.5, slide.textSize?.scale || 1));
+        const [bigBlock, ...rest] = blocksOf(slide.headline);
+        const lines = String(bigBlock || '').split('\n').map((l) => l.trim()).filter(Boolean);
+        const teaser = rest.join(' ');
+        const paras = [...lines, ...(teaser ? [teaser] : [])];
+        const sizes = paras.map((_, i) => Math.round((i < lines.length ? 62 : 44) * k));
+        const gaps = paras.map((_, i) => (i === lines.length ? sizes[i] * 0.8 : 0));
+        const laid = layoutParas(ctx, paras, sizes, gaps, Math.max(240, Math.min(900, slide.textSize?.width || MOOD_COL)));
+        const cx = MOOD_CX + (off.dx || 0), top = 300 + (off.dy || 0);
+        drawParas(ctx, laid, top, cx, '#ffffff', true);
+        moodBox(slide, cx, top, laid, ctx);
+    }
     async function renderMood(slide) {
         await Promise.all(['600 50px "TikTok Native"', 'italic 600 120px "Explain Serif"', '500 60px "TikTok Sans"'].map((f) => document.fonts?.load?.(f).catch(() => {})));
         const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
@@ -413,15 +655,20 @@
         if (slide.role === 'chart') { await moodChart(ctx, slide, H); return canvas; }
         if (slide.role === 'plan') { moodPlan(ctx, slide, H); return canvas; }
         ctx.drawImage(await base(slide), 0, 0);
-        if (slide.role === 'hook') moodHook(ctx, slide); else moodTip(ctx, slide, H);
+        if (slide.role === 'hook') { if (slide.hookLook === 'tt') moodHookTT(ctx, slide); else moodHook(ctx, slide); } else moodTip(ctx, slide, H);
         return canvas;
     }
-    // data: the answer of /generate-ss-slideshow with format 'mood_proof'. photos: hook photo, then one per tip.
+    // data: the answer of /generate-ss-slideshow with format 'mood_proof'. photos: hook photo (null for
+    // the chart-hook layout), then one per tip.
     function buildMoodSlides(data, photos, dim) {
         const size = { width: MOOD_COL, scale: 1 };
+        const card = data.card ? { kind: data.kind, ...data.card } : null, hookLook = data.hookLook || 'mirror';
+        const opening = data.layout === 'chart-hook'
+            ? [{ role: 'chart', look: 'mood', chartHook: true, card, headline: `${String(data.hook).split('\n\n')[0]}\n\n${data.chart}`, textSize: size }]
+            : [{ role: 'hook', look: 'mood', hookLook, headline: data.hook, photo: photos[0], dim: hookLook === 'mirror' ? MIRROR_DIM : 0.32, textSize: size },
+                { role: 'chart', look: 'mood', card, headline: data.chart, textSize: size }];
         return [
-            { role: 'hook', look: 'mood', headline: data.hook, photo: photos[0], dim: MIRROR_DIM, textSize: size },
-            { role: 'chart', look: 'mood', headline: data.chart, textSize: size },
+            ...opening,
             ...data.slides.map((x, i) => ({ role: 'story', look: 'mood', headline: x.text, photo: photos[i + 1], dim, textSize: size })),
             { role: 'plan', look: 'mood', headline: data.plan, textSize: size },
         ];
