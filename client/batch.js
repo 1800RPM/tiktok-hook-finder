@@ -57,6 +57,10 @@
         // "Endo Deep" (2026-12-15): Endumi's German DBTmaxxing port. Odd parts "Endo-Tipps jenseits von Wärmflasche und
         // Tee", even parts "Endo Deep Dive", slide 2 a 3x3 grid of checked deep hacks, Endumi in cell 5. client/endo-deep.js.
         { id: 'endodeep', label: 'Endo Slideshow · Endo Deep (3x3 Raster, DE)', kind: 'endodeep', niche: 'endo' },
+        // "Endumi Foto-Dump" (2026-12-18, research/tiktok/endumi_framework_2026-12): 3 or 4 slides, a photo of her with a pink
+        // serif hook, the Endumi card on slide 2, casual photo-dump photos after it. Rating, partner and gyn posts take turns.
+        // server/src/projects/endo/endo_dump.ts, client/story-slides.js look 'endodump'.
+        { id: 'story:endodump', label: 'Endo Slideshow · Foto-Dump (3 bis 4 Slides, Endumi-Karte auf Slide 2, DE)', kind: 'story', story: 'endodump', niche: 'endo' },
         { id: 'meme', label: 'Meme Slides · bpd cat', kind: 'meme', tab: 'dbtMemeSlides' },
         { id: 'pack', label: 'Starter pack · bpd girls (women)', kind: 'pack', cta: true },
         { id: 'pack:endo', label: 'Endo Starter Pack · Endo-Girls (DE)', kind: 'pack', cta: true, niche: 'endo' },
@@ -1251,6 +1255,7 @@
         const mode = FORMATS.find((f) => f.id === p.formatId)?.story || p.storyMode || 'did';
         if (mode === 'hack') return generateHack(p, batchTopics);
         if (mode === 'mood') return generateMood(p, batchTopics);
+        if (mode === 'endodump') return generateDump(p, batchTopics);
         const lib = await storyLibrary(!batchTopics.story);
         if (!lib.photos.length) throw new Error(`No photos in "${storySlides.SET}".`);
         if (!lib.apps.length) throw new Error(`No app photo in "${storySlides.APP_SET}" (a file named app_...).`);
@@ -1416,6 +1421,40 @@
             slides: storySlides.buildMoodSlides(data, photos, moodDim()),
         });
     }
+    // Endumi Foto-Dump (server/src/projects/endo/endo_dump.ts, story-slides.js look 'endodump'): the hook photo from
+    // the hook folder (a couple photo for the partner post), the photos after it from the hand-picked photo dump,
+    // least used first. The points already posted on this account go back to the server, so they do not repeat.
+    const DUMP_MOVES_KEY = 'endo_dump_moves';
+    async function generateDump(p, batchTopics) {
+        const fresh = !batchTopics.endodump;
+        const sets = [storySlides.DUMP_HOOK_SET, storySlides.DUMP_COUPLE_SET, storySlides.DUMP_PHOTO_SET, storySlides.DUMP_REAL_SET];
+        if (fresh) sets.forEach((set) => listCache.delete(set));
+        const [faces, couples, dump, real] = await Promise.all(sets.map((set) => folderImages(set).catch(() => [])));
+        // Once photos of the real person are in the "real" folder, every non-couple hook takes one of them.
+        const hooks = real.length ? real : faces, hookFolder = real.length ? storySlides.DUMP_REAL_SET : storySlides.DUMP_HOOK_SET;
+        if (!dump.length) throw new Error(`No photos in "${storySlides.DUMP_PHOTO_SET}".`);
+        const batch = (batchTopics.endodump ||= { moves: [] });
+        const previousMoves = [...new Set([...(readMap(DUMP_MOVES_KEY)[p.channelId] || []), ...batch.moves])].slice(-60);
+        const data = await api('/generate-ss-slideshow', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ format: 'endo_dump', model: BATCH_MODEL, previousMoves }),
+        });
+        if (!Array.isArray(data.slides) || data.slides.length < 3 || data.slides.length > 4 || data.slides[1]?.role !== 'card') throw new Error('The generator returned no Foto-Dump post. Restart the API server if it runs older code.');
+        const moves = Array.isArray(data.moves) ? data.moves.filter(Boolean) : [];
+        batch.moves.push(...moves);
+        const all = readMap(DUMP_MOVES_KEY); all[p.channelId] = [...(all[p.channelId] || []), ...moves].slice(-60); writeMap(DUMP_MOVES_KEY, all);
+        const taken = new Set();
+        const hookSet = data.hookPhoto === 'couple' && couples.length ? storySlides.DUMP_COUPLE_SET : hookFolder;
+        const hookNames = hookSet === storySlides.DUMP_COUPLE_SET ? couples : hooks;
+        const photos = data.slides.map((x) => (x.role === 'notes' ? null
+            : x.role === 'hook' ? (hookNames.length ? pickHackPhoto(p.channelId, hookSet, hookNames, taken) : null)
+                : pickHackPhoto(p.channelId, storySlides.DUMP_PHOTO_SET, dump, taken)));
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            storyMode: 'endodump', storySource: { family: data.family || '', hook: data.hookId || '' },
+            slides: storySlides.buildDumpSlides(data, photos),
+        });
+    }
     // Any photo of the format's folders for the slide on screen: a folder list and its thumbnails.
     function storyPhotoPicker(p, slide, locked) {
         const wrap = el('div', { className: 'batch-hook-picker' });
@@ -1439,7 +1478,9 @@
             }));
             if (!names.length) grid.append(el('p', { className: 'batch-hint', textContent: 'No photos in this folder.' }));
         }
-        const folders = p.storyMode === 'mood'
+        const folders = p.storyMode === 'endodump'
+            ? Promise.resolve([storySlides.DUMP_PHOTO_SET, storySlides.DUMP_HOOK_SET, storySlides.DUMP_COUPLE_SET, storySlides.DUMP_REAL_SET])
+            : p.storyMode === 'mood'
             ? hackLibrary().then((lib) => [storySlides.HACK_MIRROR_SET, ...lib.folders.map((f) => f.set)])
             : p.storyMode === 'hack'
             // (The folder of generated photos exists once an old-look post was made.)
@@ -1485,6 +1526,14 @@
         ]);
     }
     async function newStoryPhoto(p, slide) {
+        if (p.storyMode === 'endodump') {
+            if (slide.role === 'notes') throw new Error('this slide has no photo');
+            const set = slide.photo?.set || (slide.role === 'hook' ? storySlides.DUMP_HOOK_SET : storySlides.DUMP_PHOTO_SET);
+            const photo = pickHackPhoto(p.channelId, set, await folderImages(set), new Set(p.slides.map((x) => (x.photo ? `${x.photo.set}|${x.photo.name}` : ''))));
+            if (!photo) throw new Error(`"${set}" has no photo`);
+            slide.photo = photo;
+            return;
+        }
         if (p.storyMode === 'mood') {
             if (slide.role === 'chart' || slide.role === 'plan') throw new Error('this slide has no photo');
             const mirror = slide.role === 'hook' && (slide.hookLook || 'mirror') === 'mirror';
@@ -2887,7 +2936,13 @@
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
             const hack = p.storyMode === 'hack';
             const mirrorHook = storySlides.isMirrorHook(slide);
-            if (p.storyMode === 'mood') {
+            if (p.storyMode === 'endodump') {
+                const label = slide.role === 'notes' ? 'Notiz (Titel, eine Leerzeile, dann pro Zeile "ding N/10 | (kurze Klammer)")'
+                    : slide.role === 'hook' ? 'Hook (pinke Schrift), eine Leerzeile, dann die kleine Zeile darunter'
+                        : 'Text (Hauptzeile, eine Leerzeile, dann die kleinere Zeile)';
+                textBody.push(field(label, slide.headline, (v) => { slide.headline = v; changed(); }, slide.role === 'notes' ? 8 : 4));
+                textBody.push(el('p', { className: 'batch-hint', textContent: slide.role === 'card' ? 'Die Karte zeigt Endumi; der Text nennt die App nie (nur die Bewertung darf "(ich nutz endumi)" sagen). Beispieldaten auf der Karte: 14 von 30 Tagen.' : `Folge: ${p.storySource?.family || 'eigene'}. Kein Heilversprechen, keine Medikamente. Text ziehen zum Verschieben.` }));
+            } else if (p.storyMode === 'mood') {
                 const label = slide.role === 'hook' ? 'Hook (big lines, the last one largest; a blank line, then the line under the photo)'
                     : slide.role === 'chart' ? (slide.chartHook ? 'Hook above the chart (one block), a blank line, then the text under the chart' : 'Text under the chart (a blank line between paragraphs)')
                         : slide.role === 'plan' ? 'Checklist (title, a blank line, one "when | what" per line; a blank line and an optional foot line)'
@@ -2896,7 +2951,7 @@
                 textBody.push(el('p', { className: 'batch-hint', textContent: slide.role === 'story' ? 'The second block (when) and the last (why) are set smaller. Keep the why hedged: "can", "often", never a promise.' : slide.role === 'chart' ? 'The chart is the app’s Mood Progress card (client/assets/mood/mood_card.png). Drag the text to move it.' : `Angle: ${p.storySource?.angle || 'your own'}. Drag to move.` }));
             } else
             textBody.push(field(mirrorHook ? 'Hook (four blocks with a blank line between them: big words, connector, symptom, last line)' : slide.role === 'hook' ? 'Hook' : slide.role === 'cta' ? (hack ? 'App hack' : 'App slide') : hack ? 'Hack (blank line between the hack and its reason)' : 'Story', slide.headline, (v) => { slide.headline = v; changed(); }, hack ? 6 : slide.role === 'hook' ? 2 : 3));
-            if (p.storyMode === 'mood') { /* hint added above */ }
+            if (p.storyMode === 'mood' || p.storyMode === 'endodump') { /* hint added above */ }
             else if (hack) textBody.push(el('p', { className: 'batch-hint', textContent: mirrorHook ? `Topic: ${p.storySource?.topic || 'none'}. Hook wording: ${p.storySource?.hookShape || 'your own'}. Drag each of the three text blocks on its own; the corner square resizes all three.` : slide.role === 'hook' ? `Topic: ${p.storySource?.topic || 'none'}. Drag the text to move it, the corner square to resize it.` : 'Check that the hack is something you would stand behind, and that the app hack says only what the app does.' }));
             // What this post was written from, so the user can check every line is true for them.
             else if (slide.role === 'hook') {
@@ -2987,7 +3042,9 @@
                 return button;
             };
             // The mood chart and the checklist are drawn on cream: nothing to pick.
-            if (p.storyMode === 'mood' && (slide.role === 'chart' || slide.role === 'plan')) {
+            if (p.storyMode === 'endodump' && slide.role === 'notes') {
+                photoBody.push(el('p', { className: 'batch-hint', textContent: 'Diese Slide hat kein Foto: sie ist eine gezeichnete Notiz.' }));
+            } else if (p.storyMode === 'mood' && (slide.role === 'chart' || slide.role === 'plan')) {
                 photoBody.push(el('p', { className: 'batch-hint', textContent: 'This slide has no photo: it is drawn on cream.' }));
             } else {
             // Old look of the weird hacks: the photo is made from this description, and can be made again.
@@ -3005,7 +3062,7 @@
             photoBody.push(el('p', { className: 'batch-hint', textContent: `From "${slide.photo?.set || storySlides.SET}", least used first. Add photos to that folder and they join the next batch.` }));
             photoBody.push(storyPhotoPicker(p, slide, locked), storyDimControl(p, slide, locked));
             }
-            photoMeta = p.storyMode === 'mood' ? (slide.role === 'chart' ? (slide.card ? 'Data card' : 'Mood chart') : slide.role === 'plan' ? 'Checklist' : slide.role === 'hook' ? ((slide.hookLook || 'mirror') === 'mirror' ? 'Mirror selfie' : 'Hook photo') : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
+            photoMeta = p.storyMode === 'endodump' ? (slide.role === 'notes' ? 'Notiz' : slide.role === 'hook' ? 'Hook-Foto' : `${slide.role === 'card' ? 'Karte + ' : ''}Dunkel ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'mood' ? (slide.role === 'chart' ? (slide.card ? 'Data card' : 'Mood chart') : slide.role === 'plan' ? 'Checklist' : slide.role === 'hook' ? ((slide.hookLook || 'mirror') === 'mirror' ? 'Mirror selfie' : 'Hook photo') : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';

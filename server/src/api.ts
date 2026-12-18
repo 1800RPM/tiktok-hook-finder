@@ -30,6 +30,7 @@ import { generateUnhingedTips, generateUnhingedMath } from "./projects/dbt/unhin
 import { generateCoupleStory } from "./projects/dbt/couple_story";
 import { generateWeirdHacks } from "./projects/dbt/weird_hacks";
 import { generateMoodProof } from "./projects/dbt/mood_proof";
+import { generateEndoDump } from "./projects/endo/endo_dump";
 import { generateHackPhotos } from "./projects/dbt/hack_photo";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
@@ -3709,6 +3710,16 @@ Output ONLY the JSON object.No markdown, no explanation.`
                     return sendJSON(await generateMoodProof({
                         model,
                         angle: typeof body?.angle === 'string' ? body.angle.slice(0, 40) : undefined,
+                        hookId: typeof body?.hookId === 'string' ? body.hookId.slice(0, 40) : undefined,
+                        previousMoves: Array.isArray(body?.previousMoves) ? body.previousMoves.filter((t: unknown) => typeof t === 'string' && t.length <= 160).slice(-60) : [],
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
+                // Endumi Foto-Dump (research/tiktok/endumi_framework_2026-12): German, 3 or 4 slides, the Endumi card on slide 2.
+                if (body?.format === 'endo_dump') {
+                    return sendJSON(await generateEndoDump({
+                        model,
+                        family: typeof body?.family === 'string' ? body.family.slice(0, 20) : undefined,
                         hookId: typeof body?.hookId === 'string' ? body.hookId.slice(0, 40) : undefined,
                         previousMoves: Array.isArray(body?.previousMoves) ? body.previousMoves.filter((t: unknown) => typeof t === 'string' && t.length <= 160).slice(-60) : [],
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,

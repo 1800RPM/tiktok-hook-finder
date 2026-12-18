@@ -674,8 +674,127 @@
         ];
     }
 
+    // Endumi Foto-Dump (server/src/projects/endo/endo_dump.ts, research/tiktok/endumi_framework_2026-12/
+    // episodes/render_v10.cjs): pink text over photos. Slide 1 a photo of her with the hook in pink Playfair
+    // italic, slide 2 a casual photo with an Endumi card under the text, then casual photos or a notes
+    // screenshot. All text sits inside TikTok's safe zone (the card ends above y 1610).
+    const DUMP_PINK = '#FFB8CF';
+    const DUMP_CARD_SET = 'Endumi Photos/cards';
+    const DUMP_PHOTO_SET = 'Endumi Photos/dump_casual';
+    // Hook photos: casual indoor selfies and couple photos, hand-picked from the DBT-Mind folders (2026-12-18).
+    // Photos of the real person (SHOTLIST_echtes_gesicht.md) go into DUMP_REAL_SET and replace them once it has any.
+    const DUMP_HOOK_SET = 'Endumi Photos/hook_faces';
+    const DUMP_COUPLE_SET = 'Endumi Photos/hook_couples';
+    const DUMP_REAL_SET = 'Endumi Photos/real';
+    const DUMP_DIM = { hook: 0.3, photo: 0.38 };
+    const DUMP_COL = 900;
+    // Pink TikTok text with a thin dark outline (the approved v10 look): main line, then the smaller line.
+    function dumpText(ctx, slide, top) {
+        const k = Math.max(0.4, Math.min(2.5, slide.textSize?.scale || 1)), off = slide.offsets?.text || {};
+        const width = Math.max(240, Math.min(1000, slide.textSize?.width || DUMP_COL));
+        const [main = '', ...rest] = blocksOf(slide.headline);
+        const parts = [[main, Math.round(52 * k), 1.28], ...(rest.length ? [[rest.join('\n'), Math.round(40 * k), 1.3]] : [])];
+        const cx = W / 2 + (off.dx || 0);
+        let y = top + (off.dy || 0);
+        const y0 = y;
+        let maxW = 0;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        parts.forEach(([text, size, lh], i) => {
+            if (i) y += 18 * k;
+            ctx.font = `600 ${size}px ${FONT}`;
+            for (const line of wrap(ctx, text, width)) {
+                const ly = y + size * lh / 2;
+                maxW = Math.max(maxW, ctx.measureText(line).width);
+                ctx.save();
+                ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2;
+                ctx.lineWidth = size * 0.1; ctx.strokeStyle = '#141414'; ctx.strokeText(line, cx, ly);
+                ctx.restore();
+                ctx.fillStyle = DUMP_PINK; ctx.fillText(line, cx, ly);
+                y += size * lh;
+            }
+        });
+        textBoxes.set(slide, { x0: cx - maxW / 2 - 20, x1: cx + maxW / 2 + 20, y0: y0 - 10, y1: y + 10, wrapRight: cx + width / 2 });
+        return y;
+    }
+    // The hook: pink Playfair italic, a soft shadow and no outline, the line under it in pink TikTok text.
+    function dumpHook(ctx, slide) {
+        const k = Math.max(0.4, Math.min(2.5, slide.textSize?.scale || 1)), off = slide.offsets?.text || {};
+        const width = Math.max(240, Math.min(1000, slide.textSize?.width || DUMP_COL));
+        const [main = '', ...rest] = blocksOf(slide.headline);
+        const cx = W / 2 + (off.dx || 0);
+        let y = 230 + (off.dy || 0);
+        const y0 = y;
+        let maxW = 0;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const shadowed = (text, x, ly, size) => {
+            ctx.save(); ctx.fillStyle = DUMP_PINK;
+            ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 3; ctx.fillText(text, x, ly);
+            ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1; ctx.fillText(text, x, ly);
+            ctx.restore();
+        };
+        const big = Math.round(86 * k);
+        ctx.font = `italic 600 ${big}px ${SERIF}`;
+        for (const line of wrap(ctx, main, width)) { maxW = Math.max(maxW, ctx.measureText(line).width); shadowed(line, cx, y + big * 0.52, big); y += big * 1.04; }
+        if (rest.length) {
+            const sub = Math.round(42 * k);
+            y += 26 * k;
+            ctx.font = `600 ${sub}px ${FONT}`;
+            for (const line of wrap(ctx, rest.join('\n'), width)) { maxW = Math.max(maxW, ctx.measureText(line).width); shadowed(line, cx, y + sub * 0.65, sub); y += sub * 1.3; }
+        }
+        textBoxes.set(slide, { x0: cx - maxW / 2 - 20, x1: cx + maxW / 2 + 20, y0: y0 - 10, y1: y + 10, wrapRight: cx + width / 2 });
+    }
+    // The notes screenshot (rating family, slide 3): an iPhone note, title, then one checked line per item.
+    // The text is "title", an empty line, then one "item | (note)" line per item.
+    function dumpNotes(ctx, slide) {
+        const [title = '', itemBlock = ''] = blocksOf(slide.headline);
+        const items = itemBlock.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((x) => x[0]);
+        const SYS = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#1C1C1E'; ctx.textBaseline = 'alphabetic';
+        ctx.font = `600 40px ${SYS}`; ctx.textAlign = 'left'; ctx.fillText('21:47', 70, 112); ctx.textAlign = 'right'; ctx.fillText('5G  78 %', W - 70, 112);
+        ctx.fillStyle = '#D4A20B'; ctx.font = `500 46px ${SYS}`; ctx.textAlign = 'left'; ctx.fillText('‹ Notizen', 46, 205); ctx.textAlign = 'right'; ctx.fillText('Fertig', W - 46, 205);
+        const d = new Date(), months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+        ctx.fillStyle = '#8E8E93'; ctx.font = `400 30px ${SYS}`; ctx.textAlign = 'center'; ctx.fillText(`${d.getDate()}. ${months[d.getMonth()]} ${d.getFullYear()} um 21:46`, W / 2, 285);
+        ctx.fillStyle = '#1C1C1E'; ctx.font = `700 70px ${SYS}`; ctx.textAlign = 'left'; ctx.fillText(title, 60, 400);
+        let y = 470;
+        for (const [item, note = ''] of items) {
+            ctx.fillStyle = '#E9B21A'; ctx.beginPath(); ctx.arc(87, y + 33, 27, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(75, y + 34); ctx.lineTo(84, y + 43); ctx.lineTo(100, y + 23); ctx.stroke();
+            ctx.fillStyle = '#1C1C1E'; ctx.font = `400 55px ${SYS}`;
+            const lines = wrap(ctx, item, 850);
+            lines.forEach((l, i) => ctx.fillText(l, 150, y + 52 + i * 65));
+            y += lines.length * 65;
+            if (note) { ctx.fillStyle = '#6E6E73'; ctx.font = `400 43px ${SYS}`; for (const l of wrap(ctx, note, 850)) { ctx.fillText(l, 150, y + 44); y += 52; } }
+            y += 52;
+        }
+        textBoxes.set(slide, { x0: 40, x1: W - 40, y0: 330, y1: y, wrapRight: W - 40 });
+    }
+    async function renderDump(slide) {
+        await Promise.all(['600 50px "TikTok Native"', 'italic 600 120px "Explain Serif"'].map((f) => document.fonts?.load?.(f).catch(() => {})));
+        const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d');
+        if (slide.role === 'notes') { dumpNotes(ctx, slide); return canvas; }
+        ctx.drawImage(await base(slide), 0, 0);
+        if (slide.role === 'hook') { dumpHook(ctx, slide); return canvas; }
+        if (slide.role !== 'card') { dumpText(ctx, slide, 300); return canvas; }
+        // The card goes under the text and ends above TikTok's caption (y 1610). card_month.png is 1080 x 1276
+        // and drawn 920 wide; card_report.png is drawn at its own size, its card 80 px below the top of the PNG.
+        const report = slide.card === 'report';
+        const textBottom = dumpText(ctx, slide, report ? 150 : 190);
+        const img = await libraryImage(DUMP_CARD_SET, report ? 'card_report.png' : 'card_month.png');
+        if (report) { const top = Math.min(600, Math.max(textBottom + 20, 520)); ctx.drawImage(img, 0, top - 80, img.width, img.height); }
+        else { const h = img.height * 920 / img.width, top = Math.min(1612 - h, Math.max(textBottom - 30, 470)); ctx.drawImage(img, 80, top, 920, h); }
+        return canvas;
+    }
+    // data: the answer of /generate-ss-slideshow with format 'endo_dump'. photos: one per slide (null for the notes).
+    function buildDumpSlides(data, photos) {
+        const size = { width: DUMP_COL, scale: 1 };
+        return data.slides.map((x, i) => ({ role: x.role, look: 'endodump', ...(x.card ? { card: x.card } : {}), headline: x.text, photo: x.role === 'notes' ? null : photos[i], dim: x.role === 'notes' ? 0 : x.role === 'hook' ? DUMP_DIM.hook : DUMP_DIM.photo, textSize: size }));
+    }
+
     async function render(slide) {
         if (slide?.look === 'mood') return renderMood(slide);
+        if (slide?.look === 'endodump') return renderDump(slide);
         await document.fonts?.load?.('600 50px "TikTok Native"').catch(() => {});
         const h = heightOf(slide);
         const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = h;
@@ -781,5 +900,5 @@
     };
     const textBox = (slide) => textBoxes.get(slide) || null;
 
-    window.storySlides = { render, textAt, textBox, buildSlides, buildHackSlides, buildMoodSlides, candidates, tagOf, freshCrop, heightOf, isMirrorHook, SET, APP_SET, HACK_HOOK_SET, HACK_SET, HACK_CTA_SET, HACK_GEN_SET, HACK_MIRROR_SET, MIRROR_CROP, MIRROR_DIM, W, H };
+    window.storySlides = { render, textAt, textBox, buildSlides, buildHackSlides, buildMoodSlides, buildDumpSlides, DUMP_PHOTO_SET, DUMP_HOOK_SET, DUMP_COUPLE_SET, DUMP_REAL_SET, candidates, tagOf, freshCrop, heightOf, isMirrorHook, SET, APP_SET, HACK_HOOK_SET, HACK_SET, HACK_CTA_SET, HACK_GEN_SET, HACK_MIRROR_SET, MIRROR_CROP, MIRROR_DIM, W, H };
 })();
