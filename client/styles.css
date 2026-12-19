@@ -326,6 +326,7 @@ body[data-service="quiz"] #floating-download-btn { display: none !important; }
 /* The old weird-hack look is 2:3 (1080x1620), shown whole. TikTok letterboxes it in its 9:16
    frame, so its safe zone is SS_SAFE_ZONE mapped onto the 2:3 slide. */
 .batch-pack-stage.is-2x3 { aspect-ratio: 2 / 3; }
+.batch-pack-stage.is-3x4 { aspect-ratio: 3 / 4; }
 body.show-safe-zone .batch-pack-stage.is-2x3::after {
     content: ''; position: absolute; top: 19.2%; bottom: 21.6%; left: 10%; right: 20%;
     border: 1.5px dashed rgba(255, 255, 255, .9); outline: 1px dashed rgba(0, 0, 0, .55); outline-offset: 1px;

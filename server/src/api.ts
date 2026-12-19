@@ -32,6 +32,7 @@ import { generateWeirdHacks } from "./projects/dbt/weird_hacks";
 import { generateMoodProof } from "./projects/dbt/mood_proof";
 import { generateEndoDump } from "./projects/endo/endo_dump";
 import { generateHackPhotos } from "./projects/dbt/hack_photo";
+import { generateCozyList, generateCozySlides } from "./projects/dbt/cozy_list";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
 import { handleStudioRoute } from "./projects/dbt/ugc_studio";
@@ -3644,6 +3645,30 @@ Output ONLY the JSON object.No markdown, no explanation.`
                 return sendJSON(await generateHackPhotos({ sendJSON, OUTLIER_DIR, GEMINI_API_KEY, IMAGE_LIBRARY_ROOT }, await req.json() as any));
             } catch (e: any) {
                 return sendJSON({ error: e?.message || "Photo generation failed" }, e?.status || 500);
+            }
+        }
+        // POST /generate-cozy-list - the words of one "Cozy list" carousel (cozy_list.ts, the @kimestudy look).
+        // POST /generate-cozy-slides - its slides as gpt-image 2.6 pictures (about $0.25 each), into the image library.
+        else if (cleanPath === "/generate-cozy-list" && method === "POST") {
+            try {
+                const body = await req.json() as any;
+                const list = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((t) => typeof t === 'string' && t.length <= 200).slice(-max) : []);
+                const girls = Array.isArray(body?.previous?.girls) ? body.previous.girls.map(Number).filter((n: number) => Number.isInteger(n)).slice(-20) : [];
+                return sendJSON(await generateCozyList({
+                    model: typeof body?.model === 'string' ? body.model : undefined,
+                    family: typeof body?.family === 'string' ? body.family.slice(0, 30) : undefined,
+                    previous: { families: list(body?.previous?.families, 30), themes: list(body?.previous?.themes, 30), titles: list(body?.previous?.titles, 30), items: list(body?.previous?.items, 120), descriptions: list(body?.previous?.descriptions, 10), girls },
+                    ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                }));
+            } catch (e: any) {
+                return sendJSON({ error: e?.message || "Cozy list failed" }, e?.status || 500);
+            }
+        }
+        else if (cleanPath === "/generate-cozy-slides" && method === "POST") {
+            try {
+                return sendJSON(await generateCozySlides({ IMAGE_LIBRARY_ROOT, OPENAI_API_KEY, ANTHROPIC_API_KEY }, await req.json() as any));
+            } catch (e: any) {
+                return sendJSON({ error: e?.message || "Slide generation failed" }, e?.status || 500);
             }
         }
         // POST /generate-ss-slideshow - write copy for one aesthetic photo slideshow (copy only)

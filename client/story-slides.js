@@ -77,7 +77,9 @@
     // Slides are 9:16. The old look of the weird hacks (2026-12-16) is 2:3, the shape of the old
     // account's posts (1080x1620); no other height is accepted.
     const OLD_H = 1620;
-    const heightOf = (slide) => (slide?.h === OLD_H ? OLD_H : H);
+    // The Cozy list (2026-12-19) is 3:4 like the @kimestudy posts it copies (1080x1440).
+    const COZY_H = 1440;
+    const heightOf = (slide) => (slide?.h === OLD_H ? OLD_H : slide?.h === COZY_H ? COZY_H : H);
 
     // The photo fills the frame; zoom and focus (0 to 1 on each axis) pick the crop.
     function drawCover(ctx, img, photo, h = H) {
@@ -792,7 +794,32 @@
         return data.slides.map((x, i) => ({ role: x.role, look: 'endodump', ...(x.card ? { card: x.card } : {}), headline: x.text, photo: x.role === 'notes' ? null : photos[i], dim: x.role === 'notes' ? 0 : x.role === 'hook' ? DUMP_DIM.hook : DUMP_DIM.photo, textSize: size }));
     }
 
+    // Cozy list: every slide is one finished picture drawn by gpt-image 2.6 (text included), shown whole.
+    const COZY_GEN_SET = 'Posts/Cozy List/Generated';
+    const COZY_BG = { pink: '#fdf7f0', lilac: '#fcf6f3', sage: '#fdf8f3', brown: '#fcf8f4', blue: '#fefdfa' };
+    async function renderCozy(slide) {
+        const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = COZY_H;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = COZY_BG[slide.spec?.theme] || '#fdf7f0'; ctx.fillRect(0, 0, W, COZY_H);
+        if (slide.photo?.set && slide.photo?.name) { drawCover(ctx, await libraryImage(slide.photo.set, slide.photo.name), { zoom: 1, fx: 0.5, fy: 0.5 }, COZY_H); return canvas; }
+        // Not drawn yet (or the image model failed): the words, so the slide can still be read and fixed.
+        const sp = slide.spec || {};
+        ctx.fillStyle = '#3b2a2a'; ctx.textAlign = 'center';
+        ctx.font = `600 84px Georgia, serif`;
+        const head = sp.role === 'cover' ? sp.title : sp.role === 'outro' ? sp.question : sp.name;
+        wrap(ctx, head || '', 900).forEach((l, i) => ctx.fillText(l, W / 2, 360 + i * 96));
+        ctx.font = '400 40px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = '#8a7a7a';
+        ctx.fillText(slide.error ? `not drawn: ${String(slide.error).slice(0, 48)}` : 'drawing this slide…', W / 2, 1100);
+        ctx.textAlign = 'left';
+        return canvas;
+    }
+    // data: the answer of /generate-cozy-list. Each slide keeps its spec, so its words can be edited and the picture drawn again.
+    function buildCozySlides(data) {
+        return data.slides.map((spec) => ({ role: spec.role, look: 'cozylist', h: COZY_H, aspect: '3:4', spec, photo: null }));
+    }
+
     async function render(slide) {
+        if (slide?.look === 'cozylist') return renderCozy(slide);
         if (slide?.look === 'mood') return renderMood(slide);
         if (slide?.look === 'endodump') return renderDump(slide);
         await document.fonts?.load?.('600 50px "TikTok Native"').catch(() => {});
@@ -900,5 +927,5 @@
     };
     const textBox = (slide) => textBoxes.get(slide) || null;
 
-    window.storySlides = { render, textAt, textBox, buildSlides, buildHackSlides, buildMoodSlides, buildDumpSlides, DUMP_PHOTO_SET, DUMP_HOOK_SET, DUMP_COUPLE_SET, DUMP_REAL_SET, candidates, tagOf, freshCrop, heightOf, isMirrorHook, SET, APP_SET, HACK_HOOK_SET, HACK_SET, HACK_CTA_SET, HACK_GEN_SET, HACK_MIRROR_SET, MIRROR_CROP, MIRROR_DIM, W, H };
+    window.storySlides = { render, textAt, textBox, buildSlides, buildHackSlides, buildMoodSlides, buildDumpSlides, buildCozySlides, COZY_GEN_SET, COZY_H, DUMP_PHOTO_SET, DUMP_HOOK_SET, DUMP_COUPLE_SET, DUMP_REAL_SET, candidates, tagOf, freshCrop, heightOf, isMirrorHook, SET, APP_SET, HACK_HOOK_SET, HACK_SET, HACK_CTA_SET, HACK_GEN_SET, HACK_MIRROR_SET, MIRROR_CROP, MIRROR_DIM, W, H };
 })();

@@ -48,6 +48,11 @@
         // mood chart (5 angles), skill ranking, tension day, diary card, what moves my mood (mood_proof.ts).
         // The id stays story:mood so saved choices and posts keep working.
         { id: 'story:mood', label: 'Slideshow · Proof post (my data card: mood chart, skill ranking, tension day, diary card, mood links)', kind: 'story', story: 'mood' },
+        // "Cozy list" (2026-12-19, research/tiktok/kimestudy_2026-12/BATCH_PLAN.md): the @kimestudy look, 7 slides drawn whole by
+        // gpt-image 2.6 (about $1.80 a post): cover with an anime girl, 5 list items on a candy phone, DBT-Mind at slide 3, outro.
+        // Ten families (apps, skills, acronyms, sentences, resources, worksheets, mindfulness, feelings, books, moments) take turns.
+        // server/src/projects/dbt/cozy_list.ts, client/story-slides.js look 'cozylist'.
+        { id: 'story:cozylist', label: 'Slideshow · Cozy list (kimestudy look, 7 drawn slides, about $1.80)', kind: 'story', story: 'cozylist' },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
         { id: 'ss:family_hacks', label: 'Slideshow · Weird hacks from mum, dad or aunt', kind: 'ss', format: 'family_hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
@@ -1256,6 +1261,7 @@
         if (mode === 'hack') return generateHack(p, batchTopics);
         if (mode === 'mood') return generateMood(p, batchTopics);
         if (mode === 'endodump') return generateDump(p, batchTopics);
+        if (mode === 'cozylist') return generateCozy(p, batchTopics);
         const lib = await storyLibrary(!batchTopics.story);
         if (!lib.photos.length) throw new Error(`No photos in "${storySlides.SET}".`);
         if (!lib.apps.length) throw new Error(`No app photo in "${storySlides.APP_SET}" (a file named app_...).`);
@@ -1424,6 +1430,52 @@
     // Endumi Foto-Dump (server/src/projects/endo/endo_dump.ts, story-slides.js look 'endodump'): the hook photo from
     // the hook folder (a couple photo for the partner post), the photos after it from the hand-picked photo dump,
     // least used first. The points already posted on this account go back to the server, so they do not repeat.
+    // Cozy list: what each account posted (families, themes, titles, items, girls, captions), so the next post differs.
+    const COZY_KEY = 'cozy_list_history';
+    const COZY_PRICE = 0.26;
+    // Draws slides on the server, four at a time (one request each, so no request runs into the server's 255 s limit).
+    async function drawCozySlides(p, indexes) {
+        const out = {};
+        let next = 0;
+        await Promise.all(Array.from({ length: Math.min(4, indexes.length) }, async () => {
+            while (next < indexes.length) {
+                const i = indexes[next++], slide = p.slides[i];
+                try {
+                    const data = await api('/generate-cozy-slides', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ itemId: `cozy-${p.id}`, theme: slide.spec.theme, slides: [{ index: i, spec: slide.spec }] }),
+                    });
+                    const x = data.photos?.[0];
+                    out[i] = x?.name ? { photo: { set: x.set, name: x.name, zoom: 1, fx: 0.5, fy: 0.5 }, problems: x.problems || [] } : { error: x?.error || 'no picture' };
+                } catch (error) { out[i] = { error: error.message }; }
+            }
+        }));
+        listCache.delete(storySlides.COZY_GEN_SET);
+        indexes.forEach((i) => { const r = out[i] || {}; const s = p.slides[i]; if (r.photo) { s.photo = r.photo; s.problems = r.problems; delete s.error; } else s.error = r.error; });
+        return indexes.filter((i) => out[i]?.photo).length;
+    }
+    async function generateCozy(p, batchTopics) {
+        const batch = (batchTopics.cozylist ||= { families: [], themes: [], titles: [], items: [], girls: [], descriptions: [] });
+        const saved = readMap(COZY_KEY)[p.channelId] || {};
+        const previous = {};
+        for (const k of ['families', 'themes', 'titles', 'items', 'girls', 'descriptions']) previous[k] = [...(saved[k] || []), ...batch[k]].slice(-120);
+        const data = await api('/generate-cozy-list', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: BATCH_MODEL, previous }),
+        });
+        if (!Array.isArray(data.slides) || data.slides.length < 6) throw new Error('The generator returned no Cozy list post. Restart the API server if it runs older code.');
+        const add = { families: [data.family], themes: [data.theme], titles: [data.title], items: data.items || [], girls: [data.girl], descriptions: [data.description] };
+        const all = readMap(COZY_KEY), mine = all[p.channelId] || {};
+        for (const k of Object.keys(add)) { batch[k].push(...add[k]); mine[k] = [...(mine[k] || []), ...add[k]].slice(-120); }
+        all[p.channelId] = mine; writeMap(COZY_KEY, all);
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            storyMode: 'cozylist', storySource: { family: data.family || '', theme: data.theme || '' },
+            slides: storySlides.buildCozySlides(data),
+        });
+        const drawn = await drawCozySlides(p, p.slides.map((_, i) => i));
+        if (!drawn) throw new Error(`No slide was drawn: ${p.slides[0]?.error || 'image model failed'}`);
+    }
     const DUMP_MOVES_KEY = 'endo_dump_moves';
     async function generateDump(p, batchTopics) {
         const fresh = !batchTopics.endodump;
@@ -2551,11 +2603,13 @@
         // 9:16, so the text frame's vertical percentages run over 1920, not 1080.
         story: { render: (s) => storySlides.render(s), at: (s, x, y) => storySlides.textAt(s, x, y), toPoint: (x, y) => ({ x, y }), title: 'Drag the text to move it, the corner square to resize it', className: ' is-story', box: (s) => storySlides.textBox(s), height: 1920, width: 760 },
     };
-    const isTwoByThree = (p, slide) => p?.kind === 'story' && storySlides.heightOf(slide) !== storySlides.H;
+    const isTwoByThree = (p, slide) => p?.kind === 'story' && storySlides.heightOf(slide) === 1620;
     function packStage(p, index, url) {
         const slide = p.slides[index];
         // White "but make it unhinged" slides are 9:16 and have nothing to drag: text is edited in the panel.
         if (isClean(p)) return el('div', { className: 'batch-pack-stage is-story' }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
+        // A Cozy list slide is one finished 3:4 picture: nothing to drag, words are edited in the panel and the slide drawn again.
+        if (slide?.look === 'cozylist') return el('div', { className: 'batch-pack-stage is-3x4' }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
         const kind = DRAG_KINDS[p.kind] || DRAG_KINDS.pack;
         const box = el('div', { className: `batch-pack-stage${kind.className || ''}` }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
         // The old weird-hack look is 2:3: the box takes the slide's shape, or its sides would be cut off.
@@ -2936,7 +2990,19 @@
             const changed = () => { save(); scheduleRerender(p, currentSlide); };
             const hack = p.storyMode === 'hack';
             const mirrorHook = storySlides.isMirrorHook(slide);
-            if (p.storyMode === 'endodump') {
+            if (p.storyMode === 'cozylist') {
+                const sp = slide.spec || (slide.spec = {});
+                const edit = (k, label, rows) => field(label, sp[k] || '', (v) => { sp[k] = v; save(); }, rows);
+                if (sp.role === 'cover') textBody.push(edit('kicker', 'Small caps above the title', 1), edit('title', 'Title', 2), edit('pill', 'Search pill', 1));
+                else if (sp.role === 'outro') textBody.push(edit('question', 'Question on the card', 1));
+                else {
+                    textBody.push(edit('name', 'Big name', 1), edit('tag', 'Tagline (caps)', 1), edit('body', 'Short line', 3), edit('search', 'Search bar', 1), edit('st1', 'Sticker note 1', 1), edit('st2', 'Sticker note 2', 1));
+                    if (sp.screen && ['note', 'checklist', 'worksheet'].includes(sp.screen.kind)) textBody.push(field('Phone screen: title, then one line per row', [sp.screen.title || '', ...(sp.screen.lines || [])].join('\n'), (v) => { const [t, ...rows] = v.split('\n'); sp.screen = { ...sp.screen, title: t.trim(), lines: rows.map((r) => r.trim()).filter(Boolean) }; save(); }, 5));
+                    if (sp.screen?.kind === 'lock') textBody.push(field('Lock screen sentence', sp.screen.text || '', (v) => { sp.screen = { ...sp.screen, text: v }; save(); }, 2));
+                    if (sp.screen?.kind === 'scene') textBody.push(field('Phone screen picture', sp.screen.scene || '', (v) => { sp.screen = { ...sp.screen, scene: v }; save(); }, 3));
+                }
+                textBody.push(el('p', { className: 'batch-hint', textContent: `The words are part of the picture: change them here, then "Draw this slide again" under Picture. Family: ${p.storySource?.family || ''}, theme ${sp.theme || ''}. No em dashes.` }));
+            } else if (p.storyMode === 'endodump') {
                 const label = slide.role === 'notes' ? 'Notiz (Titel, eine Leerzeile, dann pro Zeile "ding N/10 | (kurze Klammer)")'
                     : slide.role === 'hook' ? 'Hook (pinke Schrift), eine Leerzeile, dann die kleine Zeile darunter'
                         : 'Text (Hauptzeile, eine Leerzeile, dann die kleinere Zeile)';
@@ -3042,7 +3108,14 @@
                 return button;
             };
             // The mood chart and the checklist are drawn on cream: nothing to pick.
-            if (p.storyMode === 'endodump' && slide.role === 'notes') {
+            if (p.storyMode === 'cozylist') {
+                photoBody.push(act(`Draw this slide again (about $${COZY_PRICE.toFixed(2)})`, async () => {
+                    if (!(await drawCozySlides(p, [currentSlide]))) throw new Error(slide.error || 'the image model returned no picture, try again');
+                }));
+                if (slide.problems?.length) photoBody.push(el('p', { className: 'batch-hint', textContent: `Spelling check still saw: ${slide.problems.join('; ')}` }));
+                if (slide.error) photoBody.push(el('p', { className: 'batch-hint', textContent: `Last try failed: ${slide.error}` }));
+                photoBody.push(el('p', { className: 'batch-hint', textContent: 'Drawn by gpt-image 2.6 from our own style slides in "Posts/Cozy List/Style"; the app screens come from "Posts/Cozy List/Screens" and "App".' }));
+            } else if (p.storyMode === 'endodump' && slide.role === 'notes') {
                 photoBody.push(el('p', { className: 'batch-hint', textContent: 'Diese Slide hat kein Foto: sie ist eine gezeichnete Notiz.' }));
             } else if (p.storyMode === 'mood' && (slide.role === 'chart' || slide.role === 'plan')) {
                 photoBody.push(el('p', { className: 'batch-hint', textContent: 'This slide has no photo: it is drawn on cream.' }));
@@ -3062,7 +3135,7 @@
             photoBody.push(el('p', { className: 'batch-hint', textContent: `From "${slide.photo?.set || storySlides.SET}", least used first. Add photos to that folder and they join the next batch.` }));
             photoBody.push(storyPhotoPicker(p, slide, locked), storyDimControl(p, slide, locked));
             }
-            photoMeta = p.storyMode === 'endodump' ? (slide.role === 'notes' ? 'Notiz' : slide.role === 'hook' ? 'Hook-Foto' : `${slide.role === 'card' ? 'Karte + ' : ''}Dunkel ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'mood' ? (slide.role === 'chart' ? (slide.card ? 'Data card' : 'Mood chart') : slide.role === 'plan' ? 'Checklist' : slide.role === 'hook' ? ((slide.hookLook || 'mirror') === 'mirror' ? 'Mirror selfie' : 'Hook photo') : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
+            photoMeta = p.storyMode === 'cozylist' ? (slide.photo ? (slide.problems?.length ? 'Check spelling' : 'Drawn') : 'Not drawn') : p.storyMode === 'endodump' ? (slide.role === 'notes' ? 'Notiz' : slide.role === 'hook' ? 'Hook-Foto' : `${slide.role === 'card' ? 'Karte + ' : ''}Dunkel ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'mood' ? (slide.role === 'chart' ? (slide.card ? 'Data card' : 'Mood chart') : slide.role === 'plan' ? 'Checklist' : slide.role === 'hook' ? ((slide.hookLook || 'mirror') === 'mirror' ? 'Mirror selfie' : 'Hook photo') : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';
