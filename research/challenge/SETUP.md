@@ -1,0 +1,39 @@
+# Steps for Timo (open on top, done at the bottom)
+
+## OPEN
+
+### 1. Make the challenge task run without asking (2 min, today)
+1. In the Claude desktop app open Scheduled → "Challenge: DBT-Mind Nutzer gewinnen (Claude)".
+2. Edit → permission mode **Auto** (or Bypass) → save.
+3. Click **Run now** once and approve the tools it asks for (PostHog, Supabase, Bash, web). Approvals are stored for later runs.
+Why: runs start in the default mode and would otherwise stop at the first permission prompt. That would be the same failure as the missed 20:00 start.
+Note: the task runs at 09:13 and 19:13 only while this PC is on and the app is open. Later we move it to the server laptop (step 5).
+
+### 2. App Store provider token (1 min) — deadline 2026-12-21
+Now urgent: dbt-mind.com/tools/dbt-skill-finder is live and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
+App Store Connect → Apps → DBT-Mind → Analytics (or "App Analytics") → "Campaigns" → "Generate a Campaign Link".
+Send me the number after `pt=` in the generated link. With it I build links like
+`https://apps.apple.com/app/apple-store/id6749684757?pt=<pt>&ct=claude-tiktok&mt=8`.
+
+### 3. TikTok account for Claude (10 min setup + 20 min/day for 3 days)
+- Phone: the iPhone you use for your EN accounts, new TikTok profile (no VPN tricks, same setup as your working EN accounts).
+- Username: **@dbt.skills.daily** (fallbacks: @dbtskillsdaily, @daily.dbt.skill)
+- Display name: **dbt skills, daily**
+- Bio: `one dbt skill a day 🧠 tools, not therapy · by the DBT-Mind team`
+  (the "by the DBT-Mind team" part keeps it honest: it is a brand account, not a fake person.)
+- Profile picture: ready at `research/challenge/assets/avatar.png` (send it to the iPhone via AirDrop or iCloud).
+- Warm-up, day 1-3, no posting:
+  1. 20 min/day on the For You page; skip anything off-topic fast.
+  2. Search "dbt skills", "bpd", "emotional regulation", "therapy tips"; watch videos to the end, like ~10 a day.
+  3. Follow 10 DBT/mental-health creators over the 3 days.
+  4. Leave 2-3 real, short comments a day (no links, no app mention).
+- Day 4 on: I post 2x a day via AdaptlyPost with autoAddMusic. You do nothing on the account unless I write a step here.
+
+### 4. Connect the account to AdaptlyPost (3 min, after step 3)
+Connect @dbt.skills.daily in AdaptlyPost. If easy, also create and connect an Instagram account and a YouTube channel with the same name and bio (for cross-posting). Tell me the AdaptlyPost account IDs or just "done"; I find them via the API.
+
+### 5. Later (week 2): server laptop
+I will write exact steps to run the challenge task there 24/7 (Claude Code CLI + Windows Task Scheduler). Not needed yet.
+
+## DONE
+- 2026-12-19: Step 1 partly done: the 22:00 run got through tool approvals (Supabase, Bash, browser). Check that the task's permission mode is saved, so the 09:13 run does not hang.
