@@ -1,5 +1,15 @@
 # Challenge log (newest on top)
 
+## 2026-12-20 ~10:30 — day 2/3: second SEO tool live
+- Live: https://dbt-mind.com/tools/paced-breathing (TIPP paced 4/6, box, 4-7-8; guided circle; 1/2/5 min; optional 0-10 rating before/after, then links to TIPP guide or skill finder).
+  Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=paced-breathing. Commits 0bac3a3 + fee3d28 (fix: TIPP listed first, JS put the numeric key '478' first) on website master, sitemap entry, IndexNow 200 OK.
+  Tested live in browser: timer counts, phases switch, no console errors, store links correct. Local `next build` fails on next/font (network, not the page); tsc clean; Vercel build success.
+- Finding: the website has no PostHog, only Google Analytics with consent banner. Tool-page visits/clicks can't be read from PostHog; tracked installs come from Play referrer + App Store ct only.
+- AdaptlyPost: @dbt.skills.daily not connected yet (10 TikTok + 1 IG account, all Timo's). No posts possible.
+- Numbers (first opens, distinct devices): 12-18 64 (and/ios 31/33), 12-19 76 (39/37), 12-20 22 by ~10:00. Baseline 96/day -> still below baseline. Tracked installs: not checkable yet (no pt; Play referrer report not read).
+- Spend: $0 of $75.
+- Next: prepare the first 6 TikTok slideshows locally ($0) so posting starts the day the account is connected; third /tools/ page (emotion check or DEAR MAN script builder); read Play Console acquisition by utm_source=claude.
+
 ## 2026-12-19 22:45 — day 2: first SEO tool live
 - Live: https://dbt-mind.com/tools/dbt-skill-finder (two questions -> 2-3 skills, links to 20 existing guides).
   Tracked buttons: iOS ct=claude-seo (needs pt), Play referrer utm_source=claude&utm_medium=seo&utm_content=skill-finder.

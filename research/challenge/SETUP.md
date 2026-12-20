@@ -10,12 +10,13 @@ Why: runs start in the default mode and would otherwise stop at the first permis
 Note: the task runs at 09:13 and 19:13 only while this PC is on and the app is open. Later we move it to the server laptop (step 5).
 
 ### 2. App Store provider token (1 min) — deadline 2026-12-21
-Now urgent: dbt-mind.com/tools/dbt-skill-finder is live and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
+Now urgent: two tool pages are live (dbt-mind.com/tools/dbt-skill-finder and /tools/paced-breathing) and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
 App Store Connect → Apps → DBT-Mind → Analytics (or "App Analytics") → "Campaigns" → "Generate a Campaign Link".
 Send me the number after `pt=` in the generated link. With it I build links like
 `https://apps.apple.com/app/apple-store/id6749684757?pt=<pt>&ct=claude-tiktok&mt=8`.
 
-### 3. TikTok account for Claude (10 min setup + 20 min/day for 3 days)
+### 3. TikTok account for Claude — FOLLOW TIKTOK_SETUP.md (German step-by-step, Timo starts 2026-12-20/21)
+Summary below is superseded by TIKTOK_SETUP.md (no proxy/VPN, personal account, AdaptlyPost on day 1).
 - Phone: the iPhone you use for your EN accounts, new TikTok profile (no VPN tricks, same setup as your working EN accounts).
 - Username: **@dbt.skills.daily** (fallbacks: @dbtskillsdaily, @daily.dbt.skill)
 - Display name: **dbt skills, daily**
