@@ -1,5 +1,14 @@
 # Challenge log (newest on top)
 
+## 2026-12-20 ~19:45 — day 3: third SEO tool live
+- Live: https://dbt-mind.com/tools/dear-man-script (four boxes D/E/A/R -> live script + copy button; 5 examples: partner, boss, friend, parent, saying no; MAN tips; links to /guides/dear-man, interpersonal guide, paced breathing).
+  Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=dear-man-script. Website master 0dea890 + 93f7981 (fix: "I" was lowercased in the script), sitemap entry, IndexNow 200 OK.
+  Tested live: example loads, script reads correctly after fix, store links carry tracking, no console errors. tsc clean.
+- AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts, @dbt.skills.daily not connected. No posts possible.
+- Numbers (first opens, distinct devices): 12-18 64 (and/ios 31/33), 12-19 76 (39/37), 12-20 57 by ~19:20 (27/30). Baseline 96/day -> still below baseline. Tracked installs: not readable yet (no pt; Play referrer report not read).
+- Spend: $0 of $75.
+- Next: prepare the first 6 TikTok slideshows locally ($0) so posting starts the day the account is connected; read Play Console acquisition by utm_source=claude; 4th tool (emotion intensity check / opposite action picker).
+
 ## 2026-12-20 ~10:30 — day 2/3: second SEO tool live
 - Live: https://dbt-mind.com/tools/paced-breathing (TIPP paced 4/6, box, 4-7-8; guided circle; 1/2/5 min; optional 0-10 rating before/after, then links to TIPP guide or skill finder).
   Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=paced-breathing. Commits 0bac3a3 + fee3d28 (fix: TIPP listed first, JS put the numeric key '478' first) on website master, sitemap entry, IndexNow 200 OK.

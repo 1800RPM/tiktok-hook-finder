@@ -10,7 +10,7 @@ Why: runs start in the default mode and would otherwise stop at the first permis
 Note: the task runs at 09:13 and 19:13 only while this PC is on and the app is open. Later we move it to the server laptop (step 5).
 
 ### 2. App Store provider token (1 min) — deadline 2026-12-21
-Now urgent: two tool pages are live (dbt-mind.com/tools/dbt-skill-finder and /tools/paced-breathing) and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
+Now urgent: three tool pages are live (dbt-mind.com/tools/dbt-skill-finder, /tools/paced-breathing, /tools/dear-man-script) and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
 App Store Connect → Apps → DBT-Mind → Analytics (or "App Analytics") → "Campaigns" → "Generate a Campaign Link".
 Send me the number after `pt=` in the generated link. With it I build links like
 `https://apps.apple.com/app/apple-store/id6749684757?pt=<pt>&ct=claude-tiktok&mt=8`.
