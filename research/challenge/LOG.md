@@ -7,7 +7,7 @@
 - AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts. @dbt.skills.daily not connected -> 6 slideshows still waiting.
 - Numbers (first opens, distinct devices): 12-18 64 (31/33), 12-19 76 (39/37), 12-20 80 (41/39), 12-21 61 by ~19:30 (35/26). Baseline 96/day -> still below. Tracked installs still unreadable (pt missing; Play referrer report not read). One android first open is dated 12-31 (device clock), ignored.
 - Spend: $0 of $75.
-- Next: post the moment the TikTok account is connected (deadline 12-23); then a Pinterest-free option: 5th tool (check the facts worksheet-tool? no, guide exists -> pick "wise mind" decision helper or "pros and cons" tool only if no printable duplicates); read Play Console acquisition for utm_source=claude.
+- Next: post the moment the TikTok account is connected (deadline 12-23); 5th /tools/ page (pros and cons decision tool, links to /guides/dbt-pros-and-cons); read Play Console acquisition for utm_source=claude.
 
 ## 2026-12-21 ~09:45 — day 3/4: first 6 TikTok slideshows ready
 - Made research/challenge/slides/: carousels.json (6 x 6 slides: TIPP cold water, STOP, check the facts, opposite action, self-soothe kit, wise mind; captions with hashtags), render.mjs (system Chrome, 1080x1920, own look: bone paper, Instrument Serif, green skill tag, real app icon on the last slide). PNGs in slides/out/<id>/ (not committed, run `node render.mjs` again to rebuild).
