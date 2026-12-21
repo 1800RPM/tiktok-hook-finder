@@ -276,7 +276,7 @@ async function handleUpload(req: Request, variantId: string, url: URL, deps: Dep
 
 // ---------- render ----------
 
-type RenderOpts = { burnText: boolean; appClip: AppClipMode; appStartSec?: number; keepAudio: boolean };
+type RenderOpts = { burnText: boolean; appClip: AppClipMode; appStartSec?: number; keepAudio: boolean; textHigh?: boolean };
 
 function buildTextFilters(blocks: TextBlock[], tmpDir: string, fontFile: string, highText: boolean, inLabel: string, outLabel: string): string {
   const fontSize = 66;
@@ -344,7 +344,7 @@ async function runRender(job: Job, variantId: string, variant: any, opts: Render
     const f: string[] = [];
     let total = mainDur;
     let mainAudioDur = mainDur;
-    const highText = opts.appClip === "pip";
+    const highText = opts.appClip === "pip" || opts.textHigh === true;
 
     if (opts.appClip === "none") {
       segChain(f, 0, mainSegs, fit, "base");
@@ -489,6 +489,7 @@ async function handleRenderStart(req: Request, variantId: string, deps: Deps): P
     appClip,
     appStartSec: body.appStartSec != null ? Number(body.appStartSec) : undefined,
     keepAudio: body.keepAudio === true,
+    textHigh: body.textPos === "high",
   };
   void runRender(job, variantId, variant, opts, deps);
   return deps.sendJSON({ jobId: job.jobId });

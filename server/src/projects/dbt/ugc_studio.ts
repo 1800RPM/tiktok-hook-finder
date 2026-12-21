@@ -1350,6 +1350,145 @@ async function serveMedia(req: Request, url: URL, deps: Deps): Promise<Response>
 }
 
 // ---------------------------------------------------------------------------------------------
+// Own clip -> hooks: the founder films first (space above his head), uploads the clip via
+// /studio/upload/:id?slot=main, and the studio reads the frames and writes the on-screen hook.
+// The variant sits in status "clip" (hidden from the pipeline) until he picks a hook; then it
+// becomes "filmed" with the hook as one whole-clip text block, ready for the render editor.
+// ---------------------------------------------------------------------------------------------
+async function createClipVariant(deps: Deps, body: any) {
+    const at = nowIso();
+    const v: any = {
+        id: newId(), formatId: 'eigener-clip', createdAt: at, updatedAt: at, status: 'clip',
+        hook: '', textTimeline: [], shots: [], sound: { search: [], note: '' },
+        caption: '', pinnedComment: '', hashtags: [],
+        voicePlan: 'silent', pov: s(body?.pov) === 'founder' ? 'founder' : 'user',
+        notes: s(body?.note).slice(0, 600) || undefined,
+    };
+    v.lint = { ok: false, issues: [] };
+    await withLock('variants', async () => {
+        const all = await loadVariants(deps);
+        all.push(v);
+        await saveVariants(deps, all);
+    });
+    return v;
+}
+
+async function clipHooks(deps: Deps, id: string, body: any) {
+    if (!deps.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is not set'), { status: 500 });
+    const variants = await loadVariants(deps);
+    const v = variants.find((x: any) => x.id === id);
+    if (!v) throw Object.assign(new Error('Unknown clip'), { status: 404 });
+    const mp4 = path.join(studioDir(deps), 'uploads', id, 'main.mp4');
+    if (!(await Bun.file(mp4).exists())) throw Object.assign(new Error('Upload the clip first (POST /studio/upload/:id?slot=main).'), { status: 400 });
+    const note = s(body?.note).slice(0, 600) || s(v.notes);
+
+    const probe = Bun.spawn(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp4], { stdout: 'pipe', stderr: 'ignore' });
+    await probe.exited;
+    const durationSec = Math.round((parseFloat(await new Response(probe.stdout).text()) || 0) * 10) / 10;
+    const fps = Math.max(0.5, Math.min(3, 18 / Math.max(1, durationSec)));
+    const sheet = path.join(studioDir(deps), 'uploads', id, 'sheet.jpg');
+    const sh = await runCmd(['ffmpeg', '-y', '-v', 'error', '-i', mp4, '-vf', `fps=${fps.toFixed(2)},scale=220:-1,tile=6x4`, '-frames:v', '1', sheet], 60000);
+    if (sh.code !== 0 || !(await Bun.file(sheet).exists())) throw Object.assign(new Error(`ffmpeg contact sheet failed: ${sh.err.trim().slice(-200)}`), { status: 500 });
+    const b64 = Buffer.from(await Bun.file(sheet).arrayBuffer()).toString('base64');
+    const appFacts = (await Bun.file(path.join(studioDir(deps), 'APP_FACTS.md')).text().catch(() => '')).trim();
+    const pov = s(v.pov) === 'founder' ? 'founder' : 'user';
+    const maxWords = Math.max(8, Math.min(24, Math.floor(durationSec * 2.5)));
+
+    const system = [
+        'You write the on-screen hook for a TikTok clip the founder ALREADY FILMED. The clip is fixed; only the text on top is yours. The hook stays on screen the whole clip, so the footage becomes the punchline or the proof of the hook.',
+        PERSONA, IDEAL_VIEWER, HARD_RULES, HOOK_CRAFT, IDEA_REGISTER,
+        appFacts ? `APP FACTS (only reference features that exist, exact names):\n${appFacts.slice(0, 4000)}` : '',
+        `How to work:
+1. Read the contact sheet (frames at ${fps.toFixed(1)} fps, left to right, top to bottom; black tiles are past the end). Describe ONLY what is visible: props, actions, expression, where the empty space for text is.
+2. Find what is funny or recognisable in the footage itself (an absurd prop, a deadpan face, a contrast) and write hooks that set it up so the clip pays it off. Name the DBT skill when it fits (e.g. TIPP, cold on the face), the app only generically ("my dbt app", "your dbt app").
+3. Each hook max ${maxWords} words (it must be readable in ${durationSec} s), lowercase, one per mechanic: pov, "my dbt app: ... / me: ...", self-recognition, send-this, honest aside. Never claim anything the frames or the founder's note do not support. Never contradict what is visible: bright daylight means no "3am"/night claims, a living room means no "in bed".
+4. pov for this clip: ${pov === 'user' ? 'user — a regular person using a dbt app; no "i built", no discovery story' : 'founder — honest builder voice allowed'}.`,
+        `Return ONLY JSON: {"description":"2-3 sentences of what the clip shows","textZone":"where the empty space for the hook is (top/middle/bottom)","hooks":[{"hook":"...","mechanic":"which mechanic","why":"one short line why the footage pays it off"}],"caption":"short caption, app named neutrally (${pov === 'user' ? '\\"app is dbt-mind\\"' : '\\"i built dbt-mind\\"'}), no hashtags","pinnedComment":"short pinned comment naming the app and the skill","hashtags":["#dbtmind", "..."]} with exactly 8 hooks.`,
+    ].filter(Boolean).join('\n\n');
+    const raw = await callClaudeVision(deps.ANTHROPIC_API_KEY, system, `Clip duration: ${durationSec} s.${note ? `\nFounder's note (true facts about the clip): ${note}` : ''}\nThe contact sheet:`, b64);
+    const j = extractJsonObject(raw);
+    let hooks: any[] = (Array.isArray(j?.hooks) ? j.hooks : [])
+        .map((h: any) => ({ hook: s(h?.hook), mechanic: s(h?.mechanic), why: s(h?.why) }))
+        .filter((h: any) => h.hook);
+    if (!hooks.length) throw new Error('Claude returned no hooks for this clip.');
+    const caption = s(j?.caption);
+    const pinnedComment = s(j?.pinnedComment);
+    let hashtags: string[] = (Array.isArray(j?.hashtags) ? j.hashtags : []).map((h: any) => '#' + s(h).replace(/^#+/, '').toLowerCase()).filter((h: string) => h.length > 1);
+    if (!hashtags.includes('#dbtmind')) hashtags = ['#dbtmind', ...hashtags];
+    hashtags = [...new Set(hashtags)].slice(0, 5);
+
+    // hard rules per hook (app name, healing promise, stigma, readability) via the linter
+    hooks = hooks.map((h: any) => {
+        const lint = lintVariant({ hook: h.hook, textTimeline: [{ from: 0, to: durationSec, text: h.hook, role: 'hook' }], caption, pinnedComment, hashtags, formatId: 'eigener-clip', voicePlan: 'silent', pov });
+        return { ...h, lint };
+    });
+
+    // judge: the ideal viewer scores every hook on this footage
+    const judgeSystem = [
+        'You ARE the ideal viewer described below, and ALSO a strict judge of on-screen hooks for an already-filmed clip. The clip is fixed; judge only how well each hook turns THIS footage into a scroll-stop.',
+        IDEAL_VIEWER, HOOK_CRAFT,
+        `SWIPE TEST FIRST: second 1 = first frame + hook. Ad-smell, lecture, homework vocabulary or a hook the footage does not pay off = cap 5. A hook that contradicts the footage (says night while the clip is bright daylight, names a place the clip does not show) = cap 4.
+Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/proof she would send to a friend; 7-8 = clearly works; 5-6 = generic, too long, or the clip does not pay it off; 1-4 = rule broken or confusing.`,
+        'Return ONLY JSON: {"scores":[{"score":n,"verdict":"one short German sentence","fix":"empty or one short German suggestion"}]} in the same order as given.',
+    ].join('\n\n');
+    let scores: any[] = [];
+    for (let attempt = 0; attempt < 2 && !scores.length; attempt++) {
+        try {
+            const text = await callClaude(deps.ANTHROPIC_API_KEY, judgeSystem, [{ role: 'user', content: `CLIP (${durationSec} s): ${s(j?.description)}${note ? `\nFounder's note: ${note}` : ''}\n\nHOOKS:\n${hooks.map((h: any, i: number) => `${i + 1}. ${h.hook}`).join('\n')}` }]);
+            scores = extractJsonObject(text).scores || [];
+        } catch { /* retry */ }
+    }
+    const ranked = hooks
+        .map((h: any, i: number) => ({ ...h, score: Math.round(n(scores[i]?.score)) || 0, verdict: s(scores[i]?.verdict), fix: s(scores[i]?.fix) }))
+        .filter((h: any) => h.lint.ok)
+        .sort((a: any, b: any) => b.score - a.score)
+        .slice(0, 5);
+
+    const result = { at: nowIso(), durationSec, description: s(j?.description), textZone: s(j?.textZone), caption, pinnedComment, hashtags, hooks: ranked };
+    let saved: any = null;
+    await withLock('variants', async () => {
+        const all = await loadVariants(deps);
+        const x = all.find((y: any) => y.id === id);
+        if (!x) return;
+        x.clipHooks = result;
+        if (note) x.notes = note;
+        x.updatedAt = nowIso();
+        saved = x;
+        await saveVariants(deps, all);
+    });
+    console.log(`[Studio] clip hooks ${id}: ${ranked.length} hooks, best ${ranked[0]?.score ?? '-'}/10`);
+    return saved || { ...v, clipHooks: result };
+}
+
+async function pickClipHook(deps: Deps, id: string, body: any) {
+    let out: any = null;
+    await withLock('variants', async () => {
+        const all = await loadVariants(deps);
+        const v = all.find((x: any) => x.id === id);
+        if (!v) throw Object.assign(new Error('Unknown clip'), { status: 404 });
+        const ch = v.clipHooks;
+        if (!ch || !Array.isArray(ch.hooks)) throw Object.assign(new Error('No hooks yet for this clip'), { status: 400 });
+        const custom = s(body?.hook).slice(0, 300);
+        const picked = custom ? { hook: custom } : ch.hooks[Math.round(n(body?.index))];
+        if (!picked?.hook) throw Object.assign(new Error('Pick a hook (index) or pass "hook"'), { status: 400 });
+        const dur = n(ch.durationSec, 8) || 8;
+        v.hook = picked.hook;
+        v.textTimeline = [{ from: 0, to: dur, text: picked.hook, role: 'hook' }];
+        v.caption = s(ch.caption);
+        v.pinnedComment = s(ch.pinnedComment);
+        v.hashtags = Array.isArray(ch.hashtags) ? ch.hashtags : ['#dbtmind'];
+        v.shots = [{ n: 1, what: s(ch.description) || 'own clip', sec: dur, framing: 'already filmed' }];
+        if (picked.score) v.judge = { score: picked.score, verdict: s(picked.verdict), ...(s(picked.fix) ? { fix: s(picked.fix) } : {}), at: nowIso() };
+        v.status = 'filmed';
+        v.updatedAt = nowIso();
+        v.lint = lintVariant(v);
+        out = v;
+        await saveVariants(deps, all);
+    });
+    return out;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------------------------
 async function readBody(req: Request): Promise<any> {
@@ -1432,6 +1571,17 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
         if (cleanPath === '/studio/idea-agent' && method === 'POST') {
             const body = await readBody(req);
             return sendJSON(await runIdeaAgent(deps, body));
+        }
+
+        // ---- own clip -> hooks: create shell, upload via /studio/upload/:id?slot=main, then hooks + pick
+        if (cleanPath === '/studio/clips' && method === 'POST') {
+            return sendJSON({ variant: await createClipVariant(deps, await readBody(req)) });
+        }
+        const clipM = cleanPath.match(/^\/studio\/clips\/([A-Za-z0-9_-]{1,40})\/(hooks|pick)$/);
+        if (clipM && method === 'POST') {
+            const body = await readBody(req);
+            const variant = clipM[2] === 'hooks' ? await clipHooks(deps, clipM[1]!, body) : await pickClipHook(deps, clipM[1]!, body);
+            return sendJSON({ variant });
         }
 
         // ---- own idea -> script: the founder's idea is the source, no reference video

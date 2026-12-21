@@ -697,3 +697,11 @@ textarea.hook.d-hook {
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
 }
+
+/* own clip -> hook */
+.clip-preview { display: grid; grid-template-columns: 180px 1fr; gap: 16px; align-items: start; }
+.clip-preview video { width: 180px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 12px; background: var(--bg-secondary, #f3ece8); }
+.clip-preview .agent-scene { margin: 0; }
+.clip-done { display: grid; gap: 10px; }
+.clip-done .d-sub { margin: 0; line-height: 1.6; }
+@media (max-width: 720px) { .clip-preview { grid-template-columns: 1fr; } }

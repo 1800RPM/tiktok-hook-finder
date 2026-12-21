@@ -61,7 +61,7 @@
         const key = apiKey();
         if (key) headers['x-api-key'] = key;
         let body = opts.body;
-        if (body && typeof body === 'object') {
+        if (body && typeof body === 'object' && !(body instanceof Blob)) {
             headers['Content-Type'] = 'application/json';
             body = JSON.stringify(body);
         }
@@ -698,7 +698,7 @@
         const cloned = items.filter((v) => !isOwnIdea(v));
         const sel = items.find((v) => String(v.id) === String(ui.scriptSel)) || items[0] || null;
         if (sel) ui.scriptSel = String(sel.id);
-        const pane = ['intake', 'agent'].includes(ui.scriptPane) ? ui.scriptPane : (sel ? 'detail' : 'intake');
+        const pane = ['intake', 'agent', 'clip'].includes(ui.scriptPane) ? ui.scriptPane : (sel ? 'detail' : 'intake');
         const queue = `<aside class="queue">
             <div class="queue-head">
                 <h1>Scripts · <span class="num">${items.length}</span></h1>
@@ -712,11 +712,13 @@
             <div class="queue-foot">
                 <button type="button" class="btn${pane === 'intake' ? ' is-on' : ''}" data-act="pane-intake">+ Eigene Idee einwerfen</button>
                 <button type="button" class="btn${pane === 'agent' ? ' is-on' : ''}" data-act="pane-agent">Idee-Agent starten</button>
+                <button type="button" class="btn${pane === 'clip' ? ' is-on' : ''}" data-act="pane-clip">Gedrehter Clip → Hook</button>
                 <span class="hint">Agent zeigt nur Ideen mit 8+ vom Zielviewer-Richter · bis ~4 min</span>
             </div>
         </aside>`;
         const detail = pane === 'intake' ? intakePaneHtml()
             : pane === 'agent' ? agentPaneHtml()
+            : pane === 'clip' ? clipPaneHtml()
             : sel ? detailPaneHtml(sel)
             : intakePaneHtml();
         return `<div class="md">${queue}<main class="detail">${detail}</main></div>`;
@@ -893,6 +895,126 @@
         } catch (e) {
             ui.busy.delete(key);
             ui.errs.set(key, e.message || 'Fehlgeschlagen');
+        }
+        renderAll();
+    }
+
+    function clipPaneHtml() {
+        const c = ui.clip || null;
+        const ch = c?.clipHooks || null;
+        const busy = ui.busy.has('clip');
+        const video = c ? mediaUrl(`studio/uploads/${c.id}/main.mp4`) : '';
+        const cards = (ch?.hooks || []).map((h, i) => {
+            const key = `clip-pick:${i}`;
+            return `<article class="agent-idea">
+                <div class="row-line">
+                    <span class="chip kind num">${esc(String(h.score || '?'))}/10</span>
+                    ${h.mechanic ? `<span class="chip">${esc(h.mechanic)}</span>` : ''}
+                </div>
+                <p class="agent-hook">&ldquo;${esc(h.hook)}&rdquo;</p>
+                ${h.verdict ? `<p class="agent-note">${esc(h.verdict)}</p>` : ''}
+                ${h.fix ? `<p class="agent-note">Fix: ${esc(h.fix)}</p>` : ''}
+                <div class="row-actions">
+                    <button type="button" class="btn primary small" data-act="clip-pick" data-i="${i}"${ui.busy.has(key) || c?.status === 'filmed' ? ' disabled' : ''}>
+                        ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Diesen Hook nehmen</button>
+                </div>
+            </article>`;
+        }).join('');
+        const render = ui.clipRender || null;
+        const picked = c?.status === 'filmed' || c?.status === 'edited';
+        const renderBox = picked ? `<div class="sect clip-done">
+                <p class="agent-hook">&ldquo;${esc(c.hook)}&rdquo;</p>
+                <p class="d-sub">Caption: ${esc([c.caption, ...(c.hashtags || [])].join(' '))}<br>Pinned Comment: ${esc(c.pinnedComment || '')}</p>
+                <div class="row-actions">
+                    ${render?.status === 'done' && render.file
+                        ? `<a class="btn primary" href="${esc(mediaUrl(render.file))}&download=1">Video herunterladen</a>`
+                        : `<button type="button" class="btn primary" data-act="clip-render"${ui.busy.has('clip-render') ? ' disabled' : ''}>
+                            ${ui.busy.has('clip-render') ? `<span class="spinner"></span>Rendert … ${Math.round((render?.progress || 0) * 100)} %` : 'Hook einbrennen'}</button>`}
+                    <span class="own-idea-sub">Text oben über deinem Kopf, Ton bleibt · ~20 s</span>
+                </div>
+                ${statusHtml('clip-render', 'Video wird gerendert …')}
+                <p class="own-idea-sub">Danach posten und den Link unter Gepostet eintragen.</p>
+            </div>` : '';
+        return `<div class="d-inner">
+            <div class="d-src"><span class="tag own">Eigener Clip</span><span>schon gedreht · Studio schreibt den Hook</span></div>
+            <h1 class="hook" style="margin-bottom:6px">Clip hochladen, Hook bekommen</h1>
+            <p class="d-sub">Der Richter liest die Bilder, schreibt 8 Hooks und zeigt dir die 5 besten. Lass oben Platz über deinem Kopf.</p>
+            <div class="sect">
+                <form class="own-idea" data-clipform>
+                    <input name="clip" type="file" accept="video/*" required>
+                    <input name="note" type="text" autocomplete="off" placeholder="Was passiert? z. B. Brokkoli statt Kühlpack, TIPP (optional)">
+                    <div class="row-actions">
+                        <button type="submit" class="btn primary"${busy ? ' disabled' : ''}>${busy ? '<span class="spinner"></span>' : ''}Hooks finden</button>
+                        <span class="own-idea-sub">Upload + Bildanalyse + Richter · ~30 s</span>
+                    </div>
+                    ${statusHtml('clip', ui.clipStep || 'Clip wird hochgeladen …')}
+                </form>
+            </div>
+            ${video ? `<div class="sect clip-preview"><video src="${esc(video)}" controls playsinline muted preload="metadata"></video>${ch?.description ? `<p class="agent-scene">${esc(ch.description)}</p>` : ''}</div>` : ''}
+            ${renderBox}
+            ${cards && !picked ? `<div class="sect"><div class="agent-list">${cards}</div>${statusHtml('clip-pick', '')}</div>` : ''}
+        </div>`;
+    }
+
+    async function submitClip(form) {
+        const file = form.querySelector('[name="clip"]').files[0];
+        const note = form.querySelector('[name="note"]').value.trim();
+        if (!file || ui.busy.has('clip')) return;
+        ui.busy.add('clip'); ui.errs.delete('clip'); ui.done.delete('clip'); ui.clipRender = null;
+        ui.clipStep = 'Clip wird hochgeladen …'; renderAll();
+        try {
+            const { variant } = await api('/studio/clips', { method: 'POST', body: { note } });
+            ui.clip = variant;
+            await api(`/studio/upload/${encodeURIComponent(variant.id)}?slot=main`, { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'video/mp4' } });
+            ui.clipStep = 'Bilder werden gelesen, Hooks geschrieben und bewertet … ~20 s'; renderAll();
+            const j = await api(`/studio/clips/${encodeURIComponent(variant.id)}/hooks`, { method: 'POST', body: { note } });
+            ui.clip = j.variant;
+            ui.busy.delete('clip');
+            const n = j.variant?.clipHooks?.hooks?.length || 0;
+            ui.done.set('clip', n ? `${n} Hooks, bester ${j.variant.clipHooks.hooks[0].score}/10` : 'Kein Hook hat den Lint geschafft – mit Notiz nochmal versuchen');
+        } catch (e) {
+            ui.busy.delete('clip');
+            ui.errs.set('clip', e.message || 'Fehlgeschlagen');
+        }
+        renderAll();
+    }
+
+    async function pickClipHook(i) {
+        const c = ui.clip;
+        const key = `clip-pick:${i}`;
+        if (!c || ui.busy.has(key)) return;
+        ui.busy.add(key); renderAll();
+        try {
+            const j = await api(`/studio/clips/${encodeURIComponent(c.id)}/pick`, { method: 'POST', body: { index: i } });
+            ui.clip = j.variant;
+            ui.busy.delete(key);
+            await load({ quiet: true });
+        } catch (e) {
+            ui.busy.delete(key);
+            ui.errs.set('clip-pick', e.message || 'Fehlgeschlagen');
+        }
+        renderAll();
+    }
+
+    async function renderClip() {
+        const c = ui.clip;
+        if (!c || ui.busy.has('clip-render')) return;
+        ui.busy.add('clip-render'); ui.errs.delete('clip-render'); ui.clipRender = { progress: 0 }; renderAll();
+        try {
+            await api(`/studio/render/${encodeURIComponent(c.id)}`, { method: 'POST', body: { burnText: true, appClip: 'none', keepAudio: true, textPos: 'high' } });
+            for (let t = 0; t < 180; t++) {
+                await new Promise((r) => setTimeout(r, 1500));
+                const st = await api(`/studio/render/${encodeURIComponent(c.id)}`);
+                ui.clipRender = st; renderAll();
+                if (st.status === 'done') break;
+                if (st.status === 'error') throw new Error(st.error || 'Render fehlgeschlagen');
+            }
+            ui.busy.delete('clip-render');
+            ui.done.set('clip-render', 'Fertig – herunterladen und posten');
+            await load({ quiet: true });
+        } catch (e) {
+            ui.busy.delete('clip-render');
+            ui.errs.set('clip-render', e.message || 'Fehlgeschlagen');
         }
         renderAll();
     }
@@ -1276,6 +1398,9 @@
         else if (a === 'sel-script') { ui.scriptSel = String(id); ui.scriptPane = 'detail'; renderAll(); }
         else if (a === 'pane-intake') { ui.scriptPane = 'intake'; renderAll(); }
         else if (a === 'pane-agent') { ui.scriptPane = 'agent'; renderAll(); }
+        else if (a === 'pane-clip') { ui.scriptPane = 'clip'; renderAll(); }
+        else if (a === 'clip-pick') pickClipHook(Number(b.dataset.i));
+        else if (a === 'clip-render') renderClip();
         else if (a === 'discard-variant') discardVariant(id);
         else if (a === 'filmed') filmedVariant(id);
         else if (a === 'refresh-all') refreshAll();
@@ -1290,6 +1415,8 @@
     root.addEventListener('submit', (e) => {
         const ideaForm = e.target.closest('[data-ownidea]');
         if (ideaForm) { e.preventDefault(); submitOwnIdea(ideaForm); return; }
+        const clipForm = e.target.closest('[data-clipform]');
+        if (clipForm) { e.preventDefault(); submitClip(clipForm); return; }
         const form = e.target.closest('[data-posturl]');
         if (!form) return;
         e.preventDefault();
