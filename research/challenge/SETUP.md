@@ -31,6 +31,7 @@ Summary below is superseded by TIKTOK_SETUP.md (no proxy/VPN, personal account, 
 - Day 4 on: I post 2x a day via AdaptlyPost with autoAddMusic. You do nothing on the account unless I write a step here.
 
 ### 4. Connect the account to AdaptlyPost (3 min, after step 3)
+Status 2026-12-21: 6 slideshows are rendered and waiting (research/challenge/slides/out/). As of 2026-12-21 morning AdaptlyPost shows no @dbt.skills.daily, so every day without the connection is a day without posts. Deadline: 2026-12-23 (day 5).
 Connect @dbt.skills.daily in AdaptlyPost. If easy, also create and connect an Instagram account and a YouTube channel with the same name and bio (for cross-posting). Tell me the AdaptlyPost account IDs or just "done"; I find them via the API.
 
 ### 5. Later (week 2): server laptop

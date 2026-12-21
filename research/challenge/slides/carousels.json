@@ -1,0 +1,248 @@
+[
+  {
+    "id": "01-tipp-cold",
+    "skill": "TIPP",
+    "caption": "the cold water one sounds fake until you try it once. save it for the next time your chest is buzzing #dbt #dbtskills #emotionalregulation #mentalhealthtips #anxietyrelief",
+    "slides": [
+      {
+        "kind": "hook",
+        "head": "when your heart is racing and you can't think",
+        "sub": "a dbt skill that works in 30 seconds"
+      },
+      {
+        "kind": "step",
+        "n": "1",
+        "head": "cold water on your face",
+        "body": "fill a bowl with cold water, hold your breath and put your face in for 15 to 30 seconds. an ice pack on your eyes and cheeks works too."
+      },
+      {
+        "kind": "step",
+        "n": "2",
+        "head": "why it works",
+        "body": "cold on the face triggers the dive reflex. your heart rate drops on its own, without you having to calm down first."
+      },
+      {
+        "kind": "step",
+        "n": "3",
+        "head": "then breathe out longer",
+        "body": "in for 4, out for 6. the long exhale is the part that matters. do it for one minute."
+      },
+      {
+        "kind": "step",
+        "n": "4",
+        "head": "skip it if",
+        "body": "you have a heart condition or an eating disorder. ask your doctor first. paced breathing alone is still worth doing."
+      },
+      {
+        "kind": "end",
+        "head": "tipp is the first skill in the distress tolerance module",
+        "body": "we keep the dbt skills with short guided exercises in one app, so you don't have to remember them mid-panic. it's called DBT-Mind, free to download."
+      }
+    ]
+  },
+  {
+    "id": "02-stop",
+    "skill": "STOP",
+    "caption": "four letters that buy you ten seconds before you say the thing #dbt #dbtskills #distresstolerance #mentalhealth #therapytips",
+    "slides": [
+      {
+        "kind": "hook",
+        "head": "the 10 seconds before you say something you can't take back",
+        "sub": "dbt calls this skill STOP"
+      },
+      {
+        "kind": "step",
+        "n": "S",
+        "head": "stop",
+        "body": "freeze. don't move, don't type, don't answer. your body wants to act right now, and that urge is exactly the signal."
+      },
+      {
+        "kind": "step",
+        "n": "T",
+        "head": "take a step back",
+        "body": "physically. leave the room, put the phone face down, take one slow breath. you're allowed to answer later."
+      },
+      {
+        "kind": "step",
+        "n": "O",
+        "head": "observe",
+        "body": "what is happening in you, and what is actually happening outside you? those are often two different stories."
+      },
+      {
+        "kind": "step",
+        "n": "P",
+        "head": "proceed mindfully",
+        "body": "ask: what do i want from this in a week? then pick the move that gets you there, not the one that feels best right now."
+      },
+      {
+        "kind": "end",
+        "head": "most people only need the first two letters",
+        "body": "we put the dbt skills and short practices in an app called DBT-Mind, so they're on your phone when your head goes blank. free to download."
+      }
+    ]
+  },
+  {
+    "id": "03-check-facts",
+    "skill": "Check the facts",
+    "caption": "your feeling is real. the story your brain attached to it might not be #dbt #dbtskills #overthinking #emotionalregulation #mentalhealthtips",
+    "slides": [
+      {
+        "kind": "hook",
+        "head": "when one small thing ruins your whole day",
+        "sub": "the dbt skill \"check the facts\""
+      },
+      {
+        "kind": "step",
+        "n": "1",
+        "head": "name the event",
+        "body": "only what a camera would have recorded. \"she didn't say hi\" is an event. \"she's mad at me\" is a guess."
+      },
+      {
+        "kind": "step",
+        "n": "2",
+        "head": "write down your guess",
+        "body": "what are you assuming it means? write it out. it usually looks less certain on paper than it felt in your head."
+      },
+      {
+        "kind": "step",
+        "n": "3",
+        "head": "find two other explanations",
+        "body": "she was tired. she didn't see you. both are just as possible as the worst one, you just didn't think of them first."
+      },
+      {
+        "kind": "step",
+        "n": "4",
+        "head": "does the feeling fit?",
+        "body": "if the facts still say yes, the feeling makes sense and you can act on it. if not, it's allowed to get smaller."
+      },
+      {
+        "kind": "end",
+        "head": "this one gets easier the more often you do it",
+        "body": "there's a check the facts worksheet in DBT-Mind, our dbt skills app. free to download, made by a small team that uses dbt too."
+      }
+    ]
+  },
+  {
+    "id": "04-opposite-action",
+    "skill": "Opposite action",
+    "caption": "the feeling says hide. the skill says go anyway, on purpose, all the way #dbt #dbtskills #oppositeaction #mentalhealth #selfcare",
+    "slides": [
+      {
+        "kind": "hook",
+        "head": "when you want to cancel everything and stay in bed",
+        "sub": "dbt's opposite action, explained simply"
+      },
+      {
+        "kind": "step",
+        "n": "1",
+        "head": "find the urge",
+        "body": "every emotion comes with an urge. sadness says withdraw, fear says avoid, shame says hide. name yours."
+      },
+      {
+        "kind": "step",
+        "n": "2",
+        "head": "check if it helps",
+        "body": "if acting on the urge would make tomorrow worse, that's when opposite action is the right tool."
+      },
+      {
+        "kind": "step",
+        "n": "3",
+        "head": "do the opposite, fully",
+        "body": "sad and withdrawing? text one friend and go for a ten minute walk. half doing it while hiding doesn't count."
+      },
+      {
+        "kind": "step",
+        "n": "4",
+        "head": "expect it to feel wrong",
+        "body": "the emotion doesn't drop before you act, it drops after. give it a few minutes before you judge it."
+      },
+      {
+        "kind": "end",
+        "head": "it feels backwards, and that's the point",
+        "body": "DBT-Mind, the app we build, has opposite action and the other emotion regulation skills with short exercises. free to download."
+      }
+    ]
+  },
+  {
+    "id": "05-self-soothe",
+    "skill": "Self-soothe",
+    "caption": "five senses, five minutes. make the kit before you need it #dbt #dbtskills #selfsoothe #anxietyrelief #mentalhealthtips",
+    "slides": [
+      {
+        "kind": "hook",
+        "head": "a 5 minute reset for when everything is too loud",
+        "sub": "dbt self-soothe with your five senses"
+      },
+      {
+        "kind": "step",
+        "n": "1",
+        "head": "sight",
+        "body": "one thing that's nice to look at. a photo, a candle, the sky out of the window. look at it on purpose for a minute."
+      },
+      {
+        "kind": "step",
+        "n": "2",
+        "head": "sound and smell",
+        "body": "one song that slows you down, or rain sounds. hand cream or coffee you actually stop and smell."
+      },
+      {
+        "kind": "step",
+        "n": "3",
+        "head": "taste and touch",
+        "body": "something warm to drink, sipped slowly. a soft blanket, a warm shower, a pet if you have one."
+      },
+      {
+        "kind": "step",
+        "n": "4",
+        "head": "build the box now",
+        "body": "put one thing for each sense in a box while you feel okay. in a bad moment you won't want to look for them."
+      },
+      {
+        "kind": "end",
+        "head": "the box works better when it's yours",
+        "body": "we put self-soothe and the other distress tolerance skills in DBT-Mind, our dbt app, for when the box isn't with you. free to download."
+      }
+    ]
+  },
+  {
+    "id": "06-wise-mind",
+    "skill": "Wise mind",
+    "caption": "not logic, not panic. the quiet answer in between #dbt #dbtskills #wisemind #mindfulness #mentalhealth",
+    "slides": [
+      {
+        "kind": "hook",
+        "head": "when your head says one thing and your feelings say another",
+        "sub": "dbt calls the middle \"wise mind\""
+      },
+      {
+        "kind": "step",
+        "n": "1",
+        "head": "emotion mind",
+        "body": "everything is urgent and the feeling decides. it's honest, but it only sees right now."
+      },
+      {
+        "kind": "step",
+        "n": "2",
+        "head": "reasonable mind",
+        "body": "cold facts and lists. it's useful, but it ignores what you actually need, so the plan never sticks."
+      },
+      {
+        "kind": "step",
+        "n": "3",
+        "head": "wise mind",
+        "body": "where both overlap. it often feels calm and a bit obvious, like you already knew the answer."
+      },
+      {
+        "kind": "step",
+        "n": "4",
+        "head": "how to reach it",
+        "body": "breathe in and ask \"what's wise here?\", breathe out and wait. don't force an answer. if nothing comes, try again later."
+      },
+      {
+        "kind": "end",
+        "head": "you won't find it every time, nobody does",
+        "body": "wise mind practice is part of the mindfulness skills in DBT-Mind, a dbt app from a small team. free to download."
+      }
+    ]
+  }
+]

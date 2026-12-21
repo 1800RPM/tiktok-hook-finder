@@ -1,5 +1,14 @@
 # Challenge log (newest on top)
 
+## 2026-12-21 ~09:45 — day 3/4: first 6 TikTok slideshows ready
+- Made research/challenge/slides/: carousels.json (6 x 6 slides: TIPP cold water, STOP, check the facts, opposite action, self-soothe kit, wise mind; captions with hashtags), render.mjs (system Chrome, 1080x1920, own look: bone paper, Instrument Serif, green skill tag, real app icon on the last slide). PNGs in slides/out/<id>/ (not committed, run `node render.mjs` again to rebuild).
+  Copy rules: universal feeling in the hook, skill as the star, honest brand voice ("the app we build"), only features that exist in the app (checked src/data), "free to download", no healing promises.
+  Self-critique: clean but quiet. A text-only cream hook may not stop the scroll; if the first 4 posts stay under ~300 views, test a photo hook next ($0 with own shots, or ~$0.20/img).
+- AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts. @dbt.skills.daily not connected -> nothing scheduled.
+- Numbers (first opens, distinct devices): 12-18 70 (33/37), 12-19 76 (39/37), 12-20 80 (41/39), 12-21 24 by ~09:30. Baseline 96/day -> still below. No utm/claude markers in funnel_events; tracked installs still unreadable (pt missing, Play referrer report not read).
+- Spend: $0 of $75.
+- Next: schedule slideshows 2/day at US peak the moment the account is connected; 4th /tools/ page (emotion intensity check); read Play Console acquisition for utm_source=claude.
+
 ## 2026-12-20 ~19:45 — day 3: third SEO tool live
 - Live: https://dbt-mind.com/tools/dear-man-script (four boxes D/E/A/R -> live script + copy button; 5 examples: partner, boss, friend, parent, saying no; MAN tips; links to /guides/dear-man, interpersonal guide, paced breathing).
   Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=dear-man-script. Website master 0dea890 + 93f7981 (fix: "I" was lowercased in the script), sitemap entry, IndexNow 200 OK.
