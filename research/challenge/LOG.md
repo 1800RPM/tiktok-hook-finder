@@ -1,5 +1,14 @@
 # Challenge log (newest on top)
 
+## 2026-12-21 ~19:45 — day 4: fourth SEO tool live
+- Live: https://dbt-mind.com/tools/emotion-thermometer (optional emotion chips + 0-10 slider/bars -> band Low/Rising/High/Peak with 3 linked skills each; opposite-action line for the chosen emotion up to 6; crisis numbers at 9-10; "save and check again" before/after compare).
+  Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=emotion-thermometer. Website master b31776c + 4148b93 (fix: scale bars were too pale to read as hotter), sitemap entry, IndexNow 200 OK.
+  Tested live: bands switch, emotion line shows, peak shows 988/116 123/112, store links carry tracking, no new console errors. tsc clean. Local preview could not start (needs approval in unattended runs), so testing happened on the live page.
+- AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts. @dbt.skills.daily not connected -> 6 slideshows still waiting.
+- Numbers (first opens, distinct devices): 12-18 64 (31/33), 12-19 76 (39/37), 12-20 80 (41/39), 12-21 61 by ~19:30 (35/26). Baseline 96/day -> still below. Tracked installs still unreadable (pt missing; Play referrer report not read). One android first open is dated 12-31 (device clock), ignored.
+- Spend: $0 of $75.
+- Next: post the moment the TikTok account is connected (deadline 12-23); then a Pinterest-free option: 5th tool (check the facts worksheet-tool? no, guide exists -> pick "wise mind" decision helper or "pros and cons" tool only if no printable duplicates); read Play Console acquisition for utm_source=claude.
+
 ## 2026-12-21 ~09:45 — day 3/4: first 6 TikTok slideshows ready
 - Made research/challenge/slides/: carousels.json (6 x 6 slides: TIPP cold water, STOP, check the facts, opposite action, self-soothe kit, wise mind; captions with hashtags), render.mjs (system Chrome, 1080x1920, own look: bone paper, Instrument Serif, green skill tag, real app icon on the last slide). PNGs in slides/out/<id>/ (not committed, run `node render.mjs` again to rebuild).
   Copy rules: universal feeling in the hook, skill as the star, honest brand voice ("the app we build"), only features that exist in the app (checked src/data), "free to download", no healing promises.

@@ -9,8 +9,8 @@
 Why: runs start in the default mode and would otherwise stop at the first permission prompt. That would be the same failure as the missed 20:00 start.
 Note: the task runs at 09:13 and 19:13 only while this PC is on and the app is open. Later we move it to the server laptop (step 5).
 
-### 2. App Store provider token (1 min) — deadline 2026-12-21
-Now urgent: three tool pages are live (dbt-mind.com/tools/dbt-skill-finder, /tools/paced-breathing, /tools/dear-man-script) and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
+### 2. App Store provider token (1 min) — deadline was 2026-12-21, now overdue: please today
+Now urgent: four tool pages are live (dbt-mind.com/tools/dbt-skill-finder, /tools/paced-breathing, /tools/dear-man-script, /tools/emotion-thermometer) and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
 App Store Connect → Apps → DBT-Mind → Analytics (or "App Analytics") → "Campaigns" → "Generate a Campaign Link".
 Send me the number after `pt=` in the generated link. With it I build links like
 `https://apps.apple.com/app/apple-store/id6749684757?pt=<pt>&ct=claude-tiktok&mt=8`.
