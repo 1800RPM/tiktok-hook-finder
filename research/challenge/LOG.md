@@ -1,5 +1,14 @@
 # Challenge log (newest on top)
 
+## 2026-12-22 ~09:45 — day 5: fifth SEO tool live
+- Live: https://dbt-mind.com/tools/pros-and-cons (DBT four-box builder: name the urge, add points to the 4 boxes, tag each short/long term; 4 examples: ex at 1 a.m., spending, cancelling plans, angry reply; "wise mind summary" lists the long-term reasons to read when the urge returns; copy button). Links to /guides/dbt-pros-and-cons (has the printable, so no duplicate), distress tolerance, urge surfing, emotion thermometer.
+  Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=pros-and-cons. Website master 24b137b + 14d234f (fix: summary lowercased "I"), sitemap entry, IndexNow 200 OK. tsc clean.
+  Tested live: example loads, add point + toggle work, summary correct after fix, store links carry tracking, no new console errors.
+- AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts (somethingaboutbpd now listed, Timo's). @dbt.skills.daily not connected -> 6 slideshows still waiting; deadline 12-23.
+- Numbers (first opens, distinct devices): 12-18 64 (31/33), 12-19 77 (40/37), 12-20 80 (41/39), 12-21 87 (45/42), 12-22 38 by ~09:20 (18/20, higher than earlier mornings: 22-24 by 10:00). Baseline 96/day -> still below, but rising 4 days in a row. Not attributable to Claude yet (no posts, SEO pages too new to rank). Tracked installs still unreadable (pt missing).
+- Spend: $0 of $75.
+- Next: post the moment the TikTok account is connected; if still missing at 12-23 evening, consider the Pinterest channel instead (needs only a web account from Timo); 6th /tools/ page (e.g. check-the-facts helper -> /guides/check-the-facts); read Play Console acquisition for utm_source=claude.
+
 ## 2026-12-21 ~19:45 — day 4: fourth SEO tool live
 - Live: https://dbt-mind.com/tools/emotion-thermometer (optional emotion chips + 0-10 slider/bars -> band Low/Rising/High/Peak with 3 linked skills each; opposite-action line for the chosen emotion up to 6; crisis numbers at 9-10; "save and check again" before/after compare).
   Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=emotion-thermometer. Website master b31776c + 4148b93 (fix: scale bars were too pale to read as hotter), sitemap entry, IndexNow 200 OK.
