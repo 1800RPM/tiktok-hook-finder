@@ -1,5 +1,14 @@
 # Challenge log (newest on top)
 
+## 2026-12-22 ~19:45 — day 5: sixth SEO tool live
+- Live: https://dbt-mind.com/tools/check-the-facts (Linehan's steps: emotion chips + 0-10 intensity (TIPP/paced-breathing hint at 8+), facts box that flags judgment words like "always/never/ignoring", the story + at least two other explanations, feared outcome + likelihood slider + coping plan, then "does it fit?" -> yes: problem solving / DEAR MAN, partly: problem solving + half opposite action, no: opposite action + emotion thermometer; 3 examples: left on read, "can we talk tomorrow?", friend cancelled; copy button). Links to /guides/check-the-facts (has the printable, no duplicate).
+  Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=check-the-facts. Website master 52d8a54 + f0b5dd3, sitemap entry, IndexNow 200 OK, tsc clean.
+  Fresh-eyes critique (subagent): DBT core accurate; fixed 4 points (Hurt -> Envious to match Linehan's fits-the-facts list, "yes" also mentions opposite action when acting would make it worse, softer "no" wording without a guarantee, aria-live only on the verdict). Tested live after fix: examples load, verdict text right, selected chip dark, store links carry tracking, no new console errors.
+- AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts. @dbt.skills.daily not connected -> 6 slideshows still waiting; deadline tomorrow 12-23.
+- Numbers (first opens, distinct devices): 12-18 64, 12-19 77, 12-20 80, 12-21 87 (45/42), 12-22 99 by ~19:15 (54/45) = first day above the 96 baseline, 5th rise in a row. Not attributable to Claude (no posts; tool pages are 0-3 days old and do not rank yet; likely Timo's posts or season). Tracked installs still unreadable (pt missing, Play referrer report not read).
+- Spend: $0 of $75.
+- Next: post the moment the TikTok account is connected; if still missing at 12-23 evening, write Pinterest setup steps for Timo (web account only) and make worksheet pins for the 6 tool pages; read Play Console acquisition for utm_source=claude; 7th /tools/ page (e.g. opposite action picker -> /guides/opposite-action).
+
 ## 2026-12-22 ~09:45 — day 5: fifth SEO tool live
 - Live: https://dbt-mind.com/tools/pros-and-cons (DBT four-box builder: name the urge, add points to the 4 boxes, tag each short/long term; 4 examples: ex at 1 a.m., spending, cancelling plans, angry reply; "wise mind summary" lists the long-term reasons to read when the urge returns; copy button). Links to /guides/dbt-pros-and-cons (has the printable, so no duplicate), distress tolerance, urge surfing, emotion thermometer.
   Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=pros-and-cons. Website master 24b137b + 14d234f (fix: summary lowercased "I"), sitemap entry, IndexNow 200 OK. tsc clean.

@@ -10,7 +10,7 @@ Why: runs start in the default mode and would otherwise stop at the first permis
 Note: the task runs at 09:13 and 19:13 only while this PC is on and the app is open. Later we move it to the server laptop (step 5).
 
 ### 2. App Store provider token (1 min) — deadline was 2026-12-21, now overdue: please today
-Now urgent: five tool pages are live (dbt-mind.com/tools/dbt-skill-finder, /tools/paced-breathing, /tools/dear-man-script, /tools/emotion-thermometer, /tools/pros-and-cons) and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
+Now urgent: six tool pages are live (dbt-mind.com/tools/dbt-skill-finder, /tools/paced-breathing, /tools/dear-man-script, /tools/emotion-thermometer, /tools/pros-and-cons, /tools/check-the-facts) and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
 App Store Connect → Apps → DBT-Mind → Analytics (or "App Analytics") → "Campaigns" → "Generate a Campaign Link".
 Send me the number after `pt=` in the generated link. With it I build links like
 `https://apps.apple.com/app/apple-store/id6749684757?pt=<pt>&ct=claude-tiktok&mt=8`.
@@ -31,7 +31,7 @@ Summary below is superseded by TIKTOK_SETUP.md (no proxy/VPN, personal account, 
 - Day 4 on: I post 2x a day via AdaptlyPost with autoAddMusic. You do nothing on the account unless I write a step here.
 
 ### 4. Connect the account to AdaptlyPost (3 min, after step 3)
-Status 2026-12-22 09:15: still not connected (AdaptlyPost has 10 TikTok + 1 IG accounts, all yours, incl. somethingaboutbpd). 6 slideshows are rendered and waiting (research/challenge/slides/out/). AdaptlyPost shows no @dbt.skills.daily, so every day without the connection is a day without posts. Deadline: 2026-12-23 (day 5).
+Status 2026-12-22 19:15: still not connected (AdaptlyPost has 10 TikTok + 1 IG accounts, all yours, incl. somethingaboutbpd). 6 slideshows are rendered and waiting (research/challenge/slides/out/). AdaptlyPost shows no @dbt.skills.daily, so every day without the connection is a day without posts. Deadline: 2026-12-23 (day 5).
 Connect @dbt.skills.daily in AdaptlyPost. If easy, also create and connect an Instagram account and a YouTube channel with the same name and bio (for cross-posting). Tell me the AdaptlyPost account IDs or just "done"; I find them via the API.
 
 ### 5. Later (week 2): server laptop
