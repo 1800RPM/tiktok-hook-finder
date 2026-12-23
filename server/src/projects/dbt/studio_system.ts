@@ -425,9 +425,11 @@ export async function overlayStyled(input: Buffer, text: string, st: TextStyle |
     const color = HEX.test(String(st?.color)) ? String(st!.color) : '#ffffff';
     const align = st?.align === 'left' ? 'left' : st?.align === 'right' ? 'right' : 'centre';
     const box = st?.box && HEX.test(String(st.box)) ? String(st.box) : null;
-    const width = st?.sub ? 620 : 900;
     // sub: a title plus a small description line (2026-12-16: the journal post's title and subtitle came out one big block).
     const [head, ...rest] = text.split('\n');
+    // 2026-12-17: a longer title wrapped in the narrow sub block ("movies i've seen 40 / times"): widen it when the title alone would wrap.
+    let width = st?.sub ? 620 : 900;
+    if (st?.sub) { const hm = await sharp({ text: { text: escPango(head), font: `TikTok Sans Medium ${size}`, fontfile: FONT, width, rgba: true } }).png().toBuffer().then((b) => sharp(b).metadata()); if ((hm.height || 0) > size * 2) width = 860; }
     const markup = st?.sub && rest.length ? `${escPango(head)}\n<span size="${Math.round(size * 0.55 * 1024)}">${escPango(rest.join('\n'))}</span>` : escPango(text);
     const mk = (c: string) => sharp({ text: { text: `<span foreground="${c}">${markup}</span>`, font: `TikTok Sans Medium ${size}`, fontfile: FONT, width, align, rgba: true, spacing: 6 } }).png().toBuffer();
     const t = await mk(color);

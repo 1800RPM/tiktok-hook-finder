@@ -40,3 +40,5 @@
 {"at":"2026-12-12T17:31:19.870Z","step":"tag","model":"claude-sonnet-5-5","in":1086,"out":3623,"cacheRead":4482,"cacheWrite":0,"thinking":0,"usd":0.05895,"stop":"end_turn"}
 {"at":"2026-12-12T17:31:24.928Z","step":"tag","model":"claude-sonnet-5-5","in":2214,"out":6283,"cacheRead":4482,"cacheWrite":0,"thinking":0,"usd":0.10223,"stop":"end_turn"}
 {"at":"2026-12-12T17:31:30.244Z","step":"tag","model":"claude-sonnet-5-5","in":2175,"out":6806,"cacheRead":4482,"cacheWrite":0,"thinking":0,"usd":0.10996,"stop":"end_turn"}
+{"at":"2026-12-16T14:00:17.459Z","kind":"slide-lines","credits":3,"usd":0,"posts":0}
+{"at":"2026-12-16T14:12:58.669Z","kind":"slide-lines-local","credits":0,"usd":0.784,"posts":104}
