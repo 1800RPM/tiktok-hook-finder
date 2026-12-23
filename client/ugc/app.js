@@ -90,6 +90,8 @@
         inbox: '<rect x="5" y="9" width="14" height="11" rx="2"/><path d="M7 5.5h10M9 2.5h6"/>',
         script: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>',
         cam: '<rect x="3.5" y="7" width="12" height="10" rx="2"/><path d="M15.5 11l5-2.8v7.6l-5-2.8z"/>',
+        cut: '<circle cx="6.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/><path d="M8.7 8L20 17M8.7 16L20 7"/>',
+        up: '<path d="M12 19V5M12 5l-5 5M12 5l5 5"/>',
         send: '<path d="M20.5 3.5L10 14M20.5 3.5l-6.5 17-3-7-7.5-3z"/>',
         tools: '<path d="M4 7.5h16M4 12h16M4 16.5h16"/><circle cx="9" cy="7.5" r="1.8" fill="var(--bg-primary)"/><circle cx="15" cy="12" r="1.8" fill="var(--bg-primary)"/><circle cx="7.5" cy="16.5" r="1.8" fill="var(--bg-primary)"/>',
     };
@@ -98,7 +100,7 @@
     // ---------- state ----------
     const state = { status: 'loading', data: null, fullQueue: [], evidence: [], formats: new Map(), error: null };
     const ui = {
-        view: 'heute',             // heute | vorlagen | scripts | drehliste | gepostet
+        view: 'heute',             // heute | vorlagen | scripts | drehliste | schnitt | gepostet
         busy: new Set(),           // keys with a request in flight
         errs: new Map(),           // key -> inline error text
         done: new Map(),           // key -> success text (kurz sichtbar)
@@ -111,6 +113,14 @@
         animating: false,
         scriptSel: null,           // Scripts: id des gewählten Scripts (Master-Detail)
         scriptPane: null,          // Scripts: 'detail' | 'intake' | 'agent'
+        scriptOpen: false,         // Scripts am Handy: Detail statt Liste
+        intakeFam: 'hook-demo',    // Eigene Idee: gewähltes Format
+        agentFam: '',              // Idee-Agent: '' = alle drei Formate
+        shootFam: '',              // Drehliste: Filter nach Format
+        cutId: null,               // Schnitt: offenes Script oder loser Clip (null = neuer Clip)
+        cutNew: false,             // Schnitt am Handy: "neuer Clip" statt der Liste zeigen
+        newFam: 'hook-demo',       // Schnitt: Format für einen neuen Clip
+        cuts: new Map(),           // id -> {state, draft, render, progress}
     };
     // Vorlagen-Review (ein Proof im Fokus, keyboard-first)
     const rv = {
@@ -131,6 +141,7 @@
         { id: 'vorlagen', tip: 'Vorlagen', icon: 'inbox' },
         { id: 'scripts', tip: 'Scripts', icon: 'script' },
         { id: 'drehliste', tip: 'Drehliste', icon: 'cam' },
+        { id: 'schnitt', tip: 'Schnitt', icon: 'cut' },
         { id: 'gepostet', tip: 'Gepostet', icon: 'send' },
     ];
 
@@ -141,17 +152,50 @@
     const allScripts = () => (state.data?.scripts?.items || []).filter((v) => !ui.pendingDelete.has(String(v.id)));
     const ideaScripts = () => allScripts().filter((v) => v.status === 'idea');
     const shootList = () => (state.data?.shoot?.items || []).filter((v) => !ui.pendingDelete.has(String(v.id)));
-    const postables = () => state.data?.post?.items || [];
+    // Gedrehte Clips warten im Schnitt, erst fertige Videos warten auf ihren Link.
+    const produced = () => state.data?.post?.items || [];
+    const toCut = () => produced().filter((v) => v.status === 'filmed');
+    const postables = () => produced().filter((v) => v.status !== 'filmed');
     const posts = () => state.data?.verdict?.posts || [];
     const proofOf = (referenceId) => state.fullQueue.find((e) => String(e.id) === String(referenceId))
         || (state.data?.proofs?.queue || []).find((e) => String(e.id) === String(referenceId))
         || state.evidence.find((e) => String(e.id) === String(referenceId));
     const formatName = (id) => String(id) === 'eigene-idee' ? 'Eigene Idee' : (state.formats.get(String(id || '')) || String(id || '').replace(/-/g, ' '));
+    const looseClips = () => state.data?.clips?.items || [];
+
+    // Die drei Formate kommen vom Server (ugc_formats.ts), damit Regeln und Seite dasselbe sagen.
+    const families = () => state.data?.families || [];
+    const famById = (id) => families().find((f) => f.id === id) || null;
+    const isAppShot = (x) => /^screen rec/i.test(x?.what || '');
+    // Ältere Scripts tragen kein Format: Gesicht plus App-Aufnahme ist Format B, der Rest bleibt offen.
+    const famOf = (v) => famById(v?.family) || (!v?.family && v?.shots?.some(isAppShot) && v.shots.some((x) => !isAppShot(x)) ? famById('hook-demo') : null);
+    // Eine Regel für alle Seiten: Was muss sich ändern, bevor das Script gedreht werden kann? '' = passt.
+    const formatIssue = (v) => {
+        const bad = (v?.lint?.issues || []).find((x) => x.severity === 'block');
+        if (v?.family === 'product-talking-head') return 'Hier müsstest du in die Kamera sprechen. Wir drehen stumm.';
+        if (!famOf(v)) return 'Älteres Script ohne Format.';
+        return bad ? bad.text : '';
+    };
+    const famChip = (v) => {
+        const f = famOf(v);
+        return f ? `<span class="chip fam"><b>${esc(f.letter)}</b>${esc(f.label)}</span>`
+            : `<span class="chip lint-warn">${v?.family === 'product-talking-head' ? 'Talking-Head · alt' : 'Format offen'}</span>`;
+    };
+    const dayLabel = (iso) => {
+        const d = new Date(`${iso}T12:00:00`);
+        return Number.isFinite(+d) ? d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') : '';
+    };
+    const testChip = (v) => (v?.test ? `<span class="chip kind num">${esc(v.test.name)} ${esc(v.test.n)}/${esc(v.test.of)}${v.test.postOn ? ` · ${esc(dayLabel(v.test.postOn))}` : ''}</span>` : '');
+    const secs = (x) => String(Math.round(num(x) * 10) / 10).replace('.', ',');
+    // Läuft ein Test, ist das nächste Video daraus die eine nächste Aktion.
+    const nextTest = () => [...shootList(), ...produced()].filter((v) => v.test?.postOn)
+        .sort((a, b) => String(a.test.postOn).localeCompare(String(b.test.postOn)))[0] || null;
     const isOwnIdea = (v) => String(v?.formatId) === 'eigene-idee' || (!v?.referenceId && !v?.seedPostId);
 
     // Heute: die eine nächste Aktion. Reihenfolge aus der Spec.
     function priority() {
         if (!dataOk()) return 'none';
+        if (nextTest()) return 'test';
         if (postables().length) return 'post';
         if (shootList().length) return 'shoot';
         if (ideaScripts().length) return 'scripts';
@@ -208,17 +252,30 @@
     };
     let pendingRender = false;
 
+    let listView = '';
     function renderAll() {
         if (isEditing()) { pendingRender = true; return; }
         pendingRender = false;
-        const flush = ui.view === 'scripts' && state.status === 'ok';
+        const flush = ['scripts', 'schnitt'].includes(ui.view) && state.status === 'ok';
+        const list = root.querySelector('.queue-list');
+        const keep = list && listView === ui.view ? list.scrollTop : 0;
+        listView = ui.view;
         root.innerHTML = `<div class="shell">
             ${tabsbarHtml()}
             ${flush ? `<main class="main is-flush">${mainHtml()}</main>`
                 : `<main class="main"><div class="main-inner">${mainHtml()}</div></main>`}
         </div>`;
         if (ui.view === 'vorlagen') renderRvMedia();
+        if (ui.view === 'schnitt' && dataOk()) wireCutPreview();
         autosizeHooks();
+        const next = root.querySelector('.queue-list');
+        if (next) next.scrollTop = keep;
+        const step = root.querySelector('.flow-step.is-now');
+        if (step) step.parentElement.scrollLeft = Math.max(0, step.offsetLeft - step.parentElement.offsetLeft - 20);
+        // Am Handy ist die Leiste schmaler als ihre Tabs: den aktiven sichtbar halten.
+        const bar = root.querySelector('.tabsbar');
+        const on = bar?.querySelector('.is-active');
+        if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - 90;
     }
 
     function autosizeHooks() {
@@ -233,7 +290,8 @@
         const badge = {
             vorlagen: proofCounts().new,
             scripts: ideaScripts().length,
-            drehliste: shootList().length,
+            drehliste: shootList().filter((v) => famOf(v)).length,
+            schnitt: looseClips().length + toCut().length,
             gepostet: postables().length,
         };
         const items = VIEWS.map((v, i) => `
@@ -241,12 +299,14 @@
                 ${esc(v.tip)}${dataOk() && badge[v.id] ? `<span class="n num">${badge[v.id]}</span>` : ''}
             </button>`).join('');
         const w = dataOk() ? (state.data.week || {}) : null;
+        const test = w ? nextTest() : null;
         const status = w
-            ? `<div class="status"><span><b class="num">${num(w.posted7d)} von 3</b> diese Woche</span><span>Posttage Di · Do · Sa</span></div>`
+            ? test ? `<div class="status"><span>${esc(test.test.name)}: nächstes Video <b class="num">${esc(test.test.n)}/${esc(test.test.of)}</b>, ${esc(dayLabel(test.test.postOn))}</span></div>`
+            : `<div class="status"><span><b class="num">${num(w.posted7d)} von 3</b> diese Woche</span><span>Posttage Di · Do · Sa</span></div>`
             : '<div class="status"></div>';
         return `<header class="tabsbar">
             <div class="mark" aria-hidden="true">UG</div>
-            <nav class="tabs" aria-label="Bereiche">${items}<a href="#tools">Studio-Tools</a></nav>
+            <nav class="tabs" aria-label="Bereiche">${items}</nav>
             ${status}
         </header>`;
     }
@@ -273,7 +333,7 @@
                 <div>Aktualisieren fehlgeschlagen: ${esc(state.error)}. Du siehst den letzten Stand.</div>
                 <button type="button" class="btn" data-act="reload">Erneut versuchen</button></div>`
             : '';
-        const view = { heute: heuteHtml, vorlagen: vorlagenHtml, scripts: scriptsHtml, drehliste: drehlisteHtml, gepostet: gepostetHtml }[ui.view];
+        const view = { heute: heuteHtml, vorlagen: vorlagenHtml, scripts: scriptsHtml, drehliste: drehlisteHtml, schnitt: schnittHtml, gepostet: gepostetHtml }[ui.view];
         return stale + view();
     }
 
@@ -352,7 +412,9 @@
         const w = state.data.week || {};
         const minutes = Math.max(1, Math.ceil(c.new * 1.5));
 
+        const test = prio === 'test' ? nextTest() : null;
         const sub = {
+            test: test ? `${esc(test.test.name)} ${esc(test.test.n)} von ${esc(test.test.of)}, geplant für <strong>${esc(dayLabel(test.test.postOn))}</strong>. ${test.status === 'ready' ? 'Als Nächstes <strong>drehen</strong>.' : test.status === 'filmed' ? 'Der Clip ist da, als Nächstes <strong>schneiden</strong>.' : 'Fertig geschnitten, als Nächstes <strong>posten</strong>.'}` : '',
             post: `Ein Video ist gedreht. <strong>Poste es auf TikTok und trag den Link ein</strong>, dann übernehmen die Zahlen.`,
             shoot: `${ready.length === 1 ? 'Ein Script liegt' : `<strong>${ready.length} Scripts liegen</strong>`} drehfertig in deiner Drehliste. <strong>Dreh jetzt</strong>, ca. 20 min vor der Kamera.`,
             scripts: `Deine Drehliste ist noch leer. <strong>Gib ein Script frei</strong>, dann ist dein erster Dreh der Woche startklar, ca. 20 min vor der Kamera.`,
@@ -365,20 +427,27 @@
             ${flowSep()}
             ${flowStep(2, 'Script freigeben', `${idea.length} warten`, prio === 'scripts')}
             ${flowSep()}
-            ${flowStep(3, 'Drehen', ready.length ? `${ready.length} drehfertig · ~20 min` : '~20 min', prio === 'shoot')}
+            ${flowStep(3, 'Drehen', ready.length ? `${ready.filter((v) => famOf(v)).length || ready.length} drehfertig` : '~20 min', prio === 'shoot' || test?.status === 'ready')}
             ${flowSep()}
-            ${flowStep(4, 'Posten &amp; messen', `${num(w.posted7d)}/3 diese Woche`, prio === 'post')}
+            ${flowStep(4, 'Schneiden', '~3 min', test?.status === 'filmed')}
+            ${flowSep()}
+            ${flowStep(5, 'Posten', test ? 'mit Link eintragen' : `${num(w.posted7d)}/3 diese Woche`, prio === 'post' || test?.status === 'edited')}
         </ol>`;
 
         let stack, bar = '', after = '', legend = '';
-        if (prio === 'scripts') {
+        if (test) {
+            const left = [...ready, ...produced()].filter((v) => v.test).length;
+            bar = stackBar('Als Nächstes', `noch <strong>${left}</strong> im Test`);
+            stack = `<div class="stack">${test.status === 'ready' ? tpCardHtml(test) : test.status === 'filmed' ? cutCardHtml(test) : postFormCardHtml(test)}</div>`;
+            if (idea.length) after = afterHtml(`Danach: <b>${idea.length} Scripts freigeben</b>`);
+        } else if (prio === 'scripts') {
             const items = ordered('scripts', idea);
             bar = stackBar('Als Nächstes', `<strong>${items.length}</strong> im Stapel`);
             stack = stackHtml(items.length, scriptTaskHtml(items[0]));
             if (c.new) after = afterHtml(`Danach: <b>${c.new} Vorlagen entscheiden</b> · ~${minutes} min`);
             legend = `<div class="legend">
                 <span><kbd>A</kbd> freigeben</span><span><kbd>E</kbd> bearbeiten</span>
-                <span><kbd>&#8594;</kbd> überspringen</span><span><kbd>1</kbd>–<kbd>5</kbd> Ansicht</span>
+                <span><kbd>&#8594;</kbd> überspringen</span><span><kbd>1</kbd>–<kbd>6</kbd> Ansicht</span>
             </div>`;
         } else if (prio === 'shoot') {
             const items = ordered('shoot', ready);
@@ -438,7 +507,7 @@
             <div class="task-body">
                 <div class="task-kind">
                     <span class="chip kind">Script</span>
-                    <span class="chip">${esc(formatName(v.formatId))}</span>
+                    ${famChip(v) || `<span class="chip">${esc(formatName(v.formatId))}</span>`}
                     ${lintChip(v)}
                     ${judgeChip(v)}
                 </div>
@@ -566,7 +635,7 @@
         return `
             <p class="rv-handle"><b>@${esc(e.handle || 'unknown')}</b>${e.app ? ` · ${esc(e.app)}` : ''}${e.archetype ? ` · ${esc(e.archetype)}` : ''}</p>
             ${e.hookText ? `<p class="rv-hook">${esc(e.hookText)}</p>` : ''}
-            <div class="rv-adapt"><span class="k">Unser Video</span><p>${esc(e.adaptation || 'Noch keine Adaption notiert.')}</p></div>
+            <div class="rv-adapt"><span class="k">Unser Video${famById(e.family) ? ` · Format ${esc(famById(e.family).letter)}, ${esc(famById(e.family).label)}` : ''}</span><p>${esc(e.adaptation || 'Noch keine Adaption notiert.')}</p></div>
             <dl class="rv-stats">${stats.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd class="num">${esc(v)}</dd></div>`).join('')}</dl>
             ${err}
             ${actions}`;
@@ -698,7 +767,7 @@
         const cloned = items.filter((v) => !isOwnIdea(v));
         const sel = items.find((v) => String(v.id) === String(ui.scriptSel)) || items[0] || null;
         if (sel) ui.scriptSel = String(sel.id);
-        const pane = ['intake', 'agent', 'clip'].includes(ui.scriptPane) ? ui.scriptPane : (sel ? 'detail' : 'intake');
+        const pane = ['intake', 'agent'].includes(ui.scriptPane) ? ui.scriptPane : (sel ? 'detail' : 'intake');
         const queue = `<aside class="queue">
             <div class="queue-head">
                 <h1>Scripts · <span class="num">${items.length}</span></h1>
@@ -712,16 +781,15 @@
             <div class="queue-foot">
                 <button type="button" class="btn${pane === 'intake' ? ' is-on' : ''}" data-act="pane-intake">+ Eigene Idee einwerfen</button>
                 <button type="button" class="btn${pane === 'agent' ? ' is-on' : ''}" data-act="pane-agent">Idee-Agent starten</button>
-                <button type="button" class="btn${pane === 'clip' ? ' is-on' : ''}" data-act="pane-clip">Gedrehter Clip → Hook</button>
-                <span class="hint">Agent zeigt nur Ideen mit 8+ vom Zielviewer-Richter · bis ~4 min</span>
+                <button type="button" class="btn" data-act="cut-new">Schon gedreht? Clip schneiden</button>
+                <span class="hint">Der Agent zeigt nur Ideen mit 8 oder mehr Punkten · bis ~4 min</span>
             </div>
         </aside>`;
         const detail = pane === 'intake' ? intakePaneHtml()
             : pane === 'agent' ? agentPaneHtml()
-            : pane === 'clip' ? clipPaneHtml()
             : sel ? detailPaneHtml(sel)
             : intakePaneHtml();
-        return `<div class="md">${queue}<main class="detail">${detail}</main></div>`;
+        return `<div class="md${ui.scriptOpen ? ' is-open' : ''}">${queue}<main class="detail"><button type="button" class="btn quiet small md-back" data-act="md-back">${ic('chev', 2)}Alle Scripts</button>${detail}</main></div>`;
     }
 
     function qrowHtml(v, pane, sel) {
@@ -733,8 +801,8 @@
         const scCls = !sc ? 'none' : sc >= 8 ? 'hi' : sc >= 7 ? 'mid' : 'lo';
         const issues = (v.lint?.issues || []).length;
         const meta = own
-            ? [v.skill, issues ? `${issues} Hinweis${issues === 1 ? '' : 'e'}` : ''].filter(Boolean).join(' · ') || 'Eigene Idee'
-            : [`@${v.referenceHandle || proof?.handle || '?'}`, v.referencePlays ? k(v.referencePlays) : plays(proof) ? k(plays(proof)) : '', v.skill || ''].filter(Boolean).join(' · ');
+            ? [famOf(v) ? `${famOf(v).letter} · ${famOf(v).label}` : v.family === 'product-talking-head' ? 'Talking-Head' : '', v.skill, issues ? `${issues} Hinweis${issues === 1 ? '' : 'e'}` : ''].filter(Boolean).join(' · ') || 'Eigene Idee'
+            : [famOf(v) ? famOf(v).letter : '', `@${v.referenceHandle || proof?.handle || '?'}`, v.referencePlays ? k(v.referencePlays) : plays(proof) ? k(plays(proof)) : '', v.skill || ''].filter(Boolean).join(' · ');
         return `<button type="button" class="qrow${on ? ' is-on' : ''}" data-act="sel-script" data-id="${esc(v.id)}"${on ? ' aria-current="true"' : ''}>
             <span class="mini${own ? ' own' : ''}">${own ? '<span>Du</span>' : cover ? `<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
             <span class="mid"><span class="h">${esc(v.hook || 'Ohne Hook')}</span><span class="m">${esc(meta)}</span></span>
@@ -747,9 +815,11 @@
         const own = isOwnIdea(v);
         const proof = proofOf(v.referenceId);
         const cover = proof ? mediaUrl(coverPathOf(proof)) : '';
-        const shot = v.shots?.[0]?.what || '';
+        const fam = famOf(v);
+        const shots = (v.shots || []).filter((x) => x.what);
         const lintOk = v.lint && v.lint.ok && !(v.lint.issues || []).length;
         const lintIssues = v.lint?.issues || [];
+        const stop = formatIssue(v);
         const sc = v.judge?.score;
         const scCls = !sc ? '' : sc >= 8 ? 'hi' : sc >= 7 ? 'mid' : 'lo';
         const hookSecs = v.textTimeline?.length === 1 && v.textTimeline[0].to ? `steht die ganzen ${num(v.textTimeline[0].to)} Sekunden` : 'On-Screen-Text';
@@ -762,25 +832,27 @@
         return `<div class="d-inner">
             <div class="d-src">
                 ${own ? '<span class="tag own">Eigene Idee</span>' : '<span class="tag clone">Nach Vorlage</span>'}
-                ${v.voicePlan === 'talking' ? '<span class="tag clone">Talking-Head · du sprichst</span>' : ''}
-                ${v.pov === 'user' ? '<span class="tag clone">User-POV</span>' : ''}
-                ${v.family ? `<span class="tag clone">${esc(famLabel(v.family))}</span>` : ''}
+                ${fam ? `<span class="tag clone">${esc(fam.letter)} · ${esc(fam.label)}</span>` : v.voicePlan === 'talking' ? '<span class="tag clone">Talking-Head · du sprichst</span>' : ''}
                 <span>${esc([own ? '' : `Struktur-Klon von @${v.referenceHandle || proof?.handle || '?'}`, v.skill ? `DBT-Skill: ${v.skill}` : '', formatName(v.formatId) !== 'Eigene Idee' && own ? '' : ''].filter(Boolean).join(' · ') || (own ? 'ohne Vorlage' : ''))}</span>
             </div>
             <span class="hook-eyebrow" id="hook-label-${esc(v.id)}">Hook · On-Screen-Text im Video (hier direkt editierbar)</span>
-            <textarea class="hook d-hook" data-hook="${esc(v.id)}" rows="1" spellcheck="false" aria-labelledby="hook-label-${esc(v.id)}">${esc(v.hook || '')}</textarea>
-            <p class="d-sub">${esc(hookSecs)} · App nur in Caption + angepinntem Kommentar (&ldquo;i built dbt-mind&rdquo;)</p>
-            ${shot ? `<div class="sect">
-                <span class="k">Dein Dreh · 1 Take, stumm</span>
-                <p>${esc(shot)}</p>
+            <textarea class="hook d-hook${v.family === 'long-text' ? ' is-text' : ''}" data-hook="${esc(v.id)}" rows="1" spellcheck="false" aria-labelledby="hook-label-${esc(v.id)}">${esc(v.hook || '')}</textarea>
+            ${v.family === 'long-text' && v.textTimeline?.[0]?.text && v.textTimeline[0].text !== v.hook ? `<p class="longtext">${esc(v.textTimeline.map((b) => b.text).join('\n'))}</p>` : ''}
+            ${stop ? `<p class="d-stop" role="status"><b>Passt noch in kein Format.</b> ${esc(stop)} Unten umschreiben lassen, ~60 s.</p>` : ''}
+            <p class="d-sub">${stop ? '' : esc(hookSecs)}${stop ? '' : ' · '} ${stop ? '' : `App: ${esc(fam.appWhere)}`}</p>
+            ${shots.length ? `<div class="sect">
+                <span class="k">Dein Dreh${v.voicePlan === 'talking' ? '' : ' · stumm'}</span>
+                <ol class="shotlines">${shots.map((x) => `<li><span class="num">${x.sec ? `${esc(secs(x.sec))} s` : ''}</span><p>${esc(x.what)}</p></li>`).join('')}</ol>
             </div>` : ''}
-            ${v.judge?.verdict || sc ? `<div class="sect">
+            ${stop ? '' : `<div class="sect rewrite"><span class="k">Als anderes Format</span><div class="row-actions">${rewriteButtons(v)}</div>${statusHtml(`rewrite:${v.id}`, 'Wird umgeschrieben und neu bewertet … ~60 s')}</div>`}
+            ${!stop && (v.judge?.verdict || sc) ? `<div class="sect">
                 <span class="k">Richter · Zielviewer Gen-Z, 24, BPD</span>
                 <div class="judge-head">
                     ${sc ? `<span class="big ${scCls} num">${sc}/10</span>` : ''}
                     ${lintOk ? '<span class="ok">Ehrlichkeits-Check bestanden</span>'
-                        : lintIssues.length ? `<span class="warnt">${lintIssues.length} Hinweis${lintIssues.length === 1 ? '' : 'e'}: ${esc(lintIssues[0].text || lintIssues[0].rule || '')}</span>` : ''}
+                        : lintIssues.length ? `<span class="warnt">${lintIssues.length} Hinweis${lintIssues.length === 1 ? '' : 'e'}</span>` : ''}
                 </div>
+                ${lintIssues.length ? `<ul class="hints">${lintIssues.map((x) => `<li>${esc(x.text || x.rule || '')}</li>`).join('')}</ul>` : ''}
                 ${v.judge?.verdict ? `<p>${esc(v.judge.verdict)}</p>` : ''}
                 ${v.judge?.fix ? `<div class="fixline"><span class="fk">Noch besser</span><p>${esc(v.judge.fix)}</p></div>` : ''}
             </div>` : ''}
@@ -795,27 +867,75 @@
                 </div>
             </div>` : ''}
         </div>
-        <div class="d-acts"><div class="in">
-            <button type="button" class="btn primary" data-act="approve" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
-                ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Freigeben</button>
+        <div class="d-acts"><div class="in${stop ? ' is-tight' : ''}">
+            ${stop ? `<span class="act-label">Umschreiben</span>${rewriteButtons(v)}`
+                : `<button type="button" class="btn primary" data-act="approve" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Freigeben</button>`}
             <span class="spacer"></span>
             <button type="button" class="btn quiet danger" data-act="discard-variant" data-id="${esc(v.id)}">Verwerfen</button>
+            ${stop ? statusHtml(`rewrite:${v.id}`, 'Wird umgeschrieben und neu bewertet … ~60 s') : ''}
             ${statusHtml(key, 'Wird freigegeben … ~2 s')}
         </div></div>`;
+    }
+
+    // Script in ein (anderes) Format umschreiben: vor allem für alte Scripts, die keinem Format folgen.
+    function rewriteButtons(v) {
+        const busy = ui.busy.has(`rewrite:${v.id}`);
+        const old = formatIssue(v);
+        return families().filter((f) => old || f.id !== famOf(v)?.id).map((f) => `<button type="button" class="btn small" data-act="rewrite" data-id="${esc(v.id)}" data-fam="${esc(f.id)}"${busy ? ' disabled' : ''}><b class="fl">${esc(f.letter)}</b>${esc(f.label)}</button>`).join('');
+    }
+
+    async function rewriteScript(id, family) {
+        const key = `rewrite:${id}`;
+        if (ui.busy.has(key)) return;
+        ui.busy.add(key); ui.errs.delete(key); ui.done.delete(key); renderAll();
+        try {
+            await api(`/studio/variants/${encodeURIComponent(id)}/rewrite`, { method: 'POST', body: { family } });
+            ui.done.set(key, 'Umgeschrieben und neu bewertet');
+            await load({ quiet: true });
+        } catch (e) { ui.errs.set(key, e.message || 'Fehlgeschlagen'); }
+        ui.busy.delete(key);
+        renderAll();
+    }
+
+    // ---------- die drei Formate als Auswahl ----------
+    // Mini-Telefone zeigen den Aufbau: A eine Zeile, B Gesicht -> App, C ein Absatz.
+    const famGlyph = (f) => {
+        const phone = (kind) => `<span class="ph ph-${kind}"><i></i><i></i><i></i><i></i></span>`;
+        return `<span class="glyph" aria-hidden="true">${f.id === 'hook-demo' ? `${phone('line')}${ic('chev', 2)}${phone('app')}` : phone(f.id === 'long-text' ? 'text' : 'line')}</span>`;
+    };
+    function famPickerHtml(name, selected) {
+        return `<div class="fam-pick" role="group" aria-label="Format">${families().map((f) => `
+            <button type="button" aria-pressed="${f.id === selected}" class="fam-card${f.id === selected ? ' is-on' : ''}" data-act="pick-fam" data-for="${esc(name)}" data-fam="${esc(f.id)}">
+                ${famGlyph(f)}
+                <span class="fam-name"><b class="fl">${esc(f.letter)}</b>${esc(f.label)}</span>
+                <span class="fam-line">${esc(f.oneLiner)}</span>
+                <span class="fam-facts num">${esc(f.secs[0])}–${esc(f.secs[1])} s · ${esc(f.words[0])}–${esc(f.words[1])} Wörter</span>
+            </button>`).join('')}</div>`;
+    }
+    // Regeln + echte Beispiele des gewählten Formats, zugeklappt.
+    function famDetailsHtml(id) {
+        const f = famById(id);
+        if (!f) return '';
+        return `<details class="fam-more"><summary>So machen es die ${f.examples.length} Vorbilder</summary>
+            <ul class="fam-dos">${f.dos.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
+            <ul class="fam-ex">${f.examples.map((e) => `<li><a href="https://www.tiktok.com/@${esc(e.handle)}/video/${esc(e.id)}" target="_blank" rel="noopener"><b>${esc(e.app)}</b> @${esc(e.handle)} ${ic('ext', 1.8)}</a><span class="num">${k(e.plays)} Aufrufe · ${esc(secs(e.sec))} s${e.words ? ` · ${esc(e.words)} Wörter` : ''} · App: ${esc(e.appWhere)}</span></li>`).join('')}</ul>
+        </details>`;
     }
 
     function intakePaneHtml() {
         return `<div class="d-inner">
             <div class="d-src"><span class="tag own">Eigene Idee</span><span>ohne Vorlage · neues Script</span></div>
             <h1 class="hook" style="margin-bottom:6px">Eigene Idee einwerfen</h1>
-            <p class="d-sub">Szene + DBT-Skill genügt. Hook optional, sonst schreibt ihn der Generator in Comment-Speak.</p>
+            <p class="d-sub">Format wählen, Szene in einem Satz. Den Text schreibt der Generator, wenn du keinen hast.</p>
             <div class="sect">
+                ${famPickerHtml('intake', ui.intakeFam)}
+                ${famDetailsHtml(ui.intakeFam)}
                 <form class="own-idea" data-ownidea>
-                    <textarea name="idea" rows="3" required placeholder="Wo bist du, was sieht man, welcher DBT-Skill? (stumm, 5–8 s, App nur in der Caption)"></textarea>
-                    <input name="hook" type="text" autocomplete="off" placeholder="Hook (optional)">
+                    <textarea name="idea" rows="3" required aria-label="Deine Idee" placeholder="${esc({ 'hook-video': 'Was tust du, weil die App es will? z. B. Kniebeugen in der Küche, TIPP', 'hook-demo': 'Was sieht man, und welcher App-Screen antwortet darauf? z. B. Müsli essen, Spannung springt auf 60', 'long-text': 'Welche winzige Szene? z. B. ich lüge den Spannungs-Check an' }[ui.intakeFam] || '')}"></textarea>
+                    <input name="hook" type="text" autocomplete="off" aria-label="Eigener Text" placeholder="${ui.intakeFam === 'long-text' ? 'Eigener Text (optional)' : 'Eigene Hook (optional)'}">
                     <div class="row-actions">
                         <button type="submit" class="btn primary"${ui.busy.has('own-idea') ? ' disabled' : ''}>${ui.busy.has('own-idea') ? '<span class="spinner"></span>' : ''}Script erzeugen</button>
-                        <span class="own-idea-sub">Lint + Richter laufen automatisch · ~60 s</span>
+                        <span class="own-idea-sub">Wird automatisch geprüft und bewertet · ~60 s</span>
                     </div>
                     ${statusHtml('own-idea', 'Script wird geschrieben und vom Richter bewertet … ~60 s')}
                 </form>
@@ -823,16 +943,13 @@
         </div>`;
     }
 
-    const FAM_LABELS = { 'product-talking-head': 'Talking-Head', 'hook-demo': 'Hook + Demo', 'long-text': 'Long Text' };
-    function famLabel(f) { return FAM_LABELS[f] || f; }
-
     function agentPaneHtml() {
         const cards = (ui.agentIdeas || []).map((idea, i) => {
             const key = `adopt:${i}`;
             return `<article class="agent-idea">
                 <div class="row-line">
                     <span class="chip kind num">${esc(String(idea.score || '?'))}/10</span>
-                    ${idea.family ? `<span class="chip own">${esc(famLabel(idea.family))}</span>` : ''}
+                    ${famChip(idea)}
                     ${idea.pov ? `<span class="chip">${idea.pov === 'user' ? 'User-POV' : 'Founder-POV'}</span>` : ''}
                     ${idea.category ? `<span class="chip">${esc(idea.category)}</span>` : ''}
                     ${idea.skill ? `<span class="chip">${esc(idea.skill)}</span>` : ''}
@@ -854,6 +971,7 @@
             <h1 class="hook" style="margin-bottom:6px">Ideen erfinden lassen</h1>
             <p class="d-sub">Bis zu 3 Runden à 12 Ideen, nur 8+/10 kommen durch · bis ~4 min</p>
             <div class="sect">
+                <div class="seg" role="group" aria-label="Format">${[['', 'Alle drei'], ...families().map((f) => [f.id, `${f.letter} · ${f.label}`])].map(([id, l]) => `<button type="button" class="${ui.agentFam === id ? 'is-on' : ''}" aria-pressed="${ui.agentFam === id}" data-act="pick-fam" data-for="agent" data-fam="${esc(id)}">${esc(l)}</button>`).join('')}</div>
                 <div class="row-actions" style="margin-bottom:${cards ? '16px' : '0'}">
                     <button type="button" class="btn primary" data-act="idea-agent"${ui.busy.has('idea-agent') ? ' disabled' : ''}>
                         ${ui.busy.has('idea-agent') ? '<span class="spinner"></span>Agent denkt … bis ~4 min' : `${ic('refresh', 1.8)}Ideen erfinden lassen`}</button>
@@ -868,7 +986,7 @@
         if (ui.busy.has('idea-agent')) return;
         ui.busy.add('idea-agent'); ui.errs.delete('idea-agent'); ui.done.delete('idea-agent'); renderAll();
         try {
-            const j = await api('/studio/idea-agent', { method: 'POST', body: { count: 6 } });
+            const j = await api('/studio/idea-agent', { method: 'POST', body: { count: 6, ...(ui.agentFam ? { family: ui.agentFam } : {}) } });
             ui.agentIdeas = Array.isArray(j.ideas) ? j.ideas : [];
             ui.busy.delete('idea-agent');
             ui.done.set('idea-agent', ui.agentIdeas.length
@@ -899,124 +1017,447 @@
         renderAll();
     }
 
-    function clipPaneHtml() {
-        const c = ui.clip || null;
-        const ch = c?.clipHooks || null;
-        const busy = ui.busy.has('clip');
-        const video = c ? mediaUrl(`studio/uploads/${c.id}/main.mp4`) : '';
-        const cards = (ch?.hooks || []).map((h, i) => {
-            const key = `clip-pick:${i}`;
-            return `<article class="agent-idea">
-                <div class="row-line">
-                    <span class="chip kind num">${esc(String(h.score || '?'))}/10</span>
-                    ${h.mechanic ? `<span class="chip">${esc(h.mechanic)}</span>` : ''}
+    // ---------- view: Schnitt ----------
+    // Clip rein, Text drauf, bei Format B den App-Screen dahinter. Ein Weg für Scripts aus der
+    // Drehliste und für Clips, die schon ohne Script gedreht sind.
+    const allCuttable = () => [...looseClips(), ...produced(), ...shootList()];
+    const cutItem = (id) => allCuttable().find((v) => String(v.id) === String(id)) || ui.cuts.get(String(id))?.state?.variant || null;
+    const cutDraft = () => ui.cuts.get(ui.cutId)?.draft || null;
+
+    // Muss zum Render passen (ugc_formats.ts textStyleFor/wrapBalanced), damit die Vorschau stimmt.
+    const TEXT_STYLE = { hook: { px: 66, wrap: 24 }, text: { px: 47, wrap: 34 }, beat: { px: 58, wrap: 24 } };
+    const TEXT_TOP = { top: 16.5, middle: 40, bottom: 60 };
+    const POS_LABEL = { top: 'Oben', middle: 'Mitte', bottom: 'Unten' };
+    function wrapLines(text, max) {
+        const greedy = (ws, m) => ws.reduce((o, w) => {
+            const last = o[o.length - 1];
+            if (last != null && (last + ' ' + w).length <= m) o[o.length - 1] = last + ' ' + w; else o.push(w);
+            return o;
+        }, []);
+        return String(text || '').split('\n').flatMap((p) => {
+            const ws = p.trim().split(/\s+/).filter(Boolean);
+            if (!ws.length) return [];
+            let best = greedy(ws, max);
+            const longest = Math.max(...ws.map((w) => w.length));
+            for (let m = max - 1; m >= longest; m--) {
+                const next = greedy(ws, m);
+                if (next.length > best.length) break;
+                best = next;
+            }
+            return best;
+        });
+    }
+    const wordCount = (t) => String(t || '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+
+    function openCut(id) {
+        ui.cutId = String(id);
+        // Ohne offene Änderungen frisch laden: Der Text kann inzwischen unter Scripts geändert sein.
+        if (!ui.cuts.get(ui.cutId)?.dirty && !ui.busy.has(`build:${ui.cutId}`)) ui.cuts.delete(ui.cutId);
+        if (ui.view !== 'schnitt') setView('schnitt'); else renderAll();
+        window.scrollTo(0, 0);
+    }
+
+    async function loadCut(id, { keepDraft = false } = {}) {
+        const key = `cut:${id}`;
+        if (ui.busy.has(key)) return;
+        ui.busy.add(key);
+        try {
+            const st = await api(`/studio/cut/${encodeURIComponent(id)}`);
+            const old = ui.cuts.get(id);
+            const c = { ...(old || {}), state: st };
+            if (!old?.draft || !keepDraft) c.draft = draftFrom(st);
+            const r = await api(`/studio/render/${encodeURIComponent(id)}`);
+            c.render = !keepDraft && r.status === 'done' && st.variant.status === 'edited' ? r : null;
+            if (c.render) c.renderV = Date.now();
+            ui.cuts.set(id, c);
+            ui.errs.delete(key);
+        } catch (e) { ui.errs.set(key, e.message || 'Konnte den Clip nicht laden'); }
+        ui.busy.delete(key);
+        if (ui.view === 'schnitt') renderAll();
+    }
+    const takeToDraft = (t) => ({ from: num(t.inSec), len: Math.round((num(t.outSec) - num(t.inSec)) * 10) / 10 });
+    // Sekunden im gewählten Teil, bis sich in der App etwas bewegt; null = Standbild (wie stillFor im Server).
+    const stillFor = (clip, t) => {
+        if (!clip?.motion || !t) return 0;
+        const m = clip.motion.moving.find((x) => x.to > t.from + 0.05 && x.from < t.from + t.len - 0.05);
+        return m ? Math.max(0, m.from - t.from) : null;
+    };
+    function motionHtml(c) {
+        const app = c.state.clips.app;
+        if (c.draft.family !== 'hook-demo' || !app) return '';
+        const w = stillFor(app, c.draft.app);
+        if (w === null) return app.motion.moving.length ? 'Im gewählten App-Teil bewegt sich nichts. Verschieb den Start.' : 'Das ist ein Standbild. Nimm den Bildschirm als Video auf.';
+        return w > 1 ? `In der App bewegt sich erst nach ${secs(w)} s etwas. Besser später starten.` : '';
+    }
+    const freshTake = (clip, fam, slot) => {
+        const f = famById(fam);
+        const want = slot === 'app' ? 4 : fam === 'hook-demo' ? 4.5 : f ? f.faceSec[1] : 8;
+        // App-Aufnahmen fangen oft mit Stillstand an: kurz vor der ersten Bewegung einsteigen.
+        const first = slot === 'app' ? clip.motion?.moving[0]?.from || 0 : 0;
+        const from = Math.max(0, Math.round(Math.min(first - 0.4, clip.durationSec - want) * 10) / 10);
+        return { from, len: Math.round(Math.min(clip.durationSec - from, want) * 10) / 10 };
+    };
+    function draftFrom(st) {
+        const tl = st.variant.textTimeline || [];
+        const hook = tl.find((b) => b.role === 'hook') || tl[0];
+        const beat = tl.find((b) => b !== hook && b.role === 'beat');
+        const pos = (b, d) => Object.keys(TEXT_TOP).find((p) => b?.y && Math.abs(TEXT_TOP[p] / 100 - b.y) < 0.01) || d;
+        return {
+            family: famOf(st.variant)?.id || '',
+            hook: hook?.text || st.variant.hook || '', reaction: beat?.text || '',
+            textPos: pos(hook, 'top'), reactionPos: pos(beat, 'bottom'),
+            main: st.takes.main ? takeToDraft(st.takes.main) : null,
+            app: st.takes.app ? takeToDraft(st.takes.app) : null,
+        };
+    }
+    function cutChanged() {
+        const c = ui.cuts.get(ui.cutId);
+        if (c) { c.render = null; c.showEdit = false; c.dirty = true; }
+        ui.errs.delete(`build:${ui.cutId}`);
+    }
+    function cutMissing(c) {
+        const { main, app } = c.state.clips;
+        if (!c.draft.family) return 'Wähl zuerst ein Format.';
+        if (!main) return 'Es fehlt noch dein Clip.';
+        if (c.draft.family === 'hook-demo' && !app) return 'Es fehlt noch die App-Aufnahme.';
+        if (c.draft.family === 'hook-demo' && stillFor(app, c.draft.app) === null) return app.motion.moving.length ? 'Im App-Teil bewegt sich nichts.' : 'Der App-Teil ist ein Standbild.';
+        return c.draft.hook.trim() ? '' : 'Es fehlt noch der Text.';
+    }
+
+    function schnittHtml() {
+        const group = (title, items) => (items.length ? `<div class="qgroup">${title}<span class="n">${items.length}</span></div>${items.map(cutRowHtml).join('')}` : '');
+        return `<div class="md${ui.cutId || ui.cutNew ? ' is-open' : ''}">
+            <aside class="queue">
+                <div class="queue-head"><h1>Schnitt</h1><p>Clip rein, Text prüfen, <strong>Video bauen</strong>.</p></div>
+                <div class="queue-new"><button type="button" class="btn${ui.cutId ? '' : ' is-on'}" data-act="cut-new">${ic('up', 1.8)}Clip ohne Script</button></div>
+                <div class="queue-list">
+                    ${group('Clip ist da', [...looseClips(), ...toCut()])}
+                    ${group('Aus der Drehliste', shootList().filter((v) => famOf(v)))}
+                    ${group('Fertig', postables())}
+                    ${group('Älter, ohne Format', shootList().filter((v) => !famOf(v)))}
                 </div>
-                <p class="agent-hook">&ldquo;${esc(h.hook)}&rdquo;</p>
-                ${h.verdict ? `<p class="agent-note">${esc(h.verdict)}</p>` : ''}
-                ${h.fix ? `<p class="agent-note">Fix: ${esc(h.fix)}</p>` : ''}
-                <div class="row-actions">
-                    <button type="button" class="btn primary small" data-act="clip-pick" data-i="${i}"${ui.busy.has(key) || c?.status === 'filmed' ? ' disabled' : ''}>
-                        ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Diesen Hook nehmen</button>
-                </div>
-            </article>`;
-        }).join('');
-        const render = ui.clipRender || null;
-        const picked = c?.status === 'filmed' || c?.status === 'edited';
-        const renderBox = picked ? `<div class="sect clip-done">
-                <p class="agent-hook">&ldquo;${esc(c.hook)}&rdquo;</p>
-                <p class="d-sub">Caption: ${esc([c.caption, ...(c.hashtags || [])].join(' '))}<br>Pinned Comment: ${esc(c.pinnedComment || '')}</p>
-                <div class="row-actions">
-                    ${render?.status === 'done' && render.file
-                        ? `<a class="btn primary" href="${esc(mediaUrl(render.file))}&download=1">Video herunterladen</a>`
-                        : `<button type="button" class="btn primary" data-act="clip-render"${ui.busy.has('clip-render') ? ' disabled' : ''}>
-                            ${ui.busy.has('clip-render') ? `<span class="spinner"></span>Rendert … ${Math.round((render?.progress || 0) * 100)} %` : 'Hook einbrennen'}</button>`}
-                    <span class="own-idea-sub">Text oben über deinem Kopf, Ton bleibt · ~20 s</span>
-                </div>
-                ${statusHtml('clip-render', 'Video wird gerendert …')}
-                <p class="own-idea-sub">Danach posten und den Link unter Gepostet eintragen.</p>
-            </div>` : '';
-        return `<div class="d-inner">
-            <div class="d-src"><span class="tag own">Eigener Clip</span><span>schon gedreht · Studio schreibt den Hook</span></div>
-            <h1 class="hook" style="margin-bottom:6px">Clip hochladen, Hook bekommen</h1>
-            <p class="d-sub">Der Richter liest die Bilder, schreibt 8 Hooks und zeigt dir die 5 besten. Lass oben Platz über deinem Kopf.</p>
-            <div class="sect">
-                <form class="own-idea" data-clipform>
-                    <input name="clip" type="file" accept="video/*" required>
-                    <input name="note" type="text" autocomplete="off" placeholder="Was passiert? z. B. Brokkoli statt Kühlpack, TIPP (optional)">
-                    <div class="row-actions">
-                        <button type="submit" class="btn primary"${busy ? ' disabled' : ''}>${busy ? '<span class="spinner"></span>' : ''}Hooks finden</button>
-                        <span class="own-idea-sub">Upload + Bildanalyse + Richter · ~30 s</span>
-                    </div>
-                    ${statusHtml('clip', ui.clipStep || 'Clip wird hochgeladen …')}
-                </form>
-            </div>
-            ${video ? `<div class="sect clip-preview"><video src="${esc(video)}" controls playsinline muted preload="metadata"></video>${ch?.description ? `<p class="agent-scene">${esc(ch.description)}</p>` : ''}</div>` : ''}
-            ${renderBox}
-            ${cards && !picked ? `<div class="sect"><div class="agent-list">${cards}</div>${statusHtml('clip-pick', '')}</div>` : ''}
+            </aside>
+            <main class="detail"><button type="button" class="btn quiet small md-back" data-act="md-back">${ic('chev', 2)}Alle Clips</button>${ui.cutId ? cutPaneHtml() : newClipHtml()}</main>
         </div>`;
     }
 
-    async function submitClip(form) {
-        const file = form.querySelector('[name="clip"]').files[0];
-        const note = form.querySelector('[name="note"]').value.trim();
-        if (!file || ui.busy.has('clip')) return;
-        ui.busy.add('clip'); ui.errs.delete('clip'); ui.done.delete('clip'); ui.clipRender = null;
-        ui.clipStep = 'Clip wird hochgeladen …'; renderAll();
-        try {
-            const { variant } = await api('/studio/clips', { method: 'POST', body: { note } });
-            ui.clip = variant;
-            await api(`/studio/upload/${encodeURIComponent(variant.id)}?slot=main`, { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'video/mp4' } });
-            ui.clipStep = 'Bilder werden gelesen, Hooks geschrieben und bewertet … ~20 s'; renderAll();
-            const j = await api(`/studio/clips/${encodeURIComponent(variant.id)}/hooks`, { method: 'POST', body: { note } });
-            ui.clip = j.variant;
-            ui.busy.delete('clip');
-            const n = j.variant?.clipHooks?.hooks?.length || 0;
-            ui.done.set('clip', n ? `${n} Hooks, bester ${j.variant.clipHooks.hooks[0].score}/10` : 'Kein Hook hat den Lint geschafft – mit Notiz nochmal versuchen');
-        } catch (e) {
-            ui.busy.delete('clip');
-            ui.errs.set('clip', e.message || 'Fehlgeschlagen');
+    function cutRowHtml(v) {
+        const on = String(v.id) === ui.cutId;
+        const f = famOf(v);
+        const meta = [f?.label, v.test ? `${v.test.n}/${v.test.of} · ${dayLabel(v.test.postOn)}` : ''].filter(Boolean).join(' · ') || 'Format noch offen';
+        return `<button type="button" class="qrow cutrow${on ? ' is-on' : ''}" data-act="cut-open" data-id="${esc(v.id)}"${on ? ' aria-current="true"' : ''}>
+            <span class="fl-big">${esc(f?.letter || '?')}</span>
+            <span class="mid"><span class="h">${esc(v.hook || v.notes || 'Clip ohne Text')}</span><span class="m">${esc(meta)}</span></span>
+        </button>`;
+    }
+
+    function newClipHtml() {
+        const busy = ui.busy.has('new-clip');
+        return `<div class="d-inner">
+            <h1 class="hook" style="margin-bottom:6px">Clip schneiden</h1>
+            <p class="d-sub">Gehört er zu einem Script, nimm es aus der Liste. Sonst hier:</p>
+            <div class="sect">
+                <span class="k">1 · Welches Format wird es?</span>
+                ${famPickerHtml('new', ui.newFam)}
+                ${famDetailsHtml(ui.newFam)}
+            </div>
+            <div class="sect">
+                <span class="k">2 · Dein Clip</span>
+                <label class="drop${busy ? ' is-busy' : ''}">
+                    <input type="file" accept="video/*" data-cutfile="new"${busy ? ' disabled' : ''}>
+                    ${busy ? '<span class="spinner"></span><b>Wird hochgeladen …</b>' : `${ic('up', 1.8)}<b>Video auswählen</b><span>Hochkant, oben Platz für den Text</span>`}
+                </label>
+                ${statusHtml('new-clip-err')}
+            </div>
+        </div>`;
+    }
+
+    function cutPaneHtml() {
+        const id = ui.cutId;
+        const c = ui.cuts.get(id);
+        if (!c?.state) {
+            const loadErr = ui.errs.get(`cut:${id}`);
+            return `<div class="d-inner">${loadErr ? `<div class="status is-error" role="alert">${ic('alert', 1.8)}<span>${esc(loadErr)}</span></div>`
+                : '<span class="skel" style="width:60%;height:24px;margin-bottom:14px"></span><span class="skel" style="width:100%;height:260px"></span>'}</div>`;
+        }
+        const d = c.draft;
+        const f = famById(d.family);
+        const v = c.state.variant;
+        const isB = d.family === 'hook-demo';
+        const isC = d.family === 'long-text';
+        const { main, app } = c.state.clips;
+        const appShot = (v.shots || []).find(isAppShot)?.what?.replace(/^screen recording:\s*/i, '') || '';
+        const faceShot = (v.shots || []).find((x) => !isAppShot(x))?.what || '';
+        const drop = (slot, clip, title, hint) => {
+            const key = `up:${id}:${slot}`;
+            const busy = ui.busy.has(key);
+            return `<div class="dropwrap"><label class="drop small${clip ? ' has' : ''}${busy ? ' is-busy' : ''}">
+                <input type="file" accept="video/*" data-cutfile="${slot}"${busy ? ' disabled' : ''}>
+                ${clip ? `<img src="${esc(mediaUrl(clip.poster))}&v=${clip.v}" alt="">` : `<span class="drop-ic">${busy ? '<span class="spinner"></span>' : ic('up', 1.8)}</span>`}
+                <span class="drop-t"><b>${esc(title)}</b><span>${busy ? 'Wird hochgeladen …' : clip ? `${esc(secs(clip.durationSec))} s · <u>ersetzen</u>` : esc(hint)}</span></span>
+            </label>${ui.errs.has(key) ? `<p class="field-err">${esc(ui.errs.get(key))}</p>` : ''}</div>`;
+        };
+        const posSeg = (key, label) => `<span class="seg small" role="group" aria-label="${label}">${Object.keys(POS_LABEL).map((p) => `<button type="button" class="${d[key] === p ? 'is-on' : ''}" aria-pressed="${d[key] === p}" data-act="cut-pos" data-key="${key}" data-pos="${p}">${POS_LABEL[p]}</button>`).join('')}</span>`;
+        const len = (slot, clip, label) => (d[slot] && clip ? `<div class="len"><span class="len-l">${label}</span>
+            <label>ab <input type="number" inputmode="decimal" step="0.1" min="0" max="${esc(clip.durationSec)}" value="${esc(d[slot].from)}" data-cut="${slot}.from" aria-label="${label}: Start in Sekunden"> s</label>
+            <label>Länge <input type="number" inputmode="decimal" step="0.1" min="0.5" max="${esc(clip.durationSec)}" value="${esc(d[slot].len)}" data-cut="${slot}.len" aria-label="${label}: Länge in Sekunden"> s</label></div>` : '');
+        const hooks = v.clipHooks?.family === d.family ? v.clipHooks.hooks || [] : [];
+        const sugBusy = ui.busy.has(`hooks:${id}`);
+        const missing = cutMissing(c);
+        const building = ui.busy.has(`build:${id}`);
+        const finished = c.render?.status === 'done' && !c.showEdit;
+        const placeholder = {
+            'hook-video': 'holding … because my dbt app said so',
+            'hook-demo': 'Die Zeile, auf die die App-Aufnahme antwortet',
+            'long-text': 'Eine kleine Szene, 25–52 Wörter, Pointe am Schluss',
+        }[d.family];
+        const editor = () => `
+            <section class="step"><h2><span class="num">1</span>${isB ? 'Clip und App-Aufnahme' : 'Clip'}</h2>
+                <div class="drops">${drop('main', main, isB ? 'Dein Gesicht' : 'Dein Clip', faceShot || 'Hochkant, oben Platz für Text')}${isB ? drop('app', app, 'App-Aufnahme', appShot || 'Video vom iPhone-Bildschirm, kein Screenshot') : ''}</div>
+            </section>
+            <section class="step"><h2><span class="num">2</span>Text</h2>
+                ${isB ? '<span class="lbl">Über deinem Gesicht</span>' : ''}
+                <textarea class="cut-text${isC ? ' is-c' : ''}" rows="${isC ? 5 : 2}" data-cut="hook" aria-label="Text im Video" spellcheck="false" placeholder="${esc(placeholder)}">${esc(d.hook)}</textarea>
+                <div class="cut-row"><span class="count num" data-count>${countHtml(d, f)}</span>${posSeg('textPos', 'Position des Textes')}</div>
+                ${isB ? `<span class="lbl">Über der App (optional)</span><div class="cut-row react"><input type="text" class="cut-input" data-cut="reaction" maxlength="60" autocomplete="off" aria-label="Reaktion über dem App-Screen" placeholder="z. B. ah. 75." value="${esc(d.reaction)}">${posSeg('reactionPos', 'Position der Reaktion')}</div>` : ''}
+                <div class="row-actions sug-act"><button type="button" class="btn small" data-act="cut-hooks"${!main || sugBusy ? ' disabled' : ''}>${sugBusy ? '<span class="spinner"></span>Clip wird gelesen … ~30 s' : hooks.length ? 'Neue Vorschläge' : 'Texte vorschlagen lassen'}</button>
+                    ${ui.errs.has(`hooks:${id}`) ? `<span class="field-err">${esc(ui.errs.get(`hooks:${id}`))}</span>` : ''}</div>
+                ${hooks.length ? `<ul class="sug">${hooks.map((h, i) => `<li><button type="button" class="${h.hook === d.hook ? 'is-on' : ''}" data-act="cut-pick" data-i="${i}"><span class="qscore ${h.score >= 8 ? 'hi' : h.score >= 7 ? 'mid' : 'lo'} num">${esc(h.score || '?')}</span><span class="sug-t"><b>${esc(h.hook)}</b>${h.reaction ? `<em>über der App: ${esc(h.reaction)}</em>` : ''}<small>${esc(h.verdict || '')}</small></span></button></li>`).join('')}</ul>` : ''}
+            </section>
+            ${main ? `<section class="step"><h2><span class="num">3</span>Länge</h2>
+                ${len('main', main, isB ? 'Gesicht' : 'Clip')}${isB ? len('app', app, 'App') : ''}
+                <p class="field-err" data-motion>${esc(motionHtml(c))}</p>
+                <p class="len-sum num" data-total>${totalHtml(d, f)}</p>
+            </section>` : ''}
+            <details class="fam-more"><summary>Format ändern</summary>${famPickerHtml('cut', d.family)}</details>`;
+        return `<div class="cut">
+            <div class="cut-main">
+                <div class="d-src">${testChip(v)}${f ? famChip({ family: d.family }) : ''}</div>
+                ${finished ? finishedHtml(v)
+                    : `<h1 class="cut-title">${esc(v.hook || 'Neuer Clip')}</h1>${f ? editor() : `<p class="d-sub cut-ask">Welches Format wird es?</p>${famPickerHtml('cut', '')}`}`}
+            </div>
+            <div class="cut-side">${finished
+                ? `<div class="phones"><div class="phone is-final"><video src="${esc(mediaUrl(c.render.file))}&v=${c.renderV}" controls playsinline loop preload="metadata"></video></div></div><p class="phone-cap">So geht es raus</p>`
+                : previewHtml(c)}</div>
+        </div>
+        <div class="d-acts"><div class="in is-wide">
+            ${finished ? `<a class="btn primary" href="${esc(mediaUrl(c.render.file))}&download=1">${ic('down', 1.8)}Video herunterladen</a>
+                <button type="button" class="btn" data-act="cut-edit">Nochmal ändern</button>`
+                : `<button type="button" class="btn primary" data-act="cut-build"${missing || building ? ' disabled' : ''}>${building ? `<span class="spinner"></span>Wird gebaut … <span class="num"><span data-progress>${Math.round(num(c.progress) * 100)}</span> %</span>` : 'Video bauen'}</button>
+                <span class="own-idea-sub" data-missing>${esc(missing || (building ? '' : '~10 s'))}</span>`}
+            ${ui.errs.has(`build:${id}`) ? statusHtml(`build:${id}`) : ''}
+        </div></div>`;
+    }
+
+    function countHtml(d, f) {
+        const w = wordCount(d.hook);
+        if (!w || !f) return f ? `<span>${f.words[0]}–${f.words[1]} Wörter</span>` : '';
+        if (d.family === 'hook-video' && !/\b(dbt|skills?)\s+app\b/i.test(d.hook)) return '<span class="is-bad">„dbt app“ fehlt in der Zeile</span>';
+        const ok = w >= f.words[0] && w <= f.words[1];
+        return `<span class="${ok ? 'is-ok' : 'is-bad'}">${w} Wörter${ok ? ' · passt' : ` · gut sind ${f.words[0]}–${f.words[1]}`}</span>`;
+    }
+    function totalHtml(d, f) {
+        if (!f) return '';
+        if (d.family === 'hook-demo' && !d.app) return 'Der App-Teil kommt noch dazu, ~4 s.';
+        const total = num(d.main?.len) + (d.family === 'hook-demo' ? num(d.app?.len) : 0);
+        const ok = total >= f.secs[0] && total <= f.secs[1];
+        return `Video: <b>${secs(total)} s</b> <span class="${ok ? 'is-ok' : 'is-bad'}">${ok ? 'passt' : `gut sind ${f.secs[0]}–${f.secs[1]} s`}</span>`;
+    }
+
+    // Live-Vorschau: ein Telefon je Szene, der Text liegt da, wo ihn das Render hinsetzt.
+    function overlayHtml(text, kind, pos) {
+        const st = TEXT_STYLE[kind];
+        const lines = wrapLines(text, st.wrap);
+        return lines.length ? `<div class="ov ov-${kind}" style="top:${TEXT_TOP[pos] || TEXT_TOP.top}%;font-size:${(st.px / 1080 * 100).toFixed(3)}cqw"><span>${lines.map(esc).join('<br>')}</span></div>` : '';
+    }
+    const hookOverlay = (d) => overlayHtml(d.hook, d.family === 'long-text' ? 'text' : 'hook', d.textPos);
+    const beatOverlay = (d) => overlayHtml(d.reaction, 'beat', d.reactionPos);
+    function previewHtml(c) {
+        const d = c.draft;
+        const { main, app } = c.state.clips;
+        const phone = (slot, clip, inner, empty) => `<div class="phone" data-slot="${slot}">
+            ${clip ? `<video src="${esc(mediaUrl(clip.file))}&v=${clip.v}" poster="${esc(mediaUrl(clip.poster))}&v=${clip.v}" muted playsinline autoplay preload="metadata"></video>` : `<span class="phone-empty">${esc(empty)}</span>`}
+            <div data-ov="${slot}">${inner}</div></div>`;
+        if (d.family !== 'hook-demo') return `<div class="phones">${phone('main', main, hookOverlay(d), 'Dein Clip')}</div><p class="phone-cap">Vorschau</p>`;
+        return `<div class="phones is-two">${phone('main', main, hookOverlay(d), 'Dein Gesicht')}${ic('chev', 2)}${phone('app', app, beatOverlay(d), 'App-Aufnahme')}</div>
+            <p class="phone-cap num" data-cutat>Harter Schnitt nach ${esc(secs(d.main?.len || 4.5))} s</p>`;
+    }
+    // Spielt nur den gewählten Ausschnitt in Schleife.
+    function wireCutPreview() {
+        if (!ui.cutId) return;
+        if (!cutDraft()) { if (!ui.errs.has(`cut:${ui.cutId}`)) loadCut(ui.cutId); return; }
+        root.querySelectorAll('.phone[data-slot] video').forEach((el) => {
+            const slot = el.closest('.phone').dataset.slot;
+            const span = () => cutDraft()?.[slot] || { from: 0, len: 99 };
+            el.addEventListener('loadedmetadata', () => { el.currentTime = span().from; });
+            el.addEventListener('timeupdate', () => {
+                const { from, len } = span();
+                if (el.currentTime < from - 0.3 || el.currentTime > from + len) el.currentTime = from;
+            });
+            el.addEventListener('ended', () => { el.currentTime = span().from; el.play().catch(() => {}); });
+        });
+    }
+
+    function onCutInput(el) {
+        const c = ui.cuts.get(ui.cutId);
+        const d = c?.draft;
+        if (!d) return;
+        const [slot, key] = el.dataset.cut.split('.');
+        if (key) {
+            const max = num(c.state.clips[slot]?.durationSec);
+            const val = Math.max(key === 'len' ? 0.5 : 0, Math.min(num(String(el.value).replace(',', '.')), max));
+            d[slot] = { ...d[slot], [key]: val };
+            // Start + Länge dürfen nicht über das Ende des Clips hinaus.
+            if (d[slot].from + d[slot].len > max) d[slot].len = Math.max(0.5, Math.round((max - d[slot].from) * 10) / 10);
+        } else d[slot] = el.value;
+        if (slot === 'hook') d.judge = null;
+        cutChanged();
+        // Nur die Stellen anfassen, die sich ändern, damit der Cursor im Feld bleibt.
+        const f = famById(d.family);
+        const set = (sel, html) => { const node = root.querySelector(sel); if (node) node.innerHTML = html; };
+        set('[data-ov="main"]', hookOverlay(d));
+        set('[data-ov="app"]', beatOverlay(d));
+        set('[data-count]', countHtml(d, f));
+        set('[data-total]', totalHtml(d, f));
+        set('[data-motion]', esc(motionHtml(c)));
+        set('[data-cutat]', `Harter Schnitt nach ${esc(secs(d.main?.len || 4.5))} s`);
+        const missing = cutMissing(c);
+        const btn = root.querySelector('[data-act="cut-build"]');
+        if (btn) btn.disabled = Boolean(missing) || ui.busy.has(`build:${ui.cutId}`);
+        set('[data-missing]', esc(missing || '~10 s'));
+    }
+
+    function pickFam(where, fam) {
+        if (where === 'intake') ui.intakeFam = fam;
+        else if (where === 'agent') ui.agentFam = fam;
+        else if (where === 'shoot') ui.shootFam = fam;
+        else if (where === 'new') ui.newFam = fam;
+        else if (where === 'cut') {
+            const c = ui.cuts.get(ui.cutId);
+            if (!c || c.draft.family === fam) return;
+            c.draft.family = fam;
+            // Andere Formate brauchen andere Längen.
+            const { main, app } = c.state.clips;
+            if (main) c.draft.main = freshTake(main, fam, 'main');
+            if (app && fam === 'hook-demo' && !c.draft.app) c.draft.app = freshTake(app, fam, 'app');
+            cutChanged();
         }
         renderAll();
     }
 
-    async function pickClipHook(i) {
-        const c = ui.clip;
-        const key = `clip-pick:${i}`;
+    const sendClip = (id, slot, file) => api(`/studio/upload/${encodeURIComponent(id)}?slot=${slot}`, { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'video/mp4' } });
+
+    async function newClip(file) {
+        if (ui.busy.has('new-clip')) return;
+        ui.busy.add('new-clip'); ui.errs.delete('new-clip-err'); document.activeElement?.blur(); renderAll();
+        try {
+            const { variant } = await api('/studio/clips', { method: 'POST', body: { family: ui.newFam } });
+            await sendClip(variant.id, 'main', file);
+            ui.busy.delete('new-clip');
+            await load({ quiet: true });
+            openCut(variant.id);
+        } catch (e) {
+            ui.busy.delete('new-clip');
+            ui.errs.set('new-clip-err', e.message || 'Hochladen fehlgeschlagen');
+            renderAll();
+        }
+    }
+
+    async function uploadCut(slot, file) {
+        const id = ui.cutId;
+        const key = `up:${id}:${slot}`;
+        if (!id || ui.busy.has(key)) return;
+        ui.busy.add(key); ui.errs.delete(key); document.activeElement?.blur(); renderAll();
+        try {
+            await sendClip(id, slot, file);
+            ui.busy.delete(key);
+            await loadCut(id, { keepDraft: true });
+            // Neuer Clip: der alte Ausschnitt gilt nicht mehr, also die Länge des Formats nehmen.
+            const c = ui.cuts.get(id);
+            const clip = c?.state.clips[slot];
+            if (clip) c.draft[slot] = freshTake(clip, c.draft.family, slot);
+        } catch (e) { ui.busy.delete(key); ui.errs.set(key, e.message || 'Hochladen fehlgeschlagen'); }
+        renderAll();
+    }
+
+    async function suggestTexts() {
+        const id = ui.cutId;
+        const key = `hooks:${id}`;
+        const c = ui.cuts.get(id);
         if (!c || ui.busy.has(key)) return;
-        ui.busy.add(key); renderAll();
+        ui.busy.add(key); ui.errs.delete(key); renderAll();
         try {
-            const j = await api(`/studio/clips/${encodeURIComponent(c.id)}/pick`, { method: 'POST', body: { index: i } });
-            ui.clip = j.variant;
-            ui.busy.delete(key);
-            await load({ quiet: true });
-        } catch (e) {
-            ui.busy.delete(key);
-            ui.errs.set('clip-pick', e.message || 'Fehlgeschlagen');
-        }
+            const shots = (c.state.variant.shots || []).map((x) => x.what).filter(Boolean).join(' / ');
+            const j = await api(`/studio/clips/${encodeURIComponent(id)}/hooks`, { method: 'POST', body: { family: c.draft.family, note: shots } });
+            c.state.variant.clipHooks = j.variant?.clipHooks;
+            if (!j.variant?.clipHooks?.hooks?.length) ui.errs.set(key, 'Kein Text hat die Prüfung geschafft. Nochmal versuchen.');
+        } catch (e) { ui.errs.set(key, e.message || 'Fehlgeschlagen'); }
+        ui.busy.delete(key);
         renderAll();
     }
 
-    async function renderClip() {
-        const c = ui.clip;
-        if (!c || ui.busy.has('clip-render')) return;
-        ui.busy.add('clip-render'); ui.errs.delete('clip-render'); ui.clipRender = { progress: 0 }; renderAll();
-        try {
-            await api(`/studio/render/${encodeURIComponent(c.id)}`, { method: 'POST', body: { burnText: true, appClip: 'none', keepAudio: true, textPos: 'high' } });
-            for (let t = 0; t < 180; t++) {
-                await new Promise((r) => setTimeout(r, 1500));
-                const st = await api(`/studio/render/${encodeURIComponent(c.id)}`);
-                ui.clipRender = st; renderAll();
-                if (st.status === 'done') break;
-                if (st.status === 'error') throw new Error(st.error || 'Render fehlgeschlagen');
-            }
-            ui.busy.delete('clip-render');
-            ui.done.set('clip-render', 'Fertig – herunterladen und posten');
-            await load({ quiet: true });
-        } catch (e) {
-            ui.busy.delete('clip-render');
-            ui.errs.set('clip-render', e.message || 'Fehlgeschlagen');
-        }
+    function pickSuggestion(i) {
+        const c = ui.cuts.get(ui.cutId);
+        const h = c?.state.variant.clipHooks?.hooks?.[i];
+        if (!h) return;
+        c.draft.hook = h.hook;
+        c.draft.reaction = h.reaction || '';
+        c.draft.judge = h.score ? { score: h.score, verdict: h.verdict || '', ...(h.fix ? { fix: h.fix } : {}), at: new Date().toISOString() } : null;
+        cutChanged();
         renderAll();
+    }
+
+    async function buildCut() {
+        const id = ui.cutId;
+        const key = `build:${id}`;
+        const c = ui.cuts.get(id);
+        if (!c || ui.busy.has(key)) return;
+        const d = c.draft;
+        const take = (t) => (t ? { inSec: t.from, outSec: Math.round((t.from + t.len) * 100) / 100 } : undefined);
+        ui.busy.add(key); ui.errs.delete(key); c.progress = 0; renderAll();
+        try {
+            const st = await api(`/studio/cut/${encodeURIComponent(id)}`, { method: 'POST', body: {
+                family: d.family, hook: d.hook, reaction: d.reaction, textPos: d.textPos, reactionPos: d.reactionPos,
+                main: take(d.main), ...(d.family === 'hook-demo' ? { app: take(d.app) } : {}), ...(d.judge ? { judge: d.judge } : {}),
+            } });
+            c.state = st;
+            const stop = (st.variant.lint?.issues || []).find((i) => i.severity === 'block');
+            if (stop) throw new Error(stop.text);
+            await api(`/studio/render/${encodeURIComponent(id)}`, { method: 'POST', body: { burnText: true, appClip: d.family === 'hook-demo' ? 'end' : 'none', keepAudio: true, textPos: 'high' } });
+            for (let t = 0; t < 300; t++) {
+                await new Promise((r) => setTimeout(r, 1000));
+                const r = await api(`/studio/render/${encodeURIComponent(id)}`);
+                c.progress = r.progress;
+                if (r.status === 'error') throw new Error(r.error || 'Das Video konnte nicht gebaut werden');
+                if (r.status === 'done') { c.render = r; c.renderV = Date.now(); c.showEdit = false; break; }
+                // Nur die Zahl am Knopf, sonst springt die Vorschau jede Sekunde zurück.
+                const n = ui.cutId === id ? root.querySelector('[data-progress]') : null;
+                if (n) n.textContent = Math.round(num(c.progress) * 100);
+            }
+            if (!c.render) throw new Error('Das Bauen dauert ungewöhnlich lange. Seite neu laden und nachsehen.');
+            c.state.variant.status = 'edited';
+            c.dirty = false;
+        } catch (e) { ui.errs.set(key, e.message || 'Fehlgeschlagen'); }
+        ui.busy.delete(key);
+        await load({ quiet: true });
+    }
+
+    function finishedHtml(v) {
+        const caption = [v.caption, ...(v.hashtags || [])].filter(Boolean).join(' ');
+        const box = (label, text) => (text ? `<div class="copy"><span class="k">${label}</span><p>${esc(text)}</p><button type="button" class="btn small" data-act="copy" data-text="${esc(text)}">Kopieren</button></div>` : '');
+        return `<h1 class="cut-done">Video ist fertig</h1>
+            <p class="d-sub">Herunterladen, posten, dann den Link <button type="button" class="linkish" data-nav="gepostet">unter Gepostet</button> eintragen.</p>
+            ${box('Caption', caption)}${box('Angepinnter Kommentar', v.pinnedComment)}
+            <ul class="post-notes">
+                <li>Sound in TikTok wählen</li>
+                <li>Inhaltsoffenlegung an, „Deine Marke“</li>
+                ${v.family === 'hook-demo' ? '<li>Kurz schauen: keine privaten Einträge im App-Teil?</li>' : ''}
+            </ul>`;
+    }
+
+    async function copyText(btn) {
+        try { await navigator.clipboard.writeText(btn.dataset.text || ''); btn.textContent = 'Kopiert'; } catch { btn.textContent = 'Bitte von Hand kopieren'; }
+        setTimeout(() => { btn.textContent = 'Kopieren'; }, 1800);
     }
 
     async function submitOwnIdea(form) {
@@ -1025,7 +1466,7 @@
         if (!idea || ui.busy.has('own-idea')) return;
         ui.busy.add('own-idea'); ui.errs.delete('own-idea'); renderAll();
         try {
-            await api('/studio/own-idea', { method: 'POST', body: hook ? { idea, hook } : { idea } });
+            await api('/studio/own-idea', { method: 'POST', body: { idea, family: ui.intakeFam, ...(hook ? { hook } : {}) } });
             ui.busy.delete('own-idea');
             ui.done.set('own-idea', 'Script liegt jetzt unter Scripts – prüfen und freigeben');
             await load({ quiet: true });
@@ -1038,8 +1479,14 @@
 
     // ---------- view: Drehliste ----------
     function drehlisteHtml() {
-        const items = shootList();
-        const head = headHtml('Drehliste', '', 'Hook groß, Beats drunter, Shots als Checkliste. <strong>Gedreht</strong> schiebt das Video zu Gepostet.');
+        const all = shootList();
+        const count = (id) => all.filter((v) => famOf(v)?.id === id).length;
+        const old = all.filter((v) => !famOf(v));
+        const items = ui.shootFam === 'none' ? old : ui.shootFam ? all.filter((v) => famOf(v)?.id === ui.shootFam) : all.filter((v) => famOf(v));
+        const tabs = [['', 'Alle', all.length - old.length], ...families().map((f) => [f.id, `${f.letter} · ${f.label}`, count(f.id)]), ...(old.length ? [['none', 'Ohne Format', old.length]] : [])];
+        const filter = all.length ? `<div class="seg" role="group" aria-label="Nach Format filtern">${tabs.map(([id, l, c]) => `<button type="button" class="${ui.shootFam === id ? 'is-on' : ''}" aria-pressed="${ui.shootFam === id}" data-act="pick-fam" data-for="shoot" data-fam="${esc(id)}">${esc(l)}<span class="n num">${c}</span></button>`).join('')}</div>` : '';
+        const head = headHtml('Drehliste', '', 'Drehen, dann <strong>Clip hochladen</strong>. Text und App-Aufnahme kommen im Schnitt dazu.', filter);
+        if (!items.length && all.length) return head + '<div class="empty plain"><p><strong>In diesem Format ist nichts offen.</strong> Wähl ein anderes oder schreib unter Scripts ein neues.</p></div>';
         if (!items.length) {
             return head + `<div class="empty plain"><p><strong>Nichts zu drehen.</strong> Gib ein Script frei (mit sauberem Ehrlichkeits-Check), dann landet es hier.</p></div>`;
         }
@@ -1059,7 +1506,7 @@
                 </a>
                 <div class="orig-body">
                     <span class="hook-eyebrow">Original-Vorlage · daran messen</span>
-                    ${proof.hookText ? `<p class="orig-hook">&ldquo;${esc(proof.hookText)}&rdquo;</p>` : ''}
+                    ${proof.hookText && proof.source !== 'format-example' ? `<p class="orig-hook">&ldquo;${esc(proof.hookText)}&rdquo;</p>` : ''}
                     ${proof.structure ? `<p class="orig-struct">${esc([
                         proof.structure.durationSec ? `${proof.structure.durationSec} s` : '',
                         proof.structure.overlays != null ? `${proof.structure.overlays} Text-Overlay${proof.structure.overlays === 1 ? '' : 's'}` : '',
@@ -1070,6 +1517,8 @@
                     <p class="orig-meta"><b>@${esc(proof.handle || '')}</b>${plays(proof) ? ` · ${k(plays(proof))} Plays` : ''}${proof.voice === 'silent' ? ' · ohne Reden' : ''}${proof.url ? ` · <a href="${esc(proof.url)}" target="_blank" rel="noopener">Original ansehen ${ic('ext', 1.8)}</a>` : ''}</p>
                 </div>
             </div>` : '';
+        const fam = famOf(v);
+        const reaction = (v.textTimeline || []).find((b) => b.role === 'beat')?.text || '';
         const beats = (v.textTimeline || []).map((b) => `
             <li class="${b.role === 'hook' ? 'is-hook' : b.role === 'cta' ? 'is-cta' : ''}">
                 <span class="t num">${num(b.from)}–${num(b.to)} s</span>
@@ -1080,26 +1529,24 @@
                 <input type="checkbox" data-shot="${esc(v.id)}" data-i="${i}"${done.has(i) ? ' checked' : ''}>
                 <span class="box">${ic('check', 3)}</span>
                 <span class="text">${esc(s.what || '')}${s.framing ? ` <em>(${esc(s.framing)})</em>` : ''}</span>
-                ${s.sec ? `<span class="sec num">${esc(String(s.sec))} s</span>` : ''}
+                ${s.sec ? `<span class="sec num">${esc(secs(s.sec))} s</span>` : ''}
             </label>
         </li>`).join('');
         return `<article class="tp" data-id="${esc(v.id)}">
             <div class="task-kind">
-                <span class="chip kind">Drehfertig</span>
-                ${isOwnIdea(v) ? `<span class="chip own">Eigene Idee</span>` : `<span class="chip">${esc(formatName(v.formatId))}</span>`}
+                ${testChip(v) || '<span class="chip kind">Drehfertig</span>'}
+                ${famChip(v) || (isOwnIdea(v) ? '<span class="chip own">Eigene Idee</span>' : `<span class="chip">${esc(formatName(v.formatId))}</span>`)}
                 ${v.voicePlan === 'talking' ? '<span class="chip kind">Talking-Head · du sprichst</span>' : ''}
-                ${v.pov === 'user' ? '<span class="chip">User-POV</span>' : ''}
-                ${v.family ? `<span class="chip">${esc(famLabel(v.family))}</span>` : ''}
-                ${v.referenceHandle ? `<span class="chip">adaptiert @${esc(v.referenceHandle)}</span>` : ''}
             </div>
-            <p class="tp-hook">${esc(v.hook || '')}</p>
-            ${orig}
-            ${beats ? `<p class="tp-sec">Text-Beats</p><ul class="beats">${beats}</ul>` : ''}
-            ${shots ? `<p class="tp-sec">Shots</p><ul class="shots">${shots}</ul>` : ''}
+            <p class="tp-hook${v.family === 'long-text' ? ' is-text' : ''}">${esc(v.hook || '')}</p>
+            ${shots ? `<p class="tp-sec">Das drehst du</p><ul class="shots">${shots}</ul>` : ''}
+            ${fam?.id === 'hook-demo' ? (reaction ? `<p class="tp-sec">Text über der App</p><ul class="beats"><li><span class="x">${esc(reaction)}</span></li></ul>` : '')
+                : beats && (v.textTimeline || []).length > 1 ? `<p class="tp-sec">Text im Video</p><ul class="beats">${beats}</ul>` : ''}
+            ${orig ? `<details class="fam-more"><summary>Vorbild: @${esc(v.referenceHandle || proof.handle || '')}</summary>${orig}</details>` : ''}
             <div class="tp-foot">
-                <button type="button" class="btn primary" data-act="filmed" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
-                    ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Gedreht</button>
-                <span class="tp-note">Musik fügst du beim Posten in TikTok hinzu.</span>
+                <button type="button" class="btn primary" data-act="cut-open" data-id="${esc(v.id)}">${ic('up', 1.8)}Gedreht: Clip hochladen</button>
+                <button type="button" class="btn quiet" data-act="filmed" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
+                    ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Schon woanders geschnitten</button>
             </div>
             ${statusHtml(key, 'Wird gespeichert …')}
         </article>`;
@@ -1113,7 +1560,7 @@
         const openSect = `
             <div class="sect-bar"><span class="label">Wartet auf Link</span><span class="count num">${open.length}</span></div>
             ${open.length ? open.map(postFormCardHtml).join('')
-                : '<div class="empty plain"><p><strong>Nichts offen.</strong> Markiere einen Dreh als Gedreht, dann wartet er hier auf seinen Link.</p></div>'}`;
+                : '<div class="empty plain"><p><strong>Nichts offen.</strong> Bau im Schnitt ein Video, dann wartet es hier auf seinen Link.</p></div>'}`;
         const refresh = `<button type="button" class="btn small" data-act="refresh-all"${ui.refreshBusy ? ' disabled' : ''}>
             ${ui.refreshBusy ? '<span class="spinner"></span>Aktualisiert …' : `${ic('refresh', 1.8)}Zahlen aktualisieren`}</button>`;
         const doneSect = `
@@ -1124,14 +1571,22 @@
         return head + openSect + doneSect;
     }
 
+    // Heute: gedreht, aber noch nicht geschnitten.
+    const cutCardHtml = (v) => `<article class="tp">
+        <div class="task-kind">${testChip(v)}${famChip(v)}</div>
+        <p class="tp-hook${v.family === 'long-text' ? ' is-text' : ''}">${esc(v.hook || '')}</p>
+        <div class="tp-foot"><button type="button" class="btn primary" data-act="cut-open" data-id="${esc(v.id)}">${ic('cut', 1.8)}Clip schneiden</button></div>
+    </article>`;
+
     function postFormCardHtml(v) {
         if (!v) return '';
         const key = `variant:${v.id}`;
         const urlErr = ui.urlErr.get(String(v.id));
         return `<article class="post-card" data-id="${esc(v.id)}">
             <div class="task-kind">
-                <span class="chip kind">${v.status === 'edited' ? 'Geschnitten' : 'Gedreht'}</span>
-                <span class="chip">${esc(formatName(v.formatId))}</span>
+                ${testChip(v) || `<span class="chip kind">${v.status === 'edited' ? 'Geschnitten' : 'Gedreht'}</span>`}
+                ${famChip(v) || `<span class="chip">${esc(formatName(v.formatId))}</span>`}
+                <button type="button" class="btn quiet small" data-act="cut-open" data-id="${esc(v.id)}">${v.status === 'edited' ? 'Video ansehen' : 'Clip schneiden'}</button>
             </div>
             <p class="post-hook">${esc(v.hook || '')}</p>
             <form class="url-form" data-posturl="${esc(v.id)}">
@@ -1175,7 +1630,9 @@
         ui.view = view;
         ui.done.clear();
         if (!fromHash && location.hash !== `#${view}`) history.replaceState(null, '', `#${view}`);
+        ui.scriptOpen = false;
         renderAll();
+        window.scrollTo(0, 0);
     }
 
     // Stack-Animation: Karte raus, Daten ändern, Karte rein (wie im Prototyp).
@@ -1201,6 +1658,8 @@
         if (ui.busy.has(key)) return;
         const v = allScripts().find((x) => String(x.id) === String(id));
         if (!v) return;
+        const stop = formatIssue(v);
+        if (stop) { ui.errs.set(key, `Noch nicht freigegeben. ${stop}`); renderAll(); return; }
         ui.errs.delete(key);
         ui.busy.add(key);
         renderAll();
@@ -1284,14 +1743,14 @@
         ui.errs.delete(key);
         ui.busy.add(key);
         renderAll();
-        api(`/studio/variants/${encodeURIComponent(id)}`, { method: 'PUT', body: { status: 'filmed' } })
+        api(`/studio/variants/${encodeURIComponent(id)}`, { method: 'PUT', body: { status: 'edited' } })
             .then(() => {
                 ui.busy.delete(key);
                 const s = state.data?.shoot?.items || [];
                 const i = s.findIndex((x) => String(x.id) === String(id));
                 if (i >= 0) {
                     const [v] = s.splice(i, 1);
-                    v.status = 'filmed';
+                    v.status = 'edited';
                     (state.data.post.items ||= []).unshift(v);
                 }
                 ui.checked.delete(String(id));
@@ -1383,6 +1842,7 @@
         if (!b) return;
         const a = b.dataset.act;
         const id = b.dataset.id;
+        if (/^(cut-|pick-fam)/.test(a) && isEditing()) document.activeElement.blur();
         if (a === 'reload') load();
         else if (a === 'approve') approveVariant(id);
         else if (a === 'edit') focusHook(id);
@@ -1395,12 +1855,20 @@
         }
         else if (a === 'idea-agent') runIdeaAgent();
         else if (a === 'adopt-idea') adoptIdea(+b.dataset.i);
-        else if (a === 'sel-script') { ui.scriptSel = String(id); ui.scriptPane = 'detail'; renderAll(); }
-        else if (a === 'pane-intake') { ui.scriptPane = 'intake'; renderAll(); }
-        else if (a === 'pane-agent') { ui.scriptPane = 'agent'; renderAll(); }
-        else if (a === 'pane-clip') { ui.scriptPane = 'clip'; renderAll(); }
-        else if (a === 'clip-pick') pickClipHook(Number(b.dataset.i));
-        else if (a === 'clip-render') renderClip();
+        else if (a === 'sel-script') { ui.scriptSel = String(id); ui.scriptPane = 'detail'; ui.scriptOpen = true; renderAll(); window.scrollTo(0, 0); }
+        else if (a === 'pane-intake') { ui.scriptPane = 'intake'; ui.scriptOpen = true; renderAll(); window.scrollTo(0, 0); }
+        else if (a === 'pane-agent') { ui.scriptPane = 'agent'; ui.scriptOpen = true; renderAll(); window.scrollTo(0, 0); }
+        else if (a === 'rewrite') rewriteScript(id, b.dataset.fam);
+        else if (a === 'pick-fam') pickFam(b.dataset.for, b.dataset.fam);
+        else if (a === 'cut-new') { ui.cutId = null; ui.cutNew = true; if (ui.view === 'schnitt') renderAll(); else setView('schnitt'); window.scrollTo(0, 0); }
+        else if (a === 'md-back') { ui.cutId = null; ui.cutNew = false; ui.scriptOpen = false; renderAll(); window.scrollTo(0, 0); }
+        else if (a === 'cut-open') openCut(id);
+        else if (a === 'cut-hooks') suggestTexts();
+        else if (a === 'cut-pick') pickSuggestion(Number(b.dataset.i));
+        else if (a === 'cut-pos') { const d = cutDraft(); if (d) { d[b.dataset.key] = b.dataset.pos; cutChanged(); renderAll(); } }
+        else if (a === 'cut-build') buildCut();
+        else if (a === 'cut-edit') { const c = ui.cuts.get(ui.cutId); if (c) { c.showEdit = true; renderAll(); } }
+        else if (a === 'copy') copyText(b);
         else if (a === 'discard-variant') discardVariant(id);
         else if (a === 'filmed') filmedVariant(id);
         else if (a === 'refresh-all') refreshAll();
@@ -1415,8 +1883,6 @@
     root.addEventListener('submit', (e) => {
         const ideaForm = e.target.closest('[data-ownidea]');
         if (ideaForm) { e.preventDefault(); submitOwnIdea(ideaForm); return; }
-        const clipForm = e.target.closest('[data-clipform]');
-        if (clipForm) { e.preventDefault(); submitClip(clipForm); return; }
         const form = e.target.closest('[data-posturl]');
         if (!form) return;
         e.preventDefault();
@@ -1424,6 +1890,8 @@
     });
 
     root.addEventListener('change', (e) => {
+        const slot = e.target.dataset?.cutfile;
+        if (slot) { const f = e.target.files[0]; if (f) (slot === 'new' ? newClip(f) : uploadCut(slot, f)); return; }
         const hookId = e.target.dataset?.hook;
         if (hookId) {
             saveHook(hookId, e.target.value.trim(), root.querySelector(`[data-hint="${CSS.escape(hookId)}"]`));
@@ -1439,6 +1907,7 @@
     });
 
     root.addEventListener('input', (e) => {
+        if (e.target.dataset?.cut) { onCutInput(e.target); return; }
         if (e.target.matches('textarea.hook')) {
             e.target.style.height = 'auto';
             e.target.style.height = e.target.scrollHeight + 'px';
@@ -1466,7 +1935,7 @@
         }
         if (typing) return;
         const n = +e.key;
-        if (n >= 1 && n <= 5 && !(ui.view === 'vorlagen' && rv.reasonOpen)) {
+        if (n >= 1 && n <= VIEWS.length && !(ui.view === 'vorlagen' && rv.reasonOpen)) {
             setView(VIEWS[n - 1].id);
             e.preventDefault();
             return;

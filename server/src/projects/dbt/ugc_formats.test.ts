@@ -1,0 +1,80 @@
+import { describe, expect, test } from 'bun:test';
+import { UGC_FAMILIES, motionFromChanges, stillFor, cutTimeline, defaultTake, familyForProof, lintFamily, stripEmoji, textStyleFor, wrapBalanced } from './ugc_formats';
+import { lintVariant } from './ugc_studio';
+
+const rules = (v: any) => lintFamily(v).filter((i) => i.severity === 'block').map((i) => i.rule);
+const face = { what: 'stare into the camera', sec: 4.5 };
+const app = { what: 'screen recording: tension check, slider moves to 75', sec: 4 };
+const para = (n: number) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+
+describe('format rules', () => {
+    test('A needs the app hint in the line and no app screen', () => {
+        const ok = { family: 'hook-video', hook: 'holding stupid frozen broccoli on my face because my dbt app said so', shots: [{ what: 'the broccoli clip, no app screen', sec: 8 }] };
+        expect(rules(ok)).toEqual([]);
+        expect(rules({ ...ok, hook: 'my coping skills are in the freezer' })).toEqual(['format-app-hint']);
+        expect(rules({ ...ok, shots: [face, app] })).toEqual(['format-app-shot']);
+    });
+    test('B needs his face first and then the app screen', () => {
+        const ok = { family: 'hook-demo', hook: 'how fast i get to the freezer', shots: [face, app], textTimeline: [{ from: 0, to: 4.5, text: 'how fast i get to the freezer', role: 'hook' }, { from: 4.5, to: 7, text: 'ok rude', role: 'beat' }] };
+        expect(rules(ok)).toEqual([]);
+        expect(rules({ ...ok, shots: [face] })).toEqual(['format-app-shot']);
+        expect(rules({ ...ok, shots: [app, face] })).toEqual(['format-face-first']);
+    });
+    test('C is one paragraph of 25-52 words, not the old 40-150 word story', () => {
+        const v = (n: number) => ({ family: 'long-text', hook: para(n), shots: [{ what: 'on the couch', sec: 7 }] });
+        expect(lintFamily(v(38))).toEqual([]);
+        expect(rules(v(115))).toEqual(['format-words']);
+        expect(rules(v(12))).toEqual(['format-words']);
+        expect(lintFamily({ family: 'long-text', hook: `${para(30)} then i tried breathing and now i am better` }).map((i) => i.rule)).toEqual(['format-arc']);
+    });
+    test('scripts without one of the three formats are left alone', () => {
+        expect(lintFamily({ hook: 'x', shots: [face] })).toEqual([]);
+        expect(lintFamily({ family: 'product-talking-head', hook: 'x' })).toEqual([]);
+    });
+    test('the full linter accepts a paragraph and still blocks the app name', () => {
+        const base = { family: 'long-text', formatId: 'eigene-idee', caption: 'app is dbt-mind', hashtags: ['#dbtmind', '#dbt', '#bpd'] };
+        const t = para(38);
+        expect(lintVariant({ ...base, hook: t, textTimeline: [{ from: 0, to: 7, text: t, role: 'hook' }] }).ok).toBe(true);
+        const bad = `${t} dbt-mind`;
+        expect(lintVariant({ ...base, hook: bad, textTimeline: [{ from: 0, to: 7, text: bad, role: 'hook' }] }).ok).toBe(false);
+    });
+});
+
+test('proofs land in the right format', () => {
+    for (const f of UGC_FAMILIES) for (const e of f.examples) expect(familyForProof({ id: e.id })).toBe(f.id);
+    expect(familyForProof({ id: '1', structure: { demo: true }, hookText: 'x' })).toBe('hook-demo');
+    expect(familyForProof({ id: '1', demoType: 'face-only', hookText: para(30) })).toBe('long-text');
+    expect(familyForProof({ id: '1', demoType: 'meme', hookText: 'short line' })).toBe('hook-video');
+});
+
+test('cutting: hook ends at the cut, reaction sits on the app part only', () => {
+    expect(cutTimeline({ family: 'hook-demo', hook: 'a', reaction: 'omg', mainSec: 4.5, appSec: 4 })).toEqual([
+        { from: 0, to: 4.5, text: 'a', role: 'hook', y: 0.165 }, { from: 4.5, to: 7, text: 'omg', role: 'beat', y: 0.6 }]);
+    expect(cutTimeline({ family: 'hook-video', hook: 'a', reaction: 'omg', mainSec: 8 })).toHaveLength(1);
+    expect(defaultTake('hook-demo', 'main', 30)).toEqual({ inSec: 0, outSec: 4.5 });
+    expect(defaultTake('long-text', 'main', 6)).toEqual({ inSec: 0, outSec: 6 });
+});
+
+test('burnt-in text: balanced lines, own breaks kept, no emoji', () => {
+    const lines = wrapBalanced('holding stupid frozen broccoli on my face because my dbt app said so', 24);
+    expect(lines.at(-1)!.split(' ').length).toBeGreaterThan(1);
+    expect(Math.max(...lines.map((l) => l.length))).toBeLessThanOrEqual(24);
+    expect(wrapBalanced('a b\nc', 24)).toEqual(['a b', 'c']);
+    expect(wrapBalanced('', 24)).toEqual([]);
+    expect(stripEmoji('this helped 😭 a lot 100')).toBe('this helped a lot 100');
+    expect(textStyleFor('long-text', 'hook').fontSize).toBeLessThan(textStyleFor('hook-video', 'hook').fontSize);
+});
+
+test('the app part must be a moving recording, not a still', () => {
+    const b = (what: string) => lintFamily({
+        family: 'hook-demo', hook: 'a line that opens a question here', shots: [{ what: 'face', sec: 4.5 }, { what, sec: 4 }],
+        textTimeline: [{ from: 0, to: 4.5, text: 'a line that opens a question here', role: 'hook' }],
+    }).map((i) => i.rule);
+    expect(b('screenshot of the tension check')).toContain('format-app-still');
+    expect(b('screen recording: drag the slider to 75')).not.toContain('format-app-still');
+    expect(stillFor(motionFromChanges([]), 0, 4)).toBeNull();
+    const late = motionFromChanges([2.1, 2.2, 2.3, 5]);
+    expect(late.moving).toEqual([{ from: 2, to: 2.3 }, { from: 4.9, to: 5 }]);
+    expect(stillFor(late, 0, 4)).toBe(2);
+    expect(stillFor(late, 5.2, 8)).toBeNull();
+});

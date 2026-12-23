@@ -9,6 +9,7 @@
 // privacy flags only counts as done for posting once the rendered final.mp4 was frame-checked
 // again (variant.privacy.finalReviewedAt newer than the file).
 import { existsSync, mkdirSync, rmSync, renameSync, unlinkSync, writeFileSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { stripEmoji, textStyleFor, wrapBalanced } from "./ugc_formats";
 import path from "node:path";
 
 type Deps = {
@@ -19,7 +20,7 @@ type Deps = {
 };
 
 type AppClipMode = "none" | "end" | "pip" | "second-half";
-type TextBlock = { from: number; to: number; text: string; role?: string };
+type TextBlock = { from: number; to: number; text: string; role?: string; y?: number };
 type Probe = { durationSec: number; width: number; height: number; hasAudio: boolean };
 type Job = {
   jobId: string;
@@ -37,7 +38,6 @@ const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 const W = 1080;
 const H = 1920;
 const FPS = 30;
-const WRAP_CHARS = 24;
 const FONT_REL = "client/assets/font/TikTok_Sans/static/TikTokSans_28pt-SemiBold.ttf";
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -82,24 +82,6 @@ export async function probeVideo(file: string): Promise<Probe> {
 /** Escape a filesystem path for use inside a single-quoted filter option value. */
 function ffPath(p: string) {
   return p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "'\\''");
-}
-
-export function wrapText(text: string, max = WRAP_CHARS): string[] {
-  const out: string[] = [];
-  for (const para of String(text || "").replace(/\r/g, "").split("\n")) {
-    const words = para.trim().split(/\s+/).filter(Boolean);
-    let line = "";
-    for (const w of words) {
-      if (!line) line = w;
-      else if ((line + " " + w).length <= max) line += " " + w;
-      else {
-        out.push(line);
-        line = w;
-      }
-    }
-    if (line) out.push(line);
-  }
-  return out;
 }
 
 function fmtSec(n: number) {
@@ -278,26 +260,29 @@ async function handleUpload(req: Request, variantId: string, url: URL, deps: Dep
 
 type RenderOpts = { burnText: boolean; appClip: AppClipMode; appStartSec?: number; keepAudio: boolean; textHigh?: boolean };
 
-function buildTextFilters(blocks: TextBlock[], tmpDir: string, fontFile: string, highText: boolean, inLabel: string, outLabel: string): string {
-  const fontSize = 66;
-  // drawtext's own line pitch is ~1.3 em; a small negative spacing gives TikTok's tighter ~1.2 em.
-  const lineSpacing = -8;
+function buildTextFilters(blocks: TextBlock[], family: string, tmpDir: string, fontFile: string, highText: boolean, inLabel: string, outLabel: string): string {
   const parts: string[] = [];
   let cur = inLabel;
   blocks.forEach((b, i) => {
-    const lines = wrapText(b.text);
+    // Size per format: big hook line, smaller paragraph, dark label for the reaction (our app screens are white).
+    // drawtext's own line pitch is ~1.3 em; the negative spacing gives TikTok's tighter ~1.2 em.
+    const { fontSize, wrap, lineSpacing, look } = textStyleFor(family, b.role);
+    const lines = wrapBalanced(stripEmoji(b.text), wrap);
     if (!lines.length) return;
     const tf = path.join(tmpDir, `text_${i}.txt`);
     writeFileSync(tf, lines.join("\n"), "utf8");
     // Centre of the text block at 34 % of the height; with a PiP on screen the block sits right under the top safe zone.
-    const y = highText ? String(Math.round(H * 0.165)) : `${Math.round(H * 0.34)}-text_h/2`;
+    const own = Number(b.y);
+    const y = own > 0 && own < 1 ? String(Math.round(H * own)) : highText ? String(Math.round(H * 0.165)) : `${Math.round(H * 0.34)}-text_h/2`;
     const next = `t${i}`;
     const from = Math.max(0, Number(b.from) || 0);
     const to = Math.max(from + 0.1, Number(b.to) || from + 3);
     parts.push(
       `[${cur}]drawtext=fontfile='${ffPath(fontFile)}':textfile='${ffPath(tf)}':expansion=none:` +
-        `fontsize=${fontSize}:fontcolor=white:line_spacing=${lineSpacing}:text_align=center:` +
-        `borderw=2:bordercolor=black@0.55:shadowcolor=black@0.45:shadowx=0:shadowy=3:` +
+        `fontsize=${fontSize}:line_spacing=${lineSpacing}:text_align=center:` +
+        (look === "label"
+          ? `fontcolor=white:box=1:boxcolor=0x111111:boxborderw=20|28:`
+          : `fontcolor=white:borderw=${family ? 4 : 2}:bordercolor=black@${family ? 0.85 : 0.55}:shadowcolor=black@0.45:shadowx=0:shadowy=3:`) +
         `x=(w-text_w)/2-${Math.round(W * 0.03)}:y=${y}:enable='between(t,${from.toFixed(2)},${to.toFixed(2)})'[${next}]`,
     );
     cur = next;
@@ -389,7 +374,7 @@ async function runRender(job: Job, variantId: string, variant: any, opts: Render
     let vOut = "base";
     if (opts.burnText && timeline.length) {
       if (!existsSync(fontFile)) throw new Error(`font missing: ${FONT_REL}`);
-      f.push(buildTextFilters(timeline, tmpDir, fontFile, highText, "base", "vout"));
+      f.push(buildTextFilters(timeline, String(variant?.family || ""), tmpDir, fontFile, highText, "base", "vout"));
       vOut = "vout";
     }
 
