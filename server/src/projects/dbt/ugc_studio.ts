@@ -6,6 +6,7 @@ import { freeTikTokVideo } from '../../monid';
 import { loadRemixes } from './remix';
 import os from 'os';
 import { loadAccounts } from './studio_system';
+import { READ_SYSTEM, cleanReading, diagnose, learnedBlock } from './ugc_retention';
 import { FOLLOW_AXES, followLabel, followPrompt, followupsDue, loopSummary, playsOf, statsDue, tiktokLink, verdictOf } from './ugc_loop';
 import path from 'path';
 import { promises as fsp } from 'fs';
@@ -659,6 +660,7 @@ ${familiesUsed.map((f) => familyPrompt(f)).join('\n\n')}`;
         existing.length ? `HOOKS ALREADY USED FOR THIS FORMAT (do not repeat or lightly reword):\n${existing.slice(-40).map((v: any) => `- ${s(v.hook)}`).join('\n')}` : '',
         referenceBlock,
         familyBlock,
+        await learnedFor(deps, await loadVariants(deps), familiesUsed),
         seedBlock,
         VARIANT_SCHEMA,
     ].filter(Boolean).join('\n\n');
@@ -776,6 +778,7 @@ Set "voicePlan":"silent" and "family":"${family}".`
     const system = [
         'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
         PERSONA, IDEAL_VIEWER, HARD_RULES, HOOK_CRAFT, ideaBlock,
+        family ? await learnedFor(deps, existing, [family]) : '',
         appFacts ? `APP FACTS (only show or claim what is listed here; exact screen names):\n${appFacts}` : '',
         existing.length ? `HOOKS ALREADY USED (do not repeat or lightly reword):\n${existing.slice(-40).map((v: any) => `- ${s(v.hook)}`).join('\n')}` : '',
         VARIANT_SCHEMA,
@@ -953,6 +956,7 @@ Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise
             formatFamiliesBrief(onlyFamily),
             FAMILY_JOBS,
             IDEA_REGISTER,
+            await learnedFor(deps, variants, onlyFamily ? [onlyFamily] : undefined),
             appFacts ? `APP FACTS (only reference features that exist):\n${appFacts.slice(0, 4000)}` : '',
             genz ? `COMMENT-SPEAK NOTES (for the few slang-register ideas only):\n${genz.slice(0, 2200)}` : '',
             topMechanics ? `PROVEN MECHANICS from our evidence set (steal the WHY, never the wording):\n${topMechanics}` : '',
@@ -1127,6 +1131,31 @@ Definitions: "overlays" = number of DISTINCT on-screen text contents across the 
     };
 }
 
+// Retention check: numbers from his TikTok analytics screenshot, meaning from ugc_retention.ts.
+async function readRetention(deps: Deps, postId: string, images: any) {
+    if (!deps.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is not set'), { status: 500 });
+    const jpgs = (Array.isArray(images) ? images : []).map(s).filter((x: string) => x.startsWith('/9j/') && x.length < 4_000_000).slice(0, 3);
+    if (!jpgs.length) throw Object.assign(new Error('Kein lesbares Bild dabei. Lade den Screenshot als Foto hoch.'), { status: 400 });
+    const post = (await loadPosts(deps)).find((p: any) => p.id === postId);
+    if (!post) throw Object.assign(new Error('Post not found'), { status: 404 });
+    const text = await callClaudeVision(deps.ANTHROPIC_API_KEY, READ_SYSTEM, `${jpgs.length} screenshot${jpgs.length === 1 ? '' : 's'} of the same video.`, jpgs);
+    let raw: any = null;
+    try { raw = extractJsonObject(text); } catch { /* handled below */ }
+    const reading = cleanReading(raw);
+    if (!reading) throw Object.assign(new Error('Darauf ist keine Zuschauerbindung zu sehen. Öffne in TikTok das Video, tippe auf „Mehr Daten“ und nimm die Kurve mit den Sekunden darunter auf.'), { status: 422 });
+    const variant = (await loadVariants(deps)).find((v: any) => v.id === post.variantId);
+    const retention = { at: nowIso(), ...reading, ...diagnose(reading, variant) };
+    await withLock('posts', async () => {
+        const posts = await loadPosts(deps);
+        const p = posts.find((x: any) => x.id === postId);
+        if (p) { p.retention = retention; await savePosts(deps, posts); }
+    });
+    console.log(`[Studio] retention ${postId}: ${retention.part || 'no weak part'} · ${reading.points.length} points`);
+    return retention;
+}
+const learnedFor = async (deps: Deps, variants: any[], families?: string[]) =>
+    learnedBlock(await loadPosts(deps), new Map<string, any>(variants.map((v: any) => [v.id, v])), families);
+
 async function saveStructure(deps: Deps, id: string, patch: { structure?: any; structureError?: string }) {
     await withLock('evidence', async () => {
         const rows = await loadEvidence(deps);
@@ -1286,6 +1315,7 @@ async function writeFollowups(deps: Deps, postId: string) {
         appFacts ? `APP FACTS (only show or claim what is listed here; exact screen names):\n${appFacts}` : '',
         `STRUCTURE:\n${familyPrompt(family)}\nSet "voicePlan":"silent", "family":"${family}" and "pov":"${winner.pov === 'user' ? 'user' : 'founder'}".`,
         followPrompt(winner, post),
+        await learnedFor(deps, all, [family]),
         `HOOKS ALREADY USED (do not repeat or lightly reword):\n${all.slice(-40).map((v: any) => `- ${s(v.hook)}`).join('\n')}`,
         VARIANT_SCHEMA,
     ].filter(Boolean).join('\n\n');
@@ -2306,6 +2336,8 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             const [posts, { formats }] = await Promise.all([loadPosts(deps), loadFormats(deps)]);
             return sendJSON({ posts, credits, summary: summarise(posts, formats), ...(errors.length ? { errors } : {}) });
         }
+        const rt = cleanPath.match(/^\/studio\/posts\/([\w-]+)\/retention$/);
+        if (rt && method === 'POST') return sendJSON({ retention: await readRetention(deps, rt[1]!, (await readBody(req))?.images) });
         const fu = cleanPath.match(/^\/studio\/posts\/([\w-]+)\/followups$/);
         if (fu && method === 'POST') {
             const post = (await loadPosts(deps)).find((p: any) => p.id === fu[1]);

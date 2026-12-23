@@ -105,6 +105,7 @@
         errs: new Map(),           // key -> inline error text
         done: new Map(),           // key -> success text (kurz sichtbar)
         checked: new Map(),        // variant id -> Set(shot index)
+        overOpen: new Set(),
         urlErr: new Map(),         // variant id -> url validation message
         order: new Map(),          // priority -> [ids] (lokale Überspringen-Rotation)
         pendingDelete: new Map(),  // variant id -> {timer, variant}
@@ -1579,7 +1580,7 @@
             ${ui.errs.has('refresh') ? `<p class="field-err">${esc(ui.errs.get('refresh'))}</p>` : ''}</div>` : '';
         const bar = (label, n) => `<div class="sect-bar"><span class="label">${label}</span><span class="count num">${n}</span></div>`;
         const group = (label, list) => (list.length ? bar(label, list.length) + list.map(postedCardHtml).join('') : '');
-        return head + callHtml(l, best)
+        return head + callHtml(l, best) + patternHtml()
             + (open.length ? bar('Wartet auf Link', open.length) + open.map(postFormCardHtml).join('')
                 : all.length ? '' : '<div class="empty plain"><p><strong>Noch nichts live.</strong> Bau im Schnitt ein Video und poste es. Dann wartet es hier auf seinen Link.</p></div>')
             + group('Hits', hits) + group('Deine stärksten zwei', best) + group('Läuft noch', running)
@@ -1589,8 +1590,110 @@
 
     // Abgehakte Videos brauchen keinen Platz: eine Zeile, Details auf Tippen.
     function overRowHtml(p) {
-        return `<details><summary><span class="h">${esc(p.hook || p.url || 'Gepostetes Video')}</span>${p.statsError ? '<span class="warn">Zahlen fehlen</span>' : ''}<b class="num">${full(playsNow(p))}</b>${ic('chev', 2)}</summary>
+        const r = p.retention;
+        const tag = p.statsError ? '<span class="warn">Zahlen fehlen</span>' : `<span class="leak">${r ? (r.part ? `Schwach: ${PART[r.part]}` : '') : 'Kurve fehlt'}</span>`;
+        return `<details data-over="${esc(p.id)}"${ui.overOpen.has(String(p.id)) ? ' open' : ''}><summary><span class="h">${esc(p.hook || p.url || 'Gepostetes Video')}</span>${tag}<b class="num">${full(playsNow(p))}</b>${ic('chev', 2)}</summary>
             ${postedCardHtml(p)}</details>`;
+    }
+
+    // ---------- Zuschauerkurve: Screenshot rein, eine Antwort raus (Regeln: ugc_retention.ts) ----------
+    const PART = { hook: 'Anfang', middle: 'Mitte', cut: 'Schnitt', app: 'App-Teil' };
+    const komma = (x) => String(Math.round(num(x) * 10) / 10).replace('.', ',');
+    const pctAt = (pts, sec) => {
+        const i = pts.findIndex((p) => p.sec >= sec);
+        if (i <= 0) return pts[i < 0 ? pts.length - 1 : 0].pct;
+        const a = pts[i - 1], b = pts[i];
+        return a.pct + (b.pct - a.pct) * ((sec - a.sec) / (b.sec - a.sec));
+    };
+
+    function curveHtml(p) {
+        const r = p.retention;
+        const pts = r?.points || [];
+        if (!pts.length) return '';
+        const end = Math.max(num(r.videoSec), pts[pts.length - 1].sec) || 1;
+        const x = (s) => (s / end * 100).toFixed(2);
+        const y = (v) => (100 - v).toFixed(2);
+        const last = pts[pts.length - 1];
+        const step = [1, 2, 5, 10, 20, 60].find((s) => end / s <= 6) || 60;
+        const ticks = [];
+        for (let s = 0; s < end - step * 0.6; s += step) ticks.push(s);
+        const lossy = r.part && r.to > r.from;
+        return `<figure class="curve" data-curve="${esc(p.id)}">
+            <figcaption>Wie viele noch zuschauen</figcaption>
+            <div class="curve-plot" role="img" aria-label="Zuschauer in Prozent: ${esc(pts.map((q) => `${komma(q.sec)} s ${Math.round(q.pct)} %`).join(', '))}">
+                ${lossy ? `<span class="curve-loss" style="left:${x(r.from)}%;width:${x(r.to - r.from)}%"></span>` : ''}
+                ${[100, 50, 0].map((v) => `<span class="curve-grid" style="top:${y(v)}%"><i class="num">${v} %</i></span>`).join('')}
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map((q) => `${x(q.sec)},${y(q.pct)}`).join(' ')}"/></svg>
+                ${r.cutSec ? `<span class="curve-cut" style="left:${x(r.cutSec)}%"><i>App</i></span>` : ''}
+                ${lossy ? [r.from, r.to].filter((s) => s > 0 && s < last.sec).map((s) => `<span class="curve-at${s === r.from ? ' is-from' : ''}" style="left:${x(s)}%;top:${y(pctAt(pts, s))}%"><i class="num">${Math.round(pctAt(pts, s))} %</i></span>`).join('') : ''}
+                <span class="curve-end" style="left:${x(last.sec)}%;top:${y(last.pct)}%"><i class="num">${Math.round(last.pct)} %</i></span>
+                <span class="curve-dot" hidden><i class="num"></i></span>
+            </div>
+            <div class="curve-x num" aria-hidden="true">${ticks.map((s) => `<span style="left:${x(s)}%">${s}</span>`).join('')}<span style="left:100%">${komma(end)} s</span></div>
+        </figure>`;
+    }
+
+    function retentionHtml(p) {
+        const r = p.retention;
+        const key = `ret:${p.id}`;
+        const err = ui.errs.get(key);
+        const input = `<input type="file" class="sr" accept="image/*" multiple data-retfile="${esc(p.id)}">`;
+        if (ui.busy.has(key)) return '<div class="status is-busy ret-busy" role="status"><span class="spinner"></span><span>Liest die Kurve, ~10 s.</span></div>';
+        const fail = err ? `<p class="field-err">${esc(err)}</p>` : '';
+        // Beim Hit zählen die Folgescripts, die Kurve bleibt eine Zeile.
+        const folded = p.verdict === 'hit' && r?.points?.length && !err;
+        if (!r) {
+            return `<div class="ret is-empty"><div><p class="ret-title">Wo steigen die Leute aus?</p>
+                <p class="ret-how">In TikTok: Video öffnen, „Mehr Daten“, Screenshot der Zuschauerbindung.</p></div>
+                <label class="btn small">${ic('up', 1.8)}Screenshot hochladen${input}</label>${fail}</div>`;
+        }
+        return `<div class="ret">
+            <p class="ret-title">${esc(r.title)}</p>
+            ${r.fix ? `<p class="ret-fix"><strong>Nächstes Mal:</strong> ${esc(r.fix)}</p>` : ''}
+            ${r.mismatch ? `<p class="field-err">Der Screenshot zeigt ein Video von ${komma(r.videoSec)} s, geplant war eine andere Länge. Prüf, ob es das richtige Video ist. Solange lernt das Studio nicht daraus.</p>` : ''}
+            ${folded ? `<details class="ret-more" data-over="curve:${esc(p.id)}"${ui.overOpen.has(`curve:${p.id}`) ? ' open' : ''}><summary>Kurve ansehen${ic('chev', 2)}</summary>` : ''}${curveHtml(p)}
+            <div class="ret-foot">${r.note ? `<span>${esc(r.note)}</span>` : r.avgSec ? `<span>Durchschnittlich ${komma(r.avgSec)} s angesehen</span>` : '<span></span>'}
+                <label class="btn quiet small">Neuer Screenshot${input}</label></div>${folded ? '</details>' : ''}${fail}
+        </div>`;
+    }
+
+    // Ein Muster gilt erst ab zwei Videos desselben Formats mit derselben Schwachstelle.
+    function patternHtml() {
+        const seen = posts().filter((p) => p.retention?.points?.length && !p.retention.mismatch && p.family);
+        let top = null;
+        for (const fam of new Set(seen.map((p) => p.family))) for (const part of Object.keys(PART)) {
+            const n = seen.filter((p) => p.family === fam && p.retention.part === part).length;
+            if (n > 1 && (!top || n > top.n)) top = { fam, part, n, of: seen.filter((p) => p.family === fam).length };
+        }
+        if (!top) return '';
+        const name = famById(top.fam)?.label || 'diesem Format';
+        const what = { hook: 'der Anfang', middle: 'die Mitte', cut: 'der Schnitt auf die App', app: 'der App-Teil' }[top.part];
+        return `<p class="pattern"><strong>Muster:</strong> Bei ${top.n} von ${top.of} Videos in „${esc(name)}“ ist ${what} die schwächste Stelle. Neue Scripts setzen genau dort an.</p>`;
+    }
+
+    // TikTok-Screenshots sind große PNGs; als JPEG gehen sie schnell durch die Leitung und bleiben lesbar.
+    async function shrinkShot(file) {
+        const bmp = await createImageBitmap(file);
+        const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        bmp.close?.();
+        return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+    }
+    async function uploadCurve(id, files) {
+        const key = `ret:${id}`;
+        if (ui.busy.has(key) || !files.length) return;
+        ui.busy.add(key); ui.errs.delete(key); renderAll();
+        try {
+            let images;
+            try { images = await Promise.all([...files].slice(0, 3).map(shrinkShot)); } catch { throw new Error('Das Bild lässt sich nicht öffnen. Nimm einen normalen Screenshot.'); }
+            const j = await api(`/studio/posts/${encodeURIComponent(id)}/retention`, { method: 'POST', body: { images } });
+            const p = posts().find((x) => String(x.id) === String(id));
+            if (p) p.retention = j.retention;
+        } catch (e) { ui.errs.set(key, e.message || 'Das hat nicht geklappt. Versuch es noch einmal.'); }
+        ui.busy.delete(key);
+        renderAll();
     }
 
     const full = (x) => num(x).toLocaleString('de-DE');
@@ -1680,7 +1783,7 @@
         const top = l.best.includes(String(p.id));
         const chip = hit ? '<span class="call-chip is-hit">Hit</span>' : p.verdict === 'drop' ? `<span class="call-chip is-drop">${top ? 'Top 2' : 'Kein Hit'}</span>` : '<span class="call-chip">Läuft noch</span>';
         const note = p.statsError ? `<p class="field-err">Das ist der letzte bekannte Stand. TikTok liefert gerade keine Zahlen, schau nach, ob das Video noch online ist.</p>`
-            : hit ? '' : p.verdict === 'drop' ? `<p class="post-note">${top ? 'Kein Hit, aber eines deiner stärksten. Darauf baust du auf.' : `Unter ${full(l.hitPlays)}. Nichts nachdrehen.`}</p>` : `<p class="post-note">${left > 0 ? `Auswertung in ${left > 36 ? `${Math.round(left / 24)} Tagen` : `${left} Std.`}. Ab ${full(l.hitPlays)} Aufrufen ist es sofort ein Hit.` : 'Auswertung, sobald die nächsten Zahlen da sind'}</p>`;
+            : hit ? '' : p.verdict === 'drop' ? `<p class="post-note">${top ? 'Kein Hit, aber eines deiner stärksten. Darauf baust du auf.' : `Unter ${full(l.hitPlays)}. Dieses Video nicht nachdrehen.`}</p>` : `<p class="post-note">${left > 0 ? `Auswertung in ${left > 36 ? `${Math.round(left / 24)} Tagen` : `${left} Std.`}. Ab ${full(l.hitPlays)} Aufrufen ist es sofort ein Hit.` : 'Auswertung, sobald die nächsten Zahlen da sind'}</p>`;
         const day = p.postedAt ? new Date(p.postedAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : '';
         return `<article class="post-card is-live${hit ? ' is-hit' : ''}">
             <div class="task-kind">${chip}${famChip(p)}<span class="post-day num">${esc(day)}</span>
@@ -1693,7 +1796,7 @@
                 <div><dt>Kommentare</dt><dd class="num">${full(last.comments)}</dd></div>
             </dl>
             ${hit ? '' : `<div class="to-hit" role="img" aria-label="${pl} von ${num(l.hitPlays)} Aufrufen bis zum Hit"><i style="width:${Math.min(100, Math.max(1, pl / num(l.hitPlays) * 100)).toFixed(1)}%"></i></div>`}
-            ${note}${followHtml(p)}
+            ${note}${p.retention || !hit ? retentionHtml(p) + followHtml(p) : followHtml(p) + retentionHtml(p)}
         </article>`;
     }
 
@@ -1990,7 +2093,32 @@
         submitPosted(form.dataset.posturl, form.querySelector('input').value.trim());
     });
 
+    root.addEventListener('toggle', (e) => {
+        const id = e.target.dataset?.over;
+        if (id) e.target.open ? ui.overOpen.add(id) : ui.overOpen.delete(id);
+    }, true);
+
+    // Wert unter dem Finger oder der Maus ablesen.
+    root.addEventListener('pointermove', (e) => {
+        const plot = e.target.closest?.('.curve-plot');
+        root.querySelectorAll('.curve-dot:not([hidden])').forEach((d) => { if (!plot?.contains(d)) d.hidden = true; });
+        const p = plot && posts().find((x) => String(x.id) === plot.parentNode.dataset.curve);
+        if (!p) return;
+        const box = plot.getBoundingClientRect();
+        const pts = p.retention.points;
+        const end = Math.max(num(p.retention.videoSec), pts[pts.length - 1].sec);
+        const sec = Math.min(pts[pts.length - 1].sec, Math.max(0, (e.clientX - box.left) / box.width * end));
+        const v = pctAt(pts, sec);
+        const dot = plot.querySelector('.curve-dot');
+        dot.hidden = false;
+        dot.style.left = `${sec / end * 100}%`; dot.style.top = `${100 - v}%`;
+        dot.classList.toggle('is-left', sec / end > 0.7);
+        dot.firstElementChild.textContent = `${komma(sec)} s: ${Math.round(v)} %`;
+    });
+
     root.addEventListener('change', (e) => {
+        const shotFor = e.target.dataset?.retfile;
+        if (shotFor) { uploadCurve(shotFor, e.target.files); return; }
         const slot = e.target.dataset?.cutfile;
         if (slot) { const f = e.target.files[0]; if (f) (slot === 'new' ? newClip(f) : uploadCut(slot, f)); return; }
         const hookId = e.target.dataset?.hook;
