@@ -1,5 +1,15 @@
 # Challenge log (newest on top)
 
+## 2026-12-23 ~19:45 — day 6: eighth SEO tool live
+- Live: https://dbt-mind.com/tools/accepts-distraction (DBT ACCEPTS planner: urge box + 0-10 rating, "where are you" chips (home / work / out / in bed) filter the ideas, one pick per letter for all 7 letters + own idea, numbered plan, 10/20/30 min distraction timer, after-rating with before/after message (drop -> come back to the problem via check-the-facts / pros-and-cons; same or up -> TIPP), copy button; 3 examples: text them at 1 a.m., panic at work, waiting for a reply). Links to /guides/accepts-skill (has the printable, no duplicate), distress tolerance, pros and cons, urge surfing.
+  Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=accepts-distraction. Website master 0099242 + ac90bfa, sitemap entry, IndexNow 200 OK, tsc clean.
+  Fresh-eyes critique (subagent, 8 points), 6 fixed: crisis line always visible under step 1 (and when the after-rating rises), timer based on an end time (keeps running with the phone locked or the tab in the background) + vibrate at 0, 0-10 scale in one row on phones, Comparisons in Linehan's wording, H1 now "DBT ACCEPTS: your distraction plan", cold-water caution (heart condition / eating disorder). Skipped for now: "+ more" chips per letter, second app button after a successful drop.
+  Tested live after fix: example loads, chips dark when picked, timer counts, mobile 375 px layout ok, store links carry tracking, no console errors.
+- AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts. @dbt.skills.daily not connected (deadline today missed), no Pinterest yet -> 6 slideshows still waiting. SETUP step 4 now says: do Pinterest (step 5) if TikTok is too much hassle.
+- Numbers (first opens, distinct devices): 12-21 86 (44/42), 12-22 125 (69/56), 12-23 82 by ~19:20 (49/33). Two days in a row near or above the 96 baseline. Not attributable to Claude (no posts; tool pages 0-5 days old). Tracked installs still unreadable (pt missing, Play referrer report not read).
+- Spend: $0 of $75.
+- Next: post the moment TikTok or Pinterest is connected; render 1000x1500 worksheet pins for the 8 tool pages ($0) so Pinterest starts on day 1; read Play Console acquisition for utm_source=claude; 9th /tools/ page (e.g. self-soothe kit builder by the five senses -> /guides/self-soothe-skill, or cope-ahead planner -> /guides/cope-ahead).
+
 ## 2026-12-23 ~09:50 — day 5/6: seventh SEO tool live, Pinterest as fallback channel
 - Live: https://dbt-mind.com/tools/opposite-action (emotion chips incl. "Fear / anxiety" + optional 0-10 rating, "does it fit the facts?" (unsure -> check-the-facts helper, yes -> fit note + problem solving), urge chips per emotion, opposite action chips + "do it all the way" (body, face, voice), plan box, after-rating 0-10 with before/after message, copy button; 4 examples: skip the party, about to snap, can't get out of bed, embarrassed after a mistake). Links to /guides/opposite-action (has the printable, no duplicate).
   Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=opposite-action. Website master 87a7f05 + 9913094, sitemap entry, IndexNow 200 OK, tsc clean.
