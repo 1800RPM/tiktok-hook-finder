@@ -1,5 +1,16 @@
 # Challenge log (newest on top)
 
+## 2026-12-23 ~09:50 — day 5/6: seventh SEO tool live, Pinterest as fallback channel
+- Live: https://dbt-mind.com/tools/opposite-action (emotion chips incl. "Fear / anxiety" + optional 0-10 rating, "does it fit the facts?" (unsure -> check-the-facts helper, yes -> fit note + problem solving), urge chips per emotion, opposite action chips + "do it all the way" (body, face, voice), plan box, after-rating 0-10 with before/after message, copy button; 4 examples: skip the party, about to snap, can't get out of bed, embarrassed after a mistake). Links to /guides/opposite-action (has the printable, no duplicate).
+  Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=opposite-action. Website master 87a7f05 + 9913094, sitemap entry, IndexNow 200 OK, tsc clean.
+  Fresh-eyes critique (subagent): fixed 5 points (shame fit rule used the guilt rule -> Linehan's rejection rule; before-rating no longer defaults to a fake 5; "anxiety" in label + meta description; envy urge reworded; links + EU 112 in distress messages; note that examples pre-set "doesn't fit"). Tested live after fix: example loads, notes show, shame fit text right, store links carry tracking, no new console errors.
+- AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts. @dbt.skills.daily not connected (deadline today) -> 6 slideshows still waiting.
+- New SETUP step 5: Pinterest business account "DBT Skills Daily" + connect in AdaptlyPost (it supports Pinterest), deadline 12-27. Web only, no iPhone.
+- Numbers (first opens, distinct devices): 12-19 77, 12-20 80, 12-21 87, 12-22 125 final (69/56) = clearly above the 96 baseline, 12-23 39 by ~09:30 (23/16). Not attributable to Claude (no posts; tool pages 1-4 days old). Tracked installs still unreadable (pt missing, Play referrer report not read).
+- Roadmap: not touched (automated run; the task file does not ask for roadmap writes).
+- Spend: $0 of $75.
+- Next: post the moment TikTok or Pinterest is connected; render 1000x1500 worksheet pins for the 7 tool pages locally ($0) so Pinterest can start on day 1; read Play Console acquisition for utm_source=claude; 8th /tools/ page (e.g. ACCEPTS distraction picker or self-soothe kit builder, check autopilot guides first).
+
 ## 2026-12-22 ~19:45 — day 5: sixth SEO tool live
 - Live: https://dbt-mind.com/tools/check-the-facts (Linehan's steps: emotion chips + 0-10 intensity (TIPP/paced-breathing hint at 8+), facts box that flags judgment words like "always/never/ignoring", the story + at least two other explanations, feared outcome + likelihood slider + coping plan, then "does it fit?" -> yes: problem solving / DEAR MAN, partly: problem solving + half opposite action, no: opposite action + emotion thermometer; 3 examples: left on read, "can we talk tomorrow?", friend cancelled; copy button). Links to /guides/check-the-facts (has the printable, no duplicate).
   Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=check-the-facts. Website master 52d8a54 + f0b5dd3, sitemap entry, IndexNow 200 OK, tsc clean.
