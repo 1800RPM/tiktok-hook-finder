@@ -190,11 +190,16 @@
     // Läuft ein Test, ist das nächste Video daraus die eine nächste Aktion.
     const nextTest = () => [...shootList(), ...produced()].filter((v) => v.test?.postOn)
         .sort((a, b) => String(a.test.postOn).localeCompare(String(b.test.postOn)))[0] || null;
-    const isOwnIdea = (v) => String(v?.formatId) === 'eigene-idee' || (!v?.referenceId && !v?.seedPostId);
+    // Freigegebene Folgescripts eines Hits gehen vor.
+    const nextFollow = () => [...produced(), ...shootList()].find((v) => v.followOf) || null;
+    const isOwnIdea = (v) => !v?.followOf && (String(v?.formatId) === 'eigene-idee' || (!v?.referenceId && !v?.seedPostId));
+    const loopInfo = () => state.data?.verdict?.loop || { live: 0, judged: 0, hits: 0, call: 'wait', best: [], hitPlays: 10000, judgeHours: 48, decideAt: 10 };
+    const followScripts = () => ideaScripts().filter((v) => v.followOf);
 
     // Heute: die eine nächste Aktion. Reihenfolge aus der Spec.
     function priority() {
         if (!dataOk()) return 'none';
+        if (nextFollow()) return 'follow';
         if (nextTest()) return 'test';
         if (postables().length) return 'post';
         if (shootList().length) return 'shoot';
@@ -232,6 +237,7 @@
             state.evidence = Array.isArray(ev.evidence) ? ev.evidence : [];
             state.status = 'ok';
             state.error = null;
+            pollFollowups();
         } catch (e) {
             if (e.status === 401) state.status = 'auth';
             else if (!state.data) { state.status = 'error'; state.error = e.message; }
@@ -412,9 +418,11 @@
         const w = state.data.week || {};
         const minutes = Math.max(1, Math.ceil(c.new * 1.5));
 
-        const test = prio === 'test' ? nextTest() : null;
+        const test = prio === 'test' ? nextTest() : prio === 'follow' ? nextFollow() : null;
+        const todo = test ? (test.status === 'ready' ? 'Als Nächstes <strong>drehen</strong>.' : test.status === 'filmed' ? 'Der Clip ist da, als Nächstes <strong>schneiden</strong>.' : 'Fertig geschnitten, als Nächstes <strong>posten</strong>.') : '';
         const sub = {
-            test: test ? `${esc(test.test.name)} ${esc(test.test.n)} von ${esc(test.test.of)}, geplant für <strong>${esc(dayLabel(test.test.postOn))}</strong>. ${test.status === 'ready' ? 'Als Nächstes <strong>drehen</strong>.' : test.status === 'filmed' ? 'Der Clip ist da, als Nächstes <strong>schneiden</strong>.' : 'Fertig geschnitten, als Nächstes <strong>posten</strong>.'}` : '',
+            follow: test ? `Folgescript zu deinem Hit mit <strong class="num">${full(test.followOf?.plays)}</strong> Aufrufen. ${todo}` : '',
+            test: test?.test ? `${esc(test.test.name)} ${esc(test.test.n)} von ${esc(test.test.of)}, geplant für <strong>${esc(dayLabel(test.test.postOn))}</strong>. ${todo}` : '',
             post: `Ein Video ist gedreht. <strong>Poste es auf TikTok und trag den Link ein</strong>, dann übernehmen die Zahlen.`,
             shoot: `${ready.length === 1 ? 'Ein Script liegt' : `<strong>${ready.length} Scripts liegen</strong>`} drehfertig in deiner Drehliste. <strong>Dreh jetzt</strong>, ca. 20 min vor der Kamera.`,
             scripts: `Deine Drehliste ist noch leer. <strong>Gib ein Script frei</strong>, dann ist dein erster Dreh der Woche startklar, ca. 20 min vor der Kamera.`,
@@ -437,7 +445,7 @@
         let stack, bar = '', after = '', legend = '';
         if (test) {
             const left = [...ready, ...produced()].filter((v) => v.test).length;
-            bar = stackBar('Als Nächstes', `noch <strong>${left}</strong> im Test`);
+            bar = stackBar('Als Nächstes', prio === 'follow' ? 'Folgescript' : `noch <strong>${left}</strong> im Test`);
             stack = `<div class="stack">${test.status === 'ready' ? tpCardHtml(test) : test.status === 'filmed' ? cutCardHtml(test) : postFormCardHtml(test)}</div>`;
             if (idea.length) after = afterHtml(`Danach: <b>${idea.length} Scripts freigeben</b>`);
         } else if (prio === 'scripts') {
@@ -475,7 +483,7 @@
                 <p>Keine Vorlagen, keine offenen Scripts, nichts zu posten. Lass den Scout neue Vorlagen suchen.</p>
             </div></div>`;
         }
-        return headHtml('Heute', dateLabel(), sub, flow) + bar + stack + after + legend;
+        return headHtml('Heute', dateLabel(), sub, flow) + hitLineHtml() + bar + stack + after + legend;
     }
 
     const flowStep = (n, title, subline, now) => `<li class="flow-step${now ? ' is-now' : ''}">
@@ -764,8 +772,9 @@
     function scriptsHtml() {
         const items = ideaScripts();
         const own = items.filter(isOwnIdea);
-        const cloned = items.filter((v) => !isOwnIdea(v));
-        const sel = items.find((v) => String(v.id) === String(ui.scriptSel)) || items[0] || null;
+        const follow = items.filter((v) => v.followOf);
+        const cloned = items.filter((v) => !isOwnIdea(v) && !v.followOf);
+        const sel = items.find((v) => String(v.id) === String(ui.scriptSel)) || follow[0] || own[0] || cloned[0] || null;
         if (sel) ui.scriptSel = String(sel.id);
         const pane = ['intake', 'agent'].includes(ui.scriptPane) ? ui.scriptPane : (sel ? 'detail' : 'intake');
         const queue = `<aside class="queue">
@@ -774,6 +783,7 @@
                 <p><strong>Freigeben</strong> schiebt in die Drehliste · <strong>Verwerfen</strong> löscht (5 s Rückgängig)</p>
             </div>
             <div class="queue-list">
+                ${follow.length ? `<div class="qgroup">Folgescripts zu Hits<span class="n">${follow.length}</span></div>${follow.map((v) => qrowHtml(v, pane, sel)).join('')}` : ''}
                 ${own.length ? `<div class="qgroup">Eigene Ideen<span class="n">${own.length}</span></div>${own.map((v) => qrowHtml(v, pane, sel)).join('')}` : ''}
                 ${cloned.length ? `<div class="qgroup">Nach Vorlage<span class="n">${cloned.length}</span></div>${cloned.map((v) => qrowHtml(v, pane, sel)).join('')}` : ''}
                 ${!items.length ? `<div class="qgroup">Keine offenen Scripts</div>` : ''}
@@ -800,7 +810,9 @@
         const sc = v.judge?.score;
         const scCls = !sc ? 'none' : sc >= 8 ? 'hi' : sc >= 7 ? 'mid' : 'lo';
         const issues = (v.lint?.issues || []).length;
-        const meta = own
+        const meta = v.followOf
+            ? [famOf(v) ? famOf(v).letter : '', v.followOf.axis, issues ? `${issues} Hinweis${issues === 1 ? '' : 'e'}` : ''].filter(Boolean).join(' · ')
+            : own
             ? [famOf(v) ? `${famOf(v).letter} · ${famOf(v).label}` : v.family === 'product-talking-head' ? 'Talking-Head' : '', v.skill, issues ? `${issues} Hinweis${issues === 1 ? '' : 'e'}` : ''].filter(Boolean).join(' · ') || 'Eigene Idee'
             : [famOf(v) ? famOf(v).letter : '', `@${v.referenceHandle || proof?.handle || '?'}`, v.referencePlays ? k(v.referencePlays) : plays(proof) ? k(plays(proof)) : '', v.skill || ''].filter(Boolean).join(' · ');
         return `<button type="button" class="qrow${on ? ' is-on' : ''}" data-act="sel-script" data-id="${esc(v.id)}"${on ? ' aria-current="true"' : ''}>
@@ -831,9 +843,9 @@
         ].filter(Boolean).join(' · ') : '';
         return `<div class="d-inner">
             <div class="d-src">
-                ${own ? '<span class="tag own">Eigene Idee</span>' : '<span class="tag clone">Nach Vorlage</span>'}
+                ${v.followOf ? '<span class="tag own">Folgescript</span>' : own ? '<span class="tag own">Eigene Idee</span>' : '<span class="tag clone">Nach Vorlage</span>'}
                 ${fam ? `<span class="tag clone">${esc(fam.letter)} · ${esc(fam.label)}</span>` : v.voicePlan === 'talking' ? '<span class="tag clone">Talking-Head · du sprichst</span>' : ''}
-                <span>${esc([own ? '' : `Struktur-Klon von @${v.referenceHandle || proof?.handle || '?'}`, v.skill ? `DBT-Skill: ${v.skill}` : '', formatName(v.formatId) !== 'Eigene Idee' && own ? '' : ''].filter(Boolean).join(' · ') || (own ? 'ohne Vorlage' : ''))}</span>
+                <span>${v.followOf ? `Zu deinem Hit mit <b class="num">${full(v.followOf.plays)}</b> Aufrufen: „${esc(v.followOf.hook)}“. Geändert: <b>${esc(v.followOf.axis)}</b>` : esc([own ? '' : `Struktur-Klon von @${v.referenceHandle || proof?.handle || '?'}`, v.skill ? `DBT-Skill: ${v.skill}` : '', formatName(v.formatId) !== 'Eigene Idee' && own ? '' : ''].filter(Boolean).join(' · ') || (own ? 'ohne Vorlage' : ''))}</span>
             </div>
             <span class="hook-eyebrow" id="hook-label-${esc(v.id)}">Hook · On-Screen-Text im Video (hier direkt editierbar)</span>
             <textarea class="hook d-hook${v.family === 'long-text' ? ' is-text' : ''}" data-hook="${esc(v.id)}" rows="1" spellcheck="false" aria-labelledby="hook-label-${esc(v.id)}">${esc(v.hook || '')}</textarea>
@@ -1555,20 +1567,61 @@
     // ---------- view: Gepostet ----------
     function gepostetHtml() {
         const open = postables();
-        const done = posts();
-        const head = headHtml('Gepostet', '', 'Trag den TikTok-Link ein, sobald ein Video live ist. Danach entscheiden nur noch die Zahlen.');
-        const openSect = `
-            <div class="sect-bar"><span class="label">Wartet auf Link</span><span class="count num">${open.length}</span></div>
-            ${open.length ? open.map(postFormCardHtml).join('')
-                : '<div class="empty plain"><p><strong>Nichts offen.</strong> Bau im Schnitt ein Video, dann wartet es hier auf seinen Link.</p></div>'}`;
-        const refresh = `<button type="button" class="btn small" data-act="refresh-all"${ui.refreshBusy ? ' disabled' : ''}>
-            ${ui.refreshBusy ? '<span class="spinner"></span>Aktualisiert …' : `${ic('refresh', 1.8)}Zahlen aktualisieren`}</button>`;
-        const doneSect = `
-            <div class="sect-bar"><span class="label">Live · ${done.length}</span>${refresh}</div>
-            ${ui.errs.has('refresh') ? `<div class="status is-error" role="alert" style="margin:-2px 0 10px">${ic('alert', 1.8)}<span>${esc(ui.errs.get('refresh'))}</span></div>` : ''}
-            ${done.length ? done.map(postedCardHtml).join('')
-                : '<div class="empty plain"><p><strong>Noch nichts live.</strong> Der erste gepostete Link landet hier mit seinen Zahlen.</p></div>'}`;
-        return head + openSect + doneSect;
+        const all = posts();
+        const l = loopInfo();
+        const best = l.best.map((id) => all.find((p) => String(p.id) === String(id))).filter(Boolean);
+        const hits = all.filter((p) => p.verdict === 'hit').sort((a, b) => playsNow(b) - playsNow(a));
+        const running = all.filter((p) => !p.verdict);
+        const over = all.filter((p) => p.verdict === 'drop' && !best.includes(p));
+        const head = headHtml('Gepostet', '', `Trag den Link ein, sobald ein Video live ist. Die Zahlen holt das Studio selbst. <strong>Spätestens nach ${num(l.judgeHours)} Stunden</strong> weißt du, ob es ein Hit ist.`);
+        const refresh = all.length ? `<div class="refresh-row"><button type="button" class="btn quiet small" data-act="refresh-all"${ui.refreshBusy ? ' disabled' : ''}>
+            ${ui.refreshBusy ? '<span class="spinner"></span>Liest die Zahlen …' : `${ic('refresh', 1.8)}Zahlen jetzt aktualisieren`}</button>
+            ${ui.errs.has('refresh') ? `<p class="field-err">${esc(ui.errs.get('refresh'))}</p>` : ''}</div>` : '';
+        const bar = (label, n) => `<div class="sect-bar"><span class="label">${label}</span><span class="count num">${n}</span></div>`;
+        const group = (label, list) => (list.length ? bar(label, list.length) + list.map(postedCardHtml).join('') : '');
+        return head + callHtml(l, best)
+            + (open.length ? bar('Wartet auf Link', open.length) + open.map(postFormCardHtml).join('')
+                : all.length ? '' : '<div class="empty plain"><p><strong>Noch nichts live.</strong> Bau im Schnitt ein Video und poste es. Dann wartet es hier auf seinen Link.</p></div>')
+            + group('Hits', hits) + group('Deine stärksten zwei', best) + group('Läuft noch', running)
+            + (over.length ? bar('Kein Hit', over.length) + `<div class="over">${over.map(overRowHtml).join('')}</div>` : '')
+            + refresh;
+    }
+
+    // Abgehakte Videos brauchen keinen Platz: eine Zeile, Details auf Tippen.
+    function overRowHtml(p) {
+        return `<details><summary><span class="h">${esc(p.hook || p.url || 'Gepostetes Video')}</span>${p.statsError ? '<span class="warn">Zahlen fehlen</span>' : ''}<b class="num">${full(playsNow(p))}</b>${ic('chev', 2)}</summary>
+            ${postedCardHtml(p)}</details>`;
+    }
+
+    const full = (x) => num(x).toLocaleString('de-DE');
+    const playsNow = (p) => num(p.snapshots?.[p.snapshots.length - 1]?.plays);
+
+    // Die eine Entscheidung über alle Videos (Regeln: ugc_loop.ts), mit dem Knopf dazu.
+    function callHtml(l, best) {
+        if (!l.live) return '';
+        const left = Math.max(0, num(l.decideAt) - num(l.judged));
+        const todo = followScripts();
+        const writable = best.filter((p) => !p.followups?.busy && !(p.followups?.items || []).length);
+        const check = todo.length ? `<button type="button" class="btn primary" data-act="follow-open" data-id="${esc(todo[0].id)}">${todo.length} ${todo.length === 1 ? 'Folgescript' : 'Folgescripts'} prüfen</button>` : '';
+        const [title, text] = {
+            hit: [`${l.hits} ${l.hits === 1 ? 'Hit' : 'Hits'}. Jetzt nachlegen.`, todo.length ? 'Gib die Folgescripts frei und dreh sie zuerst. Jedes ändert genau eine Sache.' : 'Dreh die freigegebenen Folgescripts zuerst, sie stehen oben in der Drehliste.'],
+            wait: ['Weiter posten', `Noch kein Hit. Nach ${left === 1 ? 'einem weiteren Video' : `${left} weiteren Videos`} entscheidet sich, worauf du aufbaust.`],
+            best: ['Auf den stärksten zwei aufbauen', `${num(l.judged)} Videos, kein Hit. Die nächsten 10 entstehen aus den zwei Zeilen, die am besten liefen.`],
+            stop: ['Hier aufhören', `${num(l.judged)} Videos, kein Hit. Diese Formate tragen auf dem Account nicht, probier etwas anderes.`],
+        }[l.call] || ['', ''];
+        const action = l.call === 'best' && writable.length ? `<button type="button" class="btn primary" data-act="followups-best">${writable.length * 5} Folgescripts schreiben</button>` : check;
+        const done = num(l.judged) - (num(l.decideAt) - 10);
+        const side = action || (l.call === 'wait' ? `<div class="call-meter"><span class="cells" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</span>
+            <span class="num">${num(l.judged)} ${num(l.judged) === 1 ? 'Video' : 'Videos'} ausgewertet</span></div>` : '');
+        return `<section class="call is-${esc(l.call)}" aria-label="Nächster Schritt"><div><h2>${esc(title)}</h2><p>${esc(text)}</p></div>${side}</section>`;
+    }
+
+    // Heute: Freigeben dauert eine Minute und bringt die Folgescripts an die Spitze der Drehliste.
+    function hitLineHtml() {
+        const f = followScripts();
+        if (!f.length) return '';
+        return `<section class="call is-hit" aria-label="Hit"><div><h2><span class="num">${full(f[0].followOf.plays)}</span> Aufrufe. Jetzt nachlegen.</h2><p>„${esc(f[0].followOf.hook)}“ ist ein Hit. Gib die Folgescripts frei, dann drehst du sie zuerst.</p></div>
+            <button type="button" class="btn primary" data-act="follow-open" data-id="${esc(f[0].id)}">${f.length} ${f.length === 1 ? 'Folgescript' : 'Folgescripts'} prüfen</button></section>`;
     }
 
     // Heute: gedreht, aber noch nicht geschnitten.
@@ -1600,25 +1653,47 @@
         </article>`;
     }
 
+    const FOLLOW_STATE = { idea: 'Ansehen', ready: 'In der Drehliste', filmed: 'Im Schnitt', edited: 'Wartet auf Link', posted: 'Live' };
+    function followHtml(p) {
+        const f = p.followups || {};
+        const items = [...(f.items || [])].sort((a, b) => (a.status !== 'idea') - (b.status !== 'idea'));
+        const err = ui.errs.get(`follow:${p.id}`) || (!f.busy && !items.length && f.error) || '';
+        const list = items.length ? `<ol class="follow">${items.map((x) => {
+            const live = x.status === 'idea';
+            const inner = `<span class="ax">${esc(x.axis)}</span><span class="h">${esc(x.hook)}</span><span class="st${live ? ' is-open' : ''}">${esc(FOLLOW_STATE[x.status] || '')}${live ? ic('chev', 2) : ''}</span>`;
+            return `<li${live ? '' : ' class="is-done"'}>${live ? `<button type="button" data-act="follow-open" data-id="${esc(x.id)}">${inner}</button>` : `<div>${inner}</div>`}</li>`;
+        }).join('')}</ol>` : '';
+        // Für die stärksten zwei steht der Knopf schon oben.
+        const wants = p.verdict === 'hit';
+        const action = f.busy ? '<div class="status is-busy" role="status"><span class="spinner"></span><span>Schreibt 5 Folgescripts, ~1 bis 3 min. Du kannst weiterarbeiten.</span></div>'
+            : wants && !items.length ? `<button type="button" class="btn primary" data-act="followups" data-id="${esc(p.id)}">5 Folgescripts schreiben</button>` : '';
+        return list + action + (err ? `<p class="field-err">${esc(err)}</p>` : '');
+    }
+
     function postedCardHtml(p) {
-        const verdict = String(p.verdict || 'pending').toLowerCase();
-        const cls = ['worked', 'flat', 'failed'].includes(verdict) ? ` is-${verdict}` : '';
-        const last = p.snapshots?.[p.snapshots.length - 1];
-        const pl = num(p.plays ?? last?.plays);
-        const share = last?.plays ? (num(last.shares) / num(last.plays) * 100).toFixed(1) : null;
-        const when = (p.postedAt || p.createdAt || '').slice(0, 10);
-        return `<article class="post-card">
-            <p class="post-hook">${esc(p.hook || p.caption || p.url || 'Gepostetes Video')}</p>
-            <div class="task-kind">
-                ${p.formatId ? `<span class="chip">${esc(formatName(p.formatId))}</span>` : ''}
-                ${when ? `<span class="chip num">${esc(when)}</span>` : ''}
-            </div>
-            <div class="verdict-row">
-                <span class="verdict${cls}">${esc(verdict)}</span>
-                <span class="post-nums num">${k(pl)}<small>Aufrufe</small></span>
-                ${share != null ? `<span class="post-nums num">${share} %<small>Share-Rate</small></span>` : ''}
-                ${p.url ? `<a class="post-link" href="${esc(p.url)}" target="_blank" rel="noopener">Öffnen ${ic('ext')}</a>` : ''}
-            </div>
+        const l = loopInfo();
+        const last = p.snapshots?.[p.snapshots.length - 1] || {};
+        const pl = playsNow(p);
+        const ageH = (Date.now() - Date.parse(p.postedAt)) / 36e5;
+        const left = Math.ceil(num(l.judgeHours) - ageH);
+        const hit = p.verdict === 'hit';
+        const top = l.best.includes(String(p.id));
+        const chip = hit ? '<span class="call-chip is-hit">Hit</span>' : p.verdict === 'drop' ? `<span class="call-chip is-drop">${top ? 'Top 2' : 'Kein Hit'}</span>` : '<span class="call-chip">Läuft noch</span>';
+        const note = p.statsError ? `<p class="field-err">Das ist der letzte bekannte Stand. TikTok liefert gerade keine Zahlen, schau nach, ob das Video noch online ist.</p>`
+            : hit ? '' : p.verdict === 'drop' ? `<p class="post-note">${top ? 'Kein Hit, aber eines deiner stärksten. Darauf baust du auf.' : `Unter ${full(l.hitPlays)}. Nichts nachdrehen.`}</p>` : `<p class="post-note">${left > 0 ? `Auswertung in ${left > 36 ? `${Math.round(left / 24)} Tagen` : `${left} Std.`}. Ab ${full(l.hitPlays)} Aufrufen ist es sofort ein Hit.` : 'Auswertung, sobald die nächsten Zahlen da sind'}</p>`;
+        const day = p.postedAt ? new Date(p.postedAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : '';
+        return `<article class="post-card is-live${hit ? ' is-hit' : ''}">
+            <div class="task-kind">${chip}${famChip(p)}<span class="post-day num">${esc(day)}</span>
+                ${p.url ? `<a class="post-link" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Auf TikTok öffnen"><span>Auf TikTok</span>${ic('ext')}</a>` : ''}</div>
+            <p class="post-hook${p.family === 'long-text' ? ' is-text' : ''}">${esc(p.hook || p.url || 'Gepostetes Video')}</p>
+            <dl class="post-stats">
+                <div class="is-main"><dt>Aufrufe</dt><dd class="num">${full(pl)}</dd></div>
+                <div><dt>Likes</dt><dd class="num">${full(last.likes)}</dd></div>
+                <div><dt>Shares</dt><dd class="num">${full(last.shares)}</dd></div>
+                <div><dt>Kommentare</dt><dd class="num">${full(last.comments)}</dd></div>
+            </dl>
+            ${hit ? '' : `<div class="to-hit" role="img" aria-label="${pl} von ${num(l.hitPlays)} Aufrufen bis zum Hit"><i style="width:${Math.min(100, Math.max(1, pl / num(l.hitPlays) * 100)).toFixed(1)}%"></i></div>`}
+            ${note}${followHtml(p)}
         </article>`;
     }
 
@@ -1764,13 +1839,36 @@
             });
     }
 
+    // Folgescripts entstehen im Hintergrund; die Seite fragt nach, bis sie da sind.
+    let followPoll = 0;
+    function pollFollowups() {
+        clearTimeout(followPoll);
+        if (!posts().some((p) => p.followups?.busy)) return;
+        followPoll = setTimeout(async () => { if (isEditing()) pollFollowups(); else await load({ quiet: true }); }, 6000);
+    }
+    async function writeFollowups(id) {
+        const p = posts().find((x) => String(x.id) === String(id));
+        if (!p || p.followups?.busy) return;
+        ui.errs.delete(`follow:${id}`);
+        p.followups = { ...(p.followups || {}), busy: true };
+        renderAll();
+        try {
+            await api(`/studio/posts/${encodeURIComponent(id)}/followups`, { method: 'POST' });
+        } catch (e) {
+            p.followups.busy = false;
+            ui.errs.set(`follow:${id}`, `Hat nicht geklappt: ${e.message}`);
+            renderAll();
+        }
+        pollFollowups();
+    }
+
     function submitPosted(id, url) {
         const key = `variant:${id}`;
         if (ui.busy.has(key)) return;
         const v = postables().find((x) => String(x.id) === String(id));
         let host = '';
         try { host = new URL(url).hostname; } catch { /* keine URL */ }
-        if (!/(^|\.)tiktok\.com$/.test(host)) {
+        if (!/(^|\.)tiktok\.com$/i.test(host)) {
             ui.urlErr.set(String(id), 'Das ist keine tiktok.com-URL. Füg den Link des geposteten Videos ein.');
             renderAll();
             return;
@@ -1872,6 +1970,9 @@
         else if (a === 'discard-variant') discardVariant(id);
         else if (a === 'filmed') filmedVariant(id);
         else if (a === 'refresh-all') refreshAll();
+        else if (a === 'followups') writeFollowups(id);
+        else if (a === 'followups-best') loopInfo().best.forEach((x) => writeFollowups(x));
+        else if (a === 'follow-open') { ui.scriptSel = String(id); ui.scriptPane = 'detail'; setView('scripts'); ui.scriptOpen = true; renderAll(); window.scrollTo(0, 0); }
         else if (a === 'rv-keep') rvKeep(b.dataset.fmt);
         else if (a === 'rv-drop') { rv.reasonOpen = true; renderRvMeta(); }
         else if (a === 'rv-reason') rvDrop(b.dataset.reason);

@@ -35,7 +35,7 @@ import { generateHackPhotos } from "./projects/dbt/hack_photo";
 import { generateCozyList, generateCozySlides } from "./projects/dbt/cozy_list";
 import { getMemeAssets, startMemeAnalysis, editMemeLabels, selectMemeAssets } from "./projects/dbt/meme_assets";
 import { usageSummary } from "./claude_usage";
-import { handleStudioRoute } from "./projects/dbt/ugc_studio";
+import { handleStudioRoute, startHitLoop } from "./projects/dbt/ugc_studio";
 import { handleRenderRoute } from "./projects/dbt/ugc_render";
 import { handleImageRoute } from "./projects/dbt/nano_banana";
 import { handleUgcPhotoRoute } from "./projects/dbt/ugc_photo";
@@ -805,6 +805,9 @@ function formatDbtSlide1Hook(rawHook: string, fallbackProblem = "this pattern"):
 
 // Studio system timed jobs (weekly scout, daily results + health); they only run on the server laptop (accounts.json jobsHost).
 startSystemJobs({ sendJSON: (data: any, status = 200) => Response.json(data, { status }), OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY, GEMINI_API_KEY });
+
+// UGC Studio: reads the numbers of posted videos on its own and writes follow-ups for hits (same laptop only).
+startHitLoop({ sendJSON: (data: any, status = 200) => Response.json(data, { status }), corsHeaders: {}, OUTLIER_DIR, ANTHROPIC_API_KEY, SCRAPE_CREATORS_API_KEY });
 
 const server = Bun.serve({
     port: PORT,

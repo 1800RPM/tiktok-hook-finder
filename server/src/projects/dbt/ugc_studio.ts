@@ -4,6 +4,9 @@
 // Range support. /studio/upload and /studio/render belong to the render module (we return null).
 import { freeTikTokVideo } from '../../monid';
 import { loadRemixes } from './remix';
+import os from 'os';
+import { loadAccounts } from './studio_system';
+import { FOLLOW_AXES, followLabel, followPrompt, followupsDue, loopSummary, playsOf, statsDue, tiktokLink, verdictOf } from './ugc_loop';
 import path from 'path';
 import { promises as fsp } from 'fs';
 import { logClaudeUsage } from '../../claude_usage';
@@ -1183,15 +1186,9 @@ function postedAtFromUrl(url: string): string | null {
     return null;
 }
 
-function applyVerdict(post: any, formats: any[]) {
-    const last = post.snapshots?.[post.snapshots.length - 1];
-    const age = Date.now() - Date.parse(post.postedAt);
-    if (!last || !Number.isFinite(age) || age < 48 * 3600 * 1000) { delete post.verdict; return post; }
-    const targets = formats.find((f: any) => f.id === post.formatId)?.targets || {};
-    const sharePct = last.plays ? (last.shares / last.plays) * 100 : 0;
-    if ((targets.sharePct != null && sharePct >= targets.sharePct) || (targets.plays != null && last.plays >= targets.plays)) post.verdict = 'hit';
-    else if (last.plays < 2000) post.verdict = 'flop';
-    else post.verdict = 'ok';
+function applyVerdict(post: any) {
+    const v = verdictOf(post);
+    if (v) post.verdict = v; else delete post.verdict;
     return post;
 }
 
@@ -1236,16 +1233,168 @@ function summarise(posts: any[], formats: any[]) {
 }
 
 async function refreshPost(deps: Deps, id: string) {
+    const found = (await loadPosts(deps)).find((p: any) => p.id === id);
+    if (!found) throw Object.assign(new Error('Post not found'), { status: 404 });
+    // The request runs outside the lock, so several videos can be read at once.
+    let snap: Snapshot | null = null, error = '';
+    try { snap = await fetchSnapshot(deps, found.url, found.snapshots || []); } catch (e: any) { error = e?.message || String(e); }
+    // A removed video can come back with zeros; that must not wipe a real count.
+    if (snap && !snap.plays && playsOf(found) > 0) { snap = null; error = 'TikTok meldet 0 Aufrufe. Ist das Video noch online?'; }
     return withLock('posts', async () => {
         const posts = await loadPosts(deps);
         const post = posts.find((p: any) => p.id === id);
         if (!post) throw Object.assign(new Error('Post not found'), { status: 404 });
-        const snap = await fetchSnapshot(deps, post.url, post.snapshots || []);
-        post.snapshots = [...(post.snapshots || []), snap];
-        applyVerdict(post, (await loadFormats(deps)).formats);
+        if (snap) { post.snapshots = [...(post.snapshots || []), snap]; delete post.statsError; }
+        else post.statsError = { at: nowIso(), text: error.slice(0, 200) };
+        applyVerdict(post);
         await savePosts(deps, posts);
+        if (!snap) throw Object.assign(new Error(error), { status: 502 });
         return post;
     });
+}
+
+async function refreshPosts(deps: Deps, ids: string[]) {
+    const errors: string[] = [];
+    const queue = [...ids];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+        for (let id = queue.shift(); id; id = queue.shift()) await refreshPost(deps, id).catch((e: any) => { errors.push(`${id}: ${e.message}`); });
+    }));
+    return errors;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hit loop: a hit becomes five follow-up scripts that change one thing each (rules: ugc_loop.ts)
+// ---------------------------------------------------------------------------------------------
+const followBusy = new Set<string>();
+
+async function writeFollowups(deps: Deps, postId: string) {
+    if (!deps.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
+    const post = (await loadPosts(deps)).find((p: any) => p.id === postId);
+    if (!post) throw new Error('Post not found');
+    const all = await loadVariants(deps);
+    const winner = all.find((v: any) => v.id === post.variantId);
+    if (!winner) throw new Error('Zu diesem Video gibt es kein Script mehr.');
+    const family = familyById(winner.family)?.id;
+    if (!family) throw new Error('Das Video gehört zu keinem der drei Formate.');
+    const evidence = await loadEvidence(deps);
+    const reference = evidence.find((e: any) => String(e.id) === s(winner.referenceId)) || null;
+    const seen = new Set<string>(all.map((v: any) => hookKey(v.hook)));
+    const appFacts = (await Bun.file(path.join(studioDir(deps), 'APP_FACTS.md')).text().catch(() => '')).trim();
+    const system = [
+        'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
+        PERSONA, IDEAL_VIEWER, HARD_RULES, HOOK_CRAFT,
+        appFacts ? `APP FACTS (only show or claim what is listed here; exact screen names):\n${appFacts}` : '',
+        `STRUCTURE:\n${familyPrompt(family)}\nSet "voicePlan":"silent", "family":"${family}" and "pov":"${winner.pov === 'user' ? 'user' : 'founder'}".`,
+        followPrompt(winner, post),
+        `HOOKS ALREADY USED (do not repeat or lightly reword):\n${all.slice(-40).map((v: any) => `- ${s(v.hook)}`).join('\n')}`,
+        VARIANT_SCHEMA,
+    ].filter(Boolean).join('\n\n');
+    const ask = `Write the ${FOLLOW_AXES.length} follow-ups.`;
+    const messages: { role: 'user' | 'assistant'; content: string }[] = [{ role: 'user', content: ask }];
+    let raws: any[] = [];
+    for (let attempt = 0; attempt < 2 && !raws.length; attempt++) {
+        const text = await callClaude(deps.ANTHROPIC_API_KEY, system, messages);
+        try { const j = extractJsonObject(text); raws = Array.isArray(j?.variants) ? j.variants : []; } catch { raws = []; }
+        if (!raws.length) messages.push({ role: 'assistant', content: text || '(empty)' }, { role: 'user', content: 'That was not valid JSON. Return only the JSON object with a "variants" array.' });
+    }
+    if (!raws.length) throw new Error('Claude did not return any variants.');
+
+    const extra = { seedPostId: postId, pov: s(winner.pov), family, ...(reference ? { referenceId: String(reference.id), reference, evidenceIds: evidenceIdsOf(evidence) } : {}) };
+    const out: any[] = [];
+    for (const [i, axis] of FOLLOW_AXES.entries()) {
+        const raw = raws.find((r: any) => s(r?.axis) === axis.id) || raws[i];
+        if (!raw) continue;
+        const build = (r: any) => ({ ...normaliseVariant(r, s(winner.formatId) || 'eigene-idee', extra), axis: axis.id });
+        const judge = (v: any) => judgeVariant(deps, v, null, `Follow-up to his own hit "${s(winner.hook)}" (${playsOf(post)} views). It keeps everything except one thing. ${axis.brief}`).catch(() => null);
+        const problemsOf = (v: any) => [
+            ...v.lint.issues.filter((x: Issue) => x.severity === 'block').map((x: Issue) => x.text),
+            ...(seen.has(hookKey(v.hook)) ? ['The hook repeats an existing one. Write a different one.'] : []),
+        ];
+        const again = async (v: any, why: string) => {
+            const text = await callClaude(deps.ANTHROPIC_API_KEY!, system, [
+                { role: 'user', content: ask },
+                { role: 'assistant', content: JSON.stringify({ variants: [{ hook: v.hook, skill: v.skill, textTimeline: v.textTimeline, shots: v.shots, sound: v.sound, caption: v.caption, hashtags: v.hashtags, pinnedComment: v.pinnedComment, axis: axis.id }] }) },
+                { role: 'user', content: `${why}\nReturn {"variants":[...]} with exactly this one variant, still "axis":"${axis.id}" (${axis.brief}) Hooks to avoid: ${[...seen].slice(-30).join(' | ')}` },
+            ]);
+            const j = extractJsonObject(text);
+            return Array.isArray(j?.variants) && j.variants[0] ? build(j.variants[0]) : null;
+        };
+        let v: any = build(raw);
+        const problems = problemsOf(v);
+        if (problems.length) v = (await again(v, `Fix this variant. Problems:\n${problems.map((p) => `- ${p}`).join('\n')}`).catch(() => null)) || v;
+        v.judge = await judge(v) || undefined;
+        if (v.judge && v.judge.score < 7) {
+            const v2 = await again(v, `A judge scored this variant ${v.judge.score}/10.\nVerdict: ${v.judge.verdict}\nFix: ${s(v.judge.fix)}\nRewrite it stronger.`).catch(() => null);
+            if (v2 && !problemsOf(v2).length) { v2.judge = await judge(v2) || undefined; if (n(v2.judge?.score) > v.judge.score) v = v2; }
+        }
+        if (seen.has(hookKey(v.hook))) continue; // still a repeat: better four good ones than a copy
+        seen.add(hookKey(v.hook));
+        out.push(v);
+    }
+    if (!out.length) throw new Error('Kein brauchbares Folgescript dabei.');
+    await withLock('variants', async () => { const now = await loadVariants(deps); now.push(...out); await saveVariants(deps, now); });
+    console.log(`[Studio] ${out.length} follow-ups for "${s(winner.hook)}": ${out.map((v) => `${v.axis} ${v.lint.ok ? 'ok' : 'BLOCK'} ${v.judge?.score || '-'}/10 "${v.hook}"`).join(' | ')}`);
+    return out;
+}
+
+/** Runs in the background: five scripts take a few minutes and the tunnel cuts a request after 100 s. */
+async function runFollowups(deps: Deps, postId: string) {
+    if (followBusy.has(postId)) return;
+    followBusy.add(postId);
+    let error = '';
+    try { await writeFollowups(deps, postId); } catch (e: any) { error = e?.message || String(e); console.warn('[Studio] follow-ups failed:', error); }
+    await withLock('posts', async () => {
+        const posts = await loadPosts(deps);
+        const p = posts.find((x: any) => x.id === postId);
+        if (!p) return;
+        p.followups = error ? { tries: n(p.followups?.tries) + 1, failedAt: nowIso(), error: error.slice(0, 200) } : { at: nowIso() };
+        await savePosts(deps, posts);
+    }).finally(() => followBusy.delete(postId));
+}
+
+// Every 30 min on the server laptop: read the numbers that are due, then write follow-ups for new hits.
+let loopStarted = false;
+export function startHitLoop(deps: Deps) {
+    if (loopStarted) return; loopStarted = true;
+    let running = false;
+    const tick = async () => {
+        if (running) return; running = true;
+        try {
+            const { settings } = await loadAccounts(deps as any);
+            if (os.hostname().toUpperCase() !== String(settings.jobsHost || '').toUpperCase()) return;
+            await hitLoopTick(deps);
+        } catch (e) { console.warn('[Studio] hit loop:', (e as Error).message); }
+        finally { running = false; }
+    };
+    setTimeout(tick, 90_000);
+    setInterval(tick, 30 * 60_000);
+}
+export async function hitLoopTick(deps: Deps) {
+    const due = (await loadPosts(deps)).filter((p: any) => statsDue(p)).map((p: any) => p.id);
+    if (due.length) { const errors = await refreshPosts(deps, due); console.log(`[Studio] numbers read for ${due.length} video(s)${errors.length ? `, failed: ${errors.join('; ')}` : ''}`); }
+    for (const p of (await loadPosts(deps)).filter((x: any) => followupsDue(x))) await runFollowups(deps, p.id);
+}
+
+/** Posts for the page: with the script's line and format, and what became of the follow-ups. */
+function postsForPage(posts: any[], variants: any[]) {
+    const byId = new Map(variants.map((v: any) => [v.id, v]));
+    return posts.map((p: any) => {
+        const v: any = byId.get(p.variantId);
+        const items = variants.filter((x: any) => x.seedPostId === p.id).map((x: any) => ({ id: x.id, hook: x.hook, status: x.status, axis: followLabel(x.axis) || s(x.axis), score: x.judge?.score || null }));
+        return { ...applyVerdict({ ...p }), hook: s(v?.hook) || undefined, family: v?.family, test: v?.test, followups: { ...(p.followups || {}), busy: followBusy.has(p.id), items } };
+    }).sort((a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt));
+}
+
+/** Phone share links are short; follow them (TikTok hosts only) to the real video link. */
+async function resolveTikTokUrl(raw: string): Promise<string> {
+    let link = tiktokLink(raw);
+    for (let hop = 0; link?.short && hop < 4; hop++) {
+        const r = await fetch(link.url, { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'Mozilla/5.0' } }).catch(() => null);
+        const to = r?.headers.get('location');
+        link = to ? tiktokLink(new URL(to, link.url).href) : null;
+    }
+    if (!link?.id) throw Object.assign(new Error('Kein Link zu einem TikTok-Video. Öffne das Video und nimm „Link kopieren“.'), { status: 400 });
+    return link.url;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1700,25 +1849,28 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 .slice(0, 8);
 
             // scripts: idea/ready variants, each carrying its proof's handle and plays
+            const postById = new Map<string, any>(posts.map((p: any) => [p.id, p])), variantById = new Map<string, any>(variants.map((v: any) => [v.id, v]));
             const withRef = (v: any) => {
                 const ref = byId.get(s(v.referenceId));
                 // Scripts from before the three formats get checked against today's rules.
                 const lint = familyById(v.family) ? lintVariant(v, { evidenceIds: evidenceIdsSet }) : v.lint;
-                return { ...v, lint, referenceHandle: ref ? s(ref.handle) || null : null, referencePlays: ref && Number(ref?.stats?.plays) > 0 ? Number(ref.stats.plays) : null };
+                const seed = v.seedPostId ? postById.get(v.seedPostId) : null;
+                return { ...v, lint, ...(seed ? { followOf: { hook: s(variantById.get(seed.variantId)?.hook), plays: playsOf(seed), axis: followLabel(v.axis) } } : {}), referenceHandle: ref ? s(ref.handle) || null : null, referencePlays: ref && Number(ref?.stats?.plays) > 0 ? Number(ref.stats.plays) : null };
             };
             const scriptItems = variants.filter((v: any) => ['idea', 'ready'].includes(s(v.status))).map(withRef);
             const scriptCounts = {
                 idea: scriptItems.filter((v: any) => s(v.status) === 'idea').length,
                 ready: scriptItems.filter((v: any) => s(v.status) === 'ready').length,
             };
-            // Test videos first, in posting order.
-            const byTest = (a: any, b: any) => (s(a.test?.postOn) || '9999').localeCompare(s(b.test?.postOn) || '9999');
+            // Follow-ups of a hit first, then the test videos in posting order.
+            const byTest = (a: any, b: any) => Number(!!b.followOf) - Number(!!a.followOf) || (s(a.test?.postOn) || '9999').localeCompare(s(b.test?.postOn) || '9999');
             const shootItems = scriptItems.filter((v: any) => s(v.status) === 'ready' && v?.lint?.ok).sort(byTest);
             const postItems = variants.filter((v: any) => ['filmed', 'edited'].includes(s(v.status))).map(withRef).sort(byTest);
             const clipItems = variants.filter((v: any) => s(v.status) === 'clip').map(withRef);
 
-            // verdict: posts with their verdicts matured (same as GET /studio/posts)
-            posts.forEach((p: any) => applyVerdict(p, formats));
+            // verdict: posts with their calls, lines and follow-ups
+            posts.forEach((p: any) => applyVerdict(p));
+            const pagePosts = postsForPage(posts, variants);
 
             // week strip: last 7 days plus up to 3 concrete next actions
             const DAY = 86400000;
@@ -1737,7 +1889,7 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 post: { items: postItems },
                 clips: { items: clipItems },
                 families: UGC_FAMILIES,
-                verdict: { posts, summary: summarise(posts, formats) },
+                verdict: { posts: pagePosts, summary: summarise(posts, formats), loop: loopSummary(posts) },
                 week: { posted7d, filmed7d, scriptsReady: scriptCounts.ready, today: today.slice(0, 3) },
             });
         }
@@ -2103,14 +2255,12 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
         // ---- posts
         if (cleanPath === '/studio/posts' && method === 'GET') {
             const [posts, { formats }] = await Promise.all([loadPosts(deps), loadFormats(deps)]);
-            // Verdicts mature with time even without a refresh.
-            posts.forEach((p: any) => applyVerdict(p, formats));
+            posts.forEach((p: any) => applyVerdict(p));
             return sendJSON({ posts, summary: summarise(posts, formats) });
         }
         if (cleanPath === '/studio/posts' && method === 'POST') {
             const body = await readBody(req);
-            const postUrl = s(body?.url);
-            if (!/^https?:\/\/(www\.|vm\.|m\.)?tiktok\.com\//i.test(postUrl)) return sendJSON({ error: 'A TikTok video URL is required' }, 400);
+            const postUrl = await resolveTikTokUrl(s(body?.url));
             const formatId = s(body?.formatId);
             if (!formatId) return sendJSON({ error: 'formatId is required' }, 400);
             const dupe = (await loadPosts(deps)).find((p: any) => p.url === postUrl);
@@ -2118,7 +2268,7 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             const snap = await fetchSnapshot(deps, postUrl);
             const postedAt = s(body?.postedAt) && !Number.isNaN(Date.parse(body.postedAt)) ? new Date(body.postedAt).toISOString() : postedAtFromUrl(postUrl) || nowIso();
             const post: any = { id: newId(), ...(s(body?.variantId) ? { variantId: s(body.variantId) } : {}), formatId, url: postUrl, postedAt, snapshots: [snap], ...(s(body?.notes) ? { notes: s(body.notes) } : {}) };
-            applyVerdict(post, (await loadFormats(deps)).formats);
+            applyVerdict(post);
             await withLock('posts', async () => {
                 const posts = await loadPosts(deps);
                 posts.push(post);
@@ -2149,14 +2299,19 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             return sendJSON({ post });
         }
         if (cleanPath === '/studio/posts/refresh-all' && method === 'POST') {
-            const ids = (await loadPosts(deps)).map((p: any) => p.id);
-            let credits = 0;
-            const errors: string[] = [];
-            for (const id of ids) {
-                try { await refreshPost(deps, id); credits++; } catch (e) { credits++; errors.push(`${id}: ${(e as Error).message}`); }
-            }
+            // Older videos have stopped moving; reading them again only costs credits.
+            const ids = (await loadPosts(deps)).filter((p: any) => Date.now() - Date.parse(p.postedAt) < 31 * 86400000).map((p: any) => p.id);
+            const errors = await refreshPosts(deps, ids);
+            const credits = ids.length;
             const [posts, { formats }] = await Promise.all([loadPosts(deps), loadFormats(deps)]);
             return sendJSON({ posts, credits, summary: summarise(posts, formats), ...(errors.length ? { errors } : {}) });
+        }
+        const fu = cleanPath.match(/^\/studio\/posts\/([\w-]+)\/followups$/);
+        if (fu && method === 'POST') {
+            const post = (await loadPosts(deps)).find((p: any) => p.id === fu[1]);
+            if (!post) return sendJSON({ error: 'Post not found' }, 404);
+            void runFollowups(deps, post.id);
+            return sendJSON({ started: true }, 202);
         }
         const pr = cleanPath.match(/^\/studio\/posts\/([\w-]+)\/refresh$/);
         if (pr && method === 'POST') return sendJSON({ post: await refreshPost(deps, pr[1]) });
@@ -2168,7 +2323,7 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 const p = posts.find((x: any) => x.id === pm[1]);
                 if (!p) return null;
                 for (const k of ['variantId', 'formatId', 'notes', 'postedAt'] as const) if (patch?.[k] !== undefined) p[k] = patch[k];
-                applyVerdict(p, (await loadFormats(deps)).formats);
+                applyVerdict(p);
                 await savePosts(deps, posts);
                 return p;
             });
