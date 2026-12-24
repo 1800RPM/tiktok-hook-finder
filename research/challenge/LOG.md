@@ -6,6 +6,7 @@
   Fresh-eyes critique (subagent, 8 points + 1), applied: chime + auto-next (iPhone ignores vibrate), worst-version field for Linehan's catastrophe step, ex example without the "drunk text at 2 a.m." stereotype, "sulk" removed, feedback branch for a readiness drop, promise wording softened, TIPP added for 8+, mobile padding, share button, named skills in the app pitch. Skipped: moving the app pitch above the plan. Tested live after fix: examples load, rehearsal steps switch, no console errors.
 - AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts. @dbt.skills.daily and Pinterest not connected -> 6 slideshows still waiting (day 7 of 30 without a social channel).
 - Numbers (first opens, distinct devices): 12-22 125, 12-23 110 (65/45), 12-24 53 by ~19:20 (36/17, Christmas Eve dip). Not attributable to Claude (no posts; tool pages 0-5 days old). Tracked installs still unreadable (pt missing, Play referrer report not read).
+- Incident: removing the scratchpad worktree with `git worktree remove --force` followed the node_modules junction and emptied G:\Projects\website\node_modules. Restored the same run with `npm ci` from Timo's lockfile (577 packages, package.json/lock untouched). PLAN.md run notes now say how to clean up safely.
 - Spend: $0 of $75.
 - Next: post the moment TikTok or Pinterest is connected; render 1000x1500 worksheet pins for the 10 tool pages ($0); read Play Console acquisition for utm_source=claude; 11th /tools/ page (IMPROVE the moment picker -> /guides/improve-the-moment, or wise mind check-in).
 

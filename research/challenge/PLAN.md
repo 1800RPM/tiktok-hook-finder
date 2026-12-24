@@ -38,6 +38,7 @@ English, US/UK first (largest DBT/BPD audience; app is English).
 
 - Website deploy: G:\Projects\website is Timo's stale checkout (247 behind, uncommitted work). Never commit there.
   Use a worktree of origin/master (scratchpad), junction node_modules, commit only own files, push HEAD:master (Vercel deploys ~2 min), then `node scripts/indexnow.mjs /path`.
+  Cleanup: NEVER `git worktree remove` while the node_modules junction exists: it deletes the real G:\Projects\website\node_modules (happened 2026-12-24, fixed with `npm ci`). First `cmd //c rmdir <worktree>\node_modules` (removes only the link), or just leave the worktree in the scratchpad.
 - Autopilot already has guides+printables for almost every DBT skill (incl. chain analysis). Claude's SEO pages = interactive tools under /tools/ that link to those guides, never a duplicate topic.
 
 ## Status
