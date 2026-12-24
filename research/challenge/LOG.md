@@ -1,5 +1,14 @@
 # Challenge log (newest on top)
 
+## 2026-12-24 ~09:45 — day 6/7: ninth SEO tool live
+- Live: https://dbt-mind.com/tools/self-soothe-kit (DBT self-soothe kit builder: kit type box / pocket / phone filters the ideas, 1-3 picks per sense for all five senses + own idea per sense, kit summary with "still open" senses, copy button, optional "use it now" with 0-10 before/after, 5/10/15 min timer and next-skill message; 3 examples: after a fight, anxious at work, lonely at night). Targets "self soothe box / kit ideas" (the guide /guides/self-soothe-skill targets "self soothe DBT" and keeps its printable; the tool links to it).
+  Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=self-soothe-kit (bottom) and self-soothe-kit-inline (new: buttons right under the finished kit). Website master 03d5bc7 + 172232e, sitemap entry, IndexNow 200 OK, tsc clean.
+  Fresh-eyes critique (subagent, 8 points), all 8 fixed: crisis line + findahelpline under the hero, example scrolls to the kit on phones, 0-10 buttons 2 rows on phones (were 19 px wide), LED candle instead of a candle by the bed, essential oil "to smell only", keyword H1 + shorter title, inline store buttons, copy text fixes.
+- AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts. @dbt.skills.daily and Pinterest not connected -> 6 slideshows still waiting (day 7 of 30 without a social channel).
+- Numbers (first opens, distinct devices): 12-21 86, 12-22 125, 12-23 110 final (65/45), 12-24 19 by ~09:15 (13/6). Three days in a row above the 96 baseline. Not attributable to Claude (no posts; tool pages 0-5 days old). Tracked installs still unreadable (pt missing, Play referrer report not read).
+- Spend: $0 of $75.
+- Next: post the moment TikTok or Pinterest is connected; render 1000x1500 worksheet pins for the 9 tool pages ($0); read Play Console acquisition for utm_source=claude; 10th /tools/ page (cope-ahead rehearsal planner -> /guides/cope-ahead, or IMPROVE the moment picker).
+
 ## 2026-12-23 ~19:45 — day 6: eighth SEO tool live
 - Live: https://dbt-mind.com/tools/accepts-distraction (DBT ACCEPTS planner: urge box + 0-10 rating, "where are you" chips (home / work / out / in bed) filter the ideas, one pick per letter for all 7 letters + own idea, numbered plan, 10/20/30 min distraction timer, after-rating with before/after message (drop -> come back to the problem via check-the-facts / pros-and-cons; same or up -> TIPP), copy button; 3 examples: text them at 1 a.m., panic at work, waiting for a reply). Links to /guides/accepts-skill (has the printable, no duplicate), distress tolerance, pros and cons, urge surfing.
   Tracked buttons: ct=claude-seo (iOS), Play referrer utm_content=accepts-distraction. Website master 0099242 + ac90bfa, sitemap entry, IndexNow 200 OK, tsc clean.
