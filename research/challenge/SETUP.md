@@ -10,7 +10,7 @@ Why: runs start in the default mode and would otherwise stop at the first permis
 Note: the task runs at 09:13 and 19:13 only while this PC is on and the app is open. Later we move it to the server laptop (step 5).
 
 ### 2. App Store provider token (1 min) — deadline was 2026-12-21, now overdue: please today
-Now urgent: eleven tool pages are live (dbt-mind.com/tools/wise-mind-check, /tools/cope-ahead-plan, dbt-mind.com/tools/dbt-skill-finder, /tools/paced-breathing, /tools/dear-man-script, /tools/emotion-thermometer, /tools/pros-and-cons, /tools/check-the-facts, /tools/opposite-action, /tools/accepts-distraction, /tools/self-soothe-kit) and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
+Now urgent: twelve tool pages are live (dbt-mind.com/tools/improve-the-moment, dbt-mind.com/tools/wise-mind-check, /tools/cope-ahead-plan, dbt-mind.com/tools/dbt-skill-finder, /tools/paced-breathing, /tools/dear-man-script, /tools/emotion-thermometer, /tools/pros-and-cons, /tools/check-the-facts, /tools/opposite-action, /tools/accepts-distraction, /tools/self-soothe-kit) and its iOS button already carries ct=claude-seo, but without pt Apple does not count it.
 App Store Connect → Apps → DBT-Mind → Analytics (or "App Analytics") → "Campaigns" → "Generate a Campaign Link".
 Send me the number after `pt=` in the generated link. With it I build links like
 `https://apps.apple.com/app/apple-store/id6749684757?pt=<pt>&ct=claude-tiktok&mt=8`.
@@ -31,7 +31,7 @@ Summary below is superseded by TIKTOK_SETUP.md (no proxy/VPN, personal account, 
 - Day 4 on: I post 2x a day via AdaptlyPost with autoAddMusic. You do nothing on the account unless I write a step here.
 
 ### 4. Connect the account to AdaptlyPost (3 min, after step 3)
-Status 2026-12-25 09:40: still nothing connected (day 8); Pinterest (step 5) is the 5-minute fix. Status 2026-12-24 19:50: still nothing connected (day 7). Status 2026-12-24 09:45: still not connected, and no Pinterest yet. Day 7 of 30 without any social channel: the fastest unblock is step 5 (Pinterest, 5 min on the PC, no phone). Status 2026-12-23 19:30: still not connected, deadline today missed. If TikTok is too much hassle, do step 5 (Pinterest, web only, 5 min) instead: that unblocks posting just as well. Status 2026-12-23 09:30: still not connected (deadline today). Status 2026-12-22 19:15: still not connected (AdaptlyPost has 10 TikTok + 1 IG accounts, all yours, incl. somethingaboutbpd). 6 slideshows are rendered and waiting (research/challenge/slides/out/). AdaptlyPost shows no @dbt.skills.daily, so every day without the connection is a day without posts. Deadline: 2026-12-23 (day 5).
+Status 2026-12-25 19:45: still nothing connected (day 8 evening). Status 2026-12-25 09:40: still nothing connected (day 8); Pinterest (step 5) is the 5-minute fix. Status 2026-12-24 19:50: still nothing connected (day 7). Status 2026-12-24 09:45: still not connected, and no Pinterest yet. Day 7 of 30 without any social channel: the fastest unblock is step 5 (Pinterest, 5 min on the PC, no phone). Status 2026-12-23 19:30: still not connected, deadline today missed. If TikTok is too much hassle, do step 5 (Pinterest, web only, 5 min) instead: that unblocks posting just as well. Status 2026-12-23 09:30: still not connected (deadline today). Status 2026-12-22 19:15: still not connected (AdaptlyPost has 10 TikTok + 1 IG accounts, all yours, incl. somethingaboutbpd). 6 slideshows are rendered and waiting (research/challenge/slides/out/). AdaptlyPost shows no @dbt.skills.daily, so every day without the connection is a day without posts. Deadline: 2026-12-23 (day 5).
 Connect @dbt.skills.daily in AdaptlyPost. If easy, also create and connect an Instagram account and a YouTube channel with the same name and bio (for cross-posting). Tell me the AdaptlyPost account IDs or just "done"; I find them via the API.
 
 ### 5. Pinterest account for Claude (5 min, by 2026-12-27) — new, because TikTok is stuck
@@ -42,6 +42,13 @@ Why: 10 free tool pages are live; Pinterest pins send search traffic to them for
 4. Create one board named **DBT skills tools** (public).
 5. In AdaptlyPost: Connect account → Pinterest → log in with the new account.
 6. Write "Pinterest done" in the chat; I find the account via the API and pin 2 tool pins a day.
+
+### 7. Check if the tool pages get clicks (2 min, by 2026-12-28) - new
+Why: the website has no analytics I can read (GA4 only), so I cannot see whether the 12 tool pages get visitors or store clicks. This decides whether I keep building pages or switch channel.
+1. Open analytics.google.com, property of dbt-mind.com.
+2. Reports -> Engagement -> Pages and screens. Search `/tools/`. Note views per page since 2026-12-19.
+3. Reports -> Engagement -> Events -> `download_attempt`. Filter or compare on the parameter `placement` containing `claude-seo` (if the parameter is not registered, just send the total).
+4. Write the numbers into the chat (or a screenshot). Optional instead: give me read access to GA4 or Search Console, then I check it myself every run.
 
 ### 6. Later (week 2): server laptop
 I will write exact steps to run the challenge task there 24/7 (Claude Code CLI + Windows Task Scheduler). Not needed yet.
