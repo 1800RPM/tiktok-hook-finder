@@ -1235,7 +1235,7 @@
                 ${isB ? `<span class="lbl">Über der App (optional)</span><div class="cut-row react"><input type="text" class="cut-input" data-cut="reaction" maxlength="60" autocomplete="off" aria-label="Reaktion über dem App-Screen" placeholder="z. B. ah. 75." value="${esc(d.reaction)}">${posSeg('reactionPos', 'Position der Reaktion')}</div>` : ''}
                 <div class="row-actions sug-act"><button type="button" class="btn small" data-act="cut-hooks"${!main || sugBusy ? ' disabled' : ''}>${sugBusy ? '<span class="spinner"></span>Clip wird gelesen … ~30 s' : hooks.length ? 'Neue Vorschläge' : 'Texte vorschlagen lassen'}</button>
                     ${ui.errs.has(`hooks:${id}`) ? `<span class="field-err">${esc(ui.errs.get(`hooks:${id}`))}</span>` : ''}</div>
-                ${hooks.length ? `<ul class="sug">${hooks.map((h, i) => `<li><button type="button" class="${h.hook === d.hook ? 'is-on' : ''}" data-act="cut-pick" data-i="${i}"><span class="qscore ${h.score >= 8 ? 'hi' : h.score >= 7 ? 'mid' : 'lo'} num">${esc(h.score || '?')}</span><span class="sug-t"><b>${esc(h.hook)}</b>${h.reaction ? `<em>über der App: ${esc(h.reaction)}</em>` : ''}<small>${esc(h.verdict || '')}</small></span></button></li>`).join('')}</ul>` : ''}
+                ${hooks.length ? `<ul class="sug">${hooks.map((h, i) => `<li><button type="button" class="${h.hook === d.hook ? 'is-on' : ''}" data-act="cut-pick" data-i="${i}"><span class="qscore ${h.score >= 8 ? 'hi' : h.score >= 7 ? 'mid' : 'lo'} num">${esc(h.score || '?')}</span><span class="sug-t"><b>${esc(h.hook)}</b>${h.reaction ? `<em>über der App: ${esc(h.reaction)}</em>` : ''}${h.caption && h.hook === d.hook ? `<em>Beschreibung: ${esc(h.caption)}</em>` : ''}<small>${esc(h.verdict || '')}</small></span></button></li>`).join('')}</ul>` : ''}
             </section>
             ${main ? `<section class="step"><h2><span class="num">3</span>Länge</h2>
                 ${len('main', main, isB ? 'Gesicht' : 'Clip')}${isB ? len('app', app, 'App') : ''}
@@ -1460,12 +1460,27 @@
         const box = (label, text) => (text ? `<div class="copy"><span class="k">${label}</span><p>${esc(text)}</p><button type="button" class="btn small" data-act="copy" data-text="${esc(text)}">Kopieren</button></div>` : '');
         return `<h1 class="cut-done">Video ist fertig</h1>
             <p class="d-sub">Herunterladen, posten, dann den Link <button type="button" class="linkish" data-nav="gepostet">unter Gepostet</button> eintragen.</p>
-            ${box('Caption', caption)}${box('Angepinnter Kommentar', v.pinnedComment)}
+            ${box('Beschreibung', caption)}
+            <div class="row-actions cap-act"><button type="button" class="btn small" data-act="cap-new"${ui.busy.has(`cap:${v.id}`) ? ' disabled' : ''}>${ui.busy.has(`cap:${v.id}`) ? '<span class="spinner"></span>Wird geschrieben …' : v.caption ? 'Andere Beschreibung' : 'Beschreibung schreiben'}</button>${ui.errs.has(`cap:${v.id}`) ? `<span class="field-err">${esc(ui.errs.get(`cap:${v.id}`))}</span>` : ''}</div>
+            ${box('Angepinnter Kommentar', v.pinnedComment)}
             <ul class="post-notes">
                 <li>Sound in TikTok wählen</li>
                 <li>Inhaltsoffenlegung an, „Deine Marke“</li>
                 ${v.family === 'hook-demo' ? '<li>Kurz schauen: keine privaten Einträge im App-Teil?</li>' : ''}
             </ul>`;
+    }
+
+    async function newCaption() {
+        const c = ui.cuts.get(ui.cutId);
+        const key = `cap:${ui.cutId}`;
+        if (!c || ui.busy.has(key)) return;
+        ui.busy.add(key); ui.errs.delete(key); renderAll();
+        try {
+            const j = await api(`/studio/variants/${encodeURIComponent(c.state.variant.id)}/caption`, { method: 'POST', body: {} });
+            c.state.variant.caption = j.variant.caption;
+        } catch (e) { ui.errs.set(key, e.message || 'Fehlgeschlagen'); }
+        ui.busy.delete(key);
+        renderAll();
     }
 
     async function copyText(btn) {
@@ -2070,6 +2085,7 @@
         else if (a === 'cut-build') buildCut();
         else if (a === 'cut-edit') { const c = ui.cuts.get(ui.cutId); if (c) { c.showEdit = true; renderAll(); } }
         else if (a === 'copy') copyText(b);
+        else if (a === 'cap-new') newCaption();
         else if (a === 'discard-variant') discardVariant(id);
         else if (a === 'filmed') filmedVariant(id);
         else if (a === 'refresh-all') refreshAll();

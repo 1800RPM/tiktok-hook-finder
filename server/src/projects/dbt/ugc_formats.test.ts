@@ -78,3 +78,9 @@ test('the app part must be a moving recording, not a still', () => {
     expect(stillFor(late, 0, 4)).toBe(2);
     expect(stillFor(late, 5.2, 8)).toBeNull();
 });
+
+test('a format A line complains about the app, it does not teach the skill', () => {
+    const r = (hook: string) => lintFamily({ family: 'hook-video', hook }).map((i) => i.rule);
+    for (const t of ['my dbt app wants broccoli on my face, the cold part of tipp', 'when your tension hits 90 and your dbt app says cold water', 'my dbt app says cold on the face calms the body down']) expect(r(t)).toContain('format-explains');
+    for (const t of ['holding stupid frozen broccoli on my stupid face because my dbt app said so', 'told my dbt app i was losing it and it sent me to the freezer', "is anyone else's dbt app making them hold frozen broccoli on their face or is it just mine??"]) expect(r(t)).toEqual([]);
+});

@@ -34,6 +34,7 @@ export const UGC_FAMILIES: Family[] = [
         dos: [
             'Die Zeile erwähnt „my dbt app“, sonst sieht niemand, dass es eine App gibt.',
             'Du machst im Bild genau das, was die Zeile sagt. Das Komische ist die Handlung.',
+            'Die App ist der Chef oder die Nervensäge, nie die Hilfe. Der Skill wird nicht erklärt.',
             'Trocken schauen, nicht spielen.',
         ],
         examples: [
@@ -122,6 +123,7 @@ export function lintFamily(v: any): FormatIssue[] {
     }
     if (fam.id === 'hook-video') {
         if (main && !APP_HINT.test(main)) add('format-app-hint', 'block', 'Format A zeigt keinen App-Screen, also muss die Zeile „dbt app“ enthalten. Sonst merkt niemand, dass es eine App gibt.');
+        if (main && explainsSkill(main)) add('format-explains', 'warn', 'Die Zeile erklärt den Skill (Skill-Name, Tension-Zahl oder Wirkung). Die Vorbilder schimpfen nur über die App. Der Skill gehört in den angehefteten Kommentar.');
         if (appShots.length) add('format-app-shot', 'block', 'Format A hat keinen App-Screen. Nimm den App-Shot raus oder wechsle zu Format B.');
         if (timeline.length > 1) add('format-overlays', 'block', `Format A hat genau eine Zeile, dieses Script hat ${timeline.length} Textblöcke.`);
     }
@@ -165,12 +167,48 @@ export function familyForProof(proof: any): FamilyId {
 
 const fmtPlays = (p: number) => (p >= 1e6 ? `${(p / 1e6).toFixed(1)}M` : `${Math.round(p / 1000)}k`);
 
+/** The three line shapes for format A, read off the covers of 50 silent app videos (2026-12-25,
+ *  research/tiktok/ugc_test_2026-12/BROCCOLI_HOOKS_50.md). In every one the app is the boss or the nuisance, never the helper. */
+export const HOOK_SHAPES = [
+    {
+        id: 'app-is-the-reason', label: 'App als Grund',
+        how: 'He does something silly and annoying, and the only reason is that the dbt app wants it. Grumpy obedience. Strongest version: put one mocking everyday word ("stupid", "dumb little") on the action AND echo the same word later in the line on something else, so the second one is the laugh.',
+        originals: ['"Doing stupid push ups for my finch to go on a stupid adventure" (Finch, 13.3M)', '"added a guy on airbuds because he said he liked metal too and this is the first song i saw" (Airbuds, 1.1M)'],
+    },
+    {
+        id: 'app-acts-up', label: 'App als Nervensäge',
+        how: 'A tiny story: something happened to him, and the dbt app answered with something absurdly practical, badly timed or bossy. The app is a character that acts (sends him somewhere, makes him do it), and the last words are the surprise. Never what the app says about the skill.',
+        originals: ['"pov: todays BeReal had the worst timing" (BeReal, 10.2M)', '"My sleep cycle app after i toss and turn for an hour" (Sleep Cycle, 2.9M)'],
+    },
+    {
+        id: 'only-me', label: 'Frage an alle',
+        how: 'An honest, slightly worried question to everybody: does your dbt app make you do this too, or only mine? It treats the absurd action as if it might be normal. People answer it in the comments.',
+        originals: ['"sooo is anyone else having period symptoms but no period?!?" (Stardust, 836k)', '"if your man isn\'t making you log hearts on flo daily what\'s he even doing" (Flo, 1.7M)'],
+    },
+] as const;
+export const shapeById = (id: any) => HOOK_SHAPES.find((h) => h.id === String(id || ''));
+
+/** A format A line that teaches the skill instead of complaining about it: skill names, tension numbers, what cold does to the body. */
+const EXPLAINS = /\b(tipp|accepts|improve skill|dear ?man|wise mind|opposite action|paced breathing|radical acceptance|urge surfing)\b|\b(tension|distress|anspannung)\b[^.?!]{0,20}\d|\d{2,3}\s*(\/|out of)\s*100|\b(calms?|regulates?|resets?|activates?)\b[^.?!]{0,20}\b(body|nervous system|nerves|brain)\b/i;
+export const explainsSkill = (t: any) => EXPLAINS.test(str(t));
+
+const SHAPES_PROMPT = `THE LINE HAS ONE OF THREE SHAPES (read off 50 real app videos; for format A this wins over every general hook rule, also over "short wins" and "use a number"):
+${HOOK_SHAPES.map((h) => `- "${h.id}": ${h.how}\n  Real lines (steal the shape, never the words): ${h.originals.join('; ')}`).join('\n')}
+What all three share:
+- He is a bit annoyed or puzzled by the app. The app is never helpful, smart or recommended. If the line could stand in an app store text, it is dead.
+- The skill is NEVER explained: no skill name (tipp, opposite action), no tension or distress number, no "cold calms the body". The skill goes into the pinned comment.
+- 11-18 words, ONE sentence in one breath, like a text to a friend. No afterthought sentence behind it ("the broccoli was for dinner" style add-ons kill it). The concrete object from the clip is in it. The funniest words come last.
+- The mocking-word echo is one trick, not the style: at most one line in three uses it.
+- Test: read it without the clip. If nobody would smile or answer, throw it away.`;
+
 const FAMILY_PROMPTS: Record<FamilyId, string> = {
     'hook-video': `FORMAT A "hook-video": one line of text over one clip, on screen the whole time. 5-10 s, one shot, silent, NO app screen anywhere.
 - Because the app is never shown, the line itself MUST contain "dbt app" (usually "my dbt app"). Never the app's name.
-- The app is the deadpan reason for a slightly ridiculous real action: the line says what he is doing and that the dbt app wants it, the clip shows him doing exactly that. Not a recommendation, not a feature.
+- The clip shows him doing one slightly ridiculous real action, and the line blames the dbt app for it. Not a recommendation, not a feature.
 - The action has to be a real step of a real DBT skill from the app facts.
-- 6-20 words. textTimeline = exactly ONE block, role "hook", for the whole length. shots = exactly ONE.`,
+- 6-20 words. textTimeline = exactly ONE block, role "hook", for the whole length. shots = exactly ONE.
+
+${SHAPES_PROMPT}`,
     'hook-demo': `FORMAT B "hook-demo": face with one line for 4-5 s, then a hard cut to a full-screen recording of the app for 3-5 s. 7-11 s in total, silent.
 - The line opens a question or an unfinished moment. The app screen is the ANSWER or the punchline to exactly that line. Test: cover the app screen; if the line is already complete without it, the idea is not format B.
 - The app part is ALWAYS a real video recording of the phone screen while he uses the app. Never a screenshot, a still image, a mockup or a zoom into a picture.
