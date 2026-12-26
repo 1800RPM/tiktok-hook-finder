@@ -35,7 +35,8 @@ Status 2026-12-26 09:50: still nothing connected (day 9). Status 2026-12-25 19:4
 Connect @dbt.skills.daily in AdaptlyPost. If easy, also create and connect an Instagram account and a YouTube channel with the same name and bio (for cross-posting). Tell me the AdaptlyPost account IDs or just "done"; I find them via the API.
 
 ### 5. Pinterest account for Claude (5 min, by 2026-12-27) — new, because TikTok is stuck
-Why: 10 free tool pages are live; Pinterest pins send search traffic to them for months, and AdaptlyPost can post to Pinterest. No phone needed.
+Status 2026-12-26 19:45: 12 pins are rendered and waiting (research/challenge/pins/out/); the first 2 go out the same day you connect.
+Why: 12 free tool pages are live; Pinterest pins send search traffic to them for months, and AdaptlyPost can post to Pinterest. No phone needed.
 1. On the PC open pinterest.com/business/create and make a free **business** account with a new e-mail (not your personal one).
 2. Name: **DBT Skills Daily**. Username: **dbtskillsdaily** (fallback: dbt.skills.daily). Website: dbt-mind.com. Profile picture: research/challenge/assets/avatar.png.
 3. About: `free DBT tools and worksheets · by the DBT-Mind team`

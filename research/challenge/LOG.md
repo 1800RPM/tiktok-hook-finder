@@ -1,5 +1,13 @@
 # Challenge log (newest on top)
 
+## 2026-12-26 ~19:45 - day 9 evening: 12 Pinterest pins ready (posting starts the day Pinterest is connected)
+- Built: research/challenge/pins/ (render.mjs + pins.json + out/*.png): 12 pins 1000x1500, one per /tools page, in the dbt-mind.com brand (Playfair + Jakarta, colour per tool group) with a real mobile screenshot of each live tool, footer with the pin's own URL. pins.json holds Pinterest title (with "worksheet", the search term), description with hashtags and a tracked link (utm_source=pinterest&utm_campaign=claude-pins) per pin.
+  Fresh-eyes critique (subagent, 8 points), 6 applied: skill name in every headline (max 2 lines), underline never breaks across lines, contractions, dark app-ad footer replaced by a quiet per-slug URL, fade instead of cut-off text, colour per group, opposite-action description softened ("can help"). Skipped: filled-in/result screenshots instead of the empty first step (needs per-page clicking, ~1 h); the stereotype-near example chips on the tool pages themselves ("text my ex at 1 a.m.") stay for now.
+- AdaptlyPost: still only Timo's 10 TikTok + 1 IG accounts. @dbt.skills.daily and Pinterest not connected (day 9 of 30 without a social channel).
+- Numbers (first opens, distinct devices): 12-24 64 (41/23), 12-25 67 (42/25), 12-26 66 by ~19:15 (38/28). Holiday level, below the 96 baseline. Not attributable to Claude. Tracked installs still unreadable.
+- Spend: $0 of $75.
+- Next: when Pinterest is connected, 2 pins/day via AdaptlyPost from pins.json (12 pins = 6 days, then filled-in screenshot variants); GA4 numbers (SETUP 7) decide page 13 vs. page polish.
+
 ## 2026-12-26 ~09:50 - day 8/9: /tools hub + internal links (the 12 pages were orphans)
 - Finding: no page on dbt-mind.com linked to any of the 12 tool pages (only the sitemap), and a web search for site:dbt-mind.com/tools finds nothing yet. Orphan pages get crawled and ranked slowly, so a 13th page would add little.
 - Live: https://dbt-mind.com/tools (hub "Free DBT tools and exercises, one skill at a time": 12 tools grouped by moment (feeling too big / not sure what to do / about a person / hard moment coming), jump chips, tappable crisis numbers 988/116 123/112 + findahelpline, CollectionPage+ItemList+FAQ schema, app CTA with tracked buttons content=tools-hub). Every tool page now has a "More free DBT exercises" block above the FAQ (6 related tools, same group first) + "All 12 tools" link to the hub. Shared list app/tools/toolsList.ts. Sitemap entry (priority 0.9). Website master 35560f8 + 06949ec, tsc clean, IndexNow 200 OK for all 13 URLs.
