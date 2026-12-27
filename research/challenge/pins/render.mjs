@@ -24,7 +24,12 @@ for (const p of pins) {
   const decline = site.getByRole('button', { name: 'Decline' });
   if (await decline.count()) await decline.first().click();
   await site.addStyleTag({ content: 'header,nav,[class*=sticky],[class*=fixed]{display:none!important}' });
-  const top = await site.evaluate(() => {
+  // optional per pin: click a button first (e.g. load a filled-in example) and start the shot at a heading
+  if (p.click) await site.getByRole('button', { name: p.click }).first().click();
+  const top = p.scrollTo ? await site.evaluate(t => {
+    const h = [...document.querySelectorAll('h2, p')].find(e => e.textContent?.trim().startsWith(t));
+    return h ? h.getBoundingClientRect().top + window.scrollY - 30 : 0;
+  }, p.scrollTo) : await site.evaluate(() => {
     const el = [...document.querySelectorAll('main *')].find(e => /^Try an example/.test(e.textContent?.trim() || '') && e.children.length < 6);
     if (el) {
       const card = el.closest('section, div[class*=rounded]') || el;
@@ -63,7 +68,7 @@ h1 u{text-decoration:none;white-space:nowrap;background:linear-gradient(transpar
 .bar{position:absolute;left:80px;right:80px;bottom:56px;text-align:center}
 .bar b{white-space:nowrap;font-size:38px;font-weight:700;color:#1b2127}.bar b span{color:#e2733a}
 `;
-const TINT = { much: ['#fde3cf', '#f8ece2', '#fdf8f4'], decide: ['#dfe6f5', '#eceff8', '#f7f8fc'], people: ['#dcefe0', '#ebf4ec', '#f6faf6'], prepare: ['#f3e3c4', '#f6eddc', '#fcf8f0'] };
+const TINT = { much: ['#fde3cf', '#f8ece2', '#fdf8f4'], decide: ['#dfe6f5', '#eceff8', '#f7f8fc'], people: ['#dcefe0', '#ebf4ec', '#f6faf6'], prepare: ['#f3e3c4', '#f6eddc', '#fcf8f0'], track: ['#e3e2f3', '#efeef8', '#f8f8fc'] };
 const pg = await b.newPage({ viewport: { width: 1000, height: 1500 } });
 for (const p of pins) {
   if (only && p.slug !== only) continue;
