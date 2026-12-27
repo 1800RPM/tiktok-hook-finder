@@ -61,7 +61,7 @@ h1 u{text-decoration:none;white-space:nowrap;background:linear-gradient(transpar
 .phone:after{content:'';position:absolute;left:0;right:0;bottom:0;height:260px;background:linear-gradient(rgba(255,255,255,0),#fff 85%)}
 .phone img{width:100%;display:block}
 .bar{position:absolute;left:80px;right:80px;bottom:56px;text-align:center}
-.bar b{font-size:38px;font-weight:700;color:#1b2127}.bar b span{color:#e2733a}
+.bar b{white-space:nowrap;font-size:38px;font-weight:700;color:#1b2127}.bar b span{color:#e2733a}
 `;
 const TINT = { much: ['#fde3cf', '#f8ece2', '#fdf8f4'], decide: ['#dfe6f5', '#eceff8', '#f7f8fc'], people: ['#dcefe0', '#ebf4ec', '#f6faf6'], prepare: ['#f3e3c4', '#f6eddc', '#fcf8f0'] };
 const pg = await b.newPage({ viewport: { width: 1000, height: 1500 } });
@@ -72,7 +72,7 @@ for (const p of pins) {
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body style="--t1:${TINT[p.group][0]};--t2:${TINT[p.group][1]};--bg:${TINT[p.group][2]}">
   <div class="wrap"><div class="pill"><b>Free</b> DBT tool, no sign-up</div><h1>${head}</h1><div class="sub">${esc(p.sub)}</div>
   <div class="phone"><img src="data:image/png;base64,${shot}"></div></div>
-  <div class="bar"><b>dbt-mind.com<span>/tools/${p.slug}</span></b></div></body></html>`;
+  <div class="bar"><b style="${p.slug.length > 22 ? 'font-size:32px' : ''}">dbt-mind.com<span>/tools/${p.slug}</span></b></div></body></html>`;
   await pg.setContent(html, { waitUntil: 'networkidle' });
   await pg.evaluate(() => document.fonts.ready);
   await pg.screenshot({ path: path.join(dir, 'out', p.slug + '.png') });
