@@ -79,7 +79,7 @@
     const OLD_H = 1620;
     // The Cozy list (2026-12-19) is 3:4 like the @kimestudy posts it copies (1080x1440).
     const COZY_H = 1440;
-    const heightOf = (slide) => (slide?.h === OLD_H ? OLD_H : slide?.h === COZY_H ? COZY_H : H);
+    const heightOf = (slide) => (slide?.h === OLD_H ? OLD_H : slide?.h === COZY_H ? COZY_H : slide?.h === 1350 ? 1350 : H);
 
     // The photo fills the frame; zoom and focus (0 to 1 on each axis) pick the crop.
     function drawCover(ctx, img, photo, h = H) {
@@ -822,6 +822,7 @@
         if (slide?.look === 'cozylist') return renderCozy(slide);
         if (slide?.look === 'mood') return renderMood(slide);
         if (slide?.look === 'endodump') return renderDump(slide);
+        if (slide?.look === 'congrats') return congratsSlides.render(slide, libraryImage, textBoxes);
         await document.fonts?.load?.('600 50px "TikTok Native"').catch(() => {});
         const h = heightOf(slide);
         const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = h;
