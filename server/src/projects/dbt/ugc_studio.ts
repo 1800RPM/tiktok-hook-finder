@@ -1613,8 +1613,11 @@ async function clipHooks(deps: Deps, id: string, body: any) {
     const v = variants.find((x: any) => x.id === id);
     if (!v) throw Object.assign(new Error('Unknown clip'), { status: 404 });
     const mp4 = path.join(studioDir(deps), 'uploads', id, 'main.mp4');
-    if (!(await Bun.file(mp4).exists())) throw Object.assign(new Error('Upload the clip first (POST /studio/upload/:id?slot=main).'), { status: 400 });
-    const note = s(body?.note).slice(0, 600) || s(v.notes);
+    // Before filming there are no frames: the planned scene (shot list) takes their place.
+    const filmed = await Bun.file(mp4).exists();
+    const scene = (Array.isArray(v.shots) ? v.shots : []).map((x: any) => s(x?.what)).filter(Boolean).join(' / ');
+    const note = s(body?.note).slice(0, 600) || s(v.notes) || (filmed ? '' : scene);
+    if (!filmed && !note) throw Object.assign(new Error('Erst beschreiben, was du drehst, oder den Clip hochladen.'), { status: 400 });
 
     const family = familyById(body?.family) || familyById(v.family) || familyById('hook-video')!;
     // Contact sheet of the part that will be used, plus one of the app recording for format B.
@@ -1630,10 +1633,10 @@ async function clipHooks(deps: Deps, id: string, body: any) {
         if (sh.code !== 0 || !(await Bun.file(jpg).exists())) throw Object.assign(new Error(`ffmpeg contact sheet failed: ${sh.err.trim().slice(-200)}`), { status: 500 });
         return { b64: Buffer.from(await Bun.file(jpg).arrayBuffer()).toString('base64'), len: Math.round(len * 10) / 10, fps };
     };
-    const mainSheet = await sheetOf('main');
-    const durationSec = mainSheet.len;
-    const fps = mainSheet.fps;
-    const hasApp = family.id === 'hook-demo' && await Bun.file(path.join(studioDir(deps), 'uploads', id, 'app.mp4')).exists();
+    const mainSheet = filmed ? await sheetOf('main') : null;
+    const durationSec = mainSheet?.len || family.faceSec[1]!;
+    const fps = mainSheet?.fps || 0;
+    const hasApp = filmed && family.id === 'hook-demo' && await Bun.file(path.join(studioDir(deps), 'uploads', id, 'app.mp4')).exists();
     const appSheet = hasApp ? await sheetOf('app') : null;
     const appFacts = (await Bun.file(path.join(studioDir(deps), 'APP_FACTS.md')).text().catch(() => '')).trim();
     const pov = s(v.pov) === 'founder' ? 'founder' : 'user';
@@ -1643,23 +1646,26 @@ async function clipHooks(deps: Deps, id: string, body: any) {
     const shaped = family.id === 'hook-video';
 
     const system = [
-        'You write the on-screen text for a TikTok clip the founder ALREADY FILMED. The clip is fixed; only the text on top is yours.',
+        filmed ? 'You write the on-screen text for a TikTok clip the founder ALREADY FILMED. The clip is fixed; only the text on top is yours.'
+            : 'You write the on-screen text for a TikTok clip the founder is ABOUT TO FILM. The scene is fixed and described in words; only the text on top is yours.',
         PERSONA, IDEAL_VIEWER, HARD_RULES, HOOK_CRAFT, IDEA_REGISTER,
         `THE FORMAT (every text must follow it):\n${familyPrompt(family.id)}`,
         appFacts ? `APP FACTS (only reference features that exist, exact names):\n${appFacts.slice(0, 4000)}` : '',
         `How to work:
-1. Read the contact sheet (frames at ${fps.toFixed(1)} fps, left to right, top to bottom; black tiles are past the end). Describe ONLY what is visible: props, actions, expression, where the empty space for text is. The founder's note says what he really does; when a frame is ambiguous, describe it the way the note says.
+1. ${filmed ? `Read the contact sheet (frames at ${fps.toFixed(1)} fps, left to right, top to bottom; black tiles are past the end). Describe ONLY what is visible: props, actions, expression, where the empty space for text is. The founder's note says what he really does; when a frame is ambiguous, describe it the way the note says.` : 'There are no images yet. The planned scene in the message is exactly what the clip will show: do not add props, places or a time of day.'}
 2. ${family.id === 'hook-demo'
             ? `${appSheet ? 'The SECOND image shows the app recording that comes right after the cut.' : 'The app recording is not uploaded yet; take the app screen from the founder\'s note, otherwise pick the one app screen from the app facts that fits best and name it in "why".'} Write lines that open a question which exactly this app screen answers. Add a "reaction" of 1-4 words for the app part, or leave it empty.`
             : isText
             ? 'Find a tiny scene or observation that fits this ordinary footage. The footage only has to not contradict it.'
             : 'Find what is funny or recognisable in the footage itself (an absurd prop, a deadpan face, a contrast). The clip is the proof of the line. Write exactly 3 hooks per shape, 9 in total, and name the shape in "shape".'}
-3. ${isText ? `Each text is ONE paragraph of 25-${maxWords} words` : `Each hook max ${maxWords} words (it must be readable in ${durationSec} s)`}, lowercase, all clearly different from each other. Never claim anything the frames or the founder's note do not support. Never contradict what is visible: bright daylight means no "3am"/night claims, a living room means no "in bed".
+3. ${isText ? `Each text is ONE paragraph of 25-${maxWords} words` : `Each hook max ${maxWords} words (it must be readable in ${durationSec} s)`}, lowercase, all clearly different from each other. Never claim anything the ${filmed ? 'frames or the founder\'s note do' : 'planned scene does'} not support. Never contradict what is visible: bright daylight means no "3am"/night claims, a living room means no "in bed".
 4. pov for this clip: ${pov === 'user' ? 'user — a regular person using a dbt app; no "i built", no discovery story' : 'founder — honest builder voice allowed'}.`,
         CAPTION_RULES,
         `Return ONLY JSON: {"description":"2-3 sentences of what the clip shows, including daylight or dark",${family.id === 'hook-demo' ? '"appDescription":"which app screen follows the cut and what moves on it",' : ''}"textZone":"where the empty space for the hook is (top/middle/bottom)","hooks":[{"hook":"...",${family.id === 'hook-demo' ? '"reaction":"1-4 words or empty",' : ''}${shaped ? `"shape":"${HOOK_SHAPES.map((h) => h.id).join(' | ')}",` : ''}"mechanic":"which mechanic","why":"one short line why it works on this footage","caption":"the description for exactly this hook, no hashtags"}],"pinnedComment":"short pinned comment naming the app (${pov === 'user' ? '\\"app is dbt-mind\\"' : '\\"i built dbt-mind\\"'}) and the skill","hashtags":["#dbtmind", "..."]} with exactly ${wanted} hooks.`,
     ].filter(Boolean).join('\n\n');
-    const raw = await callClaudeVision(deps.ANTHROPIC_API_KEY, system, `Clip duration: ${durationSec} s.${note ? `\nFounder's note (true facts about the clip): ${note}` : ''}\nImage 1: contact sheet of the clip.${appSheet ? ' Image 2: contact sheet of the app recording that follows the cut.' : ''}`, appSheet ? [mainSheet.b64, appSheet.b64] : mainSheet.b64);
+    const raw = !mainSheet
+        ? await callClaude(deps.ANTHROPIC_API_KEY, system, [{ role: 'user', content: `Clip duration: about ${durationSec} s.\nPLANNED SCENE: ${note}${s(v.hook) ? `\nLINE HE ALREADY HAS (write clearly different ones): ${s(v.hook)}` : ''}` }])
+        : await callClaudeVision(deps.ANTHROPIC_API_KEY, system, `Clip duration: ${durationSec} s.${note ? `\nFounder's note (true facts about the clip): ${note}` : ''}\nImage 1: contact sheet of the clip.${appSheet ? ' Image 2: contact sheet of the app recording that follows the cut.' : ''}`, appSheet ? [mainSheet.b64, appSheet.b64] : mainSheet.b64);
     const j = extractJsonObject(raw);
     let hooks: any[] = (Array.isArray(j?.hooks) ? j.hooks : [])
         .map((h: any) => ({ hook: s(h?.hook), mechanic: s(h?.mechanic), why: s(h?.why), caption: s(h?.caption).replace(/\s*#[\p{L}\p{N}_]+/gu, ''), ...(shaped && shapeById(h?.shape) ? { shape: shapeById(h.shape)!.id, shapeLabel: shapeById(h.shape)!.label } : {}), ...(family.id === 'hook-demo' && s(h?.reaction) ? { reaction: s(h.reaction).slice(0, 60) } : {}) }))
@@ -1704,6 +1710,11 @@ Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/pro
     const perShape = shaped ? HOOK_SHAPES.map((h) => sorted.find((x: any) => x.shape === h.id && x.score >= 6)).filter(Boolean) : [];
     const ranked = [...perShape, ...sorted.filter((x: any) => !perShape.includes(x))].slice(0, 5).sort((a: any, b: any) => b.score - a.score);
 
+    // The line the script came with stays on the list, so trying another one is never a loss.
+    const first = (v.clipHooks?.hooks || []).find((h: any) => h.original)
+        || (!filmed && s(v.hook) ? { hook: s(v.hook), caption: s(v.caption), reaction: s((v.textTimeline || []).find((b: any) => b.role === 'beat')?.text), original: true, score: n(v.judge?.score), verdict: s(v.judge?.verdict) } : null);
+    if (first) ranked.push(first);
+
     const result = { at: nowIso(), family: family.id, durationSec, description: s(j?.description), ...(s(j?.appDescription) ? { appDescription: s(j.appDescription) } : {}), textZone: s(j?.textZone), pinnedComment, hashtags, hooks: ranked };
     let saved: any = null;
     await withLock('variants', async () => {
@@ -1712,7 +1723,7 @@ Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/pro
         if (!x) return;
         x.clipHooks = result;
         x.family = family.id;
-        if (note) x.notes = note;
+        if (note && filmed) x.notes = note;
         x.updatedAt = nowIso();
         saved = x;
         await saveVariants(deps, all);
@@ -1771,6 +1782,28 @@ async function pickClipHook(deps: Deps, id: string, body: any) {
     const custom = s(body?.hook).slice(0, 600);
     const picked = custom ? { hook: custom, reaction: s(body?.reaction) } : ch?.hooks?.[Math.round(n(body?.index))];
     if (!picked?.hook) throw Object.assign(new Error('Pick a hook (index) or pass "hook"'), { status: 400 });
+    // Before filming: only the words change, the script stays where it is.
+    if (!(await Bun.file(path.join(studioDir(deps), 'uploads', id, 'main.mp4')).exists())) {
+        const caption = s(picked.caption) || await writeCaption(deps, v, picked.hook) || '';
+        const evidenceIds = evidenceIdsOf(await loadEvidence(deps));
+        return withLock('variants', async () => {
+            const all = await loadVariants(deps);
+            const x = all.find((y: any) => y.id === id);
+            if (!x) return null;
+            const fam = familyById(x.family);
+            x.hook = picked.hook;
+            x.caption = caption;
+            x.captionFor = hookKey(picked.hook);
+            x.textTimeline = cutTimeline({ family: x.family, hook: picked.hook, reaction: s(picked.reaction), mainSec: fam?.id === 'hook-demo' ? 4.5 : fam?.faceSec[1] || 8, appSec: 4 });
+            if (picked.score) x.judge = { score: picked.score, verdict: s(picked.verdict), ...(s(picked.fix) ? { fix: s(picked.fix) } : {}), at: nowIso() }; else delete x.judge;
+            if (!s(x.pinnedComment)) x.pinnedComment = s(ch?.pinnedComment);
+            if (!x.hashtags?.length) x.hashtags = ch?.hashtags?.length ? ch.hashtags : ['#dbtmind', '#dbt', '#dbtskills'];
+            x.updatedAt = nowIso();
+            x.lint = lintVariant(x, { evidenceIds: s(x.referenceId) ? evidenceIds : undefined });
+            await saveVariants(deps, all);
+            return x;
+        });
+    }
     return (await saveCut(deps, id, {
         family: v.family, hook: picked.hook, reaction: picked.reaction || '',
         ...(picked.score ? { judge: { score: picked.score, verdict: s(picked.verdict), ...(s(picked.fix) ? { fix: s(picked.fix) } : {}), at: nowIso() } } : {}),

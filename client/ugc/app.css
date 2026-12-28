@@ -934,6 +934,18 @@ textarea.hook.d-hook {
 .copy .k { grid-column: 1 / -1; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
 .copy p { margin: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .cap-act { margin-top: 8px; }
+.texts .copy { margin-top: 0; }
+.texts .copy + .copy { margin-top: 8px; }
+.copy.is-hook p { font-size: 19px; font-weight: 750; letter-spacing: -0.015em; line-height: 1.32; text-wrap: pretty; }
+.copy.is-hook.is-text p { font-size: 15.5px; font-weight: 650; letter-spacing: -0.005em; line-height: 1.5; }
+.texts .row-actions { margin-top: 10px; }
+.texts-hint { margin: 14px 0 0; font-size: 12.5px; color: var(--text-secondary); }
+.texts .sug { margin-top: 8px; }
+.post-card .texts { margin-bottom: 16px; }
+.d-inner .texts { margin: 12px 0 14px; }
+.new-video { display: grid; gap: 4px; margin: 14px 0 0; font-size: 13px; color: var(--text-secondary); }
+.new-video p { margin: 0; }
+.sug + .texts { margin-top: 14px; }
 .post-notes { margin: 20px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.8; color: var(--text-secondary); }
 
 .tp-hook.is-text { font-size: 17px; font-weight: 650; line-height: 1.5; text-wrap: pretty; max-width: 60ch; }
