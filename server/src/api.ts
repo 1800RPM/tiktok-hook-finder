@@ -30,6 +30,7 @@ import { generateUnhingedTips, generateUnhingedMath } from "./projects/dbt/unhin
 import { generateCoupleStory } from "./projects/dbt/couple_story";
 import { generateWeirdHacks } from "./projects/dbt/weird_hacks";
 import { generateMoodProof } from "./projects/dbt/mood_proof";
+import { generateCongrats } from "./projects/dbt/congrats";
 import { generateEndoDump } from "./projects/endo/endo_dump";
 import { generateHackPhotos } from "./projects/dbt/hack_photo";
 import { generateCozyList, generateCozySlides } from "./projects/dbt/cozy_list";
@@ -3730,6 +3731,17 @@ Output ONLY the JSON object.No markdown, no explanation.`
                         // 'mirror' = the rotating hook in three parts for the mirror-selfie hook slide (weird_hacks.ts, HOOK_SHAPES).
                         hook: body?.hook === 'mirror' ? 'mirror' : undefined,
                         hookShape: typeof body?.hookShape === 'string' ? body.hookShape.slice(0, 40) : undefined,
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
+                // "congrats, a bpd girl loves you": five silly prizes, the app is prize 2. photos = names from the shared animal pool.
+                if (body?.format === 'congrats') {
+                    return sendJSON(await generateCongrats({
+                        model,
+                        topicIndex: Number(body?.topicIndex) || 0,
+                        topic: typeof body?.topic === 'string' ? body.topic.slice(0, 40) : undefined,
+                        photos: Array.isArray(body?.photos) ? body.photos : [],
+                        previousPrizes: Array.isArray(body?.previousPrizes) ? body.previousPrizes : [],
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));
                 }
