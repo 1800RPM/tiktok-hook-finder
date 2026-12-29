@@ -1402,15 +1402,28 @@
         renderAll();
     }
 
+    // Reisst die Verbindung ab (Handy gesperrt, Netz gewechselt), schreibt der Server trotzdem fertig und speichert.
+    // Dann hier auf das Ergebnis warten, statt "Failed to fetch" zu zeigen.
+    async function lateHooks(id, before) {
+        for (let i = 0; i < 18; i++) {
+            await new Promise((done) => setTimeout(done, 5000));
+            const st = await api(`/studio/cut/${encodeURIComponent(id)}`).catch(() => null);
+            if (st?.variant?.clipHooks?.at && st.variant.clipHooks.at !== before) return st;
+        }
+        throw new Error('Die Verbindung ist abgebrochen. Nochmal versuchen.');
+    }
+
     async function suggestTexts() {
         const id = ui.cutId;
         const key = `hooks:${id}`;
         const c = ui.cuts.get(id);
         if (!c || ui.busy.has(key)) return;
+        const before = c.state.variant.clipHooks?.at || '';
         ui.busy.add(key); ui.errs.delete(key); renderAll();
         try {
             const shots = (c.state.variant.shots || []).map((x) => x.what).filter(Boolean).join(' / ');
-            const j = await api(`/studio/clips/${encodeURIComponent(id)}/hooks`, { method: 'POST', body: { family: c.draft.family, note: shots } });
+            const j = await api(`/studio/clips/${encodeURIComponent(id)}/hooks`, { method: 'POST', body: { family: c.draft.family, note: shots } })
+                .catch((e) => (e.status && e.status < 502 ? Promise.reject(e) : lateHooks(id, before)));
             c.state.variant.clipHooks = j.variant?.clipHooks;
             if (!j.variant?.clipHooks?.hooks?.length) ui.errs.set(key, 'Kein Text hat die Prüfung geschafft. Nochmal versuchen.');
         } catch (e) { ui.errs.set(key, e.message || 'Fehlgeschlagen'); }

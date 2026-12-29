@@ -82,6 +82,9 @@ const MIME: Record<string, string> = {
 
 Bun.serve({
     port: PORT,
+    // Bun closes a quiet connection after 10 s by default. Claude calls behind /api take 30 s and more, and the
+    // browser then only says "Failed to fetch" (same value as in server/src/api.ts).
+    idleTimeout: 255,
     async fetch(req, server) {
         const url = new URL(req.url);
 
