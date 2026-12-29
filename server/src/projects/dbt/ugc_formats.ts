@@ -168,8 +168,8 @@ export function familyForProof(proof: any): FamilyId {
 const fmtPlays = (p: number) => (p >= 1e6 ? `${(p / 1e6).toFixed(1)}M` : `${Math.round(p / 1000)}k`);
 
 /** The line shapes for format A, read off 50 silent app videos (2026-12-25, research/tiktok/ugc_test_2026-12/BROCCOLI_HOOKS_50.md).
- *  In those the app is the boss or the nuisance, never the helper. "off-camera" was added 2026-12-29 for clips where he only looks:
- *  the face is the reaction, the line brings the situation (BATHROOM_HOOKS.md in the same folder). */
+ *  In those the app is the boss or the nuisance, never the helper. "inner-thought" was added 2026-12-29 for clips where he only looks:
+ *  the line is a thought, never the scene (13 real face clips in BATHROOM_HOOKS.md in the same folder). */
 export const HOOK_SHAPES = [
     {
         id: 'app-is-the-reason', label: 'App als Grund',
@@ -187,12 +187,22 @@ export const HOOK_SHAPES = [
         originals: ['"sooo is anyone else having period symptoms but no period?!?" (Stardust, 836k)', '"if your man isn\'t making you log hearts on flo daily what\'s he even doing" (Flo, 1.7M)'],
     },
     {
-        id: 'off-camera', label: 'Situation dazu',
-        how: 'The clip is only his face in a room, and the line tells the social situation that is happening OUTSIDE the frame: who said what, which party or dinner he just left, what everybody out there thinks he is doing. His blank face is the reaction to it. The dbt app sits inside the situation as a normal thing he has with him, like company. Exact and everyday (a real quote, a relative, an occasion), never a joke about the furniture.',
-        originals: ['"pov ur bereal goes off while ur parents are telling u theyre getting a divorce" (BeReal, 5.9M, just a face on a train)', '"how quickly I open the flo app when I start crying over nothing" (Flo, 14.0M, just a face)', '"when i been on delivered for 13 hours but then they reply with lol and heart the message so ik that i still got it fr" (Wizz, 14.3M, a man looking into the camera)'],
+        id: 'inner-thought', label: 'Gedanke',
+        how: `The clip is only his face, and the line is the THOUGHT behind that face, typed like a message to a friend. It never says where he is or what he is doing right now. "dbt app" is what the sentence is ABOUT: take the app away and nothing is left. One of four turns:
+  (a) confession: something slightly embarrassing he does with the app, that others secretly do too;
+  (b) uncomfortable truth: having the app means finding out something about yourself you did not want to know;
+  (c) reflex: "how fast i ..." with one everyday trigger, usually a sentence people really say to you;
+  (d) news: "just found out", "yall", and then the awkward consequence.
+  The last words turn it: they expose HIM (never BPD, never other people as crazy).`,
+        originals: ['"Learning how the Hinge algorithm works means accepting that u might be chopped" (Hinge, 3.6M, just a face)', '"how quickly I open the flo app when I start crying over nothing" (Flo, 14.0M, just a face)', '"Just found out Life360 stops tracking you when you put your phone on DND" (Life360, 3.2M, a face looking to the side)', '"YALL someone ordered from my depop and they live 20 mins away" (Depop, 3.6M, just a face)'],
     },
 ] as const;
 export const shapeById = (id: any) => HOOK_SHAPES.find((h) => h.id === String(id || ''));
+
+/** A face-only line that narrates the scene (where he is, what he does there) or carries the app along like luggage. None of the
+ *  13 real face clips we read says where the person is; the founder rejected such lines on 2026-12-29. */
+const NARRATES = /\b(in|to|from) (the|this|my) (bathroom|toilet|hallway|kitchen|bedroom|car)\b|\b(standing|sitting|hiding|staring) (here|in|at)\b|\b(in|out) (here|there)\b|\b(with|and) my dbt app( and i)?\b(?! (asks?|asked|says?|said|wants?|told|tells?|just|still|keeps?|has|had|is|was|thinks?|knows?|makes?|made)\b)/i;
+export const narratesScene = (t: any) => NARRATES.test(str(t));
 
 /** A format A line that teaches the skill instead of complaining about it: skill names, tension numbers, what cold does to the body. */
 const EXPLAINS = /\b(tipp|accepts|improve skill|dear ?man|wise mind|opposite action|paced breathing|radical acceptance|urge surfing)\b|\b(tension|distress|anspannung)\b[^.?!]{0,20}\d|\d{2,3}\s*(\/|out of)\s*100|\b(calms?|regulates?|resets?|activates?)\b[^.?!]{0,20}\b(body|nervous system|nerves|brain)\b/i;
@@ -203,14 +213,14 @@ ${HOOK_SHAPES.map((h) => `- "${h.id}": ${h.how}\n  Real lines (steal the shape, 
 What all of them share:
 - He is a bit annoyed or puzzled, or completely blank. The app is never helpful, smart or recommended. If the line could stand in an app store text, it is dead.
 - The skill is NEVER explained: no skill name (tipp, opposite action), no tension or distress number, no "cold calms the body". The skill goes into the pinned comment.
-- 11-18 words, ONE sentence in one breath, like a text to a friend. No afterthought sentence behind it ("the broccoli was for dinner" style add-ons kill it). If he does something with an object, that object is in the line. If he only looks, use "off-camera" and leave the background alone: a towel, a wall or a picture behind him is not a joke. The funniest words come last.
+- 11-18 words, ONE sentence in one breath, like a text to a friend. No afterthought sentence behind it ("the broccoli was for dinner" style add-ons kill it). If he does something with an object, that object is in the line. If he only looks, use "inner-thought" and leave the room alone: where he sits and what hangs behind him is never in the line. The funniest words come last.
 - The mocking-word echo is one trick, not the style: at most one line in three uses it.
 - Test: read it without the clip. If nobody would smile or answer, throw it away.`;
 
 const FAMILY_PROMPTS: Record<FamilyId, string> = {
     'hook-video': `FORMAT A "hook-video": one line of text over one clip, on screen the whole time. 5-10 s, one shot, silent, NO app screen anywhere.
 - Because the app is never shown, the line itself MUST contain "dbt app" (usually "my dbt app"). Never the app's name.
-- Either the clip shows him doing one slightly ridiculous real action and the line blames the dbt app for it (the action is a real step of a real DBT skill from the app facts), or he only looks and the line brings the situation (shape "off-camera"). Not a recommendation, not a feature.
+- Either the clip shows him doing one slightly ridiculous real action and the line blames the dbt app for it (the action is a real step of a real DBT skill from the app facts), or he only looks and the line is his thought (shape "inner-thought"). Not a recommendation, not a feature.
 - 6-20 words. textTimeline = exactly ONE block, role "hook", for the whole length. shots = exactly ONE.
 
 ${SHAPES_PROMPT}`,

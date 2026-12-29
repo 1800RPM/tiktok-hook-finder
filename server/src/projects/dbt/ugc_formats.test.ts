@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { UGC_FAMILIES, motionFromChanges, stillFor, cutTimeline, defaultTake, familyForProof, familyPrompt, lintFamily, shapeById, stripEmoji, textStyleFor, wrapBalanced } from './ugc_formats';
+import { UGC_FAMILIES, motionFromChanges, stillFor, cutTimeline, defaultTake, familyForProof, familyPrompt, lintFamily, narratesScene, shapeById, stripEmoji, textStyleFor, wrapBalanced } from './ugc_formats';
 import { lintVariant } from './ugc_studio';
 
 const rules = (v: any) => lintFamily(v).filter((i) => i.severity === 'block').map((i) => i.rule);
@@ -85,9 +85,9 @@ test('a format A line complains about the app, it does not teach the skill', () 
     for (const t of ['holding stupid frozen broccoli on my stupid face because my dbt app said so', 'told my dbt app i was losing it and it sent me to the freezer', "is anyone else's dbt app making them hold frozen broccoli on their face or is it just mine??"]) expect(r(t)).toEqual([]);
 });
 
-test('a clip where he only looks gets a situation from outside the frame', () => {
-    expect(shapeById('off-camera')?.label).toBe('Situation dazu');
-    expect(familyPrompt('hook-video')).toContain('"off-camera"');
-    const v = { family: 'hook-video', hook: "everyone at dinner thinks i'm peeing but i'm in a meeting with my dbt app", textTimeline: [], shots: [] };
-    expect(lintFamily(v).filter((i) => i.severity === 'block')).toEqual([]);
+test('a clip where he only looks gets a thought, not a description of the scene', () => {
+    expect(shapeById('inner-thought')?.label).toBe('Gedanke');
+    expect(familyPrompt('hook-video')).toContain('"inner-thought"');
+    for (const bad of ["everyone out there thinks i'm washing my hands but i'm just standing here with my dbt app until the dessert comes out", "my aunt asked why i'm so quiet so now i'm in the bathroom with my dbt app", 'my cousin said that and my dbt app and i needed a minute']) expect(narratesScene(bad)).toBe(true);
+    for (const good of ["is it bad that i lie to my dbt app so it doesn't worry about me", 'i was ready to be mad all day and then my dbt app asked for evidence', 'how quickly i open the flo app when i start crying over nothing', 'i said i was fine and my dbt app asked again']) expect(narratesScene(good)).toBe(false);
 });
