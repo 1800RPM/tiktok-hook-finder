@@ -1641,9 +1641,12 @@ async function clipHooks(deps: Deps, id: string, body: any) {
     const appFacts = (await Bun.file(path.join(studioDir(deps), 'APP_FACTS.md')).text().catch(() => '')).trim();
     const pov = s(v.pov) === 'founder' ? 'founder' : 'user';
     const isText = family.id === 'long-text';
-    const maxWords = isText ? family.words[1] : Math.max(12, Math.min(family.id === 'hook-video' ? 18 : 24, Math.floor(durationSec * 2.5)));
+    const maxWords = isText ? family.words[1] : Math.max(12, Math.min(family.id === 'hook-video' ? 20 : 24, Math.floor(durationSec * (family.id === 'hook-video' ? 4 : 2.5))));
     const wanted = isText ? 5 : 9;
     const shaped = family.id === 'hook-video';
+    // A spontaneous clip often is one of the open scripts, filmed without opening it: those bring the situation along.
+    const plans = shaped && filmed ? variants.filter((x: any) => x.id !== id && ['idea', 'ready'].includes(s(x.status)) && x.family && s(x.hook) && x.shots?.length).slice(-12)
+        .map((x: any) => `- "${s(x.hook)}" / he films: ${s(x.shots[0]?.what)}${s(x.shots[0]?.framing) ? ` (${s(x.shots[0].framing)})` : ''}`) : [];
 
     const system = [
         filmed ? 'You write the on-screen text for a TikTok clip the founder ALREADY FILMED. The clip is fixed; only the text on top is yours.'
@@ -1657,11 +1660,14 @@ async function clipHooks(deps: Deps, id: string, body: any) {
             ? `${appSheet ? 'The SECOND image shows the app recording that comes right after the cut.' : 'The app recording is not uploaded yet; take the app screen from the founder\'s note, otherwise pick the one app screen from the app facts that fits best and name it in "why".'} Write lines that open a question which exactly this app screen answers. Add a "reaction" of 1-4 words for the app part, or leave it empty.`
             : isText
             ? 'Find a tiny scene or observation that fits this ordinary footage. The footage only has to not contradict it.'
-            : 'Find what is funny or recognisable in the footage itself (an absurd prop, a deadpan face, a contrast). The clip is the proof of the line. Write exactly 3 hooks per shape, 9 in total, and name the shape in "shape".'}
-3. ${isText ? `Each text is ONE paragraph of 25-${maxWords} words` : `Each hook max ${maxWords} words (it must be readable in ${durationSec} s)`}, lowercase, all clearly different from each other. Never claim anything the ${filmed ? 'frames or the founder\'s note do' : 'planned scene does'} not support. Never contradict what is visible: bright daylight means no "3am"/night claims, a living room means no "in bed".
+            : `First decide "plainFace": true when he only looks, blinks or sits there; false when he does something or holds something on purpose. A towel, a wall or a picture in the background is never the topic.
+   plainFace true: 6 hooks in shape "off-camera", each with a DIFFERENT situation, plus one each of the other three shapes. The room says where he is hiding or stuck, his face says how it is going, the line says what happened out there. Take situations from her life: a family party, a dinner, a friend's birthday, a sentence somebody just said to him. Build them differently: at most two may run "somebody said X, now i am in here". Others: what everybody out there thinks he is doing versus what he really does, how fast he ended up here, how long he has been gone, a "pov:" line.
+   plainFace false: the action is the proof of the line. 3 "app-is-the-reason", 3 "app-acts-up", 2 "only-me", 1 "off-camera".
+   Name the shape in "shape".${plans.length ? `\n   HIS OPEN SCRIPTS (he may have filmed one of them without saying so). If the footage fits one, use its situation for two of the hooks, in new words and with "dbt app" in the line:\n${plans.join('\n')}` : ''}`}
+3. ${isText ? `Each text is ONE paragraph of 25-${maxWords} words` : `Each hook max ${maxWords} words (it must be readable in ${durationSec} s)`}, lowercase, all clearly different from each other. Never claim anything the ${filmed ? 'frames or the founder\'s note do' : 'planned scene does'} not support. Never contradict what is visible: bright daylight means no "3am"/night claims, a living room means no "in bed".${shaped ? ' What happens OUTSIDE the frame may be made up like in any pov meme (a dinner next door, what an aunt said), as long as the room and the light allow it. Not made up: a diagnosis, a crisis, what the app can do, or that it helped.' : ''}
 4. pov for this clip: ${pov === 'user' ? 'user — a regular person using a dbt app; no "i built", no discovery story' : 'founder — honest builder voice allowed'}.`,
         CAPTION_RULES,
-        `Return ONLY JSON: {"description":"2-3 sentences of what the clip shows, including daylight or dark",${family.id === 'hook-demo' ? '"appDescription":"which app screen follows the cut and what moves on it",' : ''}"textZone":"where the empty space for the hook is (top/middle/bottom)","hooks":[{"hook":"...",${family.id === 'hook-demo' ? '"reaction":"1-4 words or empty",' : ''}${shaped ? `"shape":"${HOOK_SHAPES.map((h) => h.id).join(' | ')}",` : ''}"mechanic":"which mechanic","why":"one short line why it works on this footage","caption":"the description for exactly this hook, no hashtags"}],"pinnedComment":"short pinned comment naming the app (${pov === 'user' ? '\\"app is dbt-mind\\"' : '\\"i built dbt-mind\\"'}) and the skill","hashtags":["#dbtmind", "..."]} with exactly ${wanted} hooks.`,
+        `Return ONLY JSON: {"description":"2-3 sentences of what the clip shows, including daylight or dark and which room it is",${shaped ? '"plainFace":true,' : ''}${family.id === 'hook-demo' ? '"appDescription":"which app screen follows the cut and what moves on it",' : ''}"textZone":"where the empty space for the hook is (top/middle/bottom)","hooks":[{"hook":"...",${family.id === 'hook-demo' ? '"reaction":"1-4 words or empty",' : ''}${shaped ? `"shape":"${HOOK_SHAPES.map((h) => h.id).join(' | ')}",` : ''}"mechanic":"which mechanic","why":"one short line why it works on this footage","caption":"the description for exactly this hook, no hashtags"}],"pinnedComment":"short pinned comment naming the app (${pov === 'user' ? '\\"app is dbt-mind\\"' : '\\"i built dbt-mind\\"'}) and the skill","hashtags":["#dbtmind", "..."]} with exactly ${wanted} hooks.`,
     ].filter(Boolean).join('\n\n');
     const raw = !mainSheet
         ? await callClaude(deps.ANTHROPIC_API_KEY, system, [{ role: 'user', content: `Clip duration: about ${durationSec} s.\nPLANNED SCENE: ${note}${s(v.hook) ? `\nLINE HE ALREADY HAS (write clearly different ones): ${s(v.hook)}` : ''}` }])
@@ -1682,15 +1688,17 @@ async function clipHooks(deps: Deps, id: string, body: any) {
         return { ...h, lint };
     });
 
+    const plainFace = shaped && j?.plainFace === true;
+
     // judge: the ideal viewer scores every hook on this footage
     const judgeSystem = [
         'You ARE the ideal viewer described below, and ALSO a strict judge of on-screen hooks for an already-filmed clip. The clip is fixed; judge only how well each hook turns THIS footage into a scroll-stop.',
         IDEAL_VIEWER, HOOK_CRAFT,
         `THE FORMAT:\n${familyPrompt(family.id)}`,
-        `SWIPE TEST FIRST: second 1 = first frame + hook. Ad-smell, lecture, homework vocabulary or a hook the footage does not pay off = cap 5. A hook that contradicts the footage (says night while the clip is bright daylight, names a place the clip does not show) = cap 4.
+        `SWIPE TEST FIRST: second 1 = first frame + hook. Ad-smell, lecture, homework vocabulary or a hook the footage does not pay off = cap 5. A hook that contradicts the footage (says night while the clip is bright daylight, names a place that the visible room cannot be) = cap 4.${shaped ? ' A situation outside the frame (the party next door, what somebody just said) is NOT a contradiction, it is how pov memes work.' : ''}
 Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/proof she would send to a friend; 7-8 = clearly works; 5-6 = generic, too long, or the clip does not pay it off; 1-4 = rule broken or confusing.`,
-        `Before you score, answer two yes/no questions per hook. "contradicts": does the text claim a time of day, a place, an object or an action that the clip description does not show or that it contradicts (a night line on a daylight clip is a contradiction)? The founder's note is true and beats the description, and a harmless joke detail (the freezer, dinner) is not a contradiction. "delivers": ${family.id === 'hook-demo' ? 'does the app screen really answer this line, and would the line feel unfinished without it?' : isText ? 'is the last sentence a real punchline, with no lesson and no recovery story?' : 'does the clip show the action the line is about? Only the action itself has to be visible. What happened before it (opening the app, walking to the freezer, how he felt) never has to be.'}`,
-        shaped ? 'One more yes/no question per hook, "lands": would she smile at the line or answer it in the comments? A line that only reports what the app said is a no. A question to everybody and a grumpy complaint about the app are welcome here, they are not ad-smell.' : '',
+        `Before you score, answer two yes/no questions per hook. "contradicts": does the text claim a time of day, a place, an object or an action that the clip description does not show or that it contradicts (a night line on a daylight clip is a contradiction)? The founder's note is true and beats the description, and a harmless joke detail (the freezer, dinner) is not a contradiction.${shaped ? ' Neither is a made-up situation outside the frame that the room and the light allow.' : ''} "delivers": ${family.id === 'hook-demo' ? 'does the app screen really answer this line, and would the line feel unfinished without it?' : isText ? 'is the last sentence a real punchline, with no lesson and no recovery story?' : 'does the clip show the action the line is about? Only the action itself has to be visible. What happened before it (opening the app, walking to the freezer, how he felt) never has to be. For a line that tells a situation outside the frame the question is only: does his face work as the reaction to it?'}`,
+        shaped ? 'One more yes/no question per hook, "lands": would she smile at the line or answer it in the comments? A line that only reports what the app said is a no, and so is a joke about something in the background (a towel, a wall). A question to everybody and a grumpy complaint about the app are welcome here, they are not ad-smell.' : '',
         'Return ONLY JSON: {"scores":[{"contradicts":false,"delivers":true,' + (shaped ? '"lands":true,' : '') + '"score":n,"verdict":"one short German sentence","fix":"empty or one short German suggestion"}]} in the same order as given.',
     ].filter(Boolean).join('\n\n');
     let scores: any[] = [];
@@ -1708,7 +1716,10 @@ Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/pro
         .sort((a: any, b: any) => b.score - a.score);
     // Format A: the best line of every shape is always on the list, so he picks between three ideas and not five versions of one.
     const perShape = shaped ? HOOK_SHAPES.map((h) => sorted.find((x: any) => x.shape === h.id && x.score >= 6)).filter(Boolean) : [];
-    const ranked = [...perShape, ...sorted.filter((x: any) => !perShape.includes(x))].slice(0, 5).sort((a: any, b: any) => b.score - a.score);
+    // He only looks: the situations are what carries the clip, so up to three of them come first.
+    const lead = plainFace ? sorted.filter((x: any) => x.shape === 'off-camera' && x.score >= 6).slice(0, 3) : [];
+    const picks = [...new Set([...lead, ...perShape, ...sorted])];
+    const ranked = picks.slice(0, 5).sort((a: any, b: any) => b.score - a.score);
 
     // The line the script came with stays on the list, so trying another one is never a loss.
     const first = (v.clipHooks?.hooks || []).find((h: any) => h.original)

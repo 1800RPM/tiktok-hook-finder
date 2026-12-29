@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { UGC_FAMILIES, motionFromChanges, stillFor, cutTimeline, defaultTake, familyForProof, lintFamily, stripEmoji, textStyleFor, wrapBalanced } from './ugc_formats';
+import { UGC_FAMILIES, motionFromChanges, stillFor, cutTimeline, defaultTake, familyForProof, familyPrompt, lintFamily, shapeById, stripEmoji, textStyleFor, wrapBalanced } from './ugc_formats';
 import { lintVariant } from './ugc_studio';
 
 const rules = (v: any) => lintFamily(v).filter((i) => i.severity === 'block').map((i) => i.rule);
@@ -83,4 +83,11 @@ test('a format A line complains about the app, it does not teach the skill', () 
     const r = (hook: string) => lintFamily({ family: 'hook-video', hook }).map((i) => i.rule);
     for (const t of ['my dbt app wants broccoli on my face, the cold part of tipp', 'when your tension hits 90 and your dbt app says cold water', 'my dbt app says cold on the face calms the body down']) expect(r(t)).toContain('format-explains');
     for (const t of ['holding stupid frozen broccoli on my stupid face because my dbt app said so', 'told my dbt app i was losing it and it sent me to the freezer', "is anyone else's dbt app making them hold frozen broccoli on their face or is it just mine??"]) expect(r(t)).toEqual([]);
+});
+
+test('a clip where he only looks gets a situation from outside the frame', () => {
+    expect(shapeById('off-camera')?.label).toBe('Situation dazu');
+    expect(familyPrompt('hook-video')).toContain('"off-camera"');
+    const v = { family: 'hook-video', hook: "everyone at dinner thinks i'm peeing but i'm in a meeting with my dbt app", textTimeline: [], shots: [] };
+    expect(lintFamily(v).filter((i) => i.severity === 'block')).toEqual([]);
 });
