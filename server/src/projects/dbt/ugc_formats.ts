@@ -178,10 +178,16 @@ export const APP_GIVES = `WHAT THE DBT APP REALLY GIVES YOU (the only things it 
   3. a slow breathing exercise where you follow a light with your eyes, in for 4, out for 6
   4. it makes you split what really happened from the story in your head, and write down three other explanations for it
   5. it has you do the full opposite of what the feeling wants, including your face and your posture
-  6. a plan for a hard conversation, step by step: asking for something or saying no
+  6. a hard conversation, prepared before you have it: it wants you to say no without saying sorry for it, say what you want in one clear sentence, and look confident even when you are not
   7. all the coping skills in one place with the steps, for the moment in which you remember none of them
   8. tiny body things: a half smile, open hands, unclenching your jaw (never during something really bad like a layoff, that reads as mockery)
 It is not a chatbot in these lines: no witty replies, no comebacks, no "it said wave", no checking whether he is sure.`;
+
+/** The curiosity gap: too vague and nobody cares, too complete and there is nothing left to want. Shared by both writers and the judge. */
+export const OPEN_QUESTION = `ONE QUESTION STAYS OPEN, AND IT IS ABOUT THE APP: "why would that help", "wait is that a real thing", "does that work". That question comes by itself when the line has only TWO parts: one small hurt she knows from her own week, then one odd thing the app has him do about it. Stop there. No third step (what he did next, who saw it, what he decided), it makes her ask about the scene and not about the app. Never say how it ended.
+  Curious is not confused. If her question would be "what does that mean", "explanations of what", "what plan" or "87 of what", the line has failed. Say the app's thing in words a stranger gets cold: not "wanted three other explanations" but three reasons for the "ok." that are not "she hates me"; not "the plan" or "has steps for" (that is a feature list, and an ad) but the one thing it wants, like saying no without apologizing; not a bare number but that he had to rate how upset it made him.
+  Real lines that a stranger liked: "just cried over a thumbs up and my dbt app wants frozen peas on my face", "saw them hanging out without me and my dbt app wants my face in cold water", "got a dry 'ok.' and my dbt app made me write three explanations besides 'hates me'". Steal the build, never the words, the trigger or the object.
+  Funny and natural come first, a stiff line is dead. No teaser words: "wait for it", "you won't believe", "this one thing", "guess what", "part 2".`;
 
 export const HOOK_SHAPES = [
     {
@@ -230,12 +236,13 @@ ${HOOK_SHAPES.map((h) => `- "${h.id}": ${h.how}\n  Real lines (steal the shape, 
 What all of them share:
 - SHE HAS NO DBT APP and did not know they exist. These lines are there to make her want one, so she must get the line without owning it. It starts from something she knows from her own life (a dry "ok.", being mad all day, a text she regrets), and the app does ONE thing she understands at once and would secretly like to have done to her. Flo or BeReal can joke about using the app because everybody has it; we cannot. Dead: questions to other owners, habits only an owner has (the slider, the check-in, rounding a number down), "having a dbt app means".
 - THE APP GIVES HER SOMETHING. Flo can be a joke because everybody knows what it does; nobody knows what a dbt app does, so the line has to show it inside the joke: a bad moment she knows + one concrete thing from the list below that the app has for it. Test 1: a stranger reads only this line, can she say in eight words what the app would do for HER? Test 2: take the joke out, is there still a reason to want it? An app that only asks, nags, notices, comments or quips fails both.
-- THE ORDER: his mess first (the bad moment, in his words), then the one real thing the app had him do, then what came out of it: the other explanation he ended up with, the sentence he got to say, the thing he is now doing. If the line stops at what the app demands, the app looks like homework. The joke lands on him, the app is the useful one.
+- THE ORDER: his mess first (the bad moment, in his words), then the one real thing the app has him do about it, concrete enough to picture (frozen peas on his face, three reasons for the "ok." that are not about him). The joke lands on him, the app is the useful one.
+- ${OPEN_QUESTION}
 - Never start with what the app has or is ("my dbt app has", "found out my dbt app", "my dbt app makes me"), and never "told my dbt app X and it said Y".
 - Still a person talking and not an ad: he admits it grudgingly, embarrassed or deadpan. Dead: "helps me", "changed", "the best", "you need", "finally", "thank you", "on shift", "does the thinking for me", "you tell my dbt app". Never that it worked or that he is calm now, unless the founder's note says he really did it.
 - Every line uses a DIFFERENT thing from the list; at most two lines are about cold water, ice or something frozen, unless that is what he does in the clip.
 ${APP_GIVES}
-- The skill is NEVER explained: no skill name (tipp, opposite action), no "tension" or "distress", no "cold calms the body". "87 out of 100 upset" is fine, that is how the app asks. The skill goes into the pinned comment.
+- The skill is NEVER explained: no skill name (tipp, opposite action), no "tension" or "distress", no "cold calms the body". A bare number ("at an 87", "94 out of 100 upset") means nothing to a stranger: he rates how upset something made him, and what it was is in the line. The skill goes into the pinned comment.
 - 9-16 words, never more, ONE sentence in one breath, one idea; a second half goes into the description, like a text to a friend. Cut every word that explains ("which is why", "so that", "in one place", "just gives me the steps for"): name the moment, name the thing, stop on the surprise. No afterthought sentence behind it ("the broccoli was for dinner" style add-ons kill it). If he does something with an object, that object is in the line. If he only looks, use "inner-thought" and leave the room alone: where he sits and what hangs behind him is never in the line. The funniest words come last.
 - The mocking-word echo is one trick, not the style: at most one line in three uses it.
 - Test: read it without the clip. If nobody would smile or answer, throw it away.`;
@@ -272,7 +279,8 @@ How unhinged works on TikTok:
 - SHORT: 8-14 words for a single line. It starts in the middle, with the thought itself. ONE odd thing, in the last two or three words, then stop. No second joke, no explanation, no comedy tag behind it ("for a while", "out loud").
 - Two thirds of the lines are things HE DID. A normal feeling everybody has, and then he calmly admits what he did because of it or because the dbt app gave him something short and normal to do. The act is real (he could have done it this week, it takes effort, somebody could have seen him), and no sane person would do it. He took the app at its word, or he thought it through one step too far, and he sees nothing odd about it.
 - One third: the app is the strange one. He states the thought and the app comes with something far too practical for it.
-- THE ORDER: his mess first (the bad moment, in his words), then the one real thing the app had him do, then what came out of it: the other explanation he ended up with, the sentence he got to say, the thing he is now doing. If the line stops at what the app demands, the app looks like homework. The joke lands on him, the app is the useful one.
+- THE ORDER: his mess first (the bad moment, in his words), then the one real thing the app has him do about it, concrete enough to picture (frozen peas on his face, three reasons for the "ok." that are not about him). The joke lands on him, the app is the useful one.
+- ${OPEN_QUESTION}
 - Never start with what the app has or is ("my dbt app has", "found out my dbt app", "my dbt app makes me"), and never "told my dbt app X and it said Y".
 - THE INSANE PART IS A REAL FUNCTION. Whatever the app has him do or gives him is from the list below, unchanged; insane is how far he takes it, where he does it, or how badly it fits the moment. The viewer should think "that cannot be real" and look for the app to check, and find it. Take the joke out: there must still be a reason to want the app. Every line uses a different thing from the list.
 ${APP_GIVES}
