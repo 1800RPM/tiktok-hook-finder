@@ -164,5 +164,30 @@
     "click": "Start now: surf for 5 min",
     "scrollTo": "Urge surfing",
     "link": "https://dbt-mind.com/tools/urge-surfing-timer?utm_source=pinterest&utm_medium=social&utm_campaign=claude-pins"
+  },
+  {
+    "slug": "5-4-3-2-1-grounding-exercise",
+    "head": "5-4-3-2-1: come back to the room",
+    "mark": "5-4-3-2-1",
+    "sub": "A guided grounding exercise, one sense at a time",
+    "title": "5-4-3-2-1 grounding exercise: free guided version",
+    "desc": "Thoughts racing or things feel unreal? Do the 5-4-3-2-1 grounding exercise step by step: 5 things you see, 4 you feel, 3 you hear, 2 you smell, 1 you taste. Works in the dark and in public. Free, no sign-up. #grounding #54321grounding #anxietyrelief #dbtskills #copingskills",
+    "group": "much",
+    "click": [
+      "Type what I notice",
+      "Start the countdown",
+      "Skip, start counting",
+      {
+        "type": "a blue mug with a chip"
+      },
+      {
+        "type": "rain on the window"
+      },
+      {
+        "type": "my grey hoodie"
+      }
+    ],
+    "scrollTo": "5 things you can see",
+    "link": "https://dbt-mind.com/tools/5-4-3-2-1-grounding-exercise?utm_source=pinterest&utm_medium=social&utm_campaign=claude-pins"
   }
 ]

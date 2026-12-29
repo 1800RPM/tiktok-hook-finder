@@ -25,7 +25,11 @@ for (const p of pins) {
   if (await decline.count()) await decline.first().click();
   await site.addStyleTag({ content: 'header,nav,[class*=sticky],[class*=fixed]{display:none!important}' });
   // optional per pin: click a button first (e.g. load a filled-in example) and start the shot at a heading
-  if (p.click) await site.getByRole('button', { name: p.click }).first().click();
+  // click may be one button name or a list; {"type": "..."} entries type into the focused field + Enter
+  for (const c of [].concat(p.click || [])) {
+    if (typeof c === 'object' && c.type) { await site.keyboard.type(c.type); await site.keyboard.press('Enter'); await site.waitForTimeout(150); }
+    else { await site.getByRole('button', { name: c }).first().click(); await site.waitForTimeout(300); }
+  }
   const top = p.scrollTo ? await site.evaluate(t => {
     const h = [...document.querySelectorAll('h2, p')].find(e => e.textContent?.trim().startsWith(t));
     return h ? h.getBoundingClientRect().top + window.scrollY - 30 : 0;
