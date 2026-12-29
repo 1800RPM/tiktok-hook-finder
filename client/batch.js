@@ -56,6 +56,9 @@
         // "congrats, a bpd girl loves you" (2026-12-28): the user's own format, five silly prizes on funny animal photos,
         // the app is prize 2 (slide 3). 20 topics take turns, photos from the shared pool "Meme Animals".
         { id: 'story:congrats', label: 'Slideshow · Congrats, a bpd girl loves you (20 topics, animal photos)', kind: 'story', story: 'congrats' },
+        // "how to explain bpd to your dad (he only speaks car)" (2026-12-28): the brand account's format. 20 topics one after
+        // the other, the server keeps the place (server/src/projects/dbt/explain_bpd.ts, client/explain-slides.js).
+        { id: 'story:explain', label: 'Slideshow · How to explain bpd to your… (brand account, 20 topics in order)', kind: 'story', story: 'explain' },
         { id: 'ss:hacks', label: 'Slideshow · Weird hacks', kind: 'ss', format: 'hacks' },
         { id: 'ss:family_hacks', label: 'Slideshow · Weird hacks from mum, dad or aunt', kind: 'ss', format: 'family_hacks' },
         { id: 'ss:current', label: 'Slideshow · Current', kind: 'ss', format: 'current' },
@@ -1266,6 +1269,7 @@
         if (mode === 'endodump') return generateDump(p, batchTopics);
         if (mode === 'cozylist') return generateCozy(p, batchTopics);
         if (mode === 'congrats') return generateCongrats(p, batchTopics);
+        if (mode === 'explain') return generateExplain(p);
         const lib = await storyLibrary(!batchTopics.story);
         if (!lib.photos.length) throw new Error(`No photos in "${storySlides.SET}".`);
         if (!lib.apps.length) throw new Error(`No app photo in "${storySlides.APP_SET}" (a file named app_...).`);
@@ -1472,6 +1476,18 @@
             storyMode: 'congrats', storySource: { topic: data.topic || '' }, slides: congratsSlides.build(data),
         });
     }
+    // "how to explain bpd to your dad": the server takes the next topic of its fixed order, with its text and its six photos.
+    async function generateExplain(p) {
+        const data = await api('/generate-ss-slideshow', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ format: 'explain_bpd', model: BATCH_MODEL }),
+        });
+        if (!data.text?.feel || data.photos?.length !== 6) throw new Error('The generator returned no post of this format. Restart the API server if it runs older code.');
+        Object.assign(p, {
+            title: data.title || '', description: data.description || '', hashtags: Array.isArray(data.hashtags) ? data.hashtags : [],
+            storyMode: 'explain', storySource: { topic: data.topic, number: data.number, of: data.of, round: data.round }, slides: explainSlides.build(data),
+        });
+    }
     // Endumi Foto-Dump (server/src/projects/endo/endo_dump.ts, story-slides.js look 'endodump'): the hook photo from
     // the hook folder (a couple photo for the partner post), the photos after it from the hand-picked photo dump,
     // least used first. The points already posted on this account go back to the server, so they do not repeat.
@@ -1566,7 +1582,7 @@
                 button.addEventListener('click', () => {
                     // (A mirror hook keeps the top of the selfie in the frame, where its big words go.)
                     // (A congrats slide works out its own crop from where the face is.)
-                    if (p.storyMode === 'congrats') { slide.photo = { set, name }; delete slide.offsets; }
+                    if (['congrats', 'explain'].includes(p.storyMode)) { slide.photo = { set, name }; delete slide.offsets; }
                     else slide.photo = { set, name, ...(storySlides.isMirrorHook(slide) ? storySlides.MIRROR_CROP : storySlides.freshCrop()) };
                     markUsed(p.channelId, set, [name]);
                     save(); renderStage(); ensurePreviews(p, currentSlide);
@@ -1579,6 +1595,8 @@
         }
         const folders = p.storyMode === 'congrats'
             ? Promise.resolve([congratsSlides.SET])
+            : p.storyMode === 'explain'
+            ? Promise.resolve([`${explainSlides.ROOT}/${p.storySource?.topic}`, congratsSlides.SET])
             : p.storyMode === 'endodump'
             ? Promise.resolve([storySlides.DUMP_PHOTO_SET, storySlides.DUMP_HOOK_SET, storySlides.DUMP_COUPLE_SET, storySlides.DUMP_REAL_SET])
             : p.storyMode === 'mood'
@@ -1634,6 +1652,15 @@
             const photo = pickHackPhoto(p.channelId, set, names, new Set(p.slides.map((x) => (x.photo ? `${x.photo.set}|${x.photo.name}` : ''))));
             if (!photo) throw new Error(`"${set}" has no photo`);
             slide.photo = { set, name: photo.name };
+            delete slide.offsets;
+            return;
+        }
+        if (p.storyMode === 'explain') {
+            // Another photo of this topic, from any slide of it that is not in the post yet.
+            const set = `${explainSlides.ROOT}/${p.storySource?.topic}`, names = await folderImages(set);
+            const taken = new Set(p.slides.map((x) => (x.photo ? `${x.photo.set}|${x.photo.name}` : '')));
+            if (!names.some((n) => !taken.has(`${set}|${n}`))) throw new Error('every photo of this topic is in the post, pick one from the list below');
+            slide.photo = { set, name: pickHackPhoto(p.channelId, set, names, taken).name };
             delete slide.offsets;
             return;
         }
@@ -2673,7 +2700,7 @@
         const box = el('div', { className: `batch-pack-stage${kind.className || ''}` }, [el('img', { src: url, alt: `Slide ${index + 1}` })]);
         // The old weird-hack look is 2:3: the box takes the slide's shape, or its sides would be cut off.
         if (isTwoByThree(p, slide)) box.classList.add('is-2x3');
-        if (slide?.look === 'congrats') box.classList.add('is-portrait');
+        if (['congrats', 'explain'].includes(slide?.look)) box.classList.add('is-portrait');
         if (['sent', 'sending'].includes(p.status)) return box;
         box.classList.add('is-draggable');
         box.title = kind.title;
@@ -2831,7 +2858,7 @@
             liveEditor.exporting = ['sent', 'sending'].includes(p.status);
         }
         strip.replaceChildren(...p.slides.map((_, i) => {
-            const b = el('button', { type: 'button', className: `batch-thumb${i === currentSlide ? ' is-current' : ''}${p.slides[i]?.aspect === '3:4' ? ' is-3x4' : ''}${isTwoByThree(p, p.slides[i]) ? ' is-2x3' : ''}${p.slides[i]?.look === 'congrats' ? ' is-4x5' : ''}`, title: `Slide ${i + 1}` });
+            const b = el('button', { type: 'button', className: `batch-thumb${i === currentSlide ? ' is-current' : ''}${p.slides[i]?.aspect === '3:4' ? ' is-3x4' : ''}${isTwoByThree(p, p.slides[i]) ? ' is-2x3' : ''}${['congrats', 'explain'].includes(p.slides[i]?.look) ? ' is-4x5' : ''}`, title: `Slide ${i + 1}` });
             b.setAttribute('aria-label', `Show slide ${i + 1}`);
             if (urls[i]) b.append(el('img', { src: urls[i], alt: '' })); else b.textContent = String(i + 1);
             b.addEventListener('click', () => { currentSlide = i; renderReview(); });
@@ -3072,6 +3099,12 @@
                 }, 1)));
                 else if (!cover) textBody.push(field('White box', slide.box || '', (v) => { slide.box = v; changed(); }, 2));
                 textBody.push(el('p', { className: 'batch-hint', textContent: slide.role === 'cta' ? 'The app slide. Check that the app really does what it says. Text and card drag on their own.' : `Topic: ${p.storySource?.topic || 'your own'}. Text and box drag on their own; the corner square resizes them.` }));
+            } else if (p.storyMode === 'explain') {
+                const two = ['hook', 'end'].includes(slide.role), src = p.storySource || {};
+                textBody.push(field(slide.role === 'hook' ? 'Cover (one line each)' : two ? 'What they say' : 'Text', slide.headline, (v) => { slide.headline = v; changed(); }, two ? 2 : 5));
+                if (two) textBody.push(field(slide.role === 'hook' ? 'Small line under it' : 'What she answers', slide.body || '', (v) => { slide.body = v; changed(); }, 1));
+                if (slide.card) textBody.push(field('Number on the app card (0 to 100)', String(slide.card.level), (v) => { slide.card = { ...slide.card, level: Math.max(0, Math.min(100, Math.round((Number(v) || 0) / 10) * 10)) }; changed(); }, 1));
+                textBody.push(el('p', { className: 'batch-hint', textContent: slide.role === 'cta' ? 'The app slide. Check that the app really does what it says. Text and card drag on their own.' : `Topic ${src.number} of ${src.of}, round ${src.round}. The topics come in a fixed order and start again after the last one.` }));
             } else if (p.storyMode === 'endodump') {
                 const label = slide.role === 'notes' ? 'Notiz (Titel, eine Leerzeile, dann pro Zeile "ding N/10 | (kurze Klammer)")'
                     : slide.role === 'hook' ? 'Hook (pinke Schrift), eine Leerzeile, dann die kleine Zeile darunter'
@@ -3087,7 +3120,7 @@
                 textBody.push(el('p', { className: 'batch-hint', textContent: slide.role === 'story' ? 'The second block (when) and the last (why) are set smaller. Keep the why hedged: "can", "often", never a promise.' : slide.role === 'chart' ? 'The chart is the app’s Mood Progress card (client/assets/mood/mood_card.png). Drag the text to move it.' : `Angle: ${p.storySource?.angle || 'your own'}. Drag to move.` }));
             } else
             textBody.push(field(mirrorHook ? 'Hook (four blocks with a blank line between them: big words, connector, symptom, last line)' : slide.role === 'hook' ? 'Hook' : slide.role === 'cta' ? (hack ? 'App hack' : 'App slide') : hack ? 'Hack (blank line between the hack and its reason)' : 'Story', slide.headline, (v) => { slide.headline = v; changed(); }, hack ? 6 : slide.role === 'hook' ? 2 : 3));
-            if (['mood', 'endodump', 'congrats'].includes(p.storyMode)) { /* hint added above */ }
+            if (['mood', 'endodump', 'congrats', 'explain'].includes(p.storyMode)) { /* hint added above */ }
             else if (hack) textBody.push(el('p', { className: 'batch-hint', textContent: mirrorHook ? `Topic: ${p.storySource?.topic || 'none'}. Hook wording: ${p.storySource?.hookShape || 'your own'}. Drag each of the three text blocks on its own; the corner square resizes all three.` : slide.role === 'hook' ? `Topic: ${p.storySource?.topic || 'none'}. Drag the text to move it, the corner square to resize it.` : 'Check that the hack is something you would stand behind, and that the app hack says only what the app does.' }));
             // What this post was written from, so the user can check every line is true for them.
             else if (slide.role === 'hook') {
@@ -3191,6 +3224,12 @@
                 photoBody.push(act(`Move the text (now: ${slide.place || 'automatic'})`, () => { slide.place = next[slide.place || '']; delete slide.offsets; }));
                 photoBody.push(el('p', { className: 'batch-hint', textContent: `From "${congratsSlides.SET}", least used first. The prize was written about this photo, so change the text with it.` }));
                 photoBody.push(storyPhotoPicker(p, slide, locked));
+            } else if (p.storyMode === 'explain') {
+                const next = { '': 'strip', strip: 'photo', photo: '' };
+                photoBody.push(act('New photo', () => newStoryPhoto(p, slide)));
+                photoBody.push(act(`Text on: ${{ strip: 'black strip', photo: 'the photo' }[slide.place] || 'automatic'}`, () => { slide.place = next[slide.place || '']; delete slide.offsets; }));
+                photoBody.push(el('p', { className: 'batch-hint', textContent: 'The first folder has the photos picked for this topic, the second one is the shared animal pool.' }));
+                photoBody.push(storyPhotoPicker(p, slide, locked));
             } else if (p.storyMode === 'endodump' && slide.role === 'notes') {
                 photoBody.push(el('p', { className: 'batch-hint', textContent: 'Diese Slide hat kein Foto: sie ist eine gezeichnete Notiz.' }));
             } else if (p.storyMode === 'mood' && (slide.role === 'chart' || slide.role === 'plan')) {
@@ -3211,7 +3250,7 @@
             photoBody.push(el('p', { className: 'batch-hint', textContent: `From "${slide.photo?.set || storySlides.SET}", least used first. Add photos to that folder and they join the next batch.` }));
             photoBody.push(storyPhotoPicker(p, slide, locked), storyDimControl(p, slide, locked));
             }
-            photoMeta = p.storyMode === 'congrats' ? (slide.photo?.name || '').split('__')[0].replace(/-/g, ' ') : p.storyMode === 'cozylist' ? (slide.photo ? (slide.problems?.length ? 'Check spelling' : 'Drawn') : 'Not drawn') : p.storyMode === 'endodump' ? (slide.role === 'notes' ? 'Notiz' : slide.role === 'hook' ? 'Hook-Foto' : `${slide.role === 'card' ? 'Karte + ' : ''}Dunkel ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'mood' ? (slide.role === 'chart' ? (slide.card ? 'Data card' : 'Mood chart') : slide.role === 'plan' ? 'Checklist' : slide.role === 'hook' ? ((slide.hookLook || 'mirror') === 'mirror' ? 'Mirror selfie' : 'Hook photo') : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
+            photoMeta = p.storyMode === 'explain' ? (slide.photo?.name || '').replace(/^s\d[a-z]?__/, '').split('__')[0].replace(/-/g, ' ') : p.storyMode === 'congrats' ? (slide.photo?.name || '').split('__')[0].replace(/-/g, ' ') : p.storyMode === 'cozylist' ? (slide.photo ? (slide.problems?.length ? 'Check spelling' : 'Drawn') : 'Not drawn') : p.storyMode === 'endodump' ? (slide.role === 'notes' ? 'Notiz' : slide.role === 'hook' ? 'Hook-Foto' : `${slide.role === 'card' ? 'Karte + ' : ''}Dunkel ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'mood' ? (slide.role === 'chart' ? (slide.card ? 'Data card' : 'Mood chart') : slide.role === 'plan' ? 'Checklist' : slide.role === 'hook' ? ((slide.hookLook || 'mirror') === 'mirror' ? 'Mirror selfie' : 'Hook photo') : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : p.storyMode === 'hack' ? (slide.role === 'hook' ? 'Hook photo' : `Dark layer ${Math.round((Number(slide.dim) || 0) * 100)}%`) : slide.role === 'cta' || slide.wish === 'app' ? 'App' : 'Couple photo';
         } else if (p.kind === 'pack') {
             photoBody.push(packImageTools(p, slide, locked));
             photoMeta = slide.role === 'hook' ? `${slide.women?.length || 0} women` : slide.woman?.name || '';

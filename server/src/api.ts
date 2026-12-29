@@ -31,6 +31,7 @@ import { generateCoupleStory } from "./projects/dbt/couple_story";
 import { generateWeirdHacks } from "./projects/dbt/weird_hacks";
 import { generateMoodProof } from "./projects/dbt/mood_proof";
 import { generateCongrats } from "./projects/dbt/congrats";
+import { generateExplain } from "./projects/dbt/explain_bpd";
 import { generateEndoDump } from "./projects/endo/endo_dump";
 import { generateHackPhotos } from "./projects/dbt/hack_photo";
 import { generateCozyList, generateCozySlides } from "./projects/dbt/cozy_list";
@@ -3742,6 +3743,14 @@ Output ONLY the JSON object.No markdown, no explanation.`
                         topic: typeof body?.topic === 'string' ? body.topic.slice(0, 40) : undefined,
                         photos: Array.isArray(body?.photos) ? body.photos : [],
                         previousPrizes: Array.isArray(body?.previousPrizes) ? body.previousPrizes : [],
+                        ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
+                    }));
+                }
+                // "how to explain bpd to your dad (he only speaks car)": 20 topics in a fixed order, kept on the server.
+                if (body?.format === 'explain_bpd') {
+                    return sendJSON(await generateExplain({
+                        model,
+                        listPhotos: (id) => { const dir = resolveImageLibraryDir(`Explain BPD Photos/${id}`); return dir ? readdirSync(dir).filter((n) => /\.(jpe?g|png|webp)$/i.test(n)) : []; },
                         ANTHROPIC_API_KEY: ANTHROPIC_API_KEY!,
                     }));
                 }

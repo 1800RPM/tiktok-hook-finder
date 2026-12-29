@@ -823,6 +823,7 @@
         if (slide?.look === 'mood') return renderMood(slide);
         if (slide?.look === 'endodump') return renderDump(slide);
         if (slide?.look === 'congrats') return congratsSlides.render(slide, libraryImage, textBoxes);
+        if (slide?.look === 'explain') return explainSlides.render(slide, libraryImage, textBoxes);
         await document.fonts?.load?.('600 50px "TikTok Native"').catch(() => {});
         const h = heightOf(slide);
         const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = h;

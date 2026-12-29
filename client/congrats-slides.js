@@ -177,5 +177,6 @@
     // Room for the app card under the face (the same limit as in congrats.ts).
     const roomy = (name) => (boxOf(name, 'f')?.bottom ?? 1) <= 0.45;
 
-    window.congratsSlides = { render, build, roomy, SET, H };
+    // tools: shared with explain-slides.js, which uses the same lettering.
+    window.congratsSlides = { render, build, roomy, SET, H, tools: { wrap, outlined, widest, boxOf } };
 })();
