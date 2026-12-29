@@ -1,0 +1,86 @@
+From afb6e3cd129a20812f762d32805f075b0a825af7 Mon Sep 17 00:00:00 2001
+From: Timo Scholz-Fritsch <t.scholz-fritsch@protonmail.com>
+Date: Tue, 29 Dec 2026 19:17:08 +0100
+Subject: [PATCH] Guides: link each guide to its matching interactive tool
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ components/guides/GuideArticle.tsx |  3 ++
+ components/guides/ToolLink.tsx     | 44 ++++++++++++++++++++++++++++++
+ 2 files changed, 47 insertions(+)
+ create mode 100644 components/guides/ToolLink.tsx
+
+diff --git a/components/guides/GuideArticle.tsx b/components/guides/GuideArticle.tsx
+index 447f818..b1d24ac 100644
+--- a/components/guides/GuideArticle.tsx
++++ b/components/guides/GuideArticle.tsx
+@@ -22,6 +22,7 @@ import GuideStoreButtons from '@/components/GuideStoreButtons'
+ import { Aurora, PortraitGuideCard } from '@/components/guides/GuideVisuals'
+ import { PrintableDownload } from '@/components/guides/PrintableDownload'
+ import RichText from '@/components/guides/RichText'
++import ToolLink from '@/components/guides/ToolLink'
+ import { plainText } from '@/lib/richText'
+ import { printables, printablePdf } from '@/lib/printables'
+ 
+@@ -369,6 +370,8 @@ export default function GuideArticle({ guide, related, lang }: { guide: Guide; r
+               </p>
+             ))}
+ 
++            {lang === 'en' && <ToolLink guideSlug={key} />}
++
+             {printable && lang === 'en' && <PrintableDownload printable={printable} placement={placement} />}
+             {printable && lang === 'de' && (
+               <p id="free-printable" className="mt-10 max-w-[68ch] rounded-[1.5rem] bg-white/80 p-5 text-gray-600">
+diff --git a/components/guides/ToolLink.tsx b/components/guides/ToolLink.tsx
+new file mode 100644
+index 0000000..a09736c
+--- /dev/null
++++ b/components/guides/ToolLink.tsx
+@@ -0,0 +1,44 @@
++import Link from 'next/link'
++import { ChevronRight } from 'lucide-react'
++import { TOOLS, toolHref } from '@/app/tools/toolsList'
++
++// Guide slug -> the interactive tool under /tools that practises the same skill.
++const TOOL_FOR_GUIDE: Record<string, string> = {
++  '5-4-3-2-1-grounding': '5-4-3-2-1-grounding-exercise',
++  'grounding-techniques': '5-4-3-2-1-grounding-exercise',
++  'accepts-skill': 'accepts-distraction',
++  'check-the-facts': 'check-the-facts',
++  'cope-ahead': 'cope-ahead-plan',
++  'dbt-diary-card': 'diary-card-online',
++  'dbt-pros-and-cons': 'pros-and-cons',
++  'dbt-skills-list': 'dbt-skill-finder',
++  'dear-man': 'dear-man-script',
++  'distress-tolerance-skills': 'tipp-skill-exercise',
++  'emotion-regulation-skills': 'emotion-thermometer',
++  'improve-the-moment': 'improve-the-moment',
++  'opposite-action': 'opposite-action',
++  'radical-acceptance': 'radical-acceptance-practice',
++  'box-breathing-app': 'paced-breathing',
++  'self-soothe-skill': 'self-soothe-kit',
++  'tipp-skill': 'tipp-skill-exercise',
++  'urge-surfing': 'urge-surfing-timer',
++  'wise-mind': 'wise-mind-check',
++}
++
++export default function ToolLink({ guideSlug }: { guideSlug: string }) {
++  const tool = TOOLS.find((item) => item.slug === TOOL_FOR_GUIDE[guideSlug])
++  if (!tool) return null
++  return (
++    <Link
++      href={toolHref(tool.slug)}
++      className="group mt-10 flex max-w-[68ch] items-center justify-between gap-5 rounded-[1.5rem] bg-accent/[0.12] p-6 transition-colors duration-200 hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++    >
++      <span>
++        <span className="block text-lg font-semibold leading-snug text-primary">Do it online: {tool.name}</span>
++        <span className="mt-1.5 block leading-relaxed text-gray-700 [text-wrap:pretty]">{tool.when}</span>
++        <span className="mt-2 block text-sm text-gray-600">Free, no sign-up, about {tool.minutes}</span>
++      </span>
++      <ChevronRight className="h-6 w-6 flex-shrink-0 text-primary transition-transform duration-200 group-hover:translate-x-1" aria-hidden />
++    </Link>
++  )
++}
+-- 
+2.43.0.windows.1
+
