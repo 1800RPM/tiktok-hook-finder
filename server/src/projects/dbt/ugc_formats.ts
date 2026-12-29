@@ -183,14 +183,14 @@ export const HOOK_SHAPES = [
     },
     {
         id: 'only-me', label: 'Frage an alle',
-        how: 'An honest, slightly worried question to everybody: does your dbt app make you do this too, or only mine? It treats the absurd action as if it might be normal. People answer it in the comments.',
+        how: 'An honest, slightly worried question to everybody about a FEELING or HABIT they all have (replaying a text, being mad over nothing, lying awake), and the dbt app is the one who called him out on it or made him do something about it. Everybody can answer it, also people who have never seen a dbt app. Never a question about the app itself ("does your dbt app", "or only mine"): almost nobody has one.',
         originals: ['"sooo is anyone else having period symptoms but no period?!?" (Stardust, 836k)', '"if your man isn\'t making you log hearts on flo daily what\'s he even doing" (Flo, 1.7M)'],
     },
     {
         id: 'inner-thought', label: 'Gedanke',
         how: `The clip is only his face, and the line is the THOUGHT behind that face, typed like a message to a friend. It never says where he is or what he is doing right now. "dbt app" is what the sentence is ABOUT: take the app away and nothing is left. One of four turns:
-  (a) confession: something slightly embarrassing he does with the app, that others secretly do too;
-  (b) uncomfortable truth: having the app means finding out something about yourself you did not want to know;
+  (a) confession: something slightly embarrassing that everybody does (being mad on purpose, rereading a text), and the app caught him at it;
+  (b) uncomfortable truth: what the app made him find out about himself, true for half the comment section as well;
   (c) reflex: "how fast i ..." with one everyday trigger, usually a sentence people really say to you;
   (d) news: "just found out", "yall", and then the awkward consequence.
   The last words turn it: they expose HIM (never BPD, never other people as crazy).`,
@@ -204,6 +204,10 @@ export const shapeById = (id: any) => HOOK_SHAPES.find((h) => h.id === String(id
 const NARRATES = /\b(in|to|from) (the|this|my) (bathroom|toilet|hallway|kitchen|bedroom|car)\b|\b(standing|sitting|hiding|staring) (here|in|at)\b|\b(in|out) (here|there)\b|\b(with|and) my dbt app( and i)?\b(?! (asks?|asked|says?|said|wants?|told|tells?|just|still|keeps?|has|had|is|was|thinks?|knows?|makes?|made)\b)/i;
 export const narratesScene = (t: any) => NARRATES.test(str(t));
 
+/** A line that only people who already own a dbt app can answer or get. The posts are there for people who do not have one yet (founder, 2026-12-29). */
+const OWNERS_ONLY = /\b(your|yalls?|y'alls?|their|anyone else'?s?|everyone'?s|everybody'?s) dbt app\b|\bdbt app (users|people|girlies|owners)\b|\bdbt app\b.*\b(just|only) mine\b|^(is it (normal|just me)|do (yall|y'all|you)|does (everyone|everybody|anyone|anybody)( else)?|anyone else)\b.*\b(when|that|if|to|with) (the|their|a|my) dbt app\b|\b(having|getting|owning) a dbt app\b/i;
+export const ownersOnly = (t: any) => OWNERS_ONLY.test(str(t).replace(/[’‘]/g, "'"));
+
 /** A format A line that teaches the skill instead of complaining about it: skill names, tension numbers, what cold does to the body. */
 const EXPLAINS = /\b(tipp|accepts|improve skill|dear ?man|wise mind|opposite action|paced breathing|radical acceptance|urge surfing)\b|\b(tension|distress|anspannung)\b[^.?!]{0,20}\d|\d{2,3}\s*(\/|out of)\s*100|\b(calms?|regulates?|resets?|activates?)\b[^.?!]{0,20}\b(body|nervous system|nerves|brain)\b/i;
 export const explainsSkill = (t: any) => EXPLAINS.test(str(t));
@@ -211,6 +215,7 @@ export const explainsSkill = (t: any) => EXPLAINS.test(str(t));
 const SHAPES_PROMPT = `THE LINE HAS ONE OF FOUR SHAPES (read off real app videos; for format A this wins over every general hook rule, also over "short wins" and "use a number"):
 ${HOOK_SHAPES.map((h) => `- "${h.id}": ${h.how}\n  Real lines (steal the shape, never the words): ${h.originals.join('; ')}`).join('\n')}
 What all of them share:
+- SHE HAS NO DBT APP and did not know they exist. These lines are there to make her want one, so she must get the line without owning it. It starts from something she knows from her own life (a dry "ok.", being mad all day, a text she regrets), and the app does ONE thing she understands at once and would secretly like to have done to her. Flo or BeReal can joke about using the app because everybody has it; we cannot. Dead: questions to other owners, habits only an owner has (the slider, the check-in, rounding a number down), "having a dbt app means".
 - He is a bit annoyed or puzzled, or completely blank. The app is never helpful, smart or recommended. If the line could stand in an app store text, it is dead.
 - The skill is NEVER explained: no skill name (tipp, opposite action), no tension or distress number, no "cold calms the body". The skill goes into the pinned comment.
 - 11-18 words, ONE sentence in one breath, like a text to a friend. No afterthought sentence behind it ("the broccoli was for dinner" style add-ons kill it). If he does something with an object, that object is in the line. If he only looks, use "inner-thought" and leave the room alone: where he sits and what hangs behind him is never in the line. The funniest words come last.
@@ -239,6 +244,23 @@ ${SHAPES_PROMPT}`,
 - Do not invent biography: write scenes that are true for almost everybody or that he can really do today.
 - "hook" = the whole paragraph, and textTimeline = exactly ONE block with the same text, role "hook", for the whole length. shots = exactly ONE, an ordinary moment that fits (couch, bed, kitchen), no app screen.`,
 };
+
+/** Two of the five suggestions are unhinged (founder, 2026-12-29). They come from their own call: next to the normal rules the model
+ *  only writes polite jokes. No example lines of our own in here, the founder does not want examples to steer unhinged copy. */
+export const UNHINGED_COUNT = 2;
+export const UNHINGED_PROMPT = `NOW WRITE ONLY UNHINGED LINES. The reader should think "what is wrong with this guy" and send it to a friend in the same second. A clever, nice, relatable line is a FAIL here.
+How unhinged works on TikTok:
+- He says something insane in the calmest voice there is, as if it were a normal thing to report. No wink, no "lol", no "literally", no exclamation marks.
+- SHORT: 8-14 words for a single line. It starts in the middle, with the thought itself. ONE odd thing, in the last two or three words, then stop. No second joke, no explanation, no comedy tag behind it ("for a while", "out loud").
+- Two thirds of the lines are things HE DID. A normal feeling everybody has, and then he calmly admits what he did because of it or because the dbt app said something short and normal. The act is real (he could have done it this week, it takes effort, somebody could have seen him), and no sane person would do it. He took the app at its word, or he thought it through one step too far, and he sees nothing odd about it.
+- One third: the app is the strange one. He states the thought, the app answers far too calmly, too literally or far too practically.
+- Escalate before you answer: write the line, then ask "what would he do if he were three notches worse" and keep that version. A line that a normal funny account would post is still too tame. Mild awkwardness (rehearsing an argument, overthinking an "ok.", saying i'm fine) is where the line STARTS, never the joke.
+- The madness comes from the LOGIC of exactly this thought. Test: if you can swap the odd thing for another random noun and the line still works, it is only random. Throw it away.
+- The dbt app carries the joke. Never bolted on at the end as "and my dbt app logged it / noticed / asked".
+- Dead, because it is what an AI writes: a feeling plus a random household object (plant, fridge, toaster, bin, vegetable, unless it is in the clip); the app or his brain as a lawyer, judge, witness, landlord, manager, HR, mediator or detective; objects that talk; fake-exact weekdays, years, clock times and "for three days"; two ideas glued together with "and then".
+- US spelling, words a person types. Every line has its own feeling and its own sentence opening. If you have read the joke before, throw it away. She must get it at once, without owning a dbt app.
+Real lines with that energy (the energy, never the words or the topic): "pov ur bereal goes off while ur parents are telling u theyre getting a divorce" (BeReal, 5.9M), "celebrating another year of beating teen pregnancy (I'm 28)" (Flo, 19.9M).
+LIMITS, even here: the joke is on him and the situation, never on BPD or people with a diagnosis. No crazy-ex, stalking, rage, threats, violence against people or animals, blood, death wishes, self-harm, suicide, medication, drugs, hospital, therapist as a fool, sex. He never looks unwell or threatening: no notes to strangers, no long anger at a real person, no talking to things. No real people or brands. Not one line about texting an ex or a partner over and over.`;
 
 export function familyPrompt(id: any): string {
     const f = familyById(id);

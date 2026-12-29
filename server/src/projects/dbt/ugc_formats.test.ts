@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { UGC_FAMILIES, motionFromChanges, stillFor, cutTimeline, defaultTake, familyForProof, familyPrompt, lintFamily, narratesScene, shapeById, stripEmoji, textStyleFor, wrapBalanced } from './ugc_formats';
+import { UGC_FAMILIES, motionFromChanges, stillFor, cutTimeline, defaultTake, familyForProof, familyPrompt, lintFamily, narratesScene, ownersOnly, shapeById, stripEmoji, textStyleFor, wrapBalanced } from './ugc_formats';
 import { lintVariant } from './ugc_studio';
 
 const rules = (v: any) => lintFamily(v).filter((i) => i.severity === 'block').map((i) => i.rule);
@@ -90,4 +90,9 @@ test('a clip where he only looks gets a thought, not a description of the scene'
     expect(familyPrompt('hook-video')).toContain('"inner-thought"');
     for (const bad of ["everyone out there thinks i'm washing my hands but i'm just standing here with my dbt app until the dessert comes out", "my aunt asked why i'm so quiet so now i'm in the bathroom with my dbt app", 'my cousin said that and my dbt app and i needed a minute']) expect(narratesScene(bad)).toBe(true);
     for (const good of ["is it bad that i lie to my dbt app so it doesn't worry about me", 'i was ready to be mad all day and then my dbt app asked for evidence', 'how quickly i open the flo app when i start crying over nothing', 'i said i was fine and my dbt app asked again']) expect(narratesScene(good)).toBe(false);
+});
+
+test('hooks are for people who have no dbt app yet', () => {
+    for (const bad of ['does your dbt app also ask how you feel right when you were about to be fine, or only mine', 'is it normal that my dbt app makes me hold up groceries or is that a me problem', 'do yall also round down when the dbt app asks how bad it is or is that just me', "having a dbt app means finding out that i answer 'fine' even to a slider"]) expect(ownersOnly(bad)).toBe(true);
+    for (const good of ["my dbt app asked if that's a fact or a feeling and now i can't even be mad", 'does everyone replay one text for three days or was my dbt app right to ask', 'told my dbt app everyone hates me and it asked for names', 'doing a stupid cold broccoli thing because my dbt app said so']) expect(ownersOnly(good)).toBe(false);
 });
