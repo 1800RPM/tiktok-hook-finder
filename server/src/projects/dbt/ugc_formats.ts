@@ -170,6 +170,19 @@ const fmtPlays = (p: number) => (p >= 1e6 ? `${(p / 1e6).toFixed(1)}M` : `${Math
 /** The line shapes for format A, read off 50 silent app videos (2026-12-25, research/tiktok/ugc_test_2026-12/BROCCOLI_HOOKS_50.md).
  *  In those the app is the boss or the nuisance, never the helper. "inner-thought" was added 2026-12-29 for clips where he only looks:
  *  the line is a thought, never the scene (13 real face clips in BATHROOM_HOOKS.md in the same folder). */
+/** What the app really gives, checked in the app's own texts on 2026-12-29 (tension check, worksheets, skill steps). Three blind reviewers
+ *  found the older hooks funny but useless: the app only asked or quipped, so nobody wanted it (BATHROOM_HOOKS.md, round 4). */
+export const APP_GIVES = `WHAT THE DBT APP REALLY GIVES YOU (the only things it may do in a line):
+  1. you rate how upset you are from 0 to 100 and it shows you which skills fit exactly that number, so you do not have to think
+  2. when it is really bad it goes for the body: face in cold water for 30 seconds, an ice pack or something frozen on your cheeks, 20 squats, running up the stairs
+  3. a slow breathing exercise where you follow a light with your eyes, in for 4, out for 6
+  4. it makes you split what really happened from the story in your head, and write down three other explanations for it
+  5. it has you do the full opposite of what the feeling wants, including your face and your posture
+  6. a plan for a hard conversation, step by step: asking for something or saying no
+  7. all the coping skills in one place with the steps, for the moment in which you remember none of them
+  8. tiny body things: a half smile, open hands, unclenching your jaw (never during something really bad like a layoff, that reads as mockery)
+It is not a chatbot in these lines: no witty replies, no comebacks, no "it said wave", no checking whether he is sure.`;
+
 export const HOOK_SHAPES = [
     {
         id: 'app-is-the-reason', label: 'App als Grund',
@@ -178,20 +191,20 @@ export const HOOK_SHAPES = [
     },
     {
         id: 'app-acts-up', label: 'App als Nervensäge',
-        how: 'A tiny story: something happened to him, and the dbt app answered with something absurdly practical, badly timed or bossy. The app is a character that acts (sends him somewhere, makes him do it), and the last words are the surprise. Never what the app says about the skill.',
+        how: 'A tiny story: he was in a bad moment, and the dbt app came with something absurdly practical that it really does (see the list). It sends him somewhere or makes him do it, and the last words are the surprise. He is annoyed that this is the plan, and the viewer thinks: ok but I want that too.',
         originals: ['"pov: todays BeReal had the worst timing" (BeReal, 10.2M)', '"My sleep cycle app after i toss and turn for an hour" (Sleep Cycle, 2.9M)'],
     },
     {
         id: 'only-me', label: 'Frage an alle',
-        how: 'An honest, slightly worried question to everybody about a FEELING or HABIT they all have (replaying a text, being mad over nothing, lying awake), and the dbt app is the one who called him out on it or made him do something about it. Everybody can answer it, also people who have never seen a dbt app. Never a question about the app itself ("does your dbt app", "or only mine"): almost nobody has one.',
+        how: 'An honest, slightly worried question to everybody about a FEELING or HABIT they all have (replaying a text, being mad over nothing, lying awake), and the dbt app is the one who had an actual thing to do about it. Everybody can answer it, also people who have never seen a dbt app. Never a question about the app itself ("does your dbt app", "or only mine"): almost nobody has one.',
         originals: ['"sooo is anyone else having period symptoms but no period?!?" (Stardust, 836k)', '"if your man isn\'t making you log hearts on flo daily what\'s he even doing" (Flo, 1.7M)'],
     },
     {
         id: 'inner-thought', label: 'Gedanke',
         how: `The clip is only his face, and the line is the THOUGHT behind that face, typed like a message to a friend. It never says where he is or what he is doing right now. "dbt app" is what the sentence is ABOUT: take the app away and nothing is left. One of four turns:
-  (a) confession: something slightly embarrassing that everybody does (being mad on purpose, rereading a text), and the app caught him at it;
-  (b) uncomfortable truth: what the app made him find out about himself, true for half the comment section as well;
-  (c) reflex: "how fast i ..." with one everyday trigger, usually a sentence people really say to you;
+  (a) confession: something slightly embarrassing that everybody does (being mad on purpose, rereading a text), and the one thing the app gave him for it;
+  (b) uncomfortable truth: what he found out when the app made him split the facts from the story, or do the opposite;
+  (c) the bad moment itself: exactly when his head stops working (one everyday trigger), and what the app has for exactly then;
   (d) news: "just found out", "yall", and then the awkward consequence.
   The last words turn it: they expose HIM (never BPD, never other people as crazy).`,
         originals: ['"Learning how the Hinge algorithm works means accepting that u might be chopped" (Hinge, 3.6M, just a face)', '"how quickly I open the flo app when I start crying over nothing" (Flo, 14.0M, just a face)', '"Just found out Life360 stops tracking you when you put your phone on DND" (Life360, 3.2M, a face looking to the side)', '"YALL someone ordered from my depop and they live 20 mins away" (Depop, 3.6M, just a face)'],
@@ -209,23 +222,28 @@ const OWNERS_ONLY = /\b(your|yalls?|y'alls?|their|anyone else'?s?|everyone'?s|ev
 export const ownersOnly = (t: any) => OWNERS_ONLY.test(str(t).replace(/[’‘]/g, "'"));
 
 /** A format A line that teaches the skill instead of complaining about it: skill names, tension numbers, what cold does to the body. */
-const EXPLAINS = /\b(tipp|accepts|improve skill|dear ?man|wise mind|opposite action|paced breathing|radical acceptance|urge surfing)\b|\b(tension|distress|anspannung)\b[^.?!]{0,20}\d|\d{2,3}\s*(\/|out of)\s*100|\b(calms?|regulates?|resets?|activates?)\b[^.?!]{0,20}\b(body|nervous system|nerves|brain)\b/i;
+const EXPLAINS = /\b(tipp|accepts|improve skill|dear ?man|wise mind|opposite action|paced breathing|radical acceptance|urge surfing)\b|\b(tension|distress|anspannung)\b[^.?!]{0,20}\d|\b(calms?|regulates?|resets?|activates?)\b[^.?!]{0,20}\b(body|nervous system|nerves|brain)\b/i;
 export const explainsSkill = (t: any) => EXPLAINS.test(str(t));
 
 const SHAPES_PROMPT = `THE LINE HAS ONE OF FOUR SHAPES (read off real app videos; for format A this wins over every general hook rule, also over "short wins" and "use a number"):
 ${HOOK_SHAPES.map((h) => `- "${h.id}": ${h.how}\n  Real lines (steal the shape, never the words): ${h.originals.join('; ')}`).join('\n')}
 What all of them share:
 - SHE HAS NO DBT APP and did not know they exist. These lines are there to make her want one, so she must get the line without owning it. It starts from something she knows from her own life (a dry "ok.", being mad all day, a text she regrets), and the app does ONE thing she understands at once and would secretly like to have done to her. Flo or BeReal can joke about using the app because everybody has it; we cannot. Dead: questions to other owners, habits only an owner has (the slider, the check-in, rounding a number down), "having a dbt app means".
-- He is a bit annoyed or puzzled, or completely blank. The app is never helpful, smart or recommended. If the line could stand in an app store text, it is dead.
-- The skill is NEVER explained: no skill name (tipp, opposite action), no tension or distress number, no "cold calms the body". The skill goes into the pinned comment.
-- 11-18 words, ONE sentence in one breath, like a text to a friend. No afterthought sentence behind it ("the broccoli was for dinner" style add-ons kill it). If he does something with an object, that object is in the line. If he only looks, use "inner-thought" and leave the room alone: where he sits and what hangs behind him is never in the line. The funniest words come last.
+- THE APP GIVES HER SOMETHING. Flo can be a joke because everybody knows what it does; nobody knows what a dbt app does, so the line has to show it inside the joke: a bad moment she knows + one concrete thing from the list below that the app has for it. Test 1: a stranger reads only this line, can she say in eight words what the app would do for HER? Test 2: take the joke out, is there still a reason to want it? An app that only asks, nags, notices, comments or quips fails both.
+- THE ORDER: his mess first (the bad moment, in his words), then the one real thing the app had him do, then what came out of it: the other explanation he ended up with, the sentence he got to say, the thing he is now doing. If the line stops at what the app demands, the app looks like homework. The joke lands on him, the app is the useful one.
+- Never start with what the app has or is ("my dbt app has", "found out my dbt app", "my dbt app makes me"), and never "told my dbt app X and it said Y".
+- Still a person talking and not an ad: he admits it grudgingly, embarrassed or deadpan. Dead: "helps me", "changed", "the best", "you need", "finally", "thank you", "on shift", "does the thinking for me", "you tell my dbt app". Never that it worked or that he is calm now, unless the founder's note says he really did it.
+- Every line uses a DIFFERENT thing from the list; at most two lines are about cold water, ice or something frozen, unless that is what he does in the clip.
+${APP_GIVES}
+- The skill is NEVER explained: no skill name (tipp, opposite action), no "tension" or "distress", no "cold calms the body". "87 out of 100 upset" is fine, that is how the app asks. The skill goes into the pinned comment.
+- 9-16 words, never more, ONE sentence in one breath, one idea; a second half goes into the description, like a text to a friend. Cut every word that explains ("which is why", "so that", "in one place", "just gives me the steps for"): name the moment, name the thing, stop on the surprise. No afterthought sentence behind it ("the broccoli was for dinner" style add-ons kill it). If he does something with an object, that object is in the line. If he only looks, use "inner-thought" and leave the room alone: where he sits and what hangs behind him is never in the line. The funniest words come last.
 - The mocking-word echo is one trick, not the style: at most one line in three uses it.
 - Test: read it without the clip. If nobody would smile or answer, throw it away.`;
 
 const FAMILY_PROMPTS: Record<FamilyId, string> = {
     'hook-video': `FORMAT A "hook-video": one line of text over one clip, on screen the whole time. 5-10 s, one shot, silent, NO app screen anywhere.
 - Because the app is never shown, the line itself MUST contain "dbt app" (usually "my dbt app"). Never the app's name.
-- Either the clip shows him doing one slightly ridiculous real action and the line blames the dbt app for it (the action is a real step of a real DBT skill from the app facts), or he only looks and the line is his thought (shape "inner-thought"). Not a recommendation, not a feature.
+- Either the clip shows him doing one slightly ridiculous real action and the line blames the dbt app for it (the action is a real step of a real DBT skill from the app facts), or he only looks and the line is his thought (shape "inner-thought"). Not a recommendation, but she must see what she would get.
 - 6-20 words. textTimeline = exactly ONE block, role "hook", for the whole length. shots = exactly ONE.
 
 ${SHAPES_PROMPT}`,
@@ -252,15 +270,19 @@ export const UNHINGED_PROMPT = `NOW WRITE ONLY UNHINGED LINES. The reader should
 How unhinged works on TikTok:
 - He says something insane in the calmest voice there is, as if it were a normal thing to report. No wink, no "lol", no "literally", no exclamation marks.
 - SHORT: 8-14 words for a single line. It starts in the middle, with the thought itself. ONE odd thing, in the last two or three words, then stop. No second joke, no explanation, no comedy tag behind it ("for a while", "out loud").
-- Two thirds of the lines are things HE DID. A normal feeling everybody has, and then he calmly admits what he did because of it or because the dbt app said something short and normal. The act is real (he could have done it this week, it takes effort, somebody could have seen him), and no sane person would do it. He took the app at its word, or he thought it through one step too far, and he sees nothing odd about it.
-- One third: the app is the strange one. He states the thought, the app answers far too calmly, too literally or far too practically.
+- Two thirds of the lines are things HE DID. A normal feeling everybody has, and then he calmly admits what he did because of it or because the dbt app gave him something short and normal to do. The act is real (he could have done it this week, it takes effort, somebody could have seen him), and no sane person would do it. He took the app at its word, or he thought it through one step too far, and he sees nothing odd about it.
+- One third: the app is the strange one. He states the thought and the app comes with something far too practical for it.
+- THE ORDER: his mess first (the bad moment, in his words), then the one real thing the app had him do, then what came out of it: the other explanation he ended up with, the sentence he got to say, the thing he is now doing. If the line stops at what the app demands, the app looks like homework. The joke lands on him, the app is the useful one.
+- Never start with what the app has or is ("my dbt app has", "found out my dbt app", "my dbt app makes me"), and never "told my dbt app X and it said Y".
+- THE INSANE PART IS A REAL FUNCTION. Whatever the app has him do or gives him is from the list below, unchanged; insane is how far he takes it, where he does it, or how badly it fits the moment. The viewer should think "that cannot be real" and look for the app to check, and find it. Take the joke out: there must still be a reason to want the app. Every line uses a different thing from the list.
+${APP_GIVES}
 - Escalate before you answer: write the line, then ask "what would he do if he were three notches worse" and keep that version. A line that a normal funny account would post is still too tame. Mild awkwardness (rehearsing an argument, overthinking an "ok.", saying i'm fine) is where the line STARTS, never the joke.
 - The madness comes from the LOGIC of exactly this thought. Test: if you can swap the odd thing for another random noun and the line still works, it is only random. Throw it away.
 - The dbt app carries the joke. Never bolted on at the end as "and my dbt app logged it / noticed / asked".
 - Dead, because it is what an AI writes: a feeling plus a random household object (plant, fridge, toaster, bin, vegetable, unless it is in the clip); the app or his brain as a lawyer, judge, witness, landlord, manager, HR, mediator or detective; objects that talk; fake-exact weekdays, years, clock times and "for three days"; two ideas glued together with "and then".
 - US spelling, words a person types. Every line has its own feeling and its own sentence opening. If you have read the joke before, throw it away. She must get it at once, without owning a dbt app.
 Real lines with that energy (the energy, never the words or the topic): "pov ur bereal goes off while ur parents are telling u theyre getting a divorce" (BeReal, 5.9M), "celebrating another year of beating teen pregnancy (I'm 28)" (Flo, 19.9M).
-LIMITS, even here: the joke is on him and the situation, never on BPD or people with a diagnosis. No crazy-ex, stalking, rage, threats, violence against people or animals, blood, death wishes, self-harm, suicide, medication, drugs, hospital, therapist as a fool, sex. He never looks unwell or threatening: no notes to strangers, no long anger at a real person, no talking to things. No real people or brands. Not one line about texting an ex or a partner over and over.`;
+LIMITS, even here: the joke is on him and the situation, never on BPD or people with a diagnosis. No crazy-ex, stalking, rage, threats, violence against people or animals, blood, death wishes, funerals, self-harm, suicide, medication, drugs, hospital, therapist as a fool, sex. He never looks unwell or threatening: no notes to strangers, no long anger at a real person, no talking to things. No real people or brands. Not one line about texting an ex or a partner over and over; at most one line about an unanswered message, and he is not panicking in it.`;
 
 export function familyPrompt(id: any): string {
     const f = familyById(id);
