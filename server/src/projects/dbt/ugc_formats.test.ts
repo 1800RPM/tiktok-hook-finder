@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { UGC_FAMILIES, motionFromChanges, stillFor, cutTimeline, defaultTake, familyForProof, familyPrompt, lintFamily, narratesScene, ownersOnly, shapeById, stripEmoji, textStyleFor, wrapBalanced } from './ugc_formats';
 import { lintVariant } from './ugc_studio';
+import { UGC_ACTIONS, actionById, appShotOf, guessAction } from './ugc_actions';
+import { guideFor } from './ugc_guide';
+import { cutSecOf } from './ugc_retention';
 
 const rules = (v: any) => lintFamily(v).filter((i) => i.severity === 'block').map((i) => i.rule);
 const face = { what: 'stare into the camera', sec: 4.5 };
@@ -95,4 +98,28 @@ test('a clip where he only looks gets a thought, not a description of the scene'
 test('hooks are for people who have no dbt app yet', () => {
     for (const bad of ['does your dbt app also ask how you feel right when you were about to be fine, or only mine', 'is it normal that my dbt app makes me hold up groceries or is that a me problem', 'do yall also round down when the dbt app asks how bad it is or is that just me', "having a dbt app means finding out that i answer 'fine' even to a slider"]) expect(ownersOnly(bad)).toBe(true);
     for (const good of ["my dbt app asked if that's a fact or a feeling and now i can't even be mad", 'does everyone replay one text for three days or was my dbt app right to ask', 'told my dbt app everyone hates me and it asked for names', 'doing a stupid cold broccoli thing because my dbt app said so']) expect(ownersOnly(good)).toBe(false);
+});
+
+describe('format D: real action, then the ticked step', () => {
+    const squats = actionById('squats')!;
+    const v = { family: 'action-proof', action: 'squats', hook: 'too mad to sleep so my dbt app has me doing squats in the kitchen', shots: [{ what: squats.scene, sec: 6 }, { what: appShotOf(squats), sec: 2.5 }], textTimeline: [{ from: 0, to: 6, text: 'too mad to sleep so my dbt app has me doing squats in the kitchen', role: 'hook' }] };
+    test('rules: app hint in the line, app part after the action, nothing written over it', () => {
+        expect(lintFamily(v)).toEqual([]);
+        expect(rules({ ...v, hook: 'x', textTimeline: [{ ...v.textTimeline[0], text: 'too mad to sleep so i am doing squats in the kitchen' }] })).toContain('format-app-hint');
+        expect(rules({ ...v, shots: [v.shots[0]] })).toEqual(['format-app-shot']);
+        expect(rules({ ...v, textTimeline: [...v.textTimeline, { from: 6, to: 8, text: 'rude', role: 'beat' }] })).toEqual(['format-overlays']);
+        expect(cutSecOf(v)).toBe(6);
+        expect(cutTimeline({ family: 'action-proof', hook: v.hook, reaction: 'x', mainSec: 6, appSec: 2.5 })).toHaveLength(1);
+        expect(defaultTake('action-proof', 'app', 9)).toEqual({ inSec: 0, outSec: 2.5 });
+    });
+    test('every action is recognised as an app shot and found again from its own words', () => {
+        for (const a of UGC_ACTIONS) { expect(lintFamily({ ...v, shots: [v.shots[0], { what: appShotOf(a), sec: 2.5 }] })).toEqual([]); expect(guessAction(a.scene)?.id).toBe(a.id); }
+        expect(guessAction('he eats cereal')).toBeUndefined();
+    });
+    test('the guide answers what he had to ask on the squat video', () => {
+        const text = guideFor(v).flatMap((p) => [p.title, ...p.steps.flatMap((x) => [x.t, x.hint || ''])]).join('\n');
+        for (const part of ['anderen Handy', 'Library', 'TIPP Skills in Acute Crisis', 'Do 20 squats', 'zur Probe', 'Geschwindigkeit 2×', 'auf 6 Sekunden kürzen', '2–3 Sekunden', 'Dauer festlegen', 'von 0 bis 6 Sekunden', 'weiß mit schwarzer Kontur', '8–9 Sekunden', 'Nimm 15 Sekunden']) expect(text).toContain(part);
+        expect(guideFor({ family: 'hook-video', hook: 'x', shots: [{ what: 'x', sec: 8 }] }).map((p) => p.id)).toEqual(['film', 'cut', 'post']);
+        expect(guideFor({ hook: 'x' })).toEqual([]);
+    });
 });

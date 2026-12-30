@@ -1,4 +1,5 @@
-// The three UGC formats the Studio works with (founder's definition, 2026-12-23):
+// The UGC formats the Studio works with (founder's definition, 2026-12-23; D added 2026-12-30 and now the main one):
+//   D "action-proof" he does a real app step on camera + one line, then 2-3 s of the phone where he ticks that step off
 //   A "hook-video"  one line over the clip, the line itself hints at the dbt app, no app screen
 //   B "hook-demo"   face + one line, hard cut to the app screen that answers the line
 //   C "long-text"   one short paragraph over an everyday clip, app only as a detail or in the caption
@@ -6,7 +7,9 @@
 // Numbers come from real videos checked frame by frame: research/tiktok/ugc_test_2026-12/FORMATS.md.
 // "gist" describes what the original's text does; it is not the original wording.
 
-export type FamilyId = 'hook-video' | 'hook-demo' | 'long-text';
+import { ACTIONS_PROMPT } from './ugc_actions';
+
+export type FamilyId = 'action-proof' | 'hook-video' | 'hook-demo' | 'long-text';
 export type FormatIssue = { rule: string; severity: 'block' | 'warn'; text: string };
 export type CutBlock = { from: number; to: number; text: string; role: string; /** top edge, 0-1 of the frame height */ y?: number };
 export type FamilyExample = {
@@ -16,15 +19,33 @@ export type FamilyExample = {
     overlays: number; shots: number; demo: boolean; male?: boolean;
 };
 export type Family = {
-    id: FamilyId; letter: 'A' | 'B' | 'C'; label: string; oneLiner: string; appWhere: string;
+    id: FamilyId; letter: 'A' | 'B' | 'C' | 'D'; label: string; oneLiner: string; appWhere: string;
     words: [number, number]; secs: [number, number];
     /** default length of the face part and of the app part when cutting */
     faceSec: [number, number]; appSec?: [number, number];
     steps: { label: string; note: string }[];
     dos: string[]; examples: FamilyExample[];
+    /** the format we film most right now; listed first and preselected */
+    main?: boolean;
 };
 
 export const UGC_FAMILIES: Family[] = [
+    {
+        id: 'action-proof', letter: 'D', label: 'Handlung + App-Beweis', main: true,
+        oneLiner: 'Du machst, was die App will, mit einer Zeile darüber. Dann 2–3 s dein Handy: Finger hakt genau diesen Schritt ab.',
+        appWhere: 'In der Zeile und am Ende 2–3 s, abgefilmt',
+        words: [8, 18], secs: [7, 11], faceSec: [5, 8], appSec: [2, 3],
+        steps: [{ label: 'Handlung + Zeile', note: '5–8 s' }, { label: 'Schritt in der App abhaken', note: '2–3 s' }],
+        dos: [
+            'Im ersten Bild bewegst du dich schon. Ernstes Gesicht, kein Spielen.',
+            'Die Zeile sagt, was wehtut, und was die App dich deshalb machen lässt. „dbt app“ steht drin.',
+            'Die App ist der Beweis: Man sieht genau den Schritt, den du gerade machst, und wie du ihn abhakst.',
+            'Das Handy wird abgefilmt, im selben Raum. So gehört es zur Szene und wirkt nicht wie Werbung.',
+        ],
+        examples: [
+            { id: '7079269522154327339', handle: 'alexandbeepo', app: 'Finch', plays: 13_300_000, sec: 10, words: 15, gist: 'doing a silly exercise only because the app character wants it; the last 2 s show his finger completing exactly that goal on the filmed phone', mechanic: 'A grown man does something slightly humiliating because an app told him to. The filmed phone at the end proves that the app really asked for it.', appWhere: 'in der Zeile und die letzten 2 s, abgefilmt', overlays: 1, shots: 2, demo: true, male: true },
+        ],
+    },
     {
         id: 'hook-video', letter: 'A', label: 'Hook + Video',
         oneLiner: 'Eine Zeile über deinem Clip, die ganze Zeit. Kein App-Screen.',
@@ -40,19 +61,18 @@ export const UGC_FAMILIES: Family[] = [
         examples: [
             { id: '7485808545716325654', handle: 'ola.airbuds', app: 'Airbuds', plays: 7_800_000, sec: 8, gist: 'a relatable everyday line that has the app name inside it', mechanic: 'The app is a normal word in a relatable sentence, so the line never reads as an ad and the comments ask about it.', appWhere: 'nur in der Zeile', overlays: 1, shots: 1, demo: false },
             { id: '7715062780977564958', handle: 'nikkilovesmusic11', app: 'EQUALS', plays: 4_700_000, sec: 7.5, gist: 'everyone talks about one trend, but this app is the better one; she dances', mechanic: 'Rides a trend everybody knows and drops the app into it as the insider pick.', appWhere: 'nur in der Zeile', overlays: 1, shots: 1, demo: false },
-            { id: '7079269522154327339', handle: 'alexandbeepo', app: 'Finch', plays: 13_300_000, sec: 10, words: 15, gist: 'doing a silly exercise only because the app character wants it', mechanic: 'A grown man does something slightly humiliating because an app told him to. The clip is the proof of the line.', appWhere: 'in der Zeile, am Ende kurz der App-Screen', overlays: 1, shots: 2, demo: true, male: true },
         ],
     },
     {
         id: 'hook-demo', letter: 'B', label: 'Hook + App-Demo',
-        oneLiner: 'Dein Gesicht mit einer Zeile, dann harter Schnitt auf eine Bildschirmaufnahme der App, die die Zeile beantwortet.',
+        oneLiner: 'Dein Gesicht mit einer Zeile, dann harter Schnitt auf die App, die die Zeile beantwortet.',
         appWhere: 'Ab Sekunde 4–5, bildschirmfüllend',
         words: [6, 24], secs: [7, 11], faceSec: [3.5, 5.5], appSec: [3, 5.5],
         steps: [{ label: 'Gesicht + Zeile', note: '4–5 s' }, { label: 'App-Aufnahme als Antwort', note: '3–5 s' }],
         dos: [
             'Die Zeile macht eine Frage auf. Der App-Screen ist die Antwort, keine Funktions-Tour.',
             'Starkes Gesicht in Sekunde 1: ertappt, entsetzt oder komplett leer.',
-            'Der App-Teil ist immer ein Video vom Bildschirm, nie ein Screenshot. In der ersten Sekunde bewegt sich etwas. Optional eine Mini-Reaktion darüber.',
+            'Der App-Teil ist immer ein Video, abgefilmt oder aufgenommen, nie ein Screenshot. In der ersten Sekunde bewegt sich etwas. Optional eine Mini-Reaktion darüber.',
         ],
         examples: [
             { id: '7641092884820725000', handle: 'brit.pregnancy', app: 'Musa', plays: 1_000_000, sec: 8.5, gist: 'a shocked question about her own body, then the app explains it with a one-word reaction on top', mechanic: 'The line opens a question the viewer has too. The app screen is the answer, so the cut feels like a reveal and not like an ad.', appWhere: 'nach ca. 5 s, kleine Reaktion obendrauf', overlays: 2, shots: 2, demo: true },
@@ -83,6 +103,10 @@ export const UGC_FAMILIES: Family[] = [
 
 export const FAMILY_IDS = UGC_FAMILIES.map((f) => f.id) as string[];
 export const familyById = (id: any): Family | undefined => UGC_FAMILIES.find((f) => f.id === String(id || ''));
+/** Formats that end on the app screen: they need a second clip. */
+export const hasAppPart = (id: any): boolean => !!familyById(id)?.appSec;
+/** Formats whose line has to carry "dbt app" and follows the hook shapes. */
+export const needsAppHint = (id: any): boolean => ['action-proof', 'hook-video'].includes(String(id || ''));
 /** Families a stored script may carry. Talking head is legacy: kept readable, no longer generated. */
 export const KNOWN_FAMILIES = [...FAMILY_IDS, 'product-talking-head'];
 
@@ -127,9 +151,19 @@ export function lintFamily(v: any): FormatIssue[] {
         if (appShots.length) add('format-app-shot', 'block', 'Format A hat keinen App-Screen. Nimm den App-Shot raus oder wechsle zu Format B.');
         if (timeline.length > 1) add('format-overlays', 'block', `Format A hat genau eine Zeile, dieses Script hat ${timeline.length} Textblöcke.`);
     }
+    if (fam.id === 'action-proof') {
+        if (main && !APP_HINT.test(main)) add('format-app-hint', 'block', 'In Format D steht „dbt app“ in der Zeile. Sonst versteht man den App-Teil am Ende nicht.');
+        if (main && explainsSkill(main)) add('format-explains', 'warn', 'Die Zeile erklärt den Skill (Skill-Name, Tension-Zahl oder Wirkung). Der Skill gehört in den angehefteten Kommentar.');
+        if (shots.length && !appShots.length) add('format-app-shot', 'block', 'Format D endet auf deinem Handy: Finger hakt genau den Schritt ab, den du gerade machst.');
+        if (appShots.some((sh) => STILL_SHOT.test(str(sh?.what)))) add('format-app-still', 'block', 'Der App-Teil ist immer ein Video, kein Screenshot und kein Standbild.');
+        if (shots.length && isAppShot(shots[0])) add('format-face-first', 'block', 'Format D beginnt mit deiner Handlung. Die App kommt erst danach.');
+        const appSec = appShots.reduce((a, sh) => a + num(sh?.sec), 0);
+        if (appSec > 4) add('format-cut', 'warn', `Der App-Teil dauert ${r1(appSec)} s. Beim Vorbild sind es rund 2 s.`);
+        if (timeline.length > 1) add('format-overlays', 'block', `Format D hat genau eine Zeile, dieses Script hat ${timeline.length} Textblöcke.`);
+    }
     if (fam.id === 'hook-demo') {
-        if (shots.length && !appShots.length) add('format-app-shot', 'block', 'Format B braucht nach dem Gesicht eine Bildschirmaufnahme der App, die die Zeile beantwortet.');
-        if (appShots.some((sh) => STILL_SHOT.test(str(sh?.what)))) add('format-app-still', 'block', 'Der App-Teil ist immer eine Bildschirmaufnahme als Video, kein Screenshot und kein Standbild.');
+        if (shots.length && !appShots.length) add('format-app-shot', 'block', 'Format B braucht nach dem Gesicht ein Video der App, die die Zeile beantwortet.');
+        if (appShots.some((sh) => STILL_SHOT.test(str(sh?.what)))) add('format-app-still', 'block', 'Der App-Teil ist immer ein Video, kein Screenshot und kein Standbild.');
         if (shots.length && isAppShot(shots[0])) add('format-face-first', 'block', 'Format B beginnt mit deinem Gesicht. Der App-Screen kommt erst danach.');
         if (appShots.length) {
             const face = shots.slice(0, shots.findIndex(isAppShot)).reduce((a, sh) => a + num(sh?.sec), 0);
@@ -158,6 +192,7 @@ export function familyForProof(proof: any): FamilyId {
     const known = UGC_FAMILIES.find((f) => f.examples.some((e) => e.id === String(proof?.id)));
     if (known) return known.id;
     const st = proof?.structure && typeof proof.structure === 'object' ? proof.structure : null;
+    // D needs a real action before the app, which a proof does not tell us: demos count as B until somebody picks D by hand.
     const demo = st && typeof st.demo === 'boolean' ? st.demo : ['face-then-demo', 'screen-recording'].includes(str(proof?.demoType));
     if (demo) return 'hook-demo';
     return countWords(str(proof?.hookText)) >= 25 ? 'long-text' : 'hook-video';
@@ -248,15 +283,26 @@ ${APP_GIVES}
 - Test: read it without the clip. If nobody would smile or answer, throw it away.`;
 
 const FAMILY_PROMPTS: Record<FamilyId, string> = {
+    'action-proof': `FORMAT D "action-proof": he does ONE slightly ridiculous real action for 5-8 s with one line over it, then a hard cut to 2-3 s of his phone, filmed by a second phone: his finger ticks off exactly that step in the dbt app. 7-11 s in total, silent.
+- The joke of the format: the line sounds made up, and then the phone proves that the app really asks for it. So the line and the action are the SAME step, and the line never mentions the ticking, the phone or the proof.
+- The line MUST contain "dbt app" (usually "my dbt app"). Never the app's name. It names his small mess first, then the action, in words a stranger pictures at once.
+- The app function in EVERY line is the one step he films. Lines differ in the trigger, the build and the joke, never in what the app wants. This wins over "every line uses a different thing" below, and "inner-thought" does not exist here.
+- The level to reach, a line of his own video that turned out great and scores an 8: "too mad to sleep so my dbt app has me doing squats in the kitchen". One plain feeling, one odd thing the app has him do, one place, stop. Never reuse its trigger or its wording.
+- The first frame is already in motion, his face stays completely serious.
+- 8-16 words. textTimeline = exactly ONE block, role "hook", from 0 to the cut. Nothing is written over the app.
+- shots = exactly TWO: first the action (5-7 s), then one of 2.5 s whose "what" starts with "app screen, filmed off his phone: " and names the exercise and the step.
+${ACTIONS_PROMPT()}
+
+${SHAPES_PROMPT}`,
     'hook-video': `FORMAT A "hook-video": one line of text over one clip, on screen the whole time. 5-10 s, one shot, silent, NO app screen anywhere.
 - Because the app is never shown, the line itself MUST contain "dbt app" (usually "my dbt app"). Never the app's name.
 - Either the clip shows him doing one slightly ridiculous real action and the line blames the dbt app for it (the action is a real step of a real DBT skill from the app facts), or he only looks and the line is his thought (shape "inner-thought"). Not a recommendation, but she must see what she would get.
 - 6-20 words. textTimeline = exactly ONE block, role "hook", for the whole length. shots = exactly ONE.
 
 ${SHAPES_PROMPT}`,
-    'hook-demo': `FORMAT B "hook-demo": face with one line for 4-5 s, then a hard cut to a full-screen recording of the app for 3-5 s. 7-11 s in total, silent.
+    'hook-demo': `FORMAT B "hook-demo": face with one line for 4-5 s, then a hard cut to a full-screen video of the app for 3-5 s. 7-11 s in total, silent.
 - The line opens a question or an unfinished moment. The app screen is the ANSWER or the punchline to exactly that line. Test: cover the app screen; if the line is already complete without it, the idea is not format B.
-- The app part is ALWAYS a real video recording of the phone screen while he uses the app. Never a screenshot, a still image, a mockup or a zoom into a picture.
+- The app part is ALWAYS a real video of the phone screen while he uses the app, filmed off or recorded. Never a screenshot, a still image, a mockup or a zoom into a picture.
 - Never a feature tour: ONE screen, one thing moves in the first second because he does something (drags a slider, scrolls to a step, taps a button, a timer or light runs).
 - Second 1 is a strong face or a strong action (caught, horrified, completely blank). A neutral face is a swipe.
 - "dbt app" is not needed in the line, the screen shows it.
@@ -325,7 +371,7 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 export function defaultTake(family: any, slot: 'main' | 'app', durationSec: number): { inSec: number; outSec: number } {
     const f = familyById(family);
     const range = slot === 'app' ? (f?.appSec || [3, 5]) : (f?.faceSec || [5, 10]);
-    const want = f?.id === 'hook-demo' ? (slot === 'app' ? 4 : 4.5) : range[1];
+    const want = f?.id === 'hook-demo' ? (slot === 'app' ? 4 : 4.5) : f?.id === 'action-proof' ? (slot === 'app' ? 2.5 : 6) : range[1];
     return { inSec: 0, outSec: r2(Math.min(durationSec, want)) };
 }
 

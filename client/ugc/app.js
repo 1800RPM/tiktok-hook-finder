@@ -97,6 +97,11 @@
     };
     const ic = (n, w = 1.6) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
+    // Haken der Anleitung überstehen, dass das iPhone die Seite neu lädt, während er in TikTok schneidet.
+    const CHECK_KEY = 'ugc-guide-checked';
+    const loadChecked = () => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem(CHECK_KEY) || '{}')).map(([id, list]) => [id, new Set(list)])); } catch { return new Map(); } };
+    const saveChecked = () => { try { localStorage.setItem(CHECK_KEY, JSON.stringify(Object.fromEntries([...ui.checked].filter(([, set]) => set.size).slice(-40).map(([id, set]) => [id, [...set]])))); } catch { /* voll oder gesperrt: dann nur bis zum Neuladen */ } };
+
     // ---------- state ----------
     const state = { status: 'loading', data: null, fullQueue: [], evidence: [], formats: new Map(), error: null };
     const ui = {
@@ -104,7 +109,7 @@
         busy: new Set(),           // keys with a request in flight
         errs: new Map(),           // key -> inline error text
         done: new Map(),           // key -> success text (kurz sichtbar)
-        checked: new Map(),        // variant id -> Set(shot index)
+        checked: loadChecked(),    // variant id -> Set("teil:schritt"), überlebt den Wechsel zu TikTok
         overOpen: new Set(),
         urlErr: new Map(),         // variant id -> url validation message
         order: new Map(),          // priority -> [ids] (lokale Überspringen-Rotation)
@@ -115,12 +120,14 @@
         scriptSel: null,           // Scripts: id des gewählten Scripts (Master-Detail)
         scriptPane: null,          // Scripts: 'detail' | 'intake' | 'agent'
         scriptOpen: false,         // Scripts am Handy: Detail statt Liste
-        intakeFam: 'hook-demo',    // Eigene Idee: gewähltes Format
-        agentFam: '',              // Idee-Agent: '' = alle drei Formate
+        intakeFam: 'action-proof',    // Eigene Idee: gewähltes Format
+        intakeAct: 'squats',       // Eigene Idee, Format D: gewählte Handlung
+        newAct: '',                // Schnitt, neuer Clip in Format D: gewählte Handlung
+        agentFam: '',              // Idee-Agent: '' = alle Formate
         shootFam: '',              // Drehliste: Filter nach Format
         cutId: null,               // Schnitt: offenes Script oder loser Clip (null = neuer Clip)
         cutNew: false,             // Schnitt am Handy: "neuer Clip" statt der Liste zeigen
-        newFam: 'hook-video',      // Schnitt: Format für einen neuen Clip
+        newFam: 'action-proof',    // Schnitt: Format für einen neuen Clip
         hooksOpen: new Set(),      // variant ids, deren andere Hooks gerade offen sind
         cuts: new Map(),           // id -> {state, draft, render, progress}
     };
@@ -165,10 +172,14 @@
     const formatName = (id) => String(id) === 'eigene-idee' ? 'Eigene Idee' : (state.formats.get(String(id || '')) || String(id || '').replace(/-/g, ' '));
     const looseClips = () => state.data?.clips?.items || [];
 
-    // Die drei Formate kommen vom Server (ugc_formats.ts), damit Regeln und Seite dasselbe sagen.
+    // Die Formate kommen vom Server (ugc_formats.ts), damit Regeln und Seite dasselbe sagen.
     const families = () => state.data?.families || [];
     const famById = (id) => families().find((f) => f.id === id) || null;
-    const isAppShot = (x) => /^screen rec/i.test(x?.what || '');
+    const isAppShot = (x) => /^(screen rec|app screen)/i.test(x?.what || '');
+    const hasApp = (id) => !!famById(id)?.appSec;                       // Formate mit App-Teil am Ende
+    const needsHint = (id) => ['action-proof', 'hook-video'].includes(id); // „dbt app“ muss in der Zeile stehen
+    const actions = () => state.data?.actions || [];
+    const actById = (id) => actions().find((a) => a.id === id) || null;
     // Ältere Scripts tragen kein Format: Gesicht plus App-Aufnahme ist Format B, der Rest bleibt offen.
     const famOf = (v) => famById(v?.family) || (!v?.family && v?.shots?.some(isAppShot) && v.shots.some((x) => !isAppShot(x)) ? famById('hook-demo') : null);
     // Eine Regel für alle Seiten: Was muss sich ändern, bevor das Script gedreht werden kann? '' = passt.
@@ -914,17 +925,17 @@
         renderAll();
     }
 
-    // ---------- die drei Formate als Auswahl ----------
-    // Mini-Telefone zeigen den Aufbau: A eine Zeile, B Gesicht -> App, C ein Absatz.
+    // ---------- die Formate als Auswahl ----------
+    // Mini-Telefone zeigen den Aufbau: D Handlung -> abgehakter Schritt, A eine Zeile, B Gesicht -> App, C ein Absatz.
     const famGlyph = (f) => {
         const phone = (kind) => `<span class="ph ph-${kind}"><i></i><i></i><i></i><i></i></span>`;
-        return `<span class="glyph" aria-hidden="true">${f.id === 'hook-demo' ? `${phone('line')}${ic('chev', 2)}${phone('app')}` : phone(f.id === 'long-text' ? 'text' : 'line')}</span>`;
+        return `<span class="glyph" aria-hidden="true">${f.appSec ? `${phone('line')}${ic('chev', 2)}${f.id === 'action-proof' ? `<span class="ph ph-tick"><i></i><i></i><i></i>${ic('check', 3)}</span>` : phone('app')}` : phone(f.id === 'long-text' ? 'text' : 'line')}</span>`;
     };
     function famPickerHtml(name, selected) {
         return `<div class="fam-pick" role="group" aria-label="Format">${families().map((f) => `
-            <button type="button" aria-pressed="${f.id === selected}" class="fam-card${f.id === selected ? ' is-on' : ''}" data-act="pick-fam" data-for="${esc(name)}" data-fam="${esc(f.id)}">
+            <button type="button" aria-pressed="${f.id === selected}" class="fam-card${f.main ? ' is-main' : ''}${f.id === selected ? ' is-on' : ''}" data-act="pick-fam" data-for="${esc(name)}" data-fam="${esc(f.id)}">
                 ${famGlyph(f)}
-                <span class="fam-name"><b class="fl">${esc(f.letter)}</b>${esc(f.label)}</span>
+                <span class="fam-name"><b class="fl">${esc(f.letter)}</b>${esc(f.label)}${f.main ? '<em>Schwerpunkt</em>' : ''}</span>
                 <span class="fam-line">${esc(f.oneLiner)}</span>
                 <span class="fam-facts num">${esc(f.secs[0])}–${esc(f.secs[1])} s · ${esc(f.words[0])}–${esc(f.words[1])} Wörter</span>
             </button>`).join('')}</div>`;
@@ -933,22 +944,45 @@
     function famDetailsHtml(id) {
         const f = famById(id);
         if (!f) return '';
-        return `<details class="fam-more"><summary>So machen es die ${f.examples.length} Vorbilder</summary>
+        return `<details class="fam-more"><summary>${f.examples.length === 1 ? 'So macht es das Vorbild' : `So machen es die ${f.examples.length} Vorbilder`}</summary>
             <ul class="fam-dos">${f.dos.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
             <ul class="fam-ex">${f.examples.map((e) => `<li><a href="https://www.tiktok.com/@${esc(e.handle)}/video/${esc(e.id)}" target="_blank" rel="noopener"><b>${esc(e.app)}</b> @${esc(e.handle)} ${ic('ext', 1.8)}</a><span class="num">${k(e.plays)} Aufrufe · ${esc(secs(e.sec))} s${e.words ? ` · ${esc(e.words)} Wörter` : ''} · App: ${esc(e.appWhere)}</span></li>`).join('')}</ul>
         </details>`;
     }
 
+    // Format D: nur Handlungen, die wirklich als Schritt in der App stehen (ugc_actions.ts).
+    function actPickerHtml(where, selected, { empty = false } = {}) {
+        const a = actById(selected);
+        return `<div class="act-pick"><label class="lbl" for="act-${where}">Was machst du im Clip?</label>
+            <select id="act-${where}" class="cut-input" data-actpick="${where}">${empty || !a ? `<option value=""${a ? '' : ' selected'}>Bitte wählen</option>` : ''}${actions().map((x) => `<option value="${esc(x.id)}"${x.id === selected ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
+            <p class="act-step">${a ? `In der App: „${esc(a.exercise)}“, Schritt ${esc(a.step)}: „${esc(a.stepText)}“` : 'Nicht dabei? Dann nimm Format A, da kommt die App nur in der Zeile vor.'}</p></div>`;
+    }
+
+    // Anleitung pro Video (ugc_guide.ts): Drehen, App abfilmen, Schneiden, Posten. Zum Abhaken am Handy.
+    function guideHtml(v, { parts = null, open = '' } = {}) {
+        const list = (v.guide || []).filter((p) => !parts || parts.includes(p.id));
+        const done = ui.checked.get(String(v.id)) || new Set();
+        return list.length ? `<div class="guide">${list.map((p) => {
+            const key = `guide:${v.id}:${p.id}`;
+            const n = p.steps.filter((_, i) => done.has(`${p.id}:${i}`)).length;
+            const isOpen = ui.overOpen.has(key) || (open === p.id && !ui.overOpen.has(`${key}:zu`));
+            return `<details data-over="${esc(key)}"${isOpen ? ' open' : ''}><summary><b>${esc(p.title)}</b><span class="num" data-gcount>${n === p.steps.length ? `${ic('check', 3)}fertig` : n ? `${n} von ${p.steps.length}` : esc(p.time)}</span>${ic('chev', 2)}</summary>
+                <ol>${p.steps.map((x, i) => `<li><label class="check"><input type="checkbox" data-shot="${esc(v.id)}" data-i="${esc(p.id)}:${i}"${done.has(`${p.id}:${i}`) ? ' checked' : ''}><span class="box">${ic('check', 3)}</span><span class="text">${esc(x.t)}${x.hint ? `<small>${esc(x.hint)}</small>` : ''}</span></label>${x.copy ? copyBox('Angepinnter Kommentar', x.copy) : ''}</li>`).join('')}</ol></details>`;
+        }).join('')}</div>` : '';
+    }
+
     function intakePaneHtml() {
+        const isD = ui.intakeFam === 'action-proof';
         return `<div class="d-inner">
             <div class="d-src"><span class="tag own">Eigene Idee</span><span>ohne Vorlage · neues Script</span></div>
             <h1 class="hook" style="margin-bottom:6px">Eigene Idee einwerfen</h1>
-            <p class="d-sub">Format wählen, Szene in einem Satz. Du bekommst Hook, Beschreibung und Dreh-Anleitung.</p>
+            <p class="d-sub">${isD ? 'Handlung wählen, fertig.' : 'Format wählen, Szene in einem Satz.'} Du bekommst Hook, Beschreibung und die Anleitung vom Drehen bis zum Posten.</p>
             <div class="sect">
                 ${famPickerHtml('intake', ui.intakeFam)}
                 ${famDetailsHtml(ui.intakeFam)}
                 <form class="own-idea" data-ownidea>
-                    <textarea name="idea" rows="3" required aria-label="Deine Idee" placeholder="${esc({ 'hook-video': 'Was tust du, weil die App es will? z. B. Kniebeugen in der Küche, TIPP', 'hook-demo': 'Was sieht man, und welcher App-Screen antwortet darauf? z. B. Müsli essen, Spannung springt auf 60', 'long-text': 'Welche winzige Szene? z. B. ich lüge den Spannungs-Check an' }[ui.intakeFam] || '')}"></textarea>
+                    ${isD ? actPickerHtml('intake', ui.intakeAct) : ''}
+                    <textarea name="idea" rows="${isD ? 2 : 3}"${isD ? '' : ' required'} aria-label="${isD ? 'Anlass' : 'Deine Idee'}" placeholder="${esc({ 'action-proof': 'Was war der Anlass? z. B. zu sauer zum Schlafen (optional)', 'hook-video': 'Was tust du, weil die App es will? z. B. Kniebeugen in der Küche, TIPP', 'hook-demo': 'Was sieht man, und welcher App-Screen antwortet darauf? z. B. Müsli essen, Spannung springt auf 60', 'long-text': 'Welche winzige Szene? z. B. ich lüge den Spannungs-Check an' }[ui.intakeFam] || '')}"></textarea>
                     <input name="hook" type="text" autocomplete="off" aria-label="Eigener Text" placeholder="${ui.intakeFam === 'long-text' ? 'Eigener Text (optional)' : 'Eigene Hook (optional)'}">
                     <div class="row-actions">
                         <button type="submit" class="btn primary"${ui.busy.has('own-idea') ? ' disabled' : ''}>${ui.busy.has('own-idea') ? '<span class="spinner"></span>' : ''}Script erzeugen</button>
@@ -988,7 +1022,7 @@
             <h1 class="hook" style="margin-bottom:6px">Ideen erfinden lassen</h1>
             <p class="d-sub">Bis zu 3 Runden à 12 Ideen, nur 8+/10 kommen durch · bis ~4 min</p>
             <div class="sect">
-                <div class="seg" role="group" aria-label="Format">${[['', 'Alle drei'], ...families().map((f) => [f.id, `${f.letter} · ${f.label}`])].map(([id, l]) => `<button type="button" class="${ui.agentFam === id ? 'is-on' : ''}" aria-pressed="${ui.agentFam === id}" data-act="pick-fam" data-for="agent" data-fam="${esc(id)}">${esc(l)}</button>`).join('')}</div>
+                <div class="seg" role="group" aria-label="Format">${[['', 'Alle'], ...families().map((f) => [f.id, `${f.letter} · ${f.label}`])].map(([id, l]) => `<button type="button" class="${ui.agentFam === id ? 'is-on' : ''}" aria-pressed="${ui.agentFam === id}" data-act="pick-fam" data-for="agent" data-fam="${esc(id)}">${esc(l)}</button>`).join('')}</div>
                 <div class="row-actions" style="margin-bottom:${cards ? '16px' : '0'}">
                     <button type="button" class="btn primary" data-act="idea-agent"${ui.busy.has('idea-agent') ? ' disabled' : ''}>
                         ${ui.busy.has('idea-agent') ? '<span class="spinner"></span>Agent denkt … bis ~4 min' : `${ic('refresh', 1.8)}Ideen erfinden lassen`}</button>
@@ -1022,7 +1056,7 @@
         if (!idea || ui.busy.has(key)) return;
         ui.busy.add(key); ui.errs.delete(key); renderAll();
         try {
-            await api('/studio/own-idea', { method: 'POST', body: { idea: `${idea.scene} DBT-Skill: ${idea.skill || ''}. ${idea.fix ? `Hinweis: ${idea.fix}` : ''}`.trim(), hook: idea.hook || '', ...(idea.family ? { family: idea.family } : {}), ...(idea.pov ? { pov: idea.pov } : {}) } });
+            await api('/studio/own-idea', { method: 'POST', body: { idea: `${idea.scene} DBT-Skill: ${idea.skill || ''}. ${idea.fix ? `Hinweis: ${idea.fix}` : ''}`.trim(), hook: idea.hook || '', ...(idea.family ? { family: idea.family } : {}), ...(idea.action ? { action: idea.action } : {}), ...(idea.pov ? { pov: idea.pov } : {}) } });
             ui.busy.delete(key);
             ui.agentIdeas = ui.agentIdeas.filter((_, x) => x !== i);
             ui.done.set('idea-agent', 'Script liegt unter Scripts – prüfen und freigeben');
@@ -1035,7 +1069,7 @@
     }
 
     // ---------- view: Schnitt ----------
-    // Clip rein, Text drauf, bei Format B den App-Screen dahinter. Ein Weg für Scripts aus der
+    // Clip rein, Text drauf, bei D und B den App-Teil dahinter. Ein Weg für Scripts aus der
     // Drehliste und für Clips, die schon ohne Script gedreht sind.
     const allCuttable = () => [...looseClips(), ...produced(), ...shootList()];
     const cutItem = (id) => allCuttable().find((v) => String(v.id) === String(id)) || ui.cuts.get(String(id))?.state?.variant || null;
@@ -1102,14 +1136,14 @@
     };
     function motionHtml(c) {
         const app = c.state.clips.app;
-        if (c.draft.family !== 'hook-demo' || !app) return '';
+        if (!hasApp(c.draft.family) || !app) return '';
         const w = stillFor(app, c.draft.app);
-        if (w === null) return app.motion.moving.length ? 'Im gewählten App-Teil bewegt sich nichts. Verschieb den Start.' : 'Das ist ein Standbild. Nimm den Bildschirm als Video auf.';
+        if (w === null) return app.motion.moving.length ? 'Im gewählten App-Teil bewegt sich nichts. Verschieb den Start.' : 'Das ist ein Standbild. Der App-Teil muss ein Video sein.';
         return w > 1 ? `In der App bewegt sich erst nach ${secs(w)} s etwas. Besser später starten.` : '';
     }
     const freshTake = (clip, fam, slot) => {
         const f = famById(fam);
-        const want = slot === 'app' ? 4 : fam === 'hook-demo' ? 4.5 : f ? f.faceSec[1] : 8;
+        const want = fam === 'action-proof' ? (slot === 'app' ? 2.5 : 6) : slot === 'app' ? 4 : fam === 'hook-demo' ? 4.5 : f ? f.faceSec[1] : 8;
         // App-Aufnahmen fangen oft mit Stillstand an: kurz vor der ersten Bewegung einsteigen.
         const first = slot === 'app' ? clip.motion?.moving[0]?.from || 0 : 0;
         const from = Math.max(0, Math.round(Math.min(first - 0.4, clip.durationSec - want) * 10) / 10);
@@ -1121,7 +1155,7 @@
         const beat = tl.find((b) => b !== hook && b.role === 'beat');
         const pos = (b, d) => Object.keys(TEXT_TOP).find((p) => b?.y && Math.abs(TEXT_TOP[p] / 100 - b.y) < 0.01) || d;
         return {
-            family: famOf(st.variant)?.id || '',
+            family: famOf(st.variant)?.id || '', action: st.variant.action || '',
             hook: hook?.text || st.variant.hook || '', reaction: beat?.text || '',
             textPos: pos(hook, 'top'), reactionPos: pos(beat, 'bottom'),
             main: st.takes.main ? takeToDraft(st.takes.main) : null,
@@ -1137,8 +1171,9 @@
         const { main, app } = c.state.clips;
         if (!c.draft.family) return 'Wähl zuerst ein Format.';
         if (!main) return 'Es fehlt noch dein Clip.';
-        if (c.draft.family === 'hook-demo' && !app) return 'Es fehlt noch die App-Aufnahme.';
-        if (c.draft.family === 'hook-demo' && stillFor(app, c.draft.app) === null) return app.motion.moving.length ? 'Im App-Teil bewegt sich nichts.' : 'Der App-Teil ist ein Standbild.';
+        if (c.draft.family === 'action-proof' && !c.draft.action) return 'Wähl, was du im Clip machst.';
+        if (hasApp(c.draft.family) && !app) return 'Es fehlt noch der App-Clip.';
+        if (hasApp(c.draft.family) && stillFor(app, c.draft.app) === null) return app.motion.moving.length ? 'Im App-Teil bewegt sich nichts.' : 'Der App-Teil ist ein Standbild.';
         return c.draft.hook.trim() ? '' : 'Es fehlt noch der Text.';
     }
 
@@ -1171,6 +1206,7 @@
 
     function newClipHtml() {
         const busy = ui.busy.has('new-clip');
+        const needAct = ui.newFam === 'action-proof' && !actById(ui.newAct);
         return `<div class="d-inner">
             <h1 class="hook" style="margin-bottom:6px">Spontan gedreht?</h1>
             <p class="d-sub">Clip hochladen, dann schreibt das Studio Hook und Beschreibung dazu. Gehört er zu einem Script, nimm das Script aus der Liste.</p>
@@ -1178,12 +1214,13 @@
                 <span class="k">1 · Welches Format wird es?</span>
                 ${famPickerHtml('new', ui.newFam)}
                 ${famDetailsHtml(ui.newFam)}
+                ${ui.newFam === 'action-proof' ? actPickerHtml('new', ui.newAct, { empty: true }) : ''}
             </div>
             <div class="sect">
                 <span class="k">2 · Dein Clip</span>
-                <label class="drop${busy ? ' is-busy' : ''}">
-                    <input type="file" accept="video/*" data-cutfile="new"${busy ? ' disabled' : ''}>
-                    ${busy ? '<span class="spinner"></span><b>Wird hochgeladen …</b>' : `${ic('up', 1.8)}<b>Video auswählen</b><span>Hochkant, oben Platz für den Text</span>`}
+                <label class="drop${busy || needAct ? ' is-busy' : ''}">
+                    <input type="file" accept="video/*" data-cutfile="new"${busy || needAct ? ' disabled' : ''}>
+                    ${busy ? '<span class="spinner"></span><b>Wird hochgeladen …</b>' : `${ic('up', 1.8)}<b>Video auswählen</b><span>${needAct ? 'Erst oben wählen, was du machst' : 'Hochkant, oben Platz für den Text'}</span>`}
                 </label>
                 ${statusHtml('new-clip-err')}
             </div>
@@ -1201,10 +1238,11 @@
         const d = c.draft;
         const f = famById(d.family);
         const v = c.state.variant;
-        const isB = d.family === 'hook-demo';
+        const isB = hasApp(d.family);
+        const isD = d.family === 'action-proof';
         const isC = d.family === 'long-text';
         const { main, app } = c.state.clips;
-        const appShot = (v.shots || []).find(isAppShot)?.what?.replace(/^screen recording:\s*/i, '') || '';
+        const appShot = (v.shots || []).find(isAppShot)?.what?.replace(/^(screen recording|app screen, filmed off his phone):\s*/i, '') || '';
         const faceShot = (v.shots || []).find((x) => !isAppShot(x))?.what || '';
         const drop = (slot, clip, title, hint) => {
             const key = `up:${id}:${slot}`;
@@ -1226,29 +1264,32 @@
         const building = ui.busy.has(`build:${id}`);
         const finished = c.render?.status === 'done' && !c.showEdit;
         const placeholder = {
+            'action-proof': 'too mad to sleep so my dbt app has me doing …',
             'hook-video': 'holding … because my dbt app said so',
-            'hook-demo': 'Die Zeile, auf die die App-Aufnahme antwortet',
+            'hook-demo': 'Die Zeile, auf die der App-Teil antwortet',
             'long-text': 'Eine kleine Szene, 25–52 Wörter, Pointe am Schluss',
         }[d.family];
         const editor = () => `
-            <section class="step"><h2><span class="num">1</span>${isB ? 'Clip und App-Aufnahme' : 'Clip'}</h2>
-                <div class="drops">${drop('main', main, isB ? 'Dein Gesicht' : 'Dein Clip', faceShot || 'Hochkant, oben Platz für Text')}${isB ? drop('app', app, 'App-Aufnahme', appShot || 'Video vom iPhone-Bildschirm, kein Screenshot') : ''}</div>
+            <section class="step"><h2><span class="num">1</span>${isB ? 'Clip und App' : 'Clip'}</h2>
+                ${isD ? actPickerHtml('cut', d.action) : ''}
+                <div class="drops">${drop('main', main, isB && !isD ? 'Dein Gesicht' : 'Dein Clip', (isD ? '' : faceShot) || 'Hochkant, oben Platz für Text')}${isB ? drop('app', app, 'App-Clip', isD ? 'Handy abgefilmt, Finger hakt den Schritt ab' : appShot || 'Video vom Bildschirm, kein Screenshot') : ''}</div>
             </section>
             <section class="step"><h2><span class="num">2</span>Text</h2>
-                ${isB ? '<span class="lbl">Über deinem Gesicht</span>' : ''}
+                ${isB ? `<span class="lbl">${isD ? 'Über deinem Clip, über der App steht nichts' : 'Über deinem Gesicht'}</span>` : ''}
                 <textarea class="cut-text${isC ? ' is-c' : ''}" rows="${isC ? 5 : 2}" data-cut="hook" aria-label="Text im Video" spellcheck="false" placeholder="${esc(placeholder)}">${esc(d.hook)}</textarea>
                 <div class="cut-row"><span class="count num" data-count>${countHtml(d, f)}</span>${posSeg('textPos', 'Position des Textes')}</div>
-                ${isB ? `<span class="lbl">Über der App (optional)</span><div class="cut-row react"><input type="text" class="cut-input" data-cut="reaction" maxlength="60" autocomplete="off" aria-label="Reaktion über dem App-Screen" placeholder="z. B. ah. 75." value="${esc(d.reaction)}">${posSeg('reactionPos', 'Position der Reaktion')}</div>` : ''}
+                ${isB && !isD ? `<span class="lbl">Über der App (optional)</span><div class="cut-row react"><input type="text" class="cut-input" data-cut="reaction" maxlength="60" autocomplete="off" aria-label="Reaktion über dem App-Screen" placeholder="z. B. ah. 75." value="${esc(d.reaction)}">${posSeg('reactionPos', 'Position der Reaktion')}</div>` : ''}
                 <div class="row-actions sug-act"><button type="button" class="btn small" data-act="cut-hooks"${!main || sugBusy ? ' disabled' : ''}>${sugBusy ? '<span class="spinner"></span>Clip wird gelesen … ~30 s' : hooks.length ? 'Neue Vorschläge' : 'Hook und Beschreibung vorschlagen'}</button>
                     ${ui.errs.has(`hooks:${id}`) ? `<span class="field-err">${esc(ui.errs.get(`hooks:${id}`))}</span>` : ''}</div>
                 ${hooks.length ? `<ul class="sug">${hooks.map((h, i) => `<li><button type="button" class="${h.hook === d.hook ? 'is-on' : ''}" data-act="cut-pick" data-i="${i}"><span class="qscore ${h.score >= 8 ? 'hi' : h.score >= 7 ? 'mid' : 'lo'} num">${esc(h.score || '?')}</span><span class="sug-t">${h.unhinged ? '<i class="sug-wild">Unhinged</i>' : ''}<b>${esc(h.hook)}</b>${h.reaction ? `<em>über der App: ${esc(h.reaction)}</em>` : ''}${h.caption ? `<em>Beschreibung: ${esc(h.caption)}</em>` : ''}<small>${h.original ? 'Deine erste Hook' : esc(h.verdict || '')}</small></span></button></li>`).join('')}</ul>` : ''}
                 ${picked ? `<div class="texts">${copyBox('Hook', picked.hook)}${picked.caption ? copyBox('Beschreibung', captionText({ caption: picked.caption, hashtags: v.hashtags?.length ? v.hashtags : v.clipHooks.hashtags })) : ''}</div>` : ''}
             </section>
             ${main ? `<section class="step"><h2><span class="num">3</span>Länge</h2>
-                ${len('main', main, isB ? 'Gesicht' : 'Clip')}${isB ? len('app', app, 'App') : ''}
+                ${len('main', main, isB && !isD ? 'Gesicht' : 'Clip')}${isB ? len('app', app, 'App') : ''}
                 <p class="field-err" data-motion>${esc(motionHtml(c))}</p>
                 <p class="len-sum num" data-total>${totalHtml(d, f)}</p>
             </section>` : ''}
+            ${v.guide?.length && v.family === d.family ? `<section class="step"><h2>Lieber in TikTok schneiden?</h2>${guideHtml(v, { parts: ['app', 'cut', 'post'] })}</section>` : ''}
             <details class="fam-more"><summary>Format ändern</summary>${famPickerHtml('cut', d.family)}</details>`;
         return `<div class="cut">
             <div class="cut-main">
@@ -1272,14 +1313,14 @@
     function countHtml(d, f) {
         const w = wordCount(d.hook);
         if (!w || !f) return f ? `<span>${f.words[0]}–${f.words[1]} Wörter</span>` : '';
-        if (d.family === 'hook-video' && !/\b(dbt|skills?)\s+app\b/i.test(d.hook)) return '<span class="is-bad">„dbt app“ fehlt in der Zeile</span>';
+        if (needsHint(d.family) && !/\b(dbt|skills?)\s+app\b/i.test(d.hook)) return '<span class="is-bad">„dbt app“ fehlt in der Zeile</span>';
         const ok = w >= f.words[0] && w <= f.words[1];
         return `<span class="${ok ? 'is-ok' : 'is-bad'}">${w} Wörter${ok ? ' · passt' : ` · gut sind ${f.words[0]}–${f.words[1]}`}</span>`;
     }
     function totalHtml(d, f) {
         if (!f) return '';
-        if (d.family === 'hook-demo' && !d.app) return 'Der App-Teil kommt noch dazu, ~4 s.';
-        const total = num(d.main?.len) + (d.family === 'hook-demo' ? num(d.app?.len) : 0);
+        if (hasApp(d.family) && !d.app) return `Der App-Teil kommt noch dazu, ~${d.family === 'action-proof' ? '2,5' : '4'} s.`;
+        const total = num(d.main?.len) + (hasApp(d.family) ? num(d.app?.len) : 0);
         const ok = total >= f.secs[0] && total <= f.secs[1];
         return `Video: <b>${secs(total)} s</b> <span class="${ok ? 'is-ok' : 'is-bad'}">${ok ? 'passt' : `gut sind ${f.secs[0]}–${f.secs[1]} s`}</span>`;
     }
@@ -1298,7 +1339,7 @@
         const phone = (slot, clip, inner, empty) => `<div class="phone" data-slot="${slot}">
             ${clip ? `<video src="${esc(mediaUrl(clip.file))}&v=${clip.v}" poster="${esc(mediaUrl(clip.poster))}&v=${clip.v}" muted playsinline autoplay preload="metadata"></video>` : `<span class="phone-empty">${esc(empty)}</span>`}
             <div data-ov="${slot}">${inner}</div></div>`;
-        if (d.family !== 'hook-demo') return `<div class="phones">${phone('main', main, hookOverlay(d), 'Dein Clip')}</div><p class="phone-cap">Vorschau</p>`;
+        if (!hasApp(d.family)) return `<div class="phones">${phone('main', main, hookOverlay(d), 'Dein Clip')}</div><p class="phone-cap">Vorschau</p>`;
         return `<div class="phones is-two">${phone('main', main, hookOverlay(d), 'Dein Gesicht')}${ic('chev', 2)}${phone('app', app, beatOverlay(d), 'App-Aufnahme')}</div>
             <p class="phone-cap num" data-cutat>Harter Schnitt nach ${esc(secs(d.main?.len || 4.5))} s</p>`;
     }
@@ -1359,7 +1400,7 @@
             // Andere Formate brauchen andere Längen.
             const { main, app } = c.state.clips;
             if (main) c.draft.main = freshTake(main, fam, 'main');
-            if (app && fam === 'hook-demo' && !c.draft.app) c.draft.app = freshTake(app, fam, 'app');
+            if (app && hasApp(fam)) c.draft.app = freshTake(app, fam, 'app');
             cutChanged();
         }
         renderAll();
@@ -1371,7 +1412,7 @@
         if (ui.busy.has('new-clip')) return;
         ui.busy.add('new-clip'); ui.errs.delete('new-clip-err'); document.activeElement?.blur(); renderAll();
         try {
-            const { variant } = await api('/studio/clips', { method: 'POST', body: { family: ui.newFam } });
+            const { variant } = await api('/studio/clips', { method: 'POST', body: { family: ui.newFam, ...(ui.newFam === 'action-proof' ? { action: ui.newAct } : {}) } });
             await sendClip(variant.id, 'main', file);
             ui.busy.delete('new-clip');
             await load({ quiet: true });
@@ -1422,9 +1463,10 @@
         ui.busy.add(key); ui.errs.delete(key); renderAll();
         try {
             const shots = (c.state.variant.shots || []).map((x) => x.what).filter(Boolean).join(' / ');
-            const j = await api(`/studio/clips/${encodeURIComponent(id)}/hooks`, { method: 'POST', body: { family: c.draft.family, note: shots } })
+            const j = await api(`/studio/clips/${encodeURIComponent(id)}/hooks`, { method: 'POST', body: { family: c.draft.family, note: shots, ...(c.draft.action ? { action: c.draft.action } : {}) } })
                 .catch((e) => (e.status && e.status < 502 ? Promise.reject(e) : lateHooks(id, before)));
             c.state.variant.clipHooks = j.variant?.clipHooks;
+            if (j.variant?.guide) Object.assign(c.state.variant, { guide: j.variant.guide, family: j.variant.family, action: j.variant.action });
             if (!j.variant?.clipHooks?.hooks?.length) ui.errs.set(key, 'Kein Text hat die Prüfung geschafft. Nochmal versuchen.');
         } catch (e) { ui.errs.set(key, e.message || 'Fehlgeschlagen'); }
         ui.busy.delete(key);
@@ -1453,12 +1495,12 @@
         try {
             const st = await api(`/studio/cut/${encodeURIComponent(id)}`, { method: 'POST', body: {
                 family: d.family, hook: d.hook, reaction: d.reaction, textPos: d.textPos, reactionPos: d.reactionPos,
-                main: take(d.main), ...(d.family === 'hook-demo' ? { app: take(d.app) } : {}), ...(d.judge ? { judge: d.judge } : {}),
+                main: take(d.main), ...(hasApp(d.family) ? { app: take(d.app) } : {}), ...(d.action ? { action: d.action } : {}), ...(d.judge ? { judge: d.judge } : {}),
             } });
             c.state = st;
             const stop = (st.variant.lint?.issues || []).find((i) => i.severity === 'block');
             if (stop) throw new Error(stop.text);
-            await api(`/studio/render/${encodeURIComponent(id)}`, { method: 'POST', body: { burnText: true, appClip: d.family === 'hook-demo' ? 'end' : 'none', keepAudio: true, textPos: 'high' } });
+            await api(`/studio/render/${encodeURIComponent(id)}`, { method: 'POST', body: { burnText: true, appClip: hasApp(d.family) ? 'end' : 'none', keepAudio: true, textPos: 'high' } });
             for (let t = 0; t < 300; t++) {
                 await new Promise((r) => setTimeout(r, 1000));
                 const r = await api(`/studio/render/${encodeURIComponent(id)}`);
@@ -1487,7 +1529,7 @@
             <ul class="post-notes">
                 <li>Sound in TikTok wählen</li>
                 <li>Inhaltsoffenlegung an, „Deine Marke“</li>
-                ${v.family === 'hook-demo' ? '<li>Kurz schauen: keine privaten Einträge im App-Teil?</li>' : ''}
+                ${hasApp(v.family) ? '<li>Kurz schauen: keine privaten Einträge im App-Teil?</li>' : ''}
             </ul>`;
     }
 
@@ -1513,10 +1555,10 @@
     async function submitOwnIdea(form) {
         const idea = form.querySelector('[name="idea"]').value.trim();
         const hook = form.querySelector('[name="hook"]').value.trim();
-        if (!idea || ui.busy.has('own-idea')) return;
+        if ((!idea && ui.intakeFam !== 'action-proof') || ui.busy.has('own-idea')) return;
         ui.busy.add('own-idea'); ui.errs.delete('own-idea'); renderAll();
         try {
-            const j = await api('/studio/own-idea', { method: 'POST', body: { idea, family: ui.intakeFam, ...(hook ? { hook } : {}) } });
+            const j = await api('/studio/own-idea', { method: 'POST', body: { idea, family: ui.intakeFam, ...(ui.intakeFam === 'action-proof' ? { action: ui.intakeAct } : {}), ...(hook ? { hook } : {}) } });
             ui.busy.delete('own-idea');
             // Das neue Script gleich zeigen: auf Hook und Beschreibung wartet er ja.
             if (j.variant?.id) { ui.scriptSel = String(j.variant.id); ui.scriptPane = 'detail'; }
@@ -1536,7 +1578,7 @@
         const items = ui.shootFam === 'none' ? old : ui.shootFam ? all.filter((v) => famOf(v)?.id === ui.shootFam) : all.filter((v) => famOf(v));
         const tabs = [['', 'Alle', all.length - old.length], ...families().map((f) => [f.id, `${f.letter} · ${f.label}`, count(f.id)]), ...(old.length ? [['none', 'Ohne Format', old.length]] : [])];
         const filter = all.length ? `<div class="seg" role="group" aria-label="Nach Format filtern">${tabs.map(([id, l, c]) => `<button type="button" class="${ui.shootFam === id ? 'is-on' : ''}" aria-pressed="${ui.shootFam === id}" data-act="pick-fam" data-for="shoot" data-fam="${esc(id)}">${esc(l)}<span class="n num">${c}</span></button>`).join('')}</div>` : '';
-        const head = headHtml('Drehliste', '', 'Drehen, dann <strong>Clip hochladen</strong>. Text und App-Aufnahme kommen im Schnitt dazu.', filter + newVideoHtml());
+        const head = headHtml('Drehliste', '', 'Jede Karte hat die ganze Anleitung zum Abhaken. <strong>Schneiden</strong> geht in TikTok oder hier.', filter + newVideoHtml());
         if (!items.length && all.length) return head + '<div class="empty plain"><p><strong>In diesem Format ist nichts offen.</strong> Wähl ein anderes oder schreib unter Scripts ein neues.</p></div>';
         if (!items.length) {
             return head + `<div class="empty plain"><p><strong>Nichts zu drehen.</strong> Gib ein Script frei (mit sauberem Ehrlichkeits-Check), dann landet es hier.</p></div>`;
@@ -1594,10 +1636,10 @@
         renderAll();
     }
 
-    function tpCardHtml(v) {
+    function tpCardHtml(v, i = 0) {
+        const first = i === 0;
         if (!v) return '';
         const key = `variant:${v.id}`;
-        const done = ui.checked.get(String(v.id)) || new Set();
         const proof = proofOf(v.referenceId);
         const origCover = proof ? mediaUrl(coverPathOf(proof)) : '';
         const orig = proof ? `
@@ -1625,14 +1667,6 @@
                 <span class="t num">${num(b.from)}–${num(b.to)} s</span>
                 <span class="x">${esc(b.text || '')}</span>
             </li>`).join('');
-        const shots = (v.shots || []).map((s, i) => `<li>
-            <label class="check">
-                <input type="checkbox" data-shot="${esc(v.id)}" data-i="${i}"${done.has(i) ? ' checked' : ''}>
-                <span class="box">${ic('check', 3)}</span>
-                <span class="text">${esc(s.what || '')}${s.framing ? ` <em>(${esc(s.framing)})</em>` : ''}</span>
-                ${s.sec ? `<span class="sec num">${esc(secs(s.sec))} s</span>` : ''}
-            </label>
-        </li>`).join('');
         return `<article class="tp" data-id="${esc(v.id)}">
             <div class="task-kind">
                 ${testChip(v) || '<span class="chip kind">Drehfertig</span>'}
@@ -1640,14 +1674,14 @@
                 ${v.voicePlan === 'talking' ? '<span class="chip kind">Talking-Head · du sprichst</span>' : ''}
             </div>
             ${textsHtml(v)}
-            ${shots ? `<p class="tp-sec">Das drehst du</p><ul class="shots">${shots}</ul>` : ''}
+            ${guideHtml(v, { open: first ? 'film' : '' }) || ((v.shots || []).length ? `<p class="tp-sec">Das drehst du</p><ul class="beats">${v.shots.map((x) => `<li><span class="x">${esc(x.what || '')}</span></li>`).join('')}</ul>` : '')}
             ${fam?.id === 'hook-demo' ? (reaction ? `<p class="tp-sec">Text über der App</p><ul class="beats"><li><span class="x">${esc(reaction)}</span></li></ul>` : '')
                 : beats && (v.textTimeline || []).length > 1 ? `<p class="tp-sec">Text im Video</p><ul class="beats">${beats}</ul>` : ''}
             ${orig ? `<details class="fam-more"><summary>Vorbild: @${esc(v.referenceHandle || proof.handle || '')}</summary>${orig}</details>` : ''}
             <div class="tp-foot">
                 <button type="button" class="btn primary" data-act="cut-open" data-id="${esc(v.id)}">${ic('up', 1.8)}Gedreht: Clip hochladen</button>
-                <button type="button" class="btn quiet" data-act="filmed" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
-                    ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}Schon woanders geschnitten</button>
+                <button type="button" class="btn" data-act="filmed" data-id="${esc(v.id)}"${ui.busy.has(key) ? ' disabled' : ''}>
+                    ${ui.busy.has(key) ? '<span class="spinner"></span>' : ''}In TikTok geschnitten</button>
             </div>
             ${statusHtml(key, 'Wird gespeichert …')}
         </article>`;
@@ -2019,7 +2053,7 @@
                     v.status = 'edited';
                     (state.data.post.items ||= []).unshift(v);
                 }
-                ui.checked.delete(String(id));
+                ui.checked.delete(String(id)); saveChecked();
                 renderAll();
                 load({ quiet: true });
             })
@@ -2187,7 +2221,7 @@
 
     root.addEventListener('toggle', (e) => {
         const id = e.target.dataset?.over;
-        if (id) e.target.open ? ui.overOpen.add(id) : ui.overOpen.delete(id);
+        if (id) { e.target.open ? ui.overOpen.add(id) : ui.overOpen.delete(id); e.target.open ? ui.overOpen.delete(`${id}:zu`) : ui.overOpen.add(`${id}:zu`); }
     }, true);
 
     // Wert unter dem Finger oder der Maus ablesen.
@@ -2221,9 +2255,20 @@
         const shotId = e.target.dataset?.shot;
         if (shotId != null && shotId !== '') {
             const set = ui.checked.get(String(shotId)) || new Set();
-            const i = +e.target.dataset.i;
+            const i = e.target.dataset.i;
             e.target.checked ? set.add(i) : set.delete(i);
             ui.checked.set(String(shotId), set);
+            saveChecked();
+            const box = e.target.closest('details'), all = box.querySelectorAll('input'), on = box.querySelectorAll('input:checked').length;
+            box.querySelector('[data-gcount]').innerHTML = on === all.length ? `${ic('check', 3)}fertig` : `${on} von ${all.length}`;
+        }
+        const pick = e.target.dataset?.actpick;
+        if (pick) {
+            if (pick === 'intake') ui.intakeAct = e.target.value;
+            else if (pick === 'new') ui.newAct = e.target.value;
+            else { const d = cutDraft(); if (d) { d.action = e.target.value; cutChanged(); } }
+            e.target.blur();
+            renderAll();
         }
     });
 

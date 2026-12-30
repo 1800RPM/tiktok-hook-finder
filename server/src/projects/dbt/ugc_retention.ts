@@ -3,6 +3,8 @@
 // Bars: 70 % still there at 3 s is the common rule from the UGC guides we collected (UGC_GUIDES.md, UGC_VIRAL_CHECK.md).
 // The bars for cut, app part and middle are our own start values. Replace them once 10+ own videos have a curve.
 
+import { hasAppPart } from './ugc_formats';
+
 export const HOOK_SEC = 3;
 export const HOOK_BAR = 70;
 const CUT_LOSS = 0.2, APP_LOSS = 0.35, MIDDLE_LOSS = 0.4;
@@ -52,9 +54,9 @@ export function pctAt(points: Point[], sec: number): number {
     return a.pct + (b.pct - a.pct) * ((sec - a.sec) / (b.sec - a.sec));
 }
 
-/** Second of the hard cut to the app; only format B has one. */
+/** Second of the hard cut to the app; only formats with an app part have one. */
 export function cutSecOf(v: any): number | null {
-    if (v?.family !== 'hook-demo') return null;
+    if (!hasAppPart(v?.family)) return null;
     const t = v?.takes?.main;
     if (num(t?.outSec) !== null && v?.takes?.app) return r1(Number(t.outSec) - Number(t.inSec || 0));
     const hook = (v?.textTimeline || []).find((b: any) => b?.role === 'hook');

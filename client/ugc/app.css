@@ -757,6 +757,10 @@ textarea.hook.d-hook {
 .chip.fam b { font-weight: 850; color: var(--accent); }
 
 .fam-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+/* Das Schwerpunkt-Format liegt quer über den anderen dreien. */
+.fam-card.is-main { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; column-gap: 18px; align-content: center; }
+.fam-card.is-main .glyph { grid-row: 1 / span 3; margin: 0; }
+.fam-name em { align-self: center; padding: 1px 7px; font-size: 11px; font-weight: 700; font-style: normal; letter-spacing: 0; color: var(--peach-text); background: var(--peach-dim); border-radius: 5px; }
 .fam-card {
     display: grid; grid-template-rows: auto auto 1fr auto; gap: 6px; align-content: start;
     padding: 14px 14px 12px; text-align: left; background: var(--bg-card);
@@ -789,6 +793,13 @@ textarea.hook.d-hook {
 .ph-text i:nth-child(2) { top: 12px; left: 5px; right: 5px; }
 .ph-text i:nth-child(3) { top: 16px; left: 5px; right: 5px; }
 .ph-text i:nth-child(4) { top: 20px; left: 9px; right: 9px; }
+.ph-tick { background: #fffdfb; }
+.ph-tick::before, .ph-tick::after { display: none; }
+.ph-tick i { height: 6px; border-radius: 3px; background: var(--line-strong); }
+.ph-tick i:nth-child(1) { top: 11px; }
+.ph-tick i:nth-child(2) { top: 27px; right: 15px; background: var(--accent); }
+.ph-tick i:nth-child(3) { top: 43px; }
+.ph-tick svg { position: absolute; top: 24px; right: 4px; width: 11px; height: 11px; color: var(--good); }
 .ph-app { background: #fffdfb; }
 .ph-app::before, .ph-app::after { display: none; }
 .ph-app i { background: var(--line-strong); }
@@ -808,6 +819,32 @@ textarea.hook.d-hook {
 .fam-ex a:hover { text-decoration: underline; }
 .fam-ex svg { width: 11px; height: 11px; vertical-align: -1px; }
 .fam-ex span { color: var(--text-muted); font-size: 12px; }
+
+/* Anleitung pro Video: vier Teile zum Abhaken, gelesen am Handy neben der Kamera */
+.guide { margin-top: 18px; border-top: 1px solid var(--line); }
+.guide details { border-bottom: 1px solid var(--line); }
+.guide summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; font-size: 15px; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary b { font-weight: 700; letter-spacing: -0.01em; }
+.guide summary span { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12.5px; color: var(--text-secondary); }
+.guide summary span svg { width: 12px; height: 12px; color: var(--good); }
+.guide summary > svg { width: 14px; height: 14px; color: var(--text-secondary); transition: transform var(--dur) var(--ease); }
+.guide details[open] summary > svg { transform: rotate(90deg); }
+.guide summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.guide ol { display: grid; margin: 0; padding: 0 0 12px; list-style: none; }
+.guide .check { padding: 9px 0; gap: 12px; }
+.guide .check .box { width: 22px; height: 22px; margin-top: 0; border-radius: 6px; }
+.guide .check .box svg { width: 13px; height: 13px; }
+.guide .check .text { max-width: 62ch; font-size: 14.5px; line-height: 1.5; color: var(--text-primary); text-wrap: pretty; }
+.guide .check small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-secondary); }
+.guide .check input:checked ~ .text { text-decoration: none; }
+.guide .check input:checked ~ .text small { display: none; }
+.guide .copy { margin: 2px 0 8px 34px; }
+.step .guide { margin-top: 0; }
+
+.act-pick { margin: 0 0 14px; }
+.act-pick select { width: 100%; max-width: 340px; height: 40px; }
+.act-pick .act-step { margin: 8px 0 0; max-width: 62ch; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
 
 /* Segment-Schalter (Filter, Textposition) */
 .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--bg-tertiary); border-radius: 10px; }
@@ -961,6 +998,7 @@ textarea.hook.d-hook {
     .fam-pick { grid-template-columns: minmax(0, 1fr); }
     .fam-card { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; column-gap: 14px; }
     .fam-card .glyph { grid-row: 1 / span 3; margin: 0; }
+    .fam-card.is-main { column-gap: 14px; }
     .phones.is-two .phone { width: 41vw; }
     .cut-row { flex-wrap: wrap; }
     .cut-row.react .cut-input { flex-basis: 100%; }

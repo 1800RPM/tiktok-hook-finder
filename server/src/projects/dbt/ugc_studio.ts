@@ -13,7 +13,9 @@ import { promises as fsp } from 'fs';
 import { logClaudeUsage } from '../../claude_usage';
 import { createTikTokDraft, validateTikTokDraft, uploadVideoFile, getDraftStatus } from '../../publish';
 import { renderFinalCheck, probeVideo } from './ugc_render';
-import { UGC_FAMILIES, KNOWN_FAMILIES, ALL_FAMILY_PROMPTS, familyById, familyPrompt, familyForProof, familyEvidenceRows, lintFamily, isAppShot, countWords, cutTimeline, defaultTake, stripEmoji, posOf, motionFromChanges, stillFor, HOOK_SHAPES, shapeById, explainsSkill, narratesScene, ownersOnly, UNHINGED_COUNT, UNHINGED_PROMPT, APP_GIVES, OPEN_QUESTION, type Motion } from './ugc_formats';
+import { UGC_ACTIONS, actionById, appShotOf, guessAction } from './ugc_actions';
+import { guideFor } from './ugc_guide';
+import { UGC_FAMILIES, KNOWN_FAMILIES, ALL_FAMILY_PROMPTS, familyById, hasAppPart, needsAppHint, familyPrompt, familyForProof, familyEvidenceRows, lintFamily, isAppShot, countWords, cutTimeline, defaultTake, stripEmoji, posOf, motionFromChanges, stillFor, HOOK_SHAPES, shapeById, explainsSkill, narratesScene, ownersOnly, UNHINGED_COUNT, UNHINGED_PROMPT, APP_GIVES, OPEN_QUESTION, type Motion } from './ugc_formats';
 
 type Deps = {
     sendJSON: (data: any, status?: number) => Response;
@@ -472,7 +474,8 @@ const VARIANT_SCHEMA = `Return ONLY a JSON object, no prose, no code fences:
   "axis": "which variant axis this one changes",
   "voicePlan": "silent | talking — talking ONLY for product-talking-head plans; spoken lines then go into shots as what: \"say: ...\"",
   "pov": "founder | user — follow the pov the brief names; it changes voice, caption and pinned comment",
-  "family": "hook-video | hook-demo | long-text — the one the brief names",
+  "family": "action-proof | hook-video | hook-demo | long-text — the one the brief names",
+  "action": "action-proof only: the id of the one action he films, from the list in the brief; otherwise leave it out",
   "skill": "the DBT skill used, e.g. paced breathing",
   "hook": "on-screen hook text, lowercase; as short as it can be — up to 24 words only when the hook stays on screen the whole clip; for long-text the whole paragraph",
   "textTimeline": [{"from":0,"to":7,"text":"same as hook","role":"hook"}],
@@ -529,7 +532,19 @@ async function callClaude(apiKey: string, system: string, messages: { role: 'use
     throw new Error('Anthropic is overloaded. Try again in a minute.');
 }
 
-function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string>; reference?: any; voicePlan?: string; pov?: string; family?: string }) {
+// Format D: the app part is always the step of the filmed action, so it comes from the checked list and never from the model.
+function setAction(v: any, id?: string) {
+    const act = actionById(id) || actionById(v.action) || guessAction([v.hook, ...(v.shots || []).map((x: any) => x?.what), v.notes].map(s).join(' '));
+    if (!act) return;
+    v.action = act.id;
+    const own = (v.shots || []).find((x: any) => !isAppShot(x)), app = (v.shots || []).find(isAppShot);
+    v.shots = [{ n: 1, what: s(own?.what) || act.scene, sec: n(own?.sec) || 6, framing: s(own?.framing) }, { n: 2, what: appShotOf(act), sec: n(app?.sec) || 2.5, framing: 'filmed from above with a second phone' }];
+    // The line goes away exactly at the cut.
+    const line = (v.textTimeline || []).find((b: any) => b.role === 'hook') || v.textTimeline?.[0];
+    if (line) v.textTimeline = [{ ...line, role: 'hook', from: 0, to: v.shots[0].sec }];
+}
+
+function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: string; axis?: string; skill?: string; referenceId?: string; evidenceIds?: Set<string>; reference?: any; voicePlan?: string; pov?: string; family?: string; action?: string }) {
     const at = nowIso();
     const timeline: TextBlock[] = (Array.isArray(raw?.textTimeline) ? raw.textTimeline : [])
         .map((b: any) => ({ from: n(b?.from), to: n(b?.to), text: s(b?.text), role: s(b?.role) || 'beat' }))
@@ -564,6 +579,10 @@ function normaliseVariant(raw: any, formatId: string, extra: { seedPostId?: stri
         referenceId: extra.referenceId || undefined,
         notes: s(raw?.notes) || undefined,
     };
+    if (family === 'action-proof') {
+        setAction(v, actionById(extra.action)?.id || actionById(raw?.action)?.id);
+        for (const sh of v.shots) if (isAppShot(sh)) sh.sec = Math.min(3, sh.sec);
+    }
     v.lint = lintVariant(v, (extra.evidenceIds || extra.reference) ? { evidenceIds: extra.evidenceIds, reference: extra.reference } : undefined);
     return v;
 }
@@ -760,10 +779,12 @@ ${familiesUsed.map((f) => familyPrompt(f)).join('\n\n')}`;
 // structure (one overlay, one shot, 5-8 s, no demo), same lint + judge as every script.
 async function generateOwnIdeaVariant(deps: Deps, body: any, replaceId?: string) {
     if (!deps.ANTHROPIC_API_KEY) throw Object.assign(new Error('ANTHROPIC_API_KEY is not set'), { status: 500 });
-    const idea = s(body?.idea).slice(0, 1500);
     const givenHook = s(body?.hook).slice(0, 300);
     const family = familyById(body?.family)?.id || '';
     const pov = s(body?.pov) === 'user' ? 'user' : 'founder';
+    const act = family === 'action-proof' ? actionById(body?.action) : undefined;
+    const typed = s(body?.idea).slice(0, 1500);
+    const idea = act ? `Scene: ${act.scene}.${typed ? ` His note (usually what upset him before): ${typed}` : ' No occasion given: pick one small hurt everybody knows from their own week.'}` : typed;
     if (!idea) throw Object.assign(new Error('Pass "idea": one or two sentences describing the scene and the DBT skill.'), { status: 400 });
 
     const existing = (await loadVariants(deps)).filter((v: any) => v.id !== replaceId);
@@ -783,7 +804,7 @@ ${givenHook
 ${family
         ? `STRUCTURE:
 ${familyPrompt(family)}
-Set "voicePlan":"silent" and "family":"${family}".`
+Set "voicePlan":"silent" and "family":"${family}".${act ? `\nThe action is fixed: "action":"${act.id}" (${act.scene}). App step: "${act.stepText}".` : ''}`
         : `STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline — the hook, on screen the whole clip. One static shot, 5-8 s total, no app demo, silent. The app lives in the pinned comment only. Set "voicePlan":"silent".`}`;
     const system = [
         'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
@@ -807,7 +828,7 @@ Set "voicePlan":"silent" and "family":"${family}".`
     }
     if (!raw) throw new Error('Claude did not return a variant.');
 
-    const extra = { pov, ...(family ? { family } : {}) };
+    const extra = { pov, ...(family ? { family } : {}), ...(act ? { action: act.id } : {}) };
     let v = normaliseVariant(raw, 'eigene-idee', extra);
     const dup = !givenHook && seen.has(hookKey(v.hook));
     if (!v.lint.ok || dup) {
@@ -854,7 +875,7 @@ Set "voicePlan":"silent" and "family":"${family}".`
 // One script, other format: keeps the scene and the joke, rewrites text, shots and app placement.
 async function rewriteVariant(deps: Deps, id: string, body: any) {
     const family = familyById(body?.family)?.id;
-    if (!family) throw Object.assign(new Error('Pass "family": hook-video, hook-demo or long-text.'), { status: 400 });
+    if (!family) throw Object.assign(new Error('Pass "family": action-proof, hook-video, hook-demo or long-text.'), { status: 400 });
     const v = (await loadVariants(deps)).find((x: any) => x.id === id);
     if (!v) throw Object.assign(new Error('Variant not found'), { status: 404 });
     if (s(v.status) !== 'idea') throw Object.assign(new Error('Only open scripts can be rewritten. This one is already approved or filmed.'), { status: 409 });
@@ -876,11 +897,11 @@ const IDEA_REGISTER = `HOOK REGISTER (analysed from all 84 sourced winner hooks,
 Only 5 of 84 winners use slang markers (wdym, no because, atp, tho, ??). 18 of the top 20 by plays are PLAIN: a simple lowercase sentence whose power is the hyper-specific situation, not the wording ("texts I get from my daughter when I'm already overstimulated" 16.5M, "imagine finding your people just by comparing your music tastes" 13M).
 Therefore: the DEFAULT register is plain-specific - write like a calm person describing one exact moment. Comment-speak slang is seasoning for AT MOST 3 of the 12 ideas, never more than ONE slang marker per hook. A hook that needs slang to be interesting is a weak hook.`;
 
-// The idea agent pitches ONLY the three formats from ugc_formats.ts.
+// The idea agent pitches ONLY the formats from ugc_formats.ts.
 const formatFamiliesBrief = (only?: string) => only
     ? `FORMAT. Every one of the 12 ideas is this format, "family":"${only}":\n\n${familyPrompt(only)}`
-    : `FORMATS. Every idea MUST carry a "family" and follow its structure exactly. Quota: exactly 4 ideas per format per batch of 12.\n\n${ALL_FAMILY_PROMPTS()}`;
-const FAMILY_JOBS = `What each format is for: hook-video is won in the first second and in the comments ("which app?"); hook-demo is won at the cut, when the app screen answers the line; long-text is won by people reading to the last sentence, replaying and tagging someone.
+    : `FORMATS. Every idea MUST carry a "family" and follow its structure exactly. Quota per batch of 12: 6 action-proof (six different actions), 2 hook-video, 2 hook-demo, 2 long-text.\n\n${ALL_FAMILY_PROMPTS()}`;
+const FAMILY_JOBS = `What each format is for: action-proof is won by a ridiculous action in the first frame and by the proof at the cut that the app really asks for it; hook-video is won in the first second and in the comments ("which app?"); hook-demo is won at the cut, when the app screen answers the line; long-text is won by people reading to the last sentence, replaying and tagging someone.
 Every idea ALSO declares a "pov": "founder" (honest "i built") or "user" (a regular person showing the app they use; no builder claims, no invented discovery story). Per batch of 12: at least 4 of each.
 Quoted examples in this brief illustrate SHAPE only: never pitch them or light rewords of them. AI creators, talking to the camera and copied competitor ads are never pitched.`;
 
@@ -898,7 +919,7 @@ const IDEA_CATEGORIES = `DIVERSITY IS MANDATORY. The 12 ideas must cover at leas
 const IDEA_RULES = `Rules for a GOOD idea:
 - EQUIPMENT: only the phone and things EVERY flat already has (blanket, mug, tap water, mirror, bed, window, notebook, keys). NOTHING that needs buying or hunting first. If in doubt, fewer props, down to zero.
 - Every scene must be filmable by one man alone at home in under 5 minutes with a phone.
-- In hook-video and hook-demo the first FRAME carries the idea: if the frozen picture alone is not interesting, the idea is dead. In long-text the paragraph carries it and the clip only has to be ordinary and real.
+- In action-proof, hook-video and hook-demo the first FRAME carries the idea: if the frozen picture alone is not interesting, the idea is dead. In long-text the paragraph carries it and the clip only has to be ordinary and real.
 - The DBT skill or feeling must be real and the action honest.
 - Generic "dbt app" in the hook is welcome (comment bait); the app NAME stays banned. founder-pov pinned comments carry the founder disclosure ("i built dbt-mind"); user-pov pinned comments name the app neutrally ("app is dbt-mind"), never a discovery story and never builder claims.`;
 
@@ -936,7 +957,7 @@ Scoring, calibrated hard (default 6 unless it earns more):
 - 9-10: nails its format's job and fits its structure exactly.
 - 7-8: solid, you would watch to the end; does its family's job clearly. Filmable exactly as written.
 - 5-6: mechanic diluted - generic feeling words, weak first frame/first line, hook is ad-shaped, or misses its family's job.
-- 1-4: rule broken (stigma joke, healing promise, not filmable alone, talking to camera, wrong/missing family, hook-video without "dbt app" in the line, hook-demo whose app screen does not answer the line, long-text with a lesson or a recovery arc) or boring.
+- 1-4: rule broken (stigma joke, healing promise, not filmable alone, talking to camera, wrong/missing family, action-proof or hook-video without "dbt app" in the line, action-proof whose line and action are not the same app step, hook-demo whose app screen does not answer the line, long-text with a lesson or a recovery arc) or boring.
 Balance guard: do not let one family sweep the list - when two ideas are equally strong, give the higher score to the family with fewer strong ideas so the founder always sees a mix.
 Hard penalties: equipment not already in every flat = cap 5. Same joke as another idea in the list = cap 6 for the weaker one. More than one slang marker (wdym/no because/atp/not me/tho/??) in a hook = cap 6.
 Not a risk: "my dbt app" / "the dbt app" (founder pov carries the disclosure in the pinned comment; user pov means the app he uses). Hard block: user-pov idea with "i built/made" lines, or ANY pov with an invented discovery story.
@@ -973,7 +994,7 @@ Also flag: "risk" = any hard-rule worry; "fix" = the one change that would raise
             usedHooks.length ? `HOOKS ALREADY USED (never repeat or lightly reword):\n${usedHooks.slice(-40).map((h: string) => `- ${h}`).join('\n')}` : '',
             pastIdeas.length ? `IDEAS FROM EARLIER AGENT RUNS (already pitched - a strict judge kept only the best, so invent something ELSE, in different corners):\n${pastIdeas.slice(-48).map((i: any) => `- ${s(i.title)} ("${s(i.hook).slice(0, 60)}")`).join('\n')}` : '',
             IDEA_CATEGORIES,
-            `Return ONLY JSON: {"ideas":[{"title":"2-4 words","family":"hook-video | hook-demo | long-text","pov":"founder | user","category":"one of the 9 category names","scene":"what the camera sees, filmable alone in minutes; for hook-demo also the exact app screen after the cut and what moves on it","skill":"the real DBT skill or feeling","hook":"the on-screen text, lowercase; for long-text the full 25-52 word paragraph","mechanic":"which hook mechanic and why it stops the scroll","equipment":"what is needed beyond the phone - must already be in every flat"}]} with exactly 12 ideas${onlyFamily ? '' : ': 4 per format'}. Keep every field short so the JSON stays complete.`,
+            `Return ONLY JSON: {"ideas":[{"title":"2-4 words","family":"action-proof | hook-video | hook-demo | long-text","action":"action-proof only: the id from its list","pov":"founder | user","category":"one of the 9 category names","scene":"what the camera sees, filmable alone in minutes; for hook-demo also the exact app screen after the cut and what moves on it","skill":"the real DBT skill or feeling","hook":"the on-screen text, lowercase; for long-text the full 25-52 word paragraph","mechanic":"which hook mechanic and why it stops the scroll","equipment":"what is needed beyond the phone - must already be in every flat"}]} with exactly 12 ideas${onlyFamily ? '' : ', in the quota above'}. Keep every field short so the JSON stays complete.`,
         ].filter(Boolean).join('\n\n');
 
         let ideas: any[] = [];
@@ -1027,7 +1048,7 @@ Judge five things:
 2. Hook strength per the hook craft rules above.
 3. Payoff: the shots and text timeline actually prove the hook's promise.
 4. Niche fit: universal feeling plus a real DBT skill, no BPD cliches, voice matches the plan's pov (founder: honest builder voice; user: regular user of the app, no builder claims, no discovery story).
-5. Structure fidelity: ${familyById(v?.family) ? 'the script follows its format above. hook-demo: say what the app screen answers; if the line is complete without it, cap at 5. long-text: a lesson, a before/after or a flat last sentence caps at 5. hook-video: a line that reads like a recommendation caps at 5' : "same number of on-screen text overlays as the original, total length close to the original's, no demo if the original has none"}. A one-sentence original turned into a multi-beat tutorial is a structure failure — cap the score at 5.
+5. Structure fidelity: ${familyById(v?.family) ? 'the script follows its format above. action-proof: the line, the action and the ticked step have to be the same thing, otherwise cap at 5; do not dock it for the short app part. hook-demo: say what the app screen answers; if the line is complete without it, cap at 5. long-text: a lesson, a before/after or a flat last sentence caps at 5. hook-video: a line that reads like a recommendation caps at 5' : "same number of on-screen text overlays as the original, total length close to the original's, no demo if the original has none"}. A one-sentence original turned into a multi-beat tutorial is a structure failure — cap the score at 5.
 6. Swipe test: second 1 through the ideal viewer's eyes (first frame + first line/spoken claim). Ad-smell, lecture tone, homework vocabulary, or someone else's adulting problem = she swipes — cap the score at 5 no matter how clean the rest is.`,
         'Return ONLY JSON: {"score": n, "verdict": "one short German sentence: why this score", "fix": "one short German sentence: the single change that would raise the score most (empty string if score >= 9)"}',
     ].filter(Boolean).join('\n\n');
@@ -1314,7 +1335,7 @@ async function writeFollowups(deps: Deps, postId: string) {
     const winner = all.find((v: any) => v.id === post.variantId);
     if (!winner) throw new Error('Zu diesem Video gibt es kein Script mehr.');
     const family = familyById(winner.family)?.id;
-    if (!family) throw new Error('Das Video gehört zu keinem der drei Formate.');
+    if (!family) throw new Error('Das Video gehört zu keinem der Formate.');
     const evidence = await loadEvidence(deps);
     const reference = evidence.find((e: any) => String(e.id) === s(winner.referenceId)) || null;
     const seen = new Set<string>(all.map((v: any) => hookKey(v.hook)));
@@ -1594,7 +1615,8 @@ async function createClipVariant(deps: Deps, body: any) {
         hook: '', textTimeline: [], shots: [], sound: { search: [], note: '' },
         caption: '', pinnedComment: '', hashtags: [],
         voicePlan: 'silent', pov: s(body?.pov) === 'founder' ? 'founder' : 'user',
-        family: familyById(body?.family)?.id || 'hook-video',
+        family: familyById(body?.family)?.id || 'action-proof',
+        action: actionById(body?.action)?.id,
         notes: s(body?.note).slice(0, 600) || undefined,
     };
     v.lint = { ok: false, issues: [] };
@@ -1619,7 +1641,9 @@ async function clipHooks(deps: Deps, id: string, body: any) {
     if (!filmed && !note) throw Object.assign(new Error('Erst beschreiben, was du drehst, oder den Clip hochladen.'), { status: 400 });
 
     const family = familyById(body?.family) || familyById(v.family) || familyById('hook-video')!;
-    // Contact sheet of the part that will be used, plus one of the app recording for format B.
+    // Format D: the step he ticks off after the cut. Every line has to be about exactly that one.
+    const act = family.id === 'action-proof' ? actionById(body?.action) || actionById(v.action) || guessAction(`${note} ${s(v.hook)} ${scene}`) : undefined;
+    // Contact sheet of the part that will be used, plus one of the app recording for formats with an app part.
     const sheetOf = async (slot: 'main' | 'app') => {
         const file = path.join(studioDir(deps), 'uploads', id, `${slot}.mp4`);
         const sec = (await probeVideo(file)).durationSec;
@@ -1635,14 +1659,17 @@ async function clipHooks(deps: Deps, id: string, body: any) {
     const mainSheet = filmed ? await sheetOf('main') : null;
     const durationSec = mainSheet?.len || family.faceSec[1]!;
     const fps = mainSheet?.fps || 0;
-    const hasApp = filmed && family.id === 'hook-demo' && await Bun.file(path.join(studioDir(deps), 'uploads', id, 'app.mp4')).exists();
+    const hasApp = filmed && hasAppPart(family.id) && await Bun.file(path.join(studioDir(deps), 'uploads', id, 'app.mp4')).exists();
     const appSheet = hasApp ? await sheetOf('app') : null;
     const appFacts = (await Bun.file(path.join(studioDir(deps), 'APP_FACTS.md')).text().catch(() => '')).trim();
     const pov = s(v.pov) === 'founder' ? 'founder' : 'user';
     const isText = family.id === 'long-text';
-    const maxWords = isText ? family.words[1] : Math.max(12, Math.min(family.id === 'hook-video' ? 16 : 24, Math.floor(durationSec * (family.id === 'hook-video' ? 4 : 2.5))));
+    const maxWords = isText ? family.words[1] : Math.max(12, Math.min(needsAppHint(family.id) ? 16 : 24, Math.floor(durationSec * (needsAppHint(family.id) ? 4 : 2.5))));
     const wanted = isText ? 5 : 9;
-    const shaped = family.id === 'hook-video';
+    const shaped = needsAppHint(family.id);
+    // In format A every line shows another thing the app does; in D they all are about the step he films.
+    const varied = family.id === 'hook-video';
+    const stepLine = act ? `\nTHE STEP HE TICKS OFF AFTER THE CUT (every line makes the app want exactly this, in his own words): "${act.stepText}"` : '';
     // A spontaneous clip often is one of the open scripts, filmed without opening it: those bring the situation along.
     const plans = shaped && filmed ? variants.filter((x: any) => x.id !== id && ['idea', 'ready'].includes(s(x.status)) && x.family && s(x.hook) && x.shots?.length).slice(-12)
         .map((x: any) => `- "${s(x.hook)}" / he films: ${s(x.shots[0]?.what)}${s(x.shots[0]?.framing) ? ` (${s(x.shots[0].framing)})` : ''}`) : [];
@@ -1659,6 +1686,8 @@ async function clipHooks(deps: Deps, id: string, body: any) {
             ? `${appSheet ? 'The SECOND image shows the app recording that comes right after the cut.' : 'The app recording is not uploaded yet; take the app screen from the founder\'s note, otherwise pick the one app screen from the app facts that fits best and name it in "why".'} Write lines that open a question which exactly this app screen answers. Add a "reaction" of 1-4 words for the app part, or leave it empty.`
             : isText
             ? 'Find a tiny scene or observation that fits this ordinary footage. The footage only has to not contradict it.'
+            : family.id === 'action-proof'
+            ? `"plainFace" is always false here: the action is the proof of the line, and the ticked step after the cut proves that the app wants it. 3 "app-is-the-reason", 3 "app-acts-up", 3 "only-me", each with another trigger in front of the action. Name the shape in "shape".`
             : `First decide "plainFace": true when he only looks, blinks or sits there; false when he does something or holds something on purpose. A towel, a wall or a picture in the background is never the topic.
    plainFace true: 7 hooks in shape "inner-thought" (at least one of each turn a-d, each about a different thing), plus 2 "only-me". Do NOT write where he is, what he is doing or what the others out there think: the viewer sees a face and wants to know what he is thinking. "with my dbt app" as an accessory is dead, the app has to be the subject of the sentence. The half of the line that belongs to the app is one thing from the list of what it gives, a different one per hook, in normal words that somebody who has never seen such an app gets at once, never as a skill name.
    plainFace false: the action is the proof of the line. 3 "app-is-the-reason", 3 "app-acts-up", 3 "only-me".
@@ -1666,17 +1695,17 @@ async function clipHooks(deps: Deps, id: string, body: any) {
 3. ${isText ? `Each text is ONE paragraph of 25-${maxWords} words` : `Each hook max ${maxWords} words (it must be readable in ${durationSec} s)`}, lowercase, all clearly different from each other. Never claim anything the ${filmed ? 'frames or the founder\'s note do' : 'planned scene does'} not support. Never contradict what is visible: bright daylight means no "3am"/night claims, a living room means no "in bed".${shaped ? ' What happens OUTSIDE the frame may be made up like in any pov meme (a dinner next door, what an aunt said), as long as the room and the light allow it. Not made up: a diagnosis, a crisis, what the app can do, or that it helped.' : ''}
 4. pov for this clip: ${pov === 'user' ? 'user — a regular person using a dbt app; no "i built", no discovery story' : 'founder — honest builder voice allowed'}.`,
         CAPTION_RULES,
-        `Return ONLY JSON: {"description":"2-3 sentences of what the clip shows, including daylight or dark and which room it is",${shaped ? '"plainFace":true,' : ''}${family.id === 'hook-demo' ? '"appDescription":"which app screen follows the cut and what moves on it",' : ''}"textZone":"where the empty space for the hook is (top/middle/bottom)","hooks":[{"hook":"...",${family.id === 'hook-demo' ? '"reaction":"1-4 words or empty",' : ''}${shaped ? `"shape":"${HOOK_SHAPES.map((h) => h.id).join(' | ')}","use":n (its number in the list of what the app gives),` : ''}"mechanic":"which mechanic","why":"one short line why it works on this footage","caption":"the description for exactly this hook, no hashtags"}],"pinnedComment":"short pinned comment naming the app (${pov === 'user' ? '\\"app is dbt-mind\\"' : '\\"i built dbt-mind\\"'}) and the skill","hashtags":["#dbtmind", "..."]} with exactly ${wanted} hooks.`,
+        `Return ONLY JSON: {"description":"2-3 sentences of what the clip shows, including daylight or dark and which room it is",${shaped ? '"plainFace":true,' : ''}${family.id === 'hook-demo' ? '"appDescription":"which app screen follows the cut and what moves on it",' : ''}"textZone":"where the empty space for the hook is (top/middle/bottom)","hooks":[{"hook":"...",${family.id === 'hook-demo' ? '"reaction":"1-4 words or empty",' : ''}${shaped ? `"shape":"${HOOK_SHAPES.map((h) => h.id).join(' | ')}",` : ''}${varied ? '"use":n (its number in the list of what the app gives),' : ''}"mechanic":"which mechanic","why":"one short line why it works on this footage","caption":"the description for exactly this hook, no hashtags"}],"pinnedComment":"short pinned comment naming the app (${pov === 'user' ? '\\"app is dbt-mind\\"' : '\\"i built dbt-mind\\"'}) and the skill","hashtags":["#dbtmind", "..."]} with exactly ${wanted} hooks.`,
     ].filter(Boolean).join('\n\n');
     const wildSystem = [
         'You write the on-screen text for one TikTok clip. The clip is fixed, only the text on top is yours. You are the funniest and least well person on this app.',
         PERSONA, HARD_RULES, `THE FORMAT (length, where "dbt app" goes and what the text has to do still count, its rules for the tone do not):\n${familyPrompt(family.id)}`,
         UNHINGED_PROMPT,
-        `THIS CLIP: ${durationSec} s. ${isText ? `Each text is ONE paragraph of 25-${maxWords} words` : `Each line max ${Math.min(maxWords, 15)} words, ONE sentence`}, lowercase. ${shaped ? 'Every line contains "dbt app" and uses another number of the list. ' : ''}If he does something or holds something in the clip, the line makes exactly that action insane. If he only looks, the line is the insane thought behind that face and never says where he is.${family.id === 'hook-demo' ? ' The app screen after the cut has to land as the punchline.' : ''}`,
+        `THIS CLIP: ${durationSec} s. ${isText ? `Each text is ONE paragraph of 25-${maxWords} words` : `Each line max ${Math.min(maxWords, 15)} words, ONE sentence`}, lowercase. ${shaped ? `Every line contains "dbt app"${varied ? ' and uses another number of the list' : '. The app wants the same one step in all of them, that wins over any other rule about using different functions'}. ` : ''}If he does something or holds something in the clip, the line makes exactly that action insane. If he only looks, the line is the insane thought behind that face and never says where he is.${family.id === 'hook-demo' ? ' The app screen after the cut has to land as the punchline.' : ''}`,
         CAPTION_RULES,
-        `Think of 20, throw away the 12 tamest. Return ONLY JSON: {"sees":"one short sentence: what he does and exactly which object he holds, if any","hooks":[{"hook":"...",${family.id === 'hook-demo' ? '"reaction":"1-4 words or empty",' : ''}${shaped ? '"use":n (its number in the list of what the app gives),' : ''}"mechanic":"the feeling under it","why":"one short line","caption":"the description for exactly this line, no hashtags"}]} with exactly 8 hooks.`,
+        `Think of 20, throw away the 12 tamest. Return ONLY JSON: {"sees":"one short sentence: what he does and exactly which object he holds, if any","hooks":[{"hook":"...",${family.id === 'hook-demo' ? '"reaction":"1-4 words or empty",' : ''}${varied ? '"use":n (its number in the list of what the app gives),' : ''}"mechanic":"the feeling under it","why":"one short line","caption":"the description for exactly this line, no hashtags"}]} with exactly 8 hooks.`,
     ].filter(Boolean).join('\n\n');
-    const wildUser = `${note ? `What he does in the clip: ${note}\n` : ''}${s(v.hook) ? `Line he already has (write something else): ${s(v.hook)}\n` : ''}Write the 8 unhinged ones.`;
+    const wildUser = `${note ? `What he does in the clip: ${note}\n` : ''}${s(v.hook) ? `Line he already has (write something else): ${s(v.hook)}\n` : ''}${stepLine.trim() ? `${stepLine.trim()}\n` : ''}Write the 8 unhinged ones.`;
     // Runs next to the normal call, so he waits no longer. Without it he still gets five normal ones.
     let sees = ''; // what the stronger model sees: the normal one took a bag of broccoli for spinach
     const wildCall = (async () => {
@@ -1691,11 +1720,11 @@ async function clipHooks(deps: Deps, id: string, body: any) {
         return [];
     })();
     const raw = !mainSheet
-        ? await callClaude(deps.ANTHROPIC_API_KEY, system, [{ role: 'user', content: `Clip duration: about ${durationSec} s.\nPLANNED SCENE: ${note}${s(v.hook) ? `\nLINE HE ALREADY HAS (write clearly different ones): ${s(v.hook)}` : ''}` }], 'claude-opus-5-6')
-        : await callClaudeVision(deps.ANTHROPIC_API_KEY, system, `Clip duration: ${durationSec} s.${note ? `\nFounder's note (true facts about the clip): ${note}` : ''}\nImage 1: contact sheet of the clip.${appSheet ? ' Image 2: contact sheet of the app recording that follows the cut.' : ''}`, appSheet ? [mainSheet.b64, appSheet.b64] : mainSheet.b64, 6000, 'claude-opus-5-6');
+        ? await callClaude(deps.ANTHROPIC_API_KEY, system, [{ role: 'user', content: `Clip duration: about ${durationSec} s.\nPLANNED SCENE: ${note}${s(v.hook) ? `\nLINE HE ALREADY HAS (write clearly different ones): ${s(v.hook)}` : ''}${stepLine}` }], 'claude-opus-5-6')
+        : await callClaudeVision(deps.ANTHROPIC_API_KEY, system, `Clip duration: ${durationSec} s.${note ? `\nFounder's note (true facts about the clip): ${note}` : ''}${stepLine}\nImage 1: contact sheet of the clip.${appSheet ? ' Image 2: contact sheet of the app recording that follows the cut.' : ''}`, appSheet ? [mainSheet.b64, appSheet.b64] : mainSheet.b64, 6000, 'claude-opus-5-6');
     const j = extractJsonObject(raw);
     let hooks: any[] = [...(Array.isArray(j?.hooks) ? j.hooks.map((h: any) => ({ ...h, unhinged: false })) : []), ...await wildCall]
-        .map((h: any) => ({ hook: s(h?.hook), mechanic: s(h?.mechanic), why: s(h?.why), caption: s(h?.caption).replace(/\s*#[\p{L}\p{N}_]+/gu, ''), ...(shaped && shapeById(h?.shape) ? { shape: shapeById(h.shape)!.id, shapeLabel: shapeById(h.shape)!.label } : {}), ...(h?.unhinged ? { unhinged: true } : {}), ...(shaped && n(h?.use) ? { use: n(h.use) } : {}), ...(family.id === 'hook-demo' && s(h?.reaction) ? { reaction: s(h.reaction).slice(0, 60) } : {}) }))
+        .map((h: any) => ({ hook: s(h?.hook), mechanic: s(h?.mechanic), why: s(h?.why), caption: s(h?.caption).replace(/\s*#[\p{L}\p{N}_]+/gu, ''), ...(shaped && shapeById(h?.shape) ? { shape: shapeById(h.shape)!.id, shapeLabel: shapeById(h.shape)!.label } : {}), ...(h?.unhinged ? { unhinged: true } : {}), ...(varied && n(h?.use) ? { use: n(h.use) } : {}), ...(family.id === 'hook-demo' && s(h?.reaction) ? { reaction: s(h.reaction).slice(0, 60) } : {}) }))
         .filter((h: any) => h.hook);
     if (!hooks.length) throw new Error('Claude returned no hooks for this clip.');
     const pinnedComment = s(j?.pinnedComment);
@@ -1726,7 +1755,7 @@ Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/pro
     let scores: any[] = [];
     for (let attempt = 0; attempt < 2 && !scores.length; attempt++) {
         try {
-            const text = await callClaude(deps.ANTHROPIC_API_KEY, judgeSystem, [{ role: 'user', content: `CLIP (${durationSec} s): ${s(j?.description)}${sees ? `\nA SECOND LOOK AT THE CLIP (when the two disagree about an object, this one is right, and a line that names the wrong object contradicts the clip): ${sees}` : ''}${family.id === 'hook-demo' ? `\nAPP PART AFTER THE CUT: ${s(j?.appDescription) || 'not recorded yet'}` : ''}${note ? `\nWHAT HE REALLY DOES (fact, wins over the description): ${note}` : ''}\n\nHOOKS:\n${hooks.map((h: any, i: number) => `${i + 1}. ${h.hook}`).join('\n')}` }]);
+            const text = await callClaude(deps.ANTHROPIC_API_KEY, judgeSystem, [{ role: 'user', content: `CLIP (${durationSec} s): ${s(j?.description)}${sees ? `\nA SECOND LOOK AT THE CLIP (when the two disagree about an object, this one is right, and a line that names the wrong object contradicts the clip): ${sees}` : ''}${family.id === 'hook-demo' ? `\nAPP PART AFTER THE CUT: ${s(j?.appDescription) || 'not recorded yet'}` : ''}${stepLine}${note ? `\nWHAT HE REALLY DOES (fact, wins over the description): ${note}` : ''}\n\nHOOKS:\n${hooks.map((h: any, i: number) => `${i + 1}. ${h.hook}`).join('\n')}` }]);
             // By number, not by position: with 17 hooks the judge once skipped one and every later hook got its neighbour's score.
             const list: any[] = extractJsonObject(text).scores || [];
             const byNumber = hooks.map((_: any, i: number) => list.find((x: any) => n(x?.i) === i + 1));
@@ -1770,6 +1799,7 @@ Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/pro
         if (!x) return;
         x.clipHooks = result;
         x.family = family.id;
+        if (act) x.action = act.id;
         if (note && filmed) x.notes = note;
         x.updatedAt = nowIso();
         saved = x;
@@ -1841,7 +1871,7 @@ async function pickClipHook(deps: Deps, id: string, body: any) {
             x.hook = picked.hook;
             x.caption = caption;
             x.captionFor = hookKey(picked.hook);
-            x.textTimeline = cutTimeline({ family: x.family, hook: picked.hook, reaction: s(picked.reaction), mainSec: fam?.id === 'hook-demo' ? 4.5 : fam?.faceSec[1] || 8, appSec: 4 });
+            x.textTimeline = cutTimeline({ family: x.family, hook: picked.hook, reaction: s(picked.reaction), mainSec: fam?.id === 'hook-demo' ? 4.5 : fam?.id === 'action-proof' ? n((x.shots || []).find((sh: any) => !isAppShot(sh))?.sec) || 6 : fam?.faceSec[1] || 8, appSec: 4 });
             if (picked.score) x.judge = { score: picked.score, verdict: s(picked.verdict), ...(s(picked.fix) ? { fix: s(picked.fix) } : {}), at: nowIso() }; else delete x.judge;
             if (!s(x.pinnedComment)) x.pinnedComment = s(ch?.pinnedComment);
             if (!x.hashtags?.length) x.hashtags = ch?.hashtags?.length ? ch.hashtags : ['#dbtmind', '#dbt', '#dbtskills'];
@@ -1862,7 +1892,7 @@ async function pickClipHook(deps: Deps, id: string, body: any) {
 // Clips on disk (uploads/<id>/main.mp4, app.mp4) + in/out + text -> takes + textTimeline, which
 // the render module (ugc_render.ts) turns into final.mp4.
 // ---------------------------------------------------------------------------------------------
-// Format B needs a real screen recording; a screenshot turned into a video never changes.
+// The app part needs a real video; a screenshot turned into a video never changes.
 // Compared in small blocks: a tap or a slider changes a few blocks a lot, compression noise changes all of them a little.
 async function clipMotion(file: string, mtimeMs: number): Promise<Motion | null> {
     const cache = `${file}.motion.json`;
@@ -1907,7 +1937,7 @@ async function cutState(deps: Deps, id: string) {
         main: variant.takes?.main || (main ? defaultTake(variant.family, 'main', main.durationSec) : null),
         app: variant.takes?.app || (app ? appStart(defaultTake(variant.family, 'app', app.durationSec), app) : null),
     };
-    return { variant, clips: { main, app }, takes };
+    return { variant: { ...variant, guide: guideFor(variant) }, clips: { main, app }, takes };
 }
 
 const cutLen = (take: any, durationSec: number) => {
@@ -1925,11 +1955,11 @@ async function saveCut(deps: Deps, id: string, body: any) {
     // Another format wants other lengths, so its defaults replace takes nobody chose by hand.
     const sameFamily = family === state.variant.family;
     const mainTake = cutLen(body?.main || (sameFamily && state.takes.main) || defaultTake(family, 'main', main.durationSec), main.durationSec);
-    const appTake = app && family === 'hook-demo' ? cutLen(body?.app || (sameFamily && state.takes.app) || defaultTake(family, 'app', app.durationSec), app.durationSec) : null;
+    const appTake = app && hasAppPart(family) ? cutLen(body?.app || (sameFamily && state.takes.app) || defaultTake(family, 'app', app.durationSec), app.durationSec) : null;
     if (appTake && app?.motion && stillFor(app.motion, appTake.inSec, appTake.outSec) === null) {
         throw Object.assign(new Error(app.motion.moving.length
             ? 'Im gewählten App-Teil bewegt sich nichts. Verschieb den Start dorthin, wo du etwas antippst oder ziehst.'
-            : 'Das ist ein Standbild. Der App-Teil muss eine Bildschirmaufnahme als Video sein.'), { status: 400 });
+            : 'Das ist ein Standbild. Der App-Teil muss ein Video sein, abgefilmt oder als Bildschirmaufnahme.'), { status: 400 });
     }
     const old = state.variant;
     const oldBlocks: any[] = Array.isArray(old.textTimeline) ? old.textTimeline : [];
@@ -1960,8 +1990,9 @@ async function saveCut(deps: Deps, id: string, body: any) {
         const appShot = (v.shots || []).find(isAppShot);
         v.shots = [
             { n: 1, what: s(face?.what) || s(v.clipHooks?.description) || 'own clip', sec: Math.round(mainTake.sec * 10) / 10, framing: s(face?.framing) || 'already filmed' },
-            ...(family === 'hook-demo' && (appTake || appShot) ? [{ n: 2, what: s(appShot?.what) || `screen recording: ${s(v.clipHooks?.appDescription) || 'the app'}`, sec: Math.round((appTake?.sec || n(appShot?.sec) || 4) * 10) / 10, framing: s(appShot?.framing) || 'full screen' }] : []),
+            ...(hasAppPart(family) && (appTake || appShot) ? [{ n: 2, what: s(appShot?.what) || `screen recording: ${s(v.clipHooks?.appDescription) || 'the app'}`, sec: Math.round((appTake?.sec || n(appShot?.sec) || 4) * 10) / 10, framing: s(appShot?.framing) || 'full screen' }] : []),
         ];
+        if (family === 'action-proof') setAction(v, s(body?.action)); else delete v.action;
         const ch = v.clipHooks;
         if (caption != null) { v.caption = caption; v.captionFor = hookKey(oneLine(text)); }
         if (!s(v.pinnedComment) && ch) v.pinnedComment = s(ch.pinnedComment);
@@ -2025,18 +2056,19 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             const postById = new Map<string, any>(posts.map((p: any) => [p.id, p])), variantById = new Map<string, any>(variants.map((v: any) => [v.id, v]));
             const withRef = (v: any) => {
                 const ref = byId.get(s(v.referenceId));
-                // Scripts from before the three formats get checked against today's rules.
+                // Scripts from before the formats get checked against today's rules.
                 const lint = familyById(v.family) ? lintVariant(v, { evidenceIds: evidenceIdsSet }) : v.lint;
                 const seed = v.seedPostId ? postById.get(v.seedPostId) : null;
-                return { ...v, lint, ...(seed ? { followOf: { hook: s(variantById.get(seed.variantId)?.hook), plays: playsOf(seed), axis: followLabel(v.axis) } } : {}), referenceHandle: ref ? s(ref.handle) || null : null, referencePlays: ref && Number(ref?.stats?.plays) > 0 ? Number(ref.stats.plays) : null };
+                return { ...v, lint, guide: guideFor(v), ...(seed ? { followOf: { hook: s(variantById.get(seed.variantId)?.hook), plays: playsOf(seed), axis: followLabel(v.axis) } } : {}), referenceHandle: ref ? s(ref.handle) || null : null, referencePlays: ref && Number(ref?.stats?.plays) > 0 ? Number(ref.stats.plays) : null };
             };
             const scriptItems = variants.filter((v: any) => ['idea', 'ready'].includes(s(v.status))).map(withRef);
             const scriptCounts = {
                 idea: scriptItems.filter((v: any) => s(v.status) === 'idea').length,
                 ready: scriptItems.filter((v: any) => s(v.status) === 'ready').length,
             };
-            // Follow-ups of a hit first, then the test videos in posting order.
-            const byTest = (a: any, b: any) => Number(!!b.followOf) - Number(!!a.followOf) || (s(a.test?.postOn) || '9999').localeCompare(s(b.test?.postOn) || '9999');
+            // Follow-ups of a hit first, then the format we focus on, then the test videos in posting order.
+            const isMain = (v: any) => Number(!!familyById(v.family)?.main);
+            const byTest = (a: any, b: any) => Number(!!b.followOf) - Number(!!a.followOf) || isMain(b) - isMain(a) || (s(a.test?.postOn) || '9999').localeCompare(s(b.test?.postOn) || '9999');
             const shootItems = scriptItems.filter((v: any) => s(v.status) === 'ready' && v?.lint?.ok).sort(byTest);
             const postItems = variants.filter((v: any) => ['filmed', 'edited'].includes(s(v.status))).map(withRef).sort(byTest);
             const clipItems = variants.filter((v: any) => s(v.status) === 'clip').map(withRef);
@@ -2062,6 +2094,7 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
                 post: { items: postItems },
                 clips: { items: clipItems },
                 families: UGC_FAMILIES,
+                actions: UGC_ACTIONS.map(({ id, label, exercise, step, stepText }) => ({ id, label, exercise, step, stepText })),
                 verdict: { posts: pagePosts, summary: summarise(posts, formats), loop: loopSummary(posts) },
                 week: { posted7d, filmed7d, scriptsReady: scriptCounts.ready, today: today.slice(0, 3) },
             });
@@ -2083,10 +2116,10 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
         if (clipM && method === 'POST') {
             const body = await readBody(req);
             const variant = clipM[2] === 'hooks' ? await clipHooks(deps, clipM[1]!, body) : await pickClipHook(deps, clipM[1]!, body);
-            return sendJSON({ variant });
+            return sendJSON({ variant: variant && { ...variant, guide: guideFor(variant) } });
         }
 
-        // ---- the three formats, for the page (labels, numbers, example videos)
+        // ---- the formats, for the page (labels, numbers, example videos)
         if (cleanPath === '/studio/families' && method === 'GET') return sendJSON({ families: UGC_FAMILIES });
 
         // ---- cut step: clips + in/out + text of one script or loose clip
