@@ -1,5 +1,16 @@
 # Challenge log (newest on top)
 
+## 2026-12-30 ~19:25 - day 12 evening: everyday examples instead of cliche ones on four tools, four pins re-rendered
+- Live: ACCEPTS ("Still scrolling at 3 a.m.", "Waiting for exam results"), pros and cons ("Quit my job today"), check the facts ("They went to lunch without me"), cope ahead (family dinner and party without Christmas / New Year). They replace "Text my ex at 1 a.m.", "Left on read" and "Waiting for a reply", which played on the BPD texting stereotype and were visible on the pins.
+- Website master efdfe5b, tsc clean, all six changed examples clicked live at 375 px (fields fill, no overflow, no page errors), IndexNow 200 OK for the 4 pages.
+- Pins accepts-distraction, pros-and-cons, check-the-facts, cope-ahead-plan re-rendered from the live pages and looked at; check-the-facts pin text updated. Text swaps only, so no separate critique round.
+- Search: one more web search limited to dbt-mind.com still returns only guides, no /tools page (a sample).
+- Guide link patch: no answer found in the chats, still not live, still applies to master.
+- AdaptlyPost: Timo's 11 TikTok + 1 IG accounts only. 17 pins and 6 slideshows wait.
+- Numbers (first opens, iOS/Android): 12-28 91 (52/39), 12-29 112 (57/55), 12-30 83 by ~19:20 (36/47). Around the 96 baseline; not attributable to Claude. Tracked installs still unreadable.
+- Spend: $0 of $75.
+- Next: apply the patch after "Links ja". Pinterest unlocks 17 pins. Still no new pages until one of the two or GA4 numbers arrive.
+
 ## 2026-12-30 ~09:45 - day 12: shorter search descriptions + honest app claims on the tool pages
 - Live: 9 search descriptions (hub + 8 tools) cut from 164-172 to 134-154 characters. All tool descriptions are now 160 or less.
 - Own finds, fixed live: the hub said the tools "store nothing", but the diary card saves on the device. DEAR MAN and radical acceptance promised in-app exercises that are Plus (their guides are free). Hub, wise mind and radical acceptance promised a diary card that only opens when a therapist assigns one. Checked against the site's own guides, not in the app.
