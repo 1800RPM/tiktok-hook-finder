@@ -1,5 +1,16 @@
 # Challenge log (newest on top)
 
+## 2026-12-30 ~09:45 - day 12: shorter search descriptions + honest app claims on the tool pages
+- Live: 9 search descriptions (hub + 8 tools) cut from 164-172 to 134-154 characters. All tool descriptions are now 160 or less.
+- Own finds, fixed live: the hub said the tools "store nothing", but the diary card saves on the device. DEAR MAN and radical acceptance promised in-app exercises that are Plus (their guides are free). Hub, wise mind and radical acceptance promised a diary card that only opens when a therapist assigns one. Checked against the site's own guides, not in the app.
+- Website master 72e5885 + 0d92319, checked live, IndexNow 200 OK. Changed files syntax-checked only, no full tsc; the Vercel build went through. No visual check (text swaps only).
+- Search: one web search limited to dbt-mind.com still returns only guides, no /tools page (a sample).
+- Guide link patch: no answer yet, still not live, still applies to master.
+- AdaptlyPost: Timo's 11 TikTok + 1 IG accounts only. 17 pins and 6 slideshows wait.
+- Numbers (first opens, iOS/Android): 12-28 91 (52/39), 12-29 112 final (57/55), 12-30 34 by ~09:20 (15/19). Within normal noise around the 96 baseline; not attributable to Claude. Tracked installs still unreadable.
+- Spend: $0 of $75.
+- Next: apply the patch after "Links ja" (critique round, deploy, IndexNow). Pinterest unlocks 17 pins. No new pages until one of the two or GA4 numbers arrive.
+
 ## 2026-12-29 ~19:30 - day 11 evening: why the tools get no search traffic + shorter titles live
 - Finding: two web searches limited to dbt-mind.com return only guides, none of the /tools pages (a sample, not proof of Google's index). All 18 /tools URLs answer 200 to a Googlebot user agent, are index/follow and have a correct canonical. The /guides page, /guides/urge-surfing and /guides/tipp-skill contain no link to /tools. Likely cause: young pages without links from the established ones.
 - Built, NOT live: patches/guide-tool-links.patch (box on 19 English guides, one per matching tool). It changes existing pages, so it waits for Timo's OK (SETUP step 0). tsc clean; look checked at 375 px by injecting the box into the live urge surfing guide, not in a real build. No separate critique round yet.

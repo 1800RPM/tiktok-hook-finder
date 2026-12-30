@@ -2,7 +2,7 @@
 
 ## OPEN
 
-### 0. Say yes or no: link the guides to the tools (10 seconds) - deadline 2026-12-30
+### 0. Say yes or no: link the guides to the tools (10 seconds) - new deadline 2026-12-31
 Why: the guides show up in web search, the 17 tool pages do not. The guides page and the two guides checked (urge surfing, TIPP) have no link to /tools.
 What: one small box "Do it online: Urge surfing timer" on 19 English guides, above the PDF box. Texts of the guides stay as they are.
 It changes existing pages, which PLAN.md forbids, so it is built but NOT live: research/challenge/patches/guide-tool-links.patch.
@@ -37,7 +37,7 @@ Summary below is superseded by TIKTOK_SETUP.md (no proxy/VPN, personal account, 
 - Day 4 on: I post 2x a day via AdaptlyPost with autoAddMusic. You do nothing on the account unless I write a step here.
 
 ### 4. Connect the account to AdaptlyPost (3 min, after step 3)
-Status 2026-12-29 19:30: still nothing connected (day 11 evening). Status 2026-12-29 09:45: still nothing connected (day 12). Status 2026-12-28 19:30: still nothing connected (day 11 evening). Status 2026-12-28 09:45: still nothing connected (day 11). Status 2026-12-27 19:30: still nothing connected (day 10 evening). Status 2026-12-27 10:30: still nothing connected (day 10). Status 2026-12-26 09:50: still nothing connected (day 9). Status 2026-12-25 19:45: still nothing connected (day 8 evening). Status 2026-12-25 09:40: still nothing connected (day 8); Pinterest (step 5) is the 5-minute fix. Status 2026-12-24 19:50: still nothing connected (day 7). Status 2026-12-24 09:45: still not connected, and no Pinterest yet. Day 7 of 30 without any social channel: the fastest unblock is step 5 (Pinterest, 5 min on the PC, no phone). Status 2026-12-23 19:30: still not connected, deadline today missed. If TikTok is too much hassle, do step 5 (Pinterest, web only, 5 min) instead: that unblocks posting just as well. Status 2026-12-23 09:30: still not connected (deadline today). Status 2026-12-22 19:15: still not connected (AdaptlyPost has 10 TikTok + 1 IG accounts, all yours, incl. somethingaboutbpd). 6 slideshows are rendered and waiting (research/challenge/slides/out/). AdaptlyPost shows no @dbt.skills.daily, so every day without the connection is a day without posts. Deadline: 2026-12-23 (day 5).
+Status 2026-12-30 09:20: still nothing connected (day 12). Status 2026-12-29 19:30: still nothing connected (day 11 evening). Status 2026-12-29 09:45: still nothing connected (day 12). Status 2026-12-28 19:30: still nothing connected (day 11 evening). Status 2026-12-28 09:45: still nothing connected (day 11). Status 2026-12-27 19:30: still nothing connected (day 10 evening). Status 2026-12-27 10:30: still nothing connected (day 10). Status 2026-12-26 09:50: still nothing connected (day 9). Status 2026-12-25 19:45: still nothing connected (day 8 evening). Status 2026-12-25 09:40: still nothing connected (day 8); Pinterest (step 5) is the 5-minute fix. Status 2026-12-24 19:50: still nothing connected (day 7). Status 2026-12-24 09:45: still not connected, and no Pinterest yet. Day 7 of 30 without any social channel: the fastest unblock is step 5 (Pinterest, 5 min on the PC, no phone). Status 2026-12-23 19:30: still not connected, deadline today missed. If TikTok is too much hassle, do step 5 (Pinterest, web only, 5 min) instead: that unblocks posting just as well. Status 2026-12-23 09:30: still not connected (deadline today). Status 2026-12-22 19:15: still not connected (AdaptlyPost has 10 TikTok + 1 IG accounts, all yours, incl. somethingaboutbpd). 6 slideshows are rendered and waiting (research/challenge/slides/out/). AdaptlyPost shows no @dbt.skills.daily, so every day without the connection is a day without posts. Deadline: 2026-12-23 (day 5).
 Connect @dbt.skills.daily in AdaptlyPost. If easy, also create and connect an Instagram account and a YouTube channel with the same name and bio (for cross-posting). Tell me the AdaptlyPost account IDs or just "done"; I find them via the API.
 
 ### 5. Pinterest account for Claude (5 min, overdue since 2026-12-27) — new, because TikTok is stuck
@@ -51,7 +51,7 @@ Why: 12 free tool pages are live; Pinterest pins send search traffic to them for
 5. In AdaptlyPost: Connect account → Pinterest → log in with the new account.
 6. Write "Pinterest done" in the chat; I find the account via the API and pin 2 tool pins a day.
 
-### 7. Check if the tool pages get clicks (2 min, overdue since 2026-12-28, new deadline 2026-12-30)
+### 7. Check if the tool pages get clicks (2 min, overdue since 2026-12-28, new deadline 2026-12-31)
 Status 2026-12-29: 17 pages live; from the next run I only polish existing pages until these numbers or Pinterest arrive.
 Why: the website has no analytics I can read (GA4 only), so I cannot see whether the 15 tool pages get visitors or store clicks. This decides whether I keep building pages or switch channel.
 1. Open analytics.google.com, property of dbt-mind.com.
