@@ -1,5 +1,16 @@
 # Challenge log (newest on top)
 
+## 2026-12-31 ~09:20 - day 13: Google Play links now measurable per page
+- Finding: Play Console splits tracked visitors only by utm_source and utm_campaign (Google help, via web search). Our links had the page name in utm_content and no campaign, so a split by page would never have appeared there. utm_source=claude was already set.
+- Live: utm_campaign=<page> on the Play buttons of all 18 /tools URLs. Website master cfe78a6, tsc clean, each page checked live. Older clicks stay without a campaign. No content change, so no IndexNow.
+- Audit of the 18 URLs: all 200, index/follow, in the sitemap, one tracked iOS and one tracked Play link each in the server HTML; the only untracked store links there are in the structured data.
+- Play report files: the bucket ID was not found in the DBT-Mind, website or research files searched. New SETUP step 8 asks Timo for it (1 min). Whether the service account may read the bucket is untested.
+- Search: one web search limited to dbt-mind.com again returned only guides (a sample).
+- No answer found in the chats to "Links ja/nein" or "Pinterest done". Guide link patch still not live. AdaptlyPost: Timo's 11 TikTok + 1 IG accounts only. 17 pins and 6 slideshows wait.
+- Numbers (first opens, iOS/Android): 12-29 112 (57/55), 12-30 122 final (58/64), 12-31 22 by ~09:15 (10/12). 12-30 is above the 96 baseline but not attributable to Claude. Tracked installs still unreadable.
+- Spend: $0 of $75.
+- Next: with the bucket ID, try the Play report by UTM source and campaign. Patch after "Links ja". Pinterest unlocks 17 pins. Still no new pages until one of these or GA4 numbers arrive.
+
 ## 2026-12-30 ~19:25 - day 12 evening: everyday examples instead of cliche ones on four tools, four pins re-rendered
 - Live: ACCEPTS ("Still scrolling at 3 a.m.", "Waiting for exam results"), pros and cons ("Quit my job today"), check the facts ("They went to lunch without me"), cope ahead (family dinner and party without Christmas / New Year). They replace "Text my ex at 1 a.m.", "Left on read" and "Waiting for a reply", which played on the BPD texting stereotype and were visible on the pins.
 - Website master efdfe5b, tsc clean, all six changed examples clicked live at 375 px (fields fill, no overflow, no page errors), IndexNow 200 OK for the 4 pages.
