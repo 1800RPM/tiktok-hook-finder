@@ -1,5 +1,19 @@
 # Challenge log (newest on top)
 
+## 2027-01-01 ~13:20 - day 14: tools ARE in Google, two fixes, eighteenth tool live (muscle relaxation timer with voice)
+- Correction: earlier entries guessed the tools were missing from search. Google's own site: search lists all 18 /tools URLs of that time. The web search tool we used before is not Google. DuckDuckGo lists only 1 (skill finder). Bing showed a bot check, not read.
+- Google positions (one look each, English/US setting, from a German IP, so a sample): "tipp skill timer" 1, "urge surfing timer" 4, "dear man script generator" 6, "5-4-3-2-1 grounding exercise online" 7. Not in the results seen: paced breathing timer dbt, opposite action dbt tool, check the facts dbt online, wise mind exercise online, emotion thermometer online, which dbt skill should i use. "cope ahead plan template" 7 and "dbt diary card online free" show our guide / homepage, not the tool.
+  Lesson: pages that ARE a timer or builder rank when people search for a timer or builder. Plain skill names are taken. Rankings are not clicks: search volume and visits are still unknown.
+- Fix live: "More tools" always picked from the front of the list, so cope ahead, diary card and radical acceptance had no link from any other tool and DEAR MAN had one. Now every tool gets at least 6. Sitemap dates of the tools updated. Website b09ac66.
+- Live: https://dbt-mind.com/tools/progressive-muscle-relaxation-timer (voice track per length: 2 / 4.5 / 6 min for bed; tense 5 s, rest 10 / 15 / 25 s; leave out sore parts; pause, next, after-check). Chosen because no interactive timer was among the 8 results seen for that search. Website 8661e60, 0ee752b, d578bbc; tsc clean; IndexNow 200 OK (page + /tools). Hub now 18 tools.
+  Tested live at 375 px and 1280 px: start, skip, pause, left-out parts, ending, failed audio + retry; no page errors. Voice checked by transcript (quick and full track, bedtime ending), not by ear. Not tested on a real iPhone or with a locked screen.
+  Fresh-eyes critique (subagent): 2 of 3 gates not passed at first; all 6 points applied (sore parts stay out when the length changes, screen stays on when parts are left out, retry after audio error, Start higher, safety line next to Start, clearer breathing cue).
+- Pin 18 rendered; render.mjs can now wait, plays muted, and fits long URLs.
+- No "Links ja/nein", "Pinterest done" or Play report address found in the chats. AdaptlyPost: Timo's 11 TikTok + 1 IG accounts only. 18 pins and 6 slideshows wait. Guide link patch still applies.
+- Numbers (first opens, iOS/Android): 12-29 112 (57/55), 12-30 123 (58/65), 12-31 78 final (30/48), 01-01 30 by ~13:05 (12/18). Not attributable to Claude. Tracked installs still unreadable. No log entry exists for the 12-31 evening run.
+- Spend: about $0.50 for ElevenLabs (1,322 characters, estimate, not read from the account). Total about $0.50 of $75.
+- Next: recheck the positions in a few days. More timer/builder pages where no interactive tool ranks yet. "Links ja" matters less for being found, still useful for ranking.
+
 ## 2026-12-31 ~09:20 - day 13: Google Play links now measurable per page
 - Finding: Play Console splits tracked visitors only by utm_source and utm_campaign (Google help, via web search). Our links had the page name in utm_content and no campaign, so a split by page would never have appeared there. utm_source=claude was already set.
 - Live: utm_campaign=<page> on the Play buttons of all 18 /tools URLs. Website master cfe78a6, tsc clean, each page checked live. Older clicks stay without a campaign. No content change, so no IndexNow.

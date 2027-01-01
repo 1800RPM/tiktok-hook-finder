@@ -12,7 +12,7 @@ const only = process.argv[2];
 const esc = (s = '') => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const ICON = fs.readFileSync(path.join(dir, '..', 'assets', 'app_icon.png')).toString('base64');
 
-const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--mute-audio'] });
 fs.mkdirSync(path.join(dir, 'shots'), { recursive: true });
 fs.mkdirSync(path.join(dir, 'out'), { recursive: true });
 
@@ -27,7 +27,8 @@ for (const p of pins) {
   // optional per pin: click a button first (e.g. load a filled-in example) and start the shot at a heading
   // click may be one button name or a list; {"type": "..."} entries type into the focused field + Enter
   for (const c of [].concat(p.click || [])) {
-    if (typeof c === 'object' && c.type) { await site.keyboard.type(c.type); await site.keyboard.press('Enter'); await site.waitForTimeout(150); }
+    if (c.wait) await site.waitForTimeout(c.wait);
+    else if (typeof c === 'object' && c.type) { await site.keyboard.type(c.type); await site.keyboard.press('Enter'); await site.waitForTimeout(150); }
     else { await site.getByRole('button', { name: c }).first().click(); await site.waitForTimeout(300); }
   }
   const top = p.scrollTo ? await site.evaluate(t => {
@@ -81,7 +82,7 @@ for (const p of pins) {
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body style="--t1:${TINT[p.group][0]};--t2:${TINT[p.group][1]};--bg:${TINT[p.group][2]}">
   <div class="wrap"><div class="pill"><b>Free</b> DBT tool, no sign-up</div><h1>${head}</h1><div class="sub">${esc(p.sub)}</div>
   <div class="phone"><img src="data:image/png;base64,${shot}"></div></div>
-  <div class="bar"><b style="${p.slug.length > 22 ? 'font-size:32px' : ''}">dbt-mind.com<span>/tools/${p.slug}</span></b></div></body></html>`;
+  <div class="bar"><b style="${p.slug.length > 30 ? 'font-size:27px' : p.slug.length > 22 ? 'font-size:32px' : ''}">dbt-mind.com<span>/tools/${p.slug}</span></b></div></body></html>`;
   await pg.setContent(html, { waitUntil: 'networkidle' });
   await pg.evaluate(() => document.fonts.ready);
   await pg.screenshot({ path: path.join(dir, 'out', p.slug + '.png') });
