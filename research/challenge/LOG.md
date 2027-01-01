@@ -1,5 +1,17 @@
 # Challenge log (newest on top)
 
+## 2027-01-01 ~19:45 - day 14 evening: nineteenth tool live (Dime Game calculator) + pin 19
+- Live: https://dbt-mind.com/tools/dime-game-calculator (pick "ask" or "say no", ten yes/no questions one at a time, dimes counted, how firm to be with an example sentence, move the total from wise mind, change answers, copy, link to DEAR MAN). Questions, direction and levels match our own guide /guides/dime-game; the example sentences are ours.
+- Why this one: calculators and timers are what ranked in the last check. One web search (not Google) pointed to one free web version by another author and otherwise mostly worksheets, articles and apps. Search volume unknown. It is also only the second tool in the "about another person" group.
+- App claim kept to the guide: the page says the app has no Dime Game; saving the result as a custom skill and the reading part are free.
+- Website 44ba20f + a583d02, tsc clean, IndexNow 200 OK (page + /tools), in the sitemap, hub now 19 tools. Tested live at 375 px and 1280 px: both sides at 0 and 10 dimes, both examples (6 dimes, same as the guide), back, double tap, moved total, copy; no page errors, no overflow. Not tested on a real phone.
+- Design: taste-skill:design-taste-frontend on top of the existing tool look. Fresh-eyes critique (subagent): safety gate failed at first (the "only where it is safe" note was only in the last FAQ). Now under the start buttons and under every result. All 8 points handled, no second critique round.
+- Pin 19 rendered and looked at. render.mjs: optional "above" per pin.
+- No "Links ja/nein", "Pinterest done" or Play report address found in the chats. AdaptlyPost: Timo's 11 TikTok + 1 IG accounts only. 19 pins and 6 slideshows wait.
+- Numbers (first opens, iOS/Android): 12-31 78 final (30/48), 01-01 56 by ~19:15 (26/30). Not attributable to Claude. Tracked installs still unreadable.
+- Spend: $0 this run. Total about $0.50 of $75.
+- Next: recheck Google positions around 01-04 (the seven queries from the 13:20 entry plus "dime game dbt online").
+
 ## 2027-01-01 ~13:20 - day 14: tools ARE in Google, two fixes, eighteenth tool live (muscle relaxation timer with voice)
 - Correction: earlier entries guessed the tools were missing from search. Google's own site: search lists all 18 /tools URLs of that time. The web search tool we used before is not Google. DuckDuckGo lists only 1 (skill finder). Bing showed a bot check, not read.
 - Google positions (one look each, English/US setting, from a German IP, so a sample): "tipp skill timer" 1, "urge surfing timer" 4, "dear man script generator" 6, "5-4-3-2-1 grounding exercise online" 7. Not in the results seen: paced breathing timer dbt, opposite action dbt tool, check the facts dbt online, wise mind exercise online, emotion thermometer online, which dbt skill should i use. "cope ahead plan template" 7 and "dbt diary card online free" show our guide / homepage, not the tool.

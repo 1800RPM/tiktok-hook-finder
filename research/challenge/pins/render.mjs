@@ -31,10 +31,10 @@ for (const p of pins) {
     else if (typeof c === 'object' && c.type) { await site.keyboard.type(c.type); await site.keyboard.press('Enter'); await site.waitForTimeout(150); }
     else { await site.getByRole('button', { name: c }).first().click(); await site.waitForTimeout(300); }
   }
-  const top = p.scrollTo ? await site.evaluate(t => {
+  const top = p.scrollTo ? await site.evaluate(([t, above]) => {
     const h = [...document.querySelectorAll('h2, p')].find(e => e.textContent?.trim().startsWith(t));
-    return h ? h.getBoundingClientRect().top + window.scrollY - 30 : 0;
-  }, p.scrollTo) : await site.evaluate(() => {
+    return h ? h.getBoundingClientRect().top + window.scrollY - above : 0;
+  }, [p.scrollTo, p.above || 30]) : await site.evaluate(() => {
     const el = [...document.querySelectorAll('main *')].find(e => /^Try an example/.test(e.textContent?.trim() || '') && e.children.length < 6);
     if (el) {
       const card = el.closest('section, div[class*=rounded]') || el;
