@@ -3,6 +3,7 @@
 // linter for the hard content rules, a post tracker fed by ScrapeCreators, and a media route with
 // Range support. /studio/upload and /studio/render belong to the render module (we return null).
 import { freeTikTokVideo } from '../../monid';
+import { LIKE_COUNT, READ_ORIGINAL, copiesOriginal, originalPrompt, parseOriginal, type Original } from './ugc_original';
 import { loadRemixes } from './remix';
 import os from 'os';
 import { loadAccounts } from './studio_system';
@@ -13,7 +14,7 @@ import { promises as fsp } from 'fs';
 import { logClaudeUsage } from '../../claude_usage';
 import { createTikTokDraft, validateTikTokDraft, uploadVideoFile, getDraftStatus } from '../../publish';
 import { renderFinalCheck, probeVideo } from './ugc_render';
-import { UGC_ACTIONS, actionById, appShotOf, guessAction } from './ugc_actions';
+import { IDEA_CATS, UGC_ACTIONS, actionById, appShotOf, claimOf, guessAction } from './ugc_actions';
 import { guideFor } from './ugc_guide';
 import { UGC_FAMILIES, KNOWN_FAMILIES, ALL_FAMILY_PROMPTS, familyById, hasAppPart, needsAppHint, familyPrompt, familyForProof, familyEvidenceRows, lintFamily, isAppShot, countWords, cutTimeline, defaultTake, stripEmoji, posOf, motionFromChanges, stillFor, HOOK_SHAPES, shapeById, explainsSkill, narratesScene, ownersOnly, UNHINGED_COUNT, UNHINGED_PROMPT, APP_GIVES, OPEN_QUESTION, type Motion } from './ugc_formats';
 
@@ -239,7 +240,7 @@ const words = (t: string) => s(t).replace(/#\w+/g, '').split(/\s+/).filter((w) =
 const hashtagsIn = (t: string) => (s(t).match(/#[\p{L}\p{N}_]+/gu) || []).map((h) => h.toLowerCase());
 const short = (t: string) => (t.length > 60 ? t.slice(0, 57) + '...' : t);
 
-export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string; formatId?: string; voicePlan?: string; pov?: string; family?: string }, opts?: { evidenceIds?: Set<string>; reference?: any }): { ok: boolean; issues: Issue[] } {
+export function lintVariant(v: { hook?: string; textTimeline?: TextBlock[]; caption?: string; pinnedComment?: string; hashtags?: string[]; shots?: any[]; referenceId?: string; formatId?: string; voicePlan?: string; pov?: string; action?: string; family?: string }, opts?: { evidenceIds?: Set<string>; reference?: any }): { ok: boolean; issues: Issue[] } {
     const issues: Issue[] = [];
     const add = (rule: string, severity: 'block' | 'warn', text: string) => {
         if (!issues.some((i) => i.rule === rule && i.text === text)) issues.push({ rule, severity, text });
@@ -804,7 +805,7 @@ ${givenHook
 ${family
         ? `STRUCTURE:
 ${familyPrompt(family)}
-Set "voicePlan":"silent" and "family":"${family}".${act ? `\nThe action is fixed: "action":"${act.id}" (${act.scene}). App step: "${act.stepText}".` : ''}`
+Set "voicePlan":"silent" and "family":"${family}".${act ? `\nThe action is fixed: "action":"${act.id}" (${act.scene}). App step: "${act.stepText}". ${claimOf(act)}` : ''}`
         : `STRUCTURE (winner default for own ideas): exactly ONE text block in textTimeline — the hook, on screen the whole clip. One static shot, 5-8 s total, no app demo, silent. The app lives in the pinned comment only. Set "voicePlan":"silent".`}`;
     const system = [
         'You write shot-ready TikTok UGC variants for one founder. Each variant is a complete plan he can film in minutes.',
@@ -1669,7 +1670,7 @@ async function clipHooks(deps: Deps, id: string, body: any) {
     const shaped = needsAppHint(family.id);
     // In format A every line shows another thing the app does; in D they all are about the step he films.
     const varied = family.id === 'hook-video';
-    const stepLine = act ? `\nTHE STEP HE TICKS OFF AFTER THE CUT (every line makes the app want exactly this, in his own words): "${act.stepText}"` : '';
+    const stepLine = act ? `\nTHE STEP HE TICKS OFF AFTER THE CUT (every line makes the app want exactly this, in his own words): "${act.stepText}". ${claimOf(act)}` : '';
     // A spontaneous clip often is one of the open scripts, filmed without opening it: those bring the situation along.
     const plans = shaped && filmed ? variants.filter((x: any) => x.id !== id && ['idea', 'ready'].includes(s(x.status)) && x.family && s(x.hook) && x.shots?.length).slice(-12)
         .map((x: any) => `- "${s(x.hook)}" / he films: ${s(x.shots[0]?.what)}${s(x.shots[0]?.framing) ? ` (${s(x.shots[0].framing)})` : ''}`) : [];
@@ -1719,12 +1720,34 @@ async function clipHooks(deps: Deps, id: string, body: any) {
         } catch (e: any) { console.error('[Studio] unhinged hooks failed:', e?.message || e); }
         return [];
     })();
+    // Lines built like the original he filmed after. Own call, so the other lines stay as free as before.
+    const original: Original | null = v.original?.id ? v.original : null;
+    const likeCall = (async () => {
+        if (!original) return [];
+        const likeSystem = [
+            'You write the on-screen text for one TikTok clip. The clip is fixed, only the text on top is yours.',
+            PERSONA, IDEAL_VIEWER, HARD_RULES, HOOK_CRAFT, `THE FORMAT (every text must follow it):\n${familyPrompt(family.id)}`,
+            originalPrompt(original, maxWords),
+            `THIS CLIP: ${durationSec} s, lowercase.${shaped ? ' Every line contains "dbt app".' : ''}${isText ? ` Each text is ONE paragraph of 25-${maxWords} words; the original gives the joke, not the length.` : ''}`,
+            CAPTION_RULES,
+            `Return ONLY JSON: {"hooks":[{"hook":"...",${family.id === 'hook-demo' ? '"reaction":"1-4 words or empty",' : ''}"mechanic":"what it took from the original","why":"one short line","caption":"the description for exactly this line, no hashtags"}]} with exactly 6 hooks.`,
+        ].filter(Boolean).join('\n\n');
+        const likeUser = `${note ? `What he does in the clip: ${note}\n` : ''}${s(v.hook) ? `Line he already has (write something else): ${s(v.hook)}\n` : ''}${stepLine.trim() ? `${stepLine.trim()}\n` : ''}Write the 6 lines.`;
+        for (let attempt = 0; attempt < 2; attempt++) try {
+            const text = mainSheet
+                ? await callClaudeVision(deps.ANTHROPIC_API_KEY!, likeSystem, likeUser, appSheet ? [mainSheet.b64, appSheet.b64] : mainSheet.b64, 6000, 'claude-opus-5-6')
+                : await callClaude(deps.ANTHROPIC_API_KEY!, likeSystem, [{ role: 'user', content: likeUser }], 'claude-opus-5-6');
+            const list = extractJsonObject(text)?.hooks;
+            if (Array.isArray(list) && list.length) return list.filter((h: any) => !copiesOriginal(s(h?.hook), original.text)).map((h: any) => ({ ...h, shape: '', unhinged: false, like: true }));
+        } catch (e: any) { console.error('[Studio] hooks like the original failed:', e?.message || e); }
+        return [];
+    })();
     const raw = !mainSheet
         ? await callClaude(deps.ANTHROPIC_API_KEY, system, [{ role: 'user', content: `Clip duration: about ${durationSec} s.\nPLANNED SCENE: ${note}${s(v.hook) ? `\nLINE HE ALREADY HAS (write clearly different ones): ${s(v.hook)}` : ''}${stepLine}` }], 'claude-opus-5-6')
         : await callClaudeVision(deps.ANTHROPIC_API_KEY, system, `Clip duration: ${durationSec} s.${note ? `\nFounder's note (true facts about the clip): ${note}` : ''}${stepLine}\nImage 1: contact sheet of the clip.${appSheet ? ' Image 2: contact sheet of the app recording that follows the cut.' : ''}`, appSheet ? [mainSheet.b64, appSheet.b64] : mainSheet.b64, 6000, 'claude-opus-5-6');
     const j = extractJsonObject(raw);
-    let hooks: any[] = [...(Array.isArray(j?.hooks) ? j.hooks.map((h: any) => ({ ...h, unhinged: false })) : []), ...await wildCall]
-        .map((h: any) => ({ hook: s(h?.hook), mechanic: s(h?.mechanic), why: s(h?.why), caption: s(h?.caption).replace(/\s*#[\p{L}\p{N}_]+/gu, ''), ...(shaped && shapeById(h?.shape) ? { shape: shapeById(h.shape)!.id, shapeLabel: shapeById(h.shape)!.label } : {}), ...(h?.unhinged ? { unhinged: true } : {}), ...(varied && n(h?.use) ? { use: n(h.use) } : {}), ...(family.id === 'hook-demo' && s(h?.reaction) ? { reaction: s(h.reaction).slice(0, 60) } : {}) }))
+    let hooks: any[] = [...(Array.isArray(j?.hooks) ? j.hooks.map((h: any) => ({ ...h, unhinged: false })) : []), ...await likeCall, ...await wildCall]
+        .map((h: any) => ({ hook: s(h?.hook), mechanic: s(h?.mechanic), why: s(h?.why), caption: s(h?.caption).replace(/\s*#[\p{L}\p{N}_]+/gu, ''), ...(shaped && shapeById(h?.shape) ? { shape: shapeById(h.shape)!.id, shapeLabel: shapeById(h.shape)!.label } : {}), ...(h?.unhinged ? { unhinged: true } : {}), ...(h?.like ? { like: true } : {}), ...(varied && n(h?.use) ? { use: n(h.use) } : {}), ...(family.id === 'hook-demo' && s(h?.reaction) ? { reaction: s(h.reaction).slice(0, 60) } : {}) }))
         .filter((h: any) => h.hook);
     if (!hooks.length) throw new Error('Claude returned no hooks for this clip.');
     const pinnedComment = s(j?.pinnedComment);
@@ -1734,7 +1757,7 @@ async function clipHooks(deps: Deps, id: string, body: any) {
 
     // hard rules per hook (app name, healing promise, stigma, readability) via the linter
     hooks = hooks.map((h: any) => {
-        const lint = lintVariant({ hook: h.hook, textTimeline: [{ from: 0, to: durationSec, text: h.hook, role: 'hook' }], caption: h.caption, pinnedComment, hashtags, formatId: 'eigener-clip', voicePlan: 'silent', pov, family: family.id });
+        const lint = lintVariant({ hook: h.hook, textTimeline: [{ from: 0, to: durationSec, text: h.hook, role: 'hook' }], caption: h.caption, pinnedComment, hashtags, formatId: 'eigener-clip', voicePlan: 'silent', pov, family: family.id, action: act?.id });
         return { ...h, lint };
     });
 
@@ -1775,7 +1798,8 @@ Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/pro
     const spread = (list: any[], used: Set<number>) => { const first: any[] = [], rest: any[] = []; for (const h of list) { if (h.use && used.has(h.use)) rest.push(h); else { if (h.use) used.add(h.use); first.push(h); } } return [...first, ...rest]; };
     for (const [i, h] of hooks.entries()) if (h.unhinged && (!h.lint.ok || scores[i]?.safe === false)) console.log(`[Studio] unhinged dropped (${h.lint.ok ? 'judge: not safe' : (h.lint.issues || []).filter((x: any) => x.severity === 'block').map((x: any) => x.rule).join(',')}): ${h.hook}`);
     const usedUses = new Set<number>();
-    const tame = sorted.filter((h: any) => !h.unhinged);
+    const tame = sorted.filter((h: any) => !h.unhinged && !h.like);
+    const like = sorted.filter((h: any) => h.like && h.score >= 5).slice(0, LIKE_COUNT);
     const wildAll = sorted.filter((h: any) => h.unhinged && h.score >= 4).sort((a: any, b: any) => (b.gives ? 9 : 0) - (a.gives ? 9 : 0) + (b.wild + b.score + n(b.want) * 2 + (b.open ? 1 : 0)) - (a.wild + a.score + n(a.want) * 2 + (a.open ? 1 : 0)));
     const wild = spread(wildAll, usedUses).slice(0, UNHINGED_COUNT);
     usedUses.clear();
@@ -1784,14 +1808,14 @@ Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/pro
     // He only looks: the thought is what carries the clip, so up to three of them come first.
     const lead = plainFace ? tame.filter((x: any) => x.shape === 'inner-thought' && x.score >= 6).slice(0, 3) : [];
     const picks = shaped ? spread([...new Set([...lead, ...perShape, ...tame])].filter((h: any) => h.score >= 6), usedUses).concat(tame.filter((h: any) => h.score < 6)) : [...new Set([...lead, ...perShape, ...tame])];
-    const ranked = [...picks.slice(0, 5 - wild.length).sort((a: any, b: any) => b.score - a.score), ...wild];
+    const ranked = [...like, ...picks.slice(0, 5 - wild.length - like.length).sort((a: any, b: any) => b.score - a.score), ...wild];
 
     // The line the script came with stays on the list, so trying another one is never a loss.
     const first = (v.clipHooks?.hooks || []).find((h: any) => h.original)
         || (!filmed && s(v.hook) ? { hook: s(v.hook), caption: s(v.caption), reaction: s((v.textTimeline || []).find((b: any) => b.role === 'beat')?.text), original: true, score: n(v.judge?.score), verdict: s(v.judge?.verdict) } : null);
     if (first) ranked.push(first);
 
-    const result = { at: nowIso(), family: family.id, durationSec, description: s(j?.description), ...(s(j?.appDescription) ? { appDescription: s(j.appDescription) } : {}), textZone: s(j?.textZone), pinnedComment, hashtags, hooks: ranked };
+    const result = { at: nowIso(), family: family.id, ...(original ? { originalId: original.id } : {}), durationSec, description: s(j?.description), ...(s(j?.appDescription) ? { appDescription: s(j.appDescription) } : {}), textZone: s(j?.textZone), pinnedComment, hashtags, hooks: ranked };
     let saved: any = null;
     await withLock('variants', async () => {
         const all = await loadVariants(deps);
@@ -1807,6 +1831,67 @@ Score 1-10, default 6 unless earned: 9-10 = the footage lands as a punchline/pro
     });
     console.log(`[Studio] clip hooks ${id}: ${ranked.length} hooks, best ${ranked[0]?.score ?? '-'}/10`);
     return saved || { ...v, clipHooks: result };
+}
+
+/** The video he filmed his version of: downloaded once, read once, then the same for every clip that uses it. */
+async function loadOriginal(deps: Deps, link: string): Promise<Original> {
+    const fail = (message: string, status = 502) => Object.assign(new Error(message), { status });
+    const url = await resolveTikTokUrl(link);
+    const id = url.split('/').pop()!;
+    if (url.includes('/photo/')) throw fail('Das ist eine Slideshow. Nimm den Link von einem Video.', 400);
+    const dir = path.join(studioDir(deps), 'originals');
+    const info = path.join(dir, `${id}.json`), mp4 = path.join(dir, `${id}.mp4`), jpg = path.join(dir, `${id}.jpg`);
+    const known = await Bun.file(info).json().catch(() => null);
+    if (known?.id && await Bun.file(mp4).exists()) return known;
+    if (!deps.SCRAPE_CREATORS_API_KEY) throw fail('SCRAPE_CREATORS_API_KEY is not set', 500);
+    const res = await fetch(`https://api.scrapecreators.com/v2/tiktok/video?url=${encodeURIComponent(url)}`, { headers: { 'x-api-key': deps.SCRAPE_CREATORS_API_KEY }, signal: AbortSignal.timeout(45000) }).catch(() => null);
+    const o = res?.ok ? parseOriginal(((await res.json().catch(() => null)) as any)?.aweme_detail) : null;
+    if (!o) throw fail('TikTok gibt dieses Video nicht heraus. Ist es noch online und öffentlich?');
+    await fsp.mkdir(dir, { recursive: true });
+    const tmp = path.join(dir, `${id}-${newId()}.tmp.mp4`);
+    try {
+        let got = false;
+        for (const u of o.videoUrls.slice(0, 4)) {
+            const d = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(60000) }).catch(() => null);
+            if (!d?.ok || !/^video\//.test(s(d.headers.get('content-type')))) continue;
+            await Bun.write(tmp, await d.arrayBuffer());
+            got = true;
+            break;
+        }
+        if (!got) throw fail('Das Original ließ sich nicht laden. Nochmal versuchen.');
+        // Small and H.264: it only has to play on his phone, and some originals are HEVC.
+        const enc = await runCmd(['ffmpeg', '-y', '-v', 'error', '-t', '60', '-i', tmp, '-vf', 'scale=540:-2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', mp4], 90000);
+        if (enc.code !== 0) throw fail('Das Original ließ sich nicht umwandeln.');
+    } finally { await fsp.rm(tmp, { force: true }).catch(() => {}); }
+    const sec = (await probeVideo(mp4)).durationSec;
+    await runCmd(['ffmpeg', '-y', '-v', 'error', '-ss', String(Math.min(1, sec / 2)), '-i', mp4, '-frames:v', '1', '-q:v', '4', jpg], 30000);
+    // No reading is no reason to have no original: he still sees it, and its text comes from TikTok.
+    let read: any = null;
+    if (deps.ANTHROPIC_API_KEY) try {
+        const sheet = path.join(dir, `${id}_sheet.jpg`);
+        const sh = await runCmd(['ffmpeg', '-y', '-v', 'error', '-i', mp4, '-vf', `fps=${Math.min(2, 12 / Math.max(1, sec)).toFixed(3)},scale=300:-1,tile=4x3`, '-frames:v', '1', sheet], 60000);
+        if (sh.code === 0) read = extractJsonObject(await callClaudeVision(deps.ANTHROPIC_API_KEY, READ_ORIGINAL, `Length: ${Math.round(sec)} s. Views: ${o.plays}.${o.text ? `\nText layer: ${o.text}` : ''}\nCaption: ${o.caption || '-'}`, Buffer.from(await Bun.file(sheet).arrayBuffer()).toString('base64')));
+    } catch (e: any) { console.warn('[Studio] original not read:', e?.message || e); }
+    const out: Original = {
+        id, url, handle: o.handle || url.match(/@([\w.-]+)/)?.[1] || '', plays: o.plays, sec: o.sec || Math.round(sec * 10) / 10, caption: o.caption, text: o.text || s(read?.text).slice(0, 600),
+        file: `studio/originals/${id}.mp4`, poster: `studio/originals/${id}.jpg`, what: s(read?.what).slice(0, 220), why: s(read?.why).slice(0, 200), build: s(read?.build).slice(0, 400), at: nowIso(),
+    };
+    if (read) await Bun.write(info, JSON.stringify(out, null, 1));
+    return out;
+}
+
+/** Puts an original next to a clip; an empty link takes it away (null = he does not want one). */
+async function setOriginal(deps: Deps, id: string, link: string) {
+    const original = link ? await loadOriginal(deps, link) : null;
+    return withLock('variants', async () => {
+        const all = await loadVariants(deps);
+        const v = all.find((x: any) => x.id === id);
+        if (!v) throw Object.assign(new Error('Unknown script or clip'), { status: 404 });
+        v.original = original;
+        v.updatedAt = nowIso();
+        await saveVariants(deps, all);
+        return v;
+    });
 }
 
 /** Writes the description for one hook. Null when Claude fails: a missing caption must never stop a video from being built. */
@@ -2009,6 +2094,120 @@ async function saveCut(deps: Deps, id: string, body: any) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Clip ideas (ugc_actions.ts): the list he films from. One clip carries many videos: every hook is another video.
+// Lines the hook writer adds later live in one hidden variant per idea (status "ideabank"), so nothing in the list is ever lost.
+// ---------------------------------------------------------------------------------------------
+const bankId = (id: string) => `bank-${id}`;
+const IDEA_TAGS = ['#dbtmind', '#dbt', '#bpd'];
+const ideaHooks = (act: any, bank: any): any[] => [...act.hooks, ...(Array.isArray(bank?.moreHooks) ? bank.moreHooks : [])];
+
+function ideaVariant(act: any, line: any): any {
+    const at = nowIso();
+    const v: any = {
+        id: newId(), formatId: 'eigene-idee', createdAt: at, updatedAt: at, status: 'ready', hook: s(line?.hook),
+        textTimeline: s(line?.hook) ? [{ from: 0, to: 6, text: s(line.hook), role: 'hook', y: 0.165 }] : [],
+        shots: [], sound: { search: [], note: '' }, caption: s(line?.caption), captionFor: hookKey(s(line?.hook)), hashtags: IDEA_TAGS,
+        pinnedComment: act.own ? 'app is dbt-mind, you can add your own exercises' : `app is dbt-mind, this is from "${act.exercise}"`,
+        axis: 'clip idea', voicePlan: 'silent', pov: 'user', family: 'action-proof', action: act.id, notes: 'clip idea',
+    };
+    setAction(v, act.id);
+    v.lint = lintVariant(v);
+    return v;
+}
+
+const isFilmed = (v: any) => ['clip', 'filmed', 'edited', 'posted'].includes(s(v.status));
+const storedClip = (deps: Deps, id: string) => Bun.file(path.join(studioDir(deps), 'uploads', id, 'main.mp4')).exists();
+
+/** All ideas with what already happened to them: used lines, finished videos and the newest stored clip. */
+async function ideaList(deps: Deps) {
+    const [variants, posts] = await Promise.all([loadVariants(deps), loadPosts(deps)]);
+    const postOf = new Map<string, any>(posts.map((p: any) => [s(p.variantId), p]));
+    const ideas = await Promise.all(UGC_ACTIONS.map(async (act) => {
+        const mine = variants.filter((v: any) => v.family === 'action-proof' && v.action === act.id && v.status !== 'ideabank');
+        const made = mine.filter(isFilmed);
+        const used = new Set(made.map((v: any) => hookKey(v.hook)));
+        const clips = (await Promise.all(made.map(async (v: any) => await storedClip(deps, v.id) ? v : null))).filter(Boolean) as any[];
+        const clip = clips.sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)))[0];
+        return {
+            ...act, guide: guideFor(ideaVariant(act, act.hooks[0])),
+            hooks: ideaHooks(act, variants.find((v: any) => v.id === bankId(act.id))).map((h: any) => ({ hook: h.hook, caption: h.caption, ...(h.unhinged ? { unhinged: true } : {}), used: used.has(hookKey(h.hook)) })),
+            hashtags: IDEA_TAGS,
+            videos: made.filter((v: any) => s(v.hook)).map((v: any) => ({ id: v.id, hook: s(v.hook), status: postOf.has(v.id) ? 'posted' : s(v.status), plays: postOf.has(v.id) ? playsOf(postOf.get(v.id)) : null })),
+            clip: clip ? { id: clip.id, poster: `studio/uploads/${clip.id}/main.jpg` } : null,
+        };
+    }));
+    return { cats: IDEA_CATS, ideas };
+}
+
+/** One idea + one line becomes a video. `done`: cut in TikTok already. `from`: take the stored clip of an earlier video. */
+async function videoFromIdea(deps: Deps, ideaId: string, body: any) {
+    const act = actionById(ideaId);
+    if (!act) throw Object.assign(new Error('Unknown idea'), { status: 404 });
+    const before = await loadVariants(deps);
+    const line = ideaHooks(act, before.find((v: any) => v.id === bankId(act.id)))[Math.round(n(body?.hook, -1))];
+    if (!line) throw Object.assign(new Error('Erst eine Hook auswählen.'), { status: 400 });
+    const source = s(body?.from) ? before.find((v: any) => v.id === s(body.from) && v.action === act.id) : null;
+    if (s(body?.from) && (!source || !(await storedClip(deps, source.id)))) throw Object.assign(new Error('Der alte Clip ist nicht mehr da. Lade ihn nochmal hoch.'), { status: 404 });
+    // A second tap or a retry after a failed upload must not leave the same video in the list twice.
+    const open = before.find((v: any) => v.action === act.id && v.status === 'ready' && hookKey(v.hook) === hookKey(line.hook));
+    const v = open ? { ...open } : ideaVariant(act, line);
+    if (source) {
+        const dir = (id: string) => path.join(studioDir(deps), 'uploads', id);
+        await fsp.mkdir(dir(v.id), { recursive: true });
+        for (const f of ['main.mp4', 'app.mp4']) if (await Bun.file(path.join(dir(source.id), f)).exists()) await fsp.copyFile(path.join(dir(source.id), f), path.join(dir(v.id), f));
+        // Another part of the same recording, so two videos never show the same seconds while there is enough of it.
+        v.clipFrom = s(source.clipFrom) || source.id;
+        if (source.original !== undefined) v.original = source.original;
+        const sec = (await probeVideo(path.join(dir(v.id), 'main.mp4'))).durationSec;
+        const end = Math.max(0, ...before.filter((x: any) => x.id === v.clipFrom || x.clipFrom === v.clipFrom).map((x: any) => n(x.takes?.main?.outSec) || 6));
+        v.takes = { main: nextTake(end, sec), ...(source.takes?.app ? { app: source.takes.app } : {}) };
+    }
+    v.status = body?.done ? 'edited' : source ? 'filmed' : 'ready';
+    v.updatedAt = nowIso();
+    await withLock('variants', async () => {
+        const all = await loadVariants(deps);
+        const i = all.findIndex((x: any) => x.id === v.id);
+        if (i >= 0) all[i] = v; else all.push(v);
+        await saveVariants(deps, all);
+    });
+    return v;
+}
+
+/** The next unused 6 s of a recording; from the start again once it is used up. */
+export function nextTake(usedUntil: number, durationSec: number, len = 6): { inSec: number; outSec: number } {
+    const from = usedUntil + len <= durationSec + 0.05 ? usedUntil : 0;
+    return { inSec: Math.round(from * 100) / 100, outSec: Math.round(Math.min(durationSec, from + len) * 100) / 100 };
+}
+
+/** Five more lines for one idea. They are added to its list, older ones stay. */
+async function moreIdeaHooks(deps: Deps, ideaId: string) {
+    const act = actionById(ideaId);
+    if (!act) throw Object.assign(new Error('Unknown idea'), { status: 404 });
+    const id = bankId(act.id);
+    const edit = (change: (bank: any) => void) => withLock('variants', async () => {
+        const all = await loadVariants(deps);
+        let bank = all.find((x: any) => x.id === id);
+        if (!bank) { bank = { ...ideaVariant(act, null), id, status: 'ideabank', moreHooks: [] }; all.push(bank); }
+        change(bank);
+        await saveVariants(deps, all);
+        return bank;
+    });
+    // The writer gets every line of this idea as "already there", then the field is emptied again.
+    await edit((b) => { b.hook = ideaHooks(act, b).map((h: any) => h.hook).join(' / '); delete b.clipHooks; });
+    let found: any[] = [];
+    try { found = (await clipHooks(deps, id, { family: 'action-proof', action: act.id, note: act.scene }))?.clipHooks?.hooks || []; }
+    finally {
+        await edit((b) => {
+            const have = new Set(ideaHooks(act, b).map((h: any) => hookKey(h.hook)));
+            const fresh = found.filter((h: any) => !h.original && s(h.hook) && !have.has(hookKey(h.hook)));
+            b.moreHooks = [...(b.moreHooks || []), ...fresh.map((h: any) => ({ hook: h.hook, caption: h.caption, ...(h.unhinged ? { unhinged: true } : {}) }))];
+            b.hook = ''; delete b.clipHooks;
+        });
+    }
+    if (!found.some((h: any) => !h.original)) throw Object.assign(new Error('Kein Text hat die Prüfung geschafft. Nochmal versuchen.'), { status: 502 });
+}
+
+// ---------------------------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------------------------
 async function readBody(req: Request): Promise<any> {
@@ -2106,12 +2305,23 @@ export async function handleStudioRoute(req: Request, cleanPath: string, method:
             return sendJSON(await runIdeaAgent(deps, body));
         }
 
+        // ---- clip ideas: the list he films from
+        if (cleanPath === '/studio/ideas' && method === 'GET') return sendJSON(await ideaList(deps));
+        const ideaM = cleanPath.match(/^\/studio\/ideas\/([a-z-]{1,40})\/(video|hooks)$/);
+        if (ideaM && method === 'POST') {
+            if (ideaM[2] === 'video') return sendJSON({ variant: await videoFromIdea(deps, ideaM[1]!, await readBody(req)) });
+            await moreIdeaHooks(deps, ideaM[1]!);
+            return sendJSON(await ideaList(deps));
+        }
+
         // ---- own clip -> hooks: create shell, upload via /studio/upload/:id?slot=main, then hooks + pick
         if (cleanPath === '/studio/clips' && method === 'POST') {
             return sendJSON({ variant: await createClipVariant(deps, await readBody(req)) });
         }
         const capM = cleanPath.match(/^\/studio\/variants\/([A-Za-z0-9_-]{1,40})\/caption$/);
         if (capM && method === 'POST') return sendJSON({ variant: await newCaption(deps, capM[1]!) });
+        const origM = cleanPath.match(/^\/studio\/clips\/([A-Za-z0-9_-]{1,40})\/original$/);
+        if (origM && method === 'POST') return sendJSON({ original: (await setOriginal(deps, origM[1]!, s((await readBody(req))?.url).slice(0, 600))).original });
         const clipM = cleanPath.match(/^\/studio\/clips\/([A-Za-z0-9_-]{1,40})\/(hooks|pick)$/);
         if (clipM && method === 'POST') {
             const body = await readBody(req);

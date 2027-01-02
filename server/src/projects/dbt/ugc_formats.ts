@@ -7,7 +7,7 @@
 // Numbers come from real videos checked frame by frame: research/tiktok/ugc_test_2026-12/FORMATS.md.
 // "gist" describes what the original's text does; it is not the original wording.
 
-import { ACTIONS_PROMPT } from './ugc_actions';
+import { ACTIONS_PROMPT, actionById, claimsTooMuch } from './ugc_actions';
 
 export type FamilyId = 'action-proof' | 'hook-video' | 'hook-demo' | 'long-text';
 export type FormatIssue = { rule: string; severity: 'block' | 'warn'; text: string };
@@ -152,6 +152,7 @@ export function lintFamily(v: any): FormatIssue[] {
         if (timeline.length > 1) add('format-overlays', 'block', `Format A hat genau eine Zeile, dieses Script hat ${timeline.length} Textblöcke.`);
     }
     if (fam.id === 'action-proof') {
+        if (claimsTooMuch(actionById(v?.action), main)) add('format-own-exercise', 'block', 'Diese Übung hast du selbst in die App eingetragen. Die Zeile sagt deshalb „i put … in my dbt app“, nicht, dass die App sie dir vorgibt.');
         if (main && !APP_HINT.test(main)) add('format-app-hint', 'block', 'In Format D steht „dbt app“ in der Zeile. Sonst versteht man den App-Teil am Ende nicht.');
         if (main && explainsSkill(main)) add('format-explains', 'warn', 'Die Zeile erklärt den Skill (Skill-Name, Tension-Zahl oder Wirkung). Der Skill gehört in den angehefteten Kommentar.');
         if (shots.length && !appShots.length) add('format-app-shot', 'block', 'Format D endet auf deinem Handy: Finger hakt genau den Schritt ab, den du gerade machst.');

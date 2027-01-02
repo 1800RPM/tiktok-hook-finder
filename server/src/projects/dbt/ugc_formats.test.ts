@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { UGC_FAMILIES, motionFromChanges, stillFor, cutTimeline, defaultTake, familyForProof, familyPrompt, lintFamily, narratesScene, ownersOnly, shapeById, stripEmoji, textStyleFor, wrapBalanced } from './ugc_formats';
-import { lintVariant } from './ugc_studio';
-import { UGC_ACTIONS, actionById, appShotOf, guessAction } from './ugc_actions';
+import { lintVariant, nextTake } from './ugc_studio';
+import { UGC_ACTIONS, actionById, appShotOf, claimsTooMuch, guessAction } from './ugc_actions';
 import { guideFor } from './ugc_guide';
 import { cutSecOf } from './ugc_retention';
 
@@ -98,6 +98,34 @@ test('a clip where he only looks gets a thought, not a description of the scene'
 test('hooks are for people who have no dbt app yet', () => {
     for (const bad of ['does your dbt app also ask how you feel right when you were about to be fine, or only mine', 'is it normal that my dbt app makes me hold up groceries or is that a me problem', 'do yall also round down when the dbt app asks how bad it is or is that just me', "having a dbt app means finding out that i answer 'fine' even to a slider"]) expect(ownersOnly(bad)).toBe(true);
     for (const good of ["my dbt app asked if that's a fact or a feeling and now i can't even be mad", 'does everyone replay one text for three days or was my dbt app right to ask', 'told my dbt app everyone hates me and it asked for names', 'doing a stupid cold broccoli thing because my dbt app said so']) expect(ownersOnly(good)).toBe(false);
+});
+
+describe('clip ideas', () => {
+    test('40 to 50 ideas, every line of each one may go out as it is', () => {
+        expect(UGC_ACTIONS.length).toBeGreaterThanOrEqual(40);
+        expect(UGC_ACTIONS.length).toBeLessThanOrEqual(50);
+        const lines = UGC_ACTIONS.flatMap((a) => a.hooks.map((h) => h.hook));
+        expect(new Set(lines).size).toBe(lines.length);
+        for (const a of UGC_ACTIONS) for (const h of a.hooks) {
+            expect(h.hook.split(/\s+/).length).toBeLessThanOrEqual(18);
+            const v = { family: 'action-proof', action: a.id, hook: h.hook, caption: h.caption, hashtags: ['#dbtmind', '#dbt', '#bpd'], pinnedComment: 'app is dbt-mind', voicePlan: 'silent', pov: 'user', formatId: 'eigene-idee', shots: [{ what: a.scene, sec: 6 }, { what: appShotOf(a), sec: 2.5 }], textTimeline: [{ from: 0, to: 6, text: h.hook, role: 'hook' }] };
+            expect({ hook: h.hook, issues: lintVariant(v).issues }).toEqual({ hook: h.hook, issues: [] });
+        }
+    });
+    test('an exercise he typed in himself is never sold as something the app told him', () => {
+        const jacks = actionById('jumping-jacks')!;
+        expect(claimsTooMuch(jacks, 'too mad to sleep so my dbt app told me to do 30 jumping jacks')).toBe(true);
+        expect(claimsTooMuch(jacks, jacks.hooks[0]!.hook)).toBe(false);
+        expect(claimsTooMuch(actionById('squats'), 'my dbt app told me to do 20 squats')).toBe(false);
+        const app = guideFor({ family: 'action-proof', action: 'jumping-jacks', shots: [{ what: jacks.scene, sec: 6 }] }).find((p) => p.id === 'app')!;
+        expect(app.steps.map((x) => x.copy).filter(Boolean)).toEqual([jacks.exercise, jacks.own!.about, jacks.stepText]);
+    });
+    test('the next video from one recording shows other seconds', () => {
+        expect(nextTake(6, 20)).toEqual({ inSec: 6, outSec: 12 });
+        expect(nextTake(12, 20)).toEqual({ inSec: 12, outSec: 18 });
+        expect(nextTake(18, 20)).toEqual({ inSec: 0, outSec: 6 });
+        expect(nextTake(4, 5)).toEqual({ inSec: 0, outSec: 5 });
+    });
 });
 
 describe('format D: real action, then the ticked step', () => {

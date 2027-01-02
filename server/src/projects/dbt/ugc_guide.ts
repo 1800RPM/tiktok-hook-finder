@@ -31,16 +31,24 @@ export function guideFor(v: any): GuidePart[] {
         id: 'film', title: 'Drehen', time: '~5 min', steps: [
             act ? { t: `${act.setup}.` } : { t: 'Handy hochkant hinstellen, Licht an.', ...(str(own?.framing) ? { hint: str(own.framing) } : {}) },
             { t: act ? `${act.film}.` : str(own?.what) || 'Deinen Clip aufnehmen.', ...(act ? { hint: 'Licht an. Oben im Bild bleibt Platz für den Text.' } : {}) },
-            { t: `Nimm ${de(main * speed + 3)} Sekunden oder mehr auf, du brauchst am Ende ${de(main)}.`, hint: fam.id === 'long-text' ? 'Ein ruhiger Alltagsclip reicht.' : speed > 1 ? `Mit ${speed}× werden aus ${de(main * speed)} Sekunden ${de(main)}.` : 'Fang schon in der Bewegung an.' },
+            { t: `Nimm ${de(main * speed + 3)} Sekunden oder mehr auf, du brauchst am Ende ${de(main)}.`, hint: act ? `${speed > 1 ? `Mit ${speed}× werden aus ${de(main * speed)} Sekunden ${de(main)}. ` : ''}Besser gleich 3 Durchgänge mit kleinen Unterschieden: Das gibt 3 Videos mit anderen Hooks.` : fam.id === 'long-text' ? 'Ein ruhiger Alltagsclip reicht.' : 'Fang schon in der Bewegung an.' },
         ],
     });
 
     if (hasApp) {
         const len = fam.appSec!;
         out.push({
-            id: 'app', title: 'App abfilmen', time: '~5 min', steps: act ? [
-                { t: `App auf Englisch stellen, „Library“ öffnen, dann „Exercises“, und „${act.search}“ suchen.` },
-                { t: `„${act.exercise}“ öffnen und zu Schritt ${act.step} scrollen: „${act.stepText}“`, ...(act.note ? { hint: act.note } : {}) },
+            id: 'app', title: 'App abfilmen', time: act?.own ? '~7 min' : '~5 min', steps: act ? [
+                ...(act.own ? [
+                    { t: 'App auf Englisch stellen, „Library“ öffnen, dann „Exercises“, und auf „+“ tippen. Diese Übung legst du einmal selbst an.', hint: 'Schon angelegt? Dann such sie nur noch in der Liste.' },
+                    { t: 'Als Titel:', copy: act.exercise },
+                    { t: 'Als Beschreibung:', copy: act.own.about },
+                    { t: 'Irgendeine Kategorie wählen. Dann als einzigen Schritt:', copy: act.stepText },
+                    { t: 'Bis zur Vorschau weitertippen, speichern und die neue Übung öffnen.' },
+                ] : [
+                    { t: `App auf Englisch stellen, „Library“ öffnen, dann „Exercises“, und „${act.search}“ suchen.` },
+                    { t: `„${act.exercise}“ öffnen und zu Schritt ${act.step} scrollen: „${act.stepText}“`, ...(act.note ? { hint: act.note } : {}) },
+                ]),
                 { t: `Schritt ${act.step} einmal zur Probe antippen und den Haken wieder wegnehmen.`, hint: 'Beim ersten Mal kommt ein Hinweis, der sonst im Video wäre.' },
                 { t: `Das Handy mit der App hinlegen, gleicher Raum und gleiches Licht. Mit dem anderen Handy hochkant von oben filmen, so nah, dass man „${act.show}“ lesen kann.`, hint: 'Kein zweites Handy da? Dann nimm den Bildschirm als Video auf, nie ein Screenshot.' },
                 { t: `6 Sekunden aufnehmen: Finger über Schritt ${act.step} halten, 1 Sekunde warten, antippen, Finger weg, Haken sehen lassen.` },
