@@ -1,5 +1,17 @@
 # Challenge log (newest on top)
 
+## 2027-01-02 ~10:00 - day 15: twentieth tool live (pleasant activities list, 120 ideas + random picker) + pin 20
+- Live: https://dbt-mind.com/tools/pleasant-activities-list (five filters, "Pick one for me" without repeats, own short list to copy, full list in 8 groups, print / save as PDF on 2 pages). Our own ideas and wording, not Linehan's list; the FAQ says so.
+- Why this one: Google autocomplete (US, English) gives 10 suggestions for "pleasant activities dbt", many with "list" or "pdf", and we had no guide on it. One web search showed only PDFs and worksheets, no interactive tool. Autocomplete shows that people search, not how many. Big sites already rank for the list, so page one is not certain.
+- New way to choose topics: check autocomplete first. Also suggested there and without a tool of ours: "dbt values list", "random coping skill generator", "half smile dbt".
+- Website 68fa1c5, the print fix commit after it, 18edb36; tsc clean, IndexNow 200 OK (page + /tools), in the sitemap, hub now 20 tools. Hub group "When you see a hard moment coming" renamed to "While things are calm" because this tool sits there.
+- Tested live at 375 px and 1280 px: filters, picker through all matches without a repeat, short list, print output; no page errors, no sideways scroll. Every filter combination has at least 5 ideas. Copy button and a real phone not tested.
+- Own finds: the first print version was empty (site print style hides buttons); the site header covered page 2. Design: taste-skill:design-taste-frontend on the existing tool look. Fresh-eyes critique (subagent): all 3 gates passed, most of its 8 points applied. Skipped: "print my list"; a mood screen for the app box (no such image exists).
+- No "Links ja/nein", "Pinterest done" or Play report address found in the chats. AdaptlyPost: Timo's 11 TikTok + 1 IG accounts only. 20 pins and 6 slideshows wait.
+- Numbers (first opens, iOS/Android): 12-31 78 (30/48), 01-01 85 final (42/43), 01-02 22 by ~09:20 (10/12). Not attributable to Claude. Tracked installs still unreadable.
+- Spend: $0 this run. Total about $0.50 of $75.
+- Next: recheck Google positions around 01-04 (the earlier queries plus "pleasant activities list dbt"). Next page candidate: values list.
+
 ## 2027-01-01 ~19:45 - day 14 evening: nineteenth tool live (Dime Game calculator) + pin 19
 - Live: https://dbt-mind.com/tools/dime-game-calculator (pick "ask" or "say no", ten yes/no questions one at a time, dimes counted, how firm to be with an example sentence, move the total from wise mind, change answers, copy, link to DEAR MAN). Questions, direction and levels match our own guide /guides/dime-game; the example sentences are ours.
 - Why this one: calculators and timers are what ranked in the last check. One web search (not Google) pointed to one free web version by another author and otherwise mostly worksheets, articles and apps. Search volume unknown. It is also only the second tool in the "about another person" group.
